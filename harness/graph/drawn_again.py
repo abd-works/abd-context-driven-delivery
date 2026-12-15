@@ -117,8 +117,8 @@ class DrawnBefore:
 class DrawnAgain:
     """*DrawnAgain* draws one drawing again, in its format, over the drawing as it is on disk. The drawing is read only
     while it is drawn, so a person's layout is kept, then written and stamped through *RenderStamps*, which keep nothing
-    of it but its size, time and a hash of what was written (CDR 0006): a drawing changed by hand since the graph wrote
-    it is refused (*FileChangedOutside*) rather than drawn over."""
+    of it but its size, time and a hash of what was written (CDR 0006): what a person changed on it by hand since the graph
+    wrote it stays on it (*DrawingMerge*), and where that is not known it is refused (*FileChangedOutside*)."""
 
     def __init__(self, stamps: RenderStamps, drawing: Path, format: Format, by: RenderedBy | None = None) -> None:
         self._stamps = stamps
@@ -193,7 +193,7 @@ class DrawnAgain:
         was read for this draw, parts the parts of the model rendered, kept on its stamp (*RenderStamp*), and ids the new
         id before gives each cell named again since held."""
         text = self._merged(before, rendered)
-        self._written(text, held)
+        self._written(text, held, ids)
         self._stamps.redrawn(self._drawing, before, text, rendered.placed, ids)
         self._stamps.keep_parts(self._drawing, parts)
 
@@ -353,7 +353,7 @@ class DrawnAgain:
         text = ids.cells_renamed(on_disk, renamed, ids.words_on(str(rendered.content), [cell for cell, key in part.keys.items() if now in key[:-1]]))
         if text is None:
             return False
-        self._written(text, on_disk)
+        self._written(text, on_disk, renamed)
         self._stamps.redrawn(self._drawing, text, text, None, renamed)
         self._stamps.keep_parts(self._drawing, parts)
         return True
@@ -408,8 +408,9 @@ class DrawnAgain:
 
     @property
     def _held(self) -> str:
-        """The drawing as it is on disk, read for this draw alone; refused when a person changed it since the graph
-        wrote it (*FileChangedOutside*)."""
+        """The drawing as it is to be drawn over, read for this draw alone (*RenderStamps* ``read``): as it is on disk, with
+        what a person changed on it as a tool last drew it; refused when they changed it and that text is not kept
+        (*FileChangedOutside*)."""
         return self._stamps.read(self._drawing)
 
     @property
@@ -418,11 +419,12 @@ class DrawnAgain:
         which writes nothing."""
         return self._stamps.as_it_is(self._drawing)
 
-    def _written(self, text: str, held: str) -> None:
-        """Write text as the drawing when it differs from held, the drawing as it was read for this draw, keeping only
-        its stamp; stamp the drawing as it is otherwise, so a hand edit made after this draw is refused too."""
-        if text != held:
-            self._stamps.write(self._drawing, text, self._by)
+    def _written(self, text: str, held: str, ids: dict[str, str] = {}) -> None:
+        """Write text as the drawing when it differs from held, the drawing as it was read for this draw, or the drawing
+        holds what a person changed, which is put onto it, ids giving each cell named again since held its new id; stamp
+        the drawing as it is otherwise, so a hand edit made after this draw is told from it."""
+        if text != held or self._stamps.holds_changes_by_hand(self._drawing):
+            self._stamps.write(self._drawing, text, self._by, held, ids)
         elif text:
             self._stamps.stamp(self._drawing, text, self._by)
 

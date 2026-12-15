@@ -1,4 +1,4 @@
-"""NodeLeftAsItWas, CodeFilesInConflict, FailedWrite, OldNameLeft, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""NodeLeftAsItWas, CodeFilesInConflict, FailedWrite, OldNameLeft, HandEditConflict, HandEdit, PutBackOn, KeptByHand, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -177,6 +177,19 @@ class PutBackOn:
         return f"{self.drawing} was drawn again for an edit. {' '.join(self.places)}"
 
 
+@dataclass(frozen=True)
+class KeptByHand:
+    """What both a person and the model changed on drawing, a file, where the person's stays, each in words
+    (*DrawingMerge* ``onto``)."""
+
+    drawing: str
+    kept: tuple[str, ...]
+
+    @property
+    def said(self) -> str:
+        return f"{self.drawing} was drawn again for an edit. {' '.join(self.kept)}"
+
+
 class WriteFailuresTold(ABC):
     """Who is told a write a format failed: the chat the session's graph serves, or the server's log for a graph no
     chat holds."""
@@ -198,6 +211,11 @@ class WriteFailuresTold(ABC):
         """Tell that an edit drew a drawing again and did not keep places a person gave its cards. The server's log keeps
         it unless a chat is told."""
         _LOGGER.warning("%s", put_back.said)
+
+    def kept_by_hand(self, kept: KeptByHand) -> None:
+        """Tell that an edit drew a drawing again and left on it what a person changed there, which the model changed too.
+        The server's log keeps it unless a chat is told."""
+        _LOGGER.warning("%s", kept.said)
 
     def edits_taken_out(self, told: EditsTakenOutTold) -> None:
         """Tell that files saved outside the session took out edits made there. The server's log keeps it unless a chat is

@@ -130,6 +130,7 @@ sandbox/
 **/change-log.jsonl
 **/render-stamps.jsonl
 **/drawn-places/
+**/last-drawn/
 !**/fixtures/**/.context/graph.json
 
 # The hook daemon of this checkout: its address, log, and start lock (harness/hooks/hook_daemon.py)

@@ -9,6 +9,8 @@ from mamba import after, before, context, description, it
 
 from harness.git.git import RepoConnectError
 from harness.graph import render_stamps_file
+from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps, RenderStampsUnreadable
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
 from harness.guidance.practice_formats import DrawnPart
@@ -148,6 +150,54 @@ with description("the stamps of a project's drawings, kept on disk"):
                 late.write_text("drawn by hand", encoding="utf-8")
                 in_git.is_there = True
                 expect(self.first.changed_by_hand(late)).to(be_true)
+
+    with context("on a drawing a person changed by hand"):
+        with before.each:
+            self.card = '<mxCell id="{0}" value="{1}" vertex="1" parent="1"><mxGeometry x="{2}" y="0" width="9" height="9" as="geometry"/></mxCell>'
+            self.page = '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>{}</root></mxGraphModel>'
+            self.drawn = self.page.format(self.card.format("cart", "Cart", 0) + self.card.format("till", "Till", 9))
+
+        def _changed(self, old: str, new: str) -> None:
+            self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+        with it("should read it for a write as it was last drawn, where the person put each cell, in the next server too"):
+            self.first.write(self.drawing, self.drawn, _BY)
+            self._changed('"Cart"', '"My Cart"')
+            self._changed('x="9"', 'x="70"')
+            held = _server(self.root).read(self.drawing)
+            expect(('"Cart"' in held, "My Cart" in held, 'x="70"' in held)).to(equal((True, False, True)))
+
+        with it("should keep what the person changed under what is written, and draw a part alone over it from then on"):
+            self.first.write(self.drawing, self.drawn, _BY)
+            self._changed('"Cart"', '"My Cart"')
+            drawn = self.first.read(self.drawing).replace("Till", "Desk")
+            self.first.write(self.drawing, drawn, _BY, over=self.first.read(self.drawing))
+            self.first.keep_parts(self.drawing, _PARTS)
+            expect([word in self.drawing.read_text(encoding="utf-8") for word in ("My Cart", "Desk", "Till")]).to(equal([True, True, False]))
+            server = _server(self.root)
+            expect((server.changed_by_hand(self.drawing), server.draws(self.drawing, server.read(self.drawing), _PARTS))).to(equal((False, True)))
+
+        with it("should refuse a write when the person moved a cell after it was read"):
+            self.first.write(self.drawing, self.drawn, _BY)
+            self._changed('"Cart"', '"My Cart"')
+            held = self.first.read(self.drawing)
+            self._changed('x="9"', 'x="70"')
+            expect(lambda: self.first.write(self.drawing, held, _BY, over=held)).to(raise_error(FileChangedOutside))
+
+        with it("should tell a hand edit from what git held when the checkout was opened"):
+            other = self.root / "other.drawio"
+            other.write_text(self.drawn, encoding="utf-8")
+            self.first.opened_on(_InGit([other], []))
+            other.write_text(self.drawn.replace('"Cart"', '"My Cart"'), encoding="utf-8")
+            expect(self.first.read(other)).to(contain('"Cart"'))
+
+        with it("should keep no text of it once it is deleted"):
+            self.first.write(self.drawing, self.drawn, _BY)
+            kept = self.file.parent / LAST_DRAWN_FOLDER
+            held = len(list(kept.iterdir()))
+            self.drawing.unlink()
+            self.first.let_go_of_deleted()
+            expect((held, list(kept.iterdir()))).to(equal((1, [])))
 
     with context("with a line another server has not finished writing"):
         with it("should read it once it is whole"):

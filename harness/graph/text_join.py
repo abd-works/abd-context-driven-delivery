@@ -52,19 +52,20 @@ class JoinedText:
         return left
 
     @classmethod
-    def of(cls, beginning: str, tools: str, files: str) -> JoinedText | None:
+    def of(cls, beginning: str, tools: str, files: str, each_line_alone: bool = False) -> JoinedText | None:
         """The text the file holds now (files) joined with the one a tool left (tools), both worked out from beginning;
         none when both changed the same line, or lines with none between them that both kept, since nobody can say then
         what either would have written beside the other's, unless the file's lines there have the edit in them already, as
         once somebody put it there by hand (``_has_edit``). Line endings and a byte-order mark make no difference. Where
-        both added lines at one place, the file's come first."""
+        both added lines at one place, the file's come first. With each_line_alone, where each line says a thing of its
+        own, as each member in a class's box on a drawing does, lines changed beside each other are no conflict."""
         base, tool, file = (plain_text(text).split("\n") for text in (beginning, tools, files))
         changes = [(change, _SIDES[side]) for side, other in enumerate((tool, file)) for change in _changes(base, other)]
         changes.sort(key=lambda each: (each[0].start, each[0].end))
         joined, twice, at, only = [], [], 0, {"tool": set(), "file": set()}
         while changes:
             start, end, both = changes[0][0].start, changes[0][0].end, {"tool": [], "file": []}
-            while changes and changes[0][0].start <= end:
+            while changes and _meets(changes[0][0], start, end, each_line_alone):
                 change, side = changes.pop(0)
                 end = max(end, change.end)
                 both[side].append(change)
@@ -86,6 +87,14 @@ class JoinedText:
 
 
 _SIDES = ("tool", "file")
+
+
+def _meets(change: _Change, start: int, end: int, each_line_alone: bool) -> bool:
+    """Whether change is to be joined with those of the lines from start up to end: it changes one of them, adds lines
+    where they do or, unless each line stands alone, changes or adds the line beside them."""
+    if each_line_alone:
+        return change.start < end or change.start == change.end == start == end
+    return change.start <= end
 
 
 def _has_edit(was: list[str], tools: list[str], files: list[str]) -> bool:
