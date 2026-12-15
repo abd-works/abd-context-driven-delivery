@@ -200,6 +200,12 @@ class PythonClass(CodeClass):
     operation_type = PythonOperation
     member_head_type = PythonMemberHead
 
+    def writes_properties_as_getters(self) -> bool:
+        """Whether the class writes its properties with ``@property``: it has a getter, and no field it annotates in its
+        body, as a dataclass or a TypedDict does, nor a public one its constructor assigns."""
+        has_getter = any(operation.is_property for operation in self.operations)
+        return has_getter and not self.properties and not self.source_facts.assigned_fields()
+
     def opening(self, known_names: List[str]) -> List[str]:
         bases = ", ".join(self.language.type_name(base) for base in self.declared_bases(known_names) or (["ABC"] if self.is_contract else []))
         heading = f"class {self.name}({bases}):" if bases else f"class {self.name}:"

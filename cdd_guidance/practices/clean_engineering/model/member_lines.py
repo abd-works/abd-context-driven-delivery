@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.model.concepts import concept_in
 from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from harness.annotations.name import Name
 
 if TYPE_CHECKING:
@@ -206,16 +207,31 @@ class MemberLines:
 
     def added(self, member: "Operation | Property") -> List[str]:
         """The class's lines with member, a new one, as its language renders it, put in among them (``put_in``); as they
-        are when the class holds a member of its name."""
-        if self.holds(member.name):
+        are when the class holds a member of its name, or its constructor assigns a field of that name. A property goes
+        in as the class writes its properties: a getter whose body is still to write in a class that writes them so."""
+        if self.holds(member.name) or self.assigns(member.name):
             return self.lines
         alone = self._again(self.lines).read
         alone.properties, alone.operations = [], []
-        written = member.clone() if isinstance(member, Property) else alone.operation_type(member.name)
-        written.update_self(member)
-        alone.member_put_on(written)
+        alone.member_put_on(self._written_as(alone, member))
         rendered = self._again(alone.span_render(alone))
         return self.put_in(rendered.block(member.name), members_called(rendered.read, member.name)[0])
+
+    def _written_as(self, alone: "CodeClass", member: "Operation | Property") -> "Operation | Property":
+        """member as a member of alone's language, the class read again without its members."""
+        if isinstance(member, Operation):
+            return alone.load_operation(member)
+        if self.read.writes_properties_as_getters():
+            return self._getter(alone, member)
+        return alone.load_property(member)
+
+    def _getter(self, alone: "CodeClass", member: Property) -> Operation:
+        """The getter of alone's language that shows member, with no body yet."""
+        returned, _default = default_apart(member.type_hint)
+        getter = alone.operation_type(member.name, return_type=returned)
+        getter.is_property = True
+        getter.description = member.description
+        return getter
 
     def put_in(self, block: List[str], member: "Operation | Property") -> List[str]:
         """The class's lines with block, the lines of member, a member of another class of its language, after its last

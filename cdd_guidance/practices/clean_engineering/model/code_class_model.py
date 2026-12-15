@@ -248,6 +248,11 @@ class CodeClass(OoadClass):
         member = member_declared(declaration)
         return self.load_property(member) if isinstance(member, Property) else self.load_operation(member)
 
+    def writes_properties_as_getters(self) -> bool:
+        """Whether a property added to this class is written as a getter rather than a field: only a language that
+        writes a getter says so, of a class that writes its properties that way."""
+        return False
+
     def member_head(self, member: "Property | Operation", lines: List[str], at: int) -> MemberHead:
         """The declaration of member, one of this class's, in lines, its own lines, where it starts at line at."""
         return self.member_head_type(member, lines, at)

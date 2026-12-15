@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
@@ -45,6 +46,30 @@ PYTHON_DOCUMENTED = [
     "        return change",
 ]
 
+# A class that writes each of its properties as a getter, as SessionFilter does.
+PYTHON_GETTERS = [
+    "class SessionFilter:",
+    '    """The areas one session narrows its graph to."""',
+    "",
+    "    def __init__(self, session: Session) -> None:",
+    "        self._session = session",
+    "",
+    "    @property",
+    "    def areas(self) -> dict[str, Area]:",
+    "        return {}",
+]
+
+# A dataclass whose fields are annotations, beside a getter of its own.
+PYTHON_ANNOTATED = [
+    "@dataclass",
+    "class ChangeLog:",
+    "    file: Path",
+    "",
+    "    @property",
+    "    def name(self) -> str:",
+    "        return self.file.name",
+]
+
 # A class whose constructor sets each property it declares from the parameter of that name, as a rendered
 # constructor sets it.
 PYTHON_FIELDS = [
@@ -52,6 +77,13 @@ PYTHON_FIELDS = [
     "    file: Path",
     "    count: int",
     "",
+    "    def __init__(self, file: Path, count: int) -> None:",
+    "        self.file = file",
+    "        self.count = count",
+]
+# A class whose constructor assigns its fields and declares none of them.
+PYTHON_FIELDS_ASSIGNED = [
+    "class ChangeLog:",
     "    def __init__(self, file: Path, count: int) -> None:",
     "        self.file = file",
     "        self.count = count",
@@ -87,6 +119,14 @@ def _member_added(lines: list[str], declaration: str) -> list[str]:
     return MemberLines(read, lines).added(read.member_of(declaration))
 
 
+def _card_member_added(lines: list[str], declaration: str) -> list[str]:
+    """The declaration's own lines with the member a class card's declaration writes put in among them, as a node edit
+    made on the class's card writes it in the code."""
+    adapter = CleanEngineering().formats.adapter_class("python")
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return MemberLines(read, lines).added(member_declared(f"+ {declaration}"))
+
+
 def _changed(before: list[str], after: list[str]) -> list[str]:
     """The lines after writes in place of before's, or puts in among them, each without its indent."""
     opcodes = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
@@ -118,6 +158,29 @@ with description("a class's declaration rendered again for one edit of its class
         with description("that adds a property"):
             with it("should declare the property in the class"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="position: int"))).to(contain("position: int"))
+
+        # Card 1d714c1b67d9: ooad-class.new_member of `nodes` on SessionFilter, whose properties are all written with
+        # @property, wrote it as a bare annotation.
+        with context("that adds a property to a class whose properties are written with @property"):
+            with it("should write the property with @property and a body still to write"):
+                expect(_changed(PYTHON_GETTERS, _member_added(PYTHON_GETTERS, "nodes: dict[str, list[AreaNode]]"))).to(
+                    equal(["", "@property", "def nodes(self) -> dict[str, list[AreaNode]]:", "raise NotImplementedError"])
+                )
+
+        with context("that adds a property to a dataclass whose fields are annotations"):
+            with it("should declare the property as an annotation"):
+                expect(_changed(PYTHON_ANNOTATED, _member_added(PYTHON_ANNOTATED, "position: int"))).to(equal(["position: int"]))
+
+        # Card 1d714c1b67d9: ooad-class.new_member of `default: str` on Parameter's card failed to write operation.py:
+        # "AttributeError: 'Property' object has no attribute 'note_lines'", the card's own property handed to the
+        # Python render; and Parameter's constructor already assigns self.default.
+        with context("that adds a property its card declares"):
+            with it("should declare the property in the class"):
+                expect(_changed(PYTHON_ANNOTATED, _card_member_added(PYTHON_ANNOTATED, "position: int"))).to(equal(["position: int"]))
+
+        with context("that adds a property its constructor already assigns"):
+            with it("should leave the class as it is"):
+                expect(_card_member_added(PYTHON_FIELDS_ASSIGNED, "count: int")).to(equal(PYTHON_FIELDS_ASSIGNED))
 
         with description("that adds an operation"):
             with it("should declare the operation with a body still to write"):
