@@ -312,6 +312,29 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         found = next((place for place in node.places.values() if self.describes_the_domain(self.root / place.file)), None)
         return found if found is not None or node.type != "BoundedContext" else self._context_heading(node)
 
+    def place_labels(self, aggregate: Node) -> list[str]:
+        """Where the document that describes aggregate keeps it, as code names that place: the label of each context
+        around it, outermost first, then its own name; nothing for one only code declares."""
+        place = self.document_place(aggregate)
+        if place is None:
+            return []
+        return DescribedSections(place.file, "".join(self.graph.file_texts.of(self.root / place.file))).aggregate(place.line).place_labels
+
+    def context_folder(self, context: Node) -> str | None:
+        """The folder of context's code, by its path from the root: the one its own file marks, else the one the module
+        line of its heading names; none for a context with neither."""
+        file = PurePosixPath(_posix(context.source.file))
+        if file.as_posix().endswith(BOUNDED_CONTEXT_MARKER.as_posix()):
+            return file.parent.parent.as_posix()
+        place = self.document_place(context)
+        document = self.domain_documents.of(place.file) if place is not None else None
+        described = next((each for each in document.map.every_context if document.written.of_context(each)[0] == place.line), None) if document is not None else None
+        return _module_folder(document, described) if described is not None else None
+
+    def files_linking(self, document: str) -> list[str]:
+        """Each bounded context's own file an edit of document may write, by its path from the root."""
+        return [path.relative_to(self.root).as_posix() for path in ContextFileLinks(self, document).files]
+
     def _context_heading(self, context: Node) -> Location | None:
         """The lines of the heading at context's path in the first document held that heads it; none when none does."""
         for held in self.domain_documents.held:
@@ -498,18 +521,37 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         return [path for path in context_documents(self.root) if path.name == BOUNDED_CONTEXT_MARKER.name or self.describes_the_domain(path)]
 
     def files_behind(self, node: Node) -> list[Path]:
-        """The file node was read from and, for an aggregate, the code files of the folder at its path, as Clean
+        """The file node was read from and, for an aggregate, the code files of its folder (``_code_folder``), as Clean
         Engineering names that folder's files: the code an edit of the aggregate or of a block in it writes too, so a
         graph opened by names reads that code before the edit, as a read of the whole working copy would have."""
         read_from = super().files_behind(node)
         if node.type != "Aggregate":
             return read_from
-        folder = (self.root / node.path).resolve()
-        clean = self._domain_classes
-        held = clean.folder_node(folder) if folder.is_dir() else None
+        folder = self._code_folder(node)
+        held = self._domain_classes.folder_node(folder) if folder is not None else None
         if held is None:
             return read_from
         return sorted({*read_from, *held.practice.reading.files_behind(held)})
+
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """What node holds (``files_behind``) and, for a bounded context an edit names itself, the code of each
+        aggregate in it: a context's rename writes the lines that name it in that code, and its removal is refused
+        while that code declares its classes."""
+        behind = super().files_toward(node, below)
+        if below or node.type != "BoundedContext":
+            return behind
+        held = [each for each in self.in_graph.nodes("Aggregate") if each.path.startswith(f"{node.path}/")]
+        return sorted({*behind, *(file for each in held for file in self.files_behind(each))})
+
+    def _code_folder(self, aggregate: Node) -> Path | None:
+        """The folder of aggregate's code: the one it was read from, else the one at its path, or of its name in its
+        context's folder, which may be called otherwise than the context; none when there is none."""
+        name = Name(aggregate.name)
+        context = self.in_graph.edge_index.direct_parent(aggregate)
+        beside = self.context_folder(context) if context is not None and context.type == "BoundedContext" else None
+        named = [f"{beside}/{part}" for part in dict.fromkeys([name.kebab, name.snake])] if beside is not None else []
+        folders = ((self.root / place).resolve() for place in (aggregate.source.file, aggregate.path, *named))
+        return next((folder for folder in folders if folder.is_dir()), None)
 
     def read_with(self, files: list[Path]) -> list[Path]:
         """The domain documents a refresh of files reads again with them: each document that describes an aggregate whose
@@ -714,20 +756,22 @@ class _WorkingCopyRead:
         self._blocks = _AggregateBlocks(reading)
 
     def read(self) -> None:
-        """Bounded contexts come from the folders that mark one, else from the headings of the documents that describe
-        the domain, else the whole folder is one."""
+        """Bounded contexts come from the folders that mark one and from the headings of the documents that describe the
+        domain, a folder and a heading at one path the one context; with neither, the whole folder is one."""
         documents = self._context_documents()
         marked = self._bounded_contexts(documents)
         self._hold_documents(documents)
         described = _DescribedDomain(self._reading, self._contexts, self._links)
         self._read_contexts(marked)
-        if not marked and not described.read_contexts():
+        if not described.read_contexts() and not marked:
             self._read_contexts([(".", self._unmarked_context(), ".")])
+        held_before = {aggregate.source.file for aggregate in self._in_graph.nodes("Aggregate")}
         members = self._members_by_folder(bool(marked))
         for folder, held in sorted(members.items()):
             self._read_aggregate_folder(folder, held)
         self._renew_bare_classes(set(members))
         self._place_folder_aggregates()
+        self._order_folder_aggregates(held_before)
         described.read()
         self._renew_kept_blocks()
         self._link_blocks()
@@ -845,6 +889,16 @@ class _WorkingCopyRead:
             self._in_graph.edge_index.drop(lambda edge: self._places_elsewhere(edge, aggregate, context))
             self._graph.edges.link("owns", context, aggregate)
             self._graph.edges.relate("belongsTo", aggregate, context)
+
+    def _order_folder_aggregates(self, held_before: set[str]) -> None:
+        """Put each aggregate of a folder this read holds for the first time among the others of its context in the
+        order of their folders, as a read of them all holds them: a folder an edit moved was read last."""
+        edges = self._in_graph.edge_index
+        for aggregate in [each for each in self._in_graph.nodes("Aggregate") if each.source.file not in held_before]:
+            beside = [each for each in edges.direct_children(edges.direct_parent(aggregate)) if each.type == "Aggregate" and (self._root / each.source.file).is_dir()]
+            following = next((each for each in beside if each.source.file > aggregate.source.file), None)
+            if following is not None:
+                edges.move_before("owns", aggregate, following)
 
     def _places_elsewhere(self, edge: Edge, aggregate: Node, context: Node) -> bool:
         """Whether edge puts aggregate under a bounded context, or the practice's root, other than context."""
@@ -1157,6 +1211,8 @@ class _DescribedDomain:
         self._keys = _HeadingKeys()
         # The bounded context node each context heading of a document is, by the heading's model object.
         self._context_nodes: dict[int, Node] = {}
+        # The context a folder marks that a heading stands at the path of, by the heading's model object.
+        self._marked_headings: dict[int, Node] = {}
         # Each building block described, by the document that describes it, with the card it was read from.
         self._described: dict[str, list[tuple[Node, OoadClass]]] = {}
         # Each member a card types, by the document: the member's node, the edge its type gives it, and the type written.
@@ -1169,18 +1225,28 @@ class _DescribedDomain:
         module line names, so code in that folder sits under it; whether the documents head any. Two headings are one
         context when they stand at one path (``_HeadingKeys``). A later document that heads a context again, such as the bounded-context map after a domain model,
         is a file the context is written in too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph
-        places that map at the context's fidelity."""
+        places that map at the context's fidelity. A heading at the path of a context a folder marks is that context,
+        which holds the contexts headed under it and takes no aggregate from the heading, since its own file says which
+        it holds; a context with no file of its own is held beside those that have one."""
         seen: dict[tuple[str, ...], Node] = {}
         keys = _HeadingKeys()
         for document in self._documents:
             for described in document.map.every_context:
                 key = keys.hold(document, described, heading_path(described))
+                marked = self._held_at(heading_path(described), "BoundedContext")
+                if marked is not None and self._marks_a_folder(marked):
+                    self._marked_headings[id(described)] = marked
+                    continue
                 if key in seen:
                     self._map_heads_again(seen[key], document)
                 else:
                     seen[key] = self._read_context(document, described)
                 self._context_nodes[id(described)] = seen[key]
         return bool(seen)
+
+    def _marks_a_folder(self, context: Node) -> bool:
+        """Whether context is read from the own file of the folder it marks."""
+        return PurePosixPath(_posix(context.source.file)).match(BOUNDED_CONTEXT_MARKER.as_posix())
 
     def _map_heads_again(self, context: Node, document: _DomainDocument) -> None:
         """Keep document, a bounded-context map heading context after another document headed it first, as the map the
@@ -1204,7 +1270,7 @@ class _DescribedDomain:
         context.owner = described.owner
         location = Location(document.relative, *document.written.of_context(described))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
-        parent = self._context_nodes.get(id(described.parent))
+        parent = self._context_nodes.get(id(described.parent)) or self._marked_headings.get(id(described.parent))
         self._edges.link("owns", parent or self._in_graph.root, node)
         if parent is not None and parent is not self._in_graph.root:
             self._edges.relate("belongsTo", node, parent)

@@ -29,10 +29,15 @@ class FilesWrittenTogether:
     changed by hand since the graph read it refuses the edit with nothing written (*FileChangedOutside*); and puts each
     back when the edit fails partway, having the knowledge graph read them again."""
 
-    def __init__(self, graph: Graph, files: list[Path]) -> None:
+    def __init__(self, graph: Graph, files: list[Path], folders: list[Path] | None = None) -> None:
         self._graph = graph
+        # The folders a read makes nodes of that the edit changes, read again with the files put back.
+        self._folders = folders or []
         self._texts = graph.file_texts
         self._before = {path: self._texts.of(path) for path in dict.fromkeys(files)}
+        # The files the edit makes, and the folders it makes for them, which go again when it fails.
+        self._made = {path for path in self._before if not path.is_file()}
+        self._folders_made = {folder for path in self._made for folder in path.parents if not folder.exists()}
 
     @contextmanager
     def or_put_back(self) -> Iterator[None]:
@@ -49,7 +54,10 @@ class FilesWrittenTogether:
     def _put_back(self) -> list[Path]:
         """Write what each file held before the edit over what the edit wrote in it; answer those left as they are."""
         left = [path for path, before in self._before.items() if not self._is_put_back(path, before)]
-        self._graph.reads.refresh([str(path) for path in self._before], apart=False, checks=False)
+        for folder in sorted(self._folders_made, key=lambda each: len(each.parts), reverse=True):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        self._graph.reads.refresh([str(path) for path in (*self._before, *self._folders)], apart=False, checks=False)
         return left
 
     def _is_put_back(self, path: Path, before: list[str]) -> bool:
@@ -58,7 +66,11 @@ class FilesWrittenTogether:
         if self._is_changed_by_another(path, before):
             return False
         try:
-            if self._texts.of(path) != before:
+            if path in self._made:
+                path.unlink(missing_ok=True)
+            elif not path.is_file() or self._texts.of(path) != before:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self._texts.of(path)
                 self._texts.write(path, before)
         except (OSError, FileChangedOutside):
             return False

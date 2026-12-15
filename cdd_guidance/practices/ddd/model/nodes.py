@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 from harness.agent_tools import agent_tool, agent_toolset
@@ -40,6 +41,7 @@ from cdd_guidance.practices.clean_engineering.model import Property
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
+from cdd_guidance.practices.ddd.model.aggregate_folder_move import AggregateCode, AggregateFolderMove, CodeOfSection
 from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
@@ -53,12 +55,15 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
     called_class,
     plain_name,
 )
+from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from harness.guidance.practice_formats import FormatAdapter
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
 
+# The file a folder that is a bounded context names it in.
+_OWN_FILE = ".context/bounded-context.md"
 # The `# Title` line of a bounded context's `.context/bounded-context.md`: the context's name.
 _CONTEXT_TITLE = re.compile(r"^\s*#\s+(.+?)\s*$", re.M)
 # A `Local → Remote` line of a bounded context's file: a context mapping, each side naming an aggregate.
@@ -288,6 +293,7 @@ class SectionNode(DomainNode):
         that join its aggregates to others are taken out with it (``BoundedContextMap.let_go``), so no link of another
         section opens a heading that is gone."""
         path = self._graph_node.path
+        self._code_gone_first()
         place = self._graph_node.practice.reading.document_place(self._graph_node)
         if place is not None and self.change_file == place.file:
             in_graph = self._graph_node.practice.reading.in_graph
@@ -300,6 +306,13 @@ class SectionNode(DomainNode):
             reading.ids_as_read(place.file)
             return self
         return super().removed()
+
+    def _code_gone_first(self) -> None:
+        """Refuse the removal of this section while code declares a building block in it (*AggregateRuleBroken*): a read
+        of that code holds the aggregate again, so a removal from the documents alone takes nothing away."""
+        declaring = CodeOfSection(self._graph_node).declaring
+        if declaring:
+            raise AggregateRuleBroken(f"removing {self._graph_node.path}", f"{', '.join(declaring)} still declares its classes, so it would be read from them again; take them out of the code first")
 
     def _line_of(self, node: Any) -> int:
         """The line of node's heading in the document that describes it."""
@@ -383,12 +396,34 @@ class SectionNode(DomainNode):
         others = [file for file in reading.documents_heading(node, [path]) if file != Path(self.change_file).as_posix()]
         if not reading.documents_take(node, others, edit):
             raise OwnLinesNotWritten(self, "rename")
-        with self.renamed_among_shared_names(name):
-            renamed = PersistentNode.rename(self, name)
-        for file in others:
-            if not reading.document_edited(node, file, edit):
-                raise OwnLinesNotWritten(self, "rename")
+        with self._code_following([self.change_file, *others], self._folder_move_to_name(name)):
+            with self.renamed_among_shared_names(name):
+                renamed = PersistentNode.rename(self, name)
+            for file in others:
+                if not reading.document_edited(node, file, edit):
+                    raise OwnLinesNotWritten(self, "rename")
         return renamed
+
+    @contextmanager
+    def _code_following(self, documents: list[str], move: AggregateFolderMove | None) -> Iterator[None]:
+        """Run an edit of documents that renames or moves this section, then have the code of each aggregate it holds
+        follow (*CodeOfSection*), its folder by move when it goes to another; when the edit or the code fails, every
+        document, each context's own file and the code are put back (*FilesWrittenTogether*)."""
+        node = self._graph_node
+        reading = node.practice.reading
+        code = CodeOfSection(node, move)
+        linking = [file for document in documents if reading.describes_the_domain(reading.root / document) for file in reading.files_linking(document)]
+        with FilesWrittenTogether(reading.graph, [reading.root / file for file in [*documents, *linking, *code.files]], [reading.root / folder for folder in code.folders]).or_put_back():
+            yield
+            # The path the edit left it at, where a read of its moved code puts a node of its own.
+            path = node.path
+            code.followed()
+            self._added = next((each for each in reading.in_graph.nodes_at_path(path) if each.type == node.type), None)
+
+    def _folder_move_to_name(self, name: str) -> AggregateFolderMove | None:
+        """The move of this section's code its rename to name makes; none for a context, which its own file names, not
+        its folder."""
+        return None
 
 
 @agent_toolset
@@ -398,6 +433,32 @@ class Aggregate(SectionNode, Module):
     _semantic_type_name = "Aggregate"
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
+
+    def _folder_move_to_name(self, name: str) -> AggregateFolderMove | None:
+        code = AggregateCode.of(self._graph_node)
+        if code is None or code.folder_named(name) == code.folder:
+            return None
+        return AggregateFolderMove(code, code.folder_named(name), f"renaming {self._graph_node.path} to {name}").checked()
+
+    def moved_under(self, parent: PersistentNode, before: str = "") -> SectionNode:
+        """Move this aggregate as any section is (``SectionNode.moved_under``), with the folder of its code, when code
+        declares its classes, to the folder of the bounded context it goes to; one that has no folder for it is refused
+        before any line is written (*AggregateRuleBroken*)."""
+        move = self.move_checked(parent, before)
+        node, code = self._graph_node, AggregateCode.of(self._graph_node)
+        reading = node.practice.reading
+        place = reading.document_place(node)
+        if code is None or place is None or move.changes_nothing:
+            return super().moved_under(parent, before)
+        edit = f"moving {node.path} to {move.parent.path}"
+        holder = reading.context_folder(move.parent)
+        if holder is None:
+            raise AggregateRuleBroken(edit, f"its code is in {code.folder}, and {move.parent.path} has no folder of its own for it to go to")
+        to = (PurePosixPath(holder) / PurePosixPath(code.folder).name).as_posix()
+        leaves = reading.context_folder(reading.in_graph.edge_index.direct_parent(node)) != holder
+        with self._code_following([place.file], AggregateFolderMove(code, to, edit).checked() if leaves else None):
+            super().moved_under(parent, before)
+        return self
 
     @mcp
     @agent_tool
@@ -1085,6 +1146,11 @@ class AggregateLink(NamedTuple):
     line: int
 
 
+def _is_own_file(file: str) -> bool:
+    """Whether file, a path, is the own file of the bounded context its folder is."""
+    return PurePosixPath(Path(file).as_posix()).match(_OWN_FILE)
+
+
 class ContextFile:
     """A bounded context's own file, `.context/bounded-context.md`, whose folder is the context in code. Its `# Title`
     names the context; under `Aggregates:` it names each aggregate as a link to that aggregate's heading in the domain
@@ -1100,6 +1166,15 @@ class ContextFile:
         """The context's name as the file's `# Title` gives it; empty for a file with no title."""
         found = _CONTEXT_TITLE.search(self.text)
         return found.group(1).strip() if found else ""
+
+    def titled(self, name: str) -> "ContextFile":
+        """The file naming the context name, every other line as it is: its title rewritten, or put in as its first line
+        when it has none, where the folder named the context."""
+        found = _CONTEXT_TITLE.search(self.text)
+        if found is None:
+            ending = "\r\n" if "\r\n" in self.text else "\n"
+            return ContextFile(f"# {name}{ending}{ending}{self.text}")
+        return ContextFile(f"{self.text[:found.start(1)]}{name}{self.text[found.end(1):]}")
 
     @property
     def line_count(self) -> int:
@@ -1176,10 +1251,40 @@ class BoundedContext(SectionNode, Module):
     def remove(self) -> BoundedContext:
         """Take this bounded context, every context nested in it and everything headed under each out of its markdown
         file and off the knowledge graph, and answer it (``PersistentNode.removed``)."""
-        node = self._graph_node
-        for nested in [each for each in self.persisted_on.edges.direct_children(node) if each.type == "BoundedContext"]:
-            BoundedContext.from_graph_node(nested, node.practice, self.change_file).remove()
-        return self.removed()
+        self._code_gone_first()
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        held = [each for each in reading.in_graph.nodes("BoundedContext") if each is node or each.path.startswith(f"{node.path}/")]
+        files = {place.file for each in held if (place := reading.document_place(each)) is not None} | {each.source.file for each in held}
+        with FilesWrittenTogether(reading.graph, [reading.root / file for file in sorted(files) if (reading.root / file).is_file()]).or_put_back():
+            for nested in [each for each in self.persisted_on.edges.direct_children(node) if each.type == "BoundedContext"]:
+                BoundedContext.from_graph_node(nested, node.practice).remove()
+            return self.removed()
+
+    def removed(self) -> SectionNode:
+        """Take this context out as any section is (``SectionNode.removed``); one read from its own file goes from the
+        document that heads it, and its own file, which marks the folder as a context, goes with it."""
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        if not _is_own_file(node.source.file):
+            return super().removed()
+        self._code_gone_first()
+        place = reading.document_place(node)
+        if place is not None:
+            aggregates = [each for each in reading.in_graph.nodes("Aggregate") if each.path.startswith(f"{node.path}/") and reading.document_place(each) is not None]
+            lines = [self._line_of(each) for each in aggregates]
+
+            def edit(sections: DescribedSections, line: int) -> None:
+                described = sections.context(line)
+                sections.map.let_go([sections.aggregate(each) for each in lines])
+                sections.map.contexts.remove(described)
+
+            self.document_edited("remove", edit)
+        reading.graph.file_texts.write_held()
+        own = Path(reading.root) / node.source.file
+        own.unlink()
+        if not any(own.parent.iterdir()):
+            own.parent.rmdir()
+        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)
+        return self
 
     @mcp
     @agent_tool
@@ -1248,6 +1353,19 @@ class BoundedContext(SectionNode, Module):
         for aggregate in own:
             Aggregate.from_graph_node(aggregate, node.practice, self.change_file).set_dependencies(reached[aggregate.path])
         return self
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name as the `# Title` of the context's own file (``ContextFile.titled``), which names it; any other
+        document heads it as a section (``SectionNode.renamed_on_own_lines``)."""
+        file = (lines.place or self._graph_node.source).file
+        if not _is_own_file(file):
+            super().renamed_on_own_lines(lines, name)
+            return
+        texts = self.persisted_on.file_texts
+        path = Path(self._source_root) / file
+        named = ContextFile("".join(texts.of(path))).titled(name)
+        lines.rewrite_file(named.text)
+        self._graph_node.source.end_line = named.line_count
 
     def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
         described, holder = sections.context(line), sections.context(self._line_of(move.parent))

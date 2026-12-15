@@ -356,27 +356,6 @@ with story("Write Node Edit To Code"):
         with and_("the model document's card names the new name"):
             expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal")]))
 
-    with scenario("Each practice writes its node's edit on the node's own lines in its code file | DDD | aggregate Order | orders/order.py"):
-        with given("the code format is active for the DDD practice"):
-            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
-        with and_("ordering/order/order.py holds the aggregate Order on its own lines"):
-            pass
-        with when("the Agent renames the aggregate Order through its node tool"):
-            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> Aggregate.renamed_on_own_lines (markdown)
-            #   -> PersistentNode.write_in("python", change) -> Aggregate.code_files_in -> NamedLines.renamed(Aggregate.code_shapes)
-            #   -> ChangeLog.passed("python")
-            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
-        with then("ordering/order/order.py holds the new name on the aggregate's own lines"):
-            changed = self.project.lines_changed(AGGREGATE_CODE)
-            expect(changed[0]).to(equal(("# === Ordering | custom · Order ===", "# === Ordering | custom · Purchase ===")))
-            expect(set(changed[1:])).to(equal({('    """Module: Ordering | custom · Order"""', '    """Module: Ordering | custom · Purchase"""')}))
-        with and_("every other line of ordering/order/order.py is as it was"):
-            expect(len((self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8").splitlines())).to(equal(len(AGGREGATE_CODE_TEXT.splitlines())))
-        with and_("the code format has passed the rename in the Change Log"):
-            expect(self.project.passed("python")).to(equal(self.project.last_change))
-        with and_("the domain model's section names the new name"):
-            expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([("### Order", "### Purchase")]))
-
     with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | .context/domain-model.md | @value_object | the decorator @entity, its identity orderLineId: OrderLineId first among its properties | #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
             self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
@@ -880,3 +859,20 @@ with story("Write Node Edit To Code"):
         with and_("the Change Log keeps the move until the code format passes it"):
             expect((self.project.passed("python"), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
+
+    with scenario("An aggregate renamed takes the folder of its code along"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and ordering/order/order.py declares the classes of the aggregate Order that .context/domain-model.md heads"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with when("the Agent renames the aggregate Order to Purchase through its node tool"):
+            # Agent -> aggregate.rename -> SectionNode.rename -> Aggregate._folder_move_to_name -> AggregateFolderMove.checked
+            #   -> DomainNode.files_together -> Aggregate.renamed_on_own_lines (markdown) -> CodeOfSection.followed
+            #   -> AggregateCode.place_written -> AggregateFolderMove.made -> GraphReads.refresh -> ChangeLog.passed("python")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+        with then("ordering/purchase/order.py holds the code with Purchase on each line that names the aggregate, every other line as it was, and the folder ordering/order is gone"):
+            renamed = AGGREGATE_CODE_TEXT.replace("# === Ordering | custom · Order ===", "# === Ordering | custom · Purchase ===").replace('"""Module: Ordering | custom · Order"""', '"""Module: Ordering | custom · Purchase"""')
+            expect((self.project.root / "ordering/purchase/order.py").read_text(encoding="utf-8")).to(equal(renamed))
+            expect((self.project.root / "ordering/order").exists()).to(equal(False))
+        with and_(".context/domain-model.md heads the aggregate ### Purchase, every other line as it was"):
+            expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([("### Order", "### Purchase")]))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))

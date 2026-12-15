@@ -200,15 +200,20 @@ class DomainOnGraph(FileOnGraph):
 
         self._files_written()
         graph = Graph()
-        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, *self._code, *self._context_files])
+        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, *self.code_files, *self._context_files])
         return graph.practices.named("ddd")
 
     def _files_written(self) -> None:
         """Write the code and each bounded context's file beside the domain model, once."""
         if not any((self.root / name).is_file() for name in self._context_files):
             for name, text in {**self._code, **self._context_files}.items():
-                (self.root / name).parent.mkdir(parents=True)
+                (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / name).write_text(text, encoding="utf-8", newline="\n")
+
+    @property
+    def code_files(self) -> list[str]:
+        """Each file of code in the shop now, by its path, wherever an edit moved it to."""
+        return sorted(file.relative_to(self.root).as_posix() for file in self.root.rglob("*.py"))
 
     @property
     def code(self) -> str:
@@ -257,7 +262,7 @@ class DomainOnGraph(FileOnGraph):
 
     def texts(self) -> dict[str, str]:
         """The domain model, the code and each bounded context's file as they are now, by path."""
-        return {file: (self.root / file).read_text(encoding="utf-8") for file in (DOCUMENT, *self._code, *self._context_files) if (self.root / file).is_file()}
+        return {file: (self.root / file).read_text(encoding="utf-8") for file in (DOCUMENT, *self.code_files, *self._context_files) if (self.root / file).is_file()}
 
 
 def _ids(practice: Any) -> list[tuple[str, str]]:

@@ -344,15 +344,41 @@ A new building block of an aggregate as the code that declares the aggregate's c
 ------
 ----
 + declared(card: DomainClass, place: list[str]): None
++ checked(): BlockInCode
 
 ## BlockClassMove
 
 A building block's class moved with its card to the code that declares the classes of another aggregate (`block_in_code.py`): its class and decorators as they stand, the `Module:` line of its doc comment naming the aggregate it joins, and each import of it written again (*ClassMove*). A read joins a block to its aggregate by the folder of its code, so a card moved without its class would be read back under the aggregate it left; a move to an aggregate no code declares is refused before a line is written.
 
 ------
++ files: list[str]
 ----
 + checked(): BlockClassMove
 + made(left: list[str], joined: list[str]): None
+
+## FilesWrittenTogether
+
+What each file one edit of the domain writes held before it (`files_written_together.py`), read before any is written: all of them hold the edit, or each is as it was and the knowledge graph reads it again. A file the edit made goes again, with the folder it made for it.
+
+------
+----
++ or_put_back(): Iterator[None]
+
+## EditPartlyPutBack
+
+An edit failed partway and some of the files it wrote could not be put back (`files_written_together.py`): changed by another hand since, or refused by the system. It names them, so a person checks them by hand.
+
+------
++ failure: Exception
++ files: list[Path]
+
+## DomainNode
+
+A node of the DDD model (`building_blocks.py`): what every context, aggregate and building block shares as it is edited. An edit of the document that describes the domain is written there whole, and each file one edit writes is kept with the others, so they all hold it or none does.
+
+------
+----
++ files_together(others: list[str]): FilesWrittenTogether
 
 ## MarkdownBoundedContextMap : BoundedContextMap
 

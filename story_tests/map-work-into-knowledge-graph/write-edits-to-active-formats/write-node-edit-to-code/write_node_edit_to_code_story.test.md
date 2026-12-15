@@ -47,7 +47,6 @@ node.persist(change)
 |----------|------|------|
 | Stories | story *Add Book* | `story_tests/sell-books/fill-cart/add-book/add_book_story.test.py` |
 | Clean Engineering | class *ChangeLog* | `harness/graph/change_log.py` |
-| DDD | aggregate *Order* | `ordering/order/order.py` |
 | UX | screen *Story Map* | `cdd_guidance/practices/stories/app/story-map/story-map.tsx` |
 | BDD | spec *change log* | `harness/graph/change_log_spec.py` |
 
@@ -260,4 +259,12 @@ node.persist(change)
 *Given* the code format is active for the UX practice, and html is on for its mockups, none of which shows the screen *Catalog*  
 *When* the **Agent** renames the screen *Catalog* through its node tool  
 *Then* the html format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++, with nothing to write
+
+#### Scenario: An aggregate renamed takes the folder of its code along
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `ordering/order/order.py` declares the classes of the aggregate *Order* that `.context/domain-model.md` heads  
+*When* the **Agent** renames the aggregate *Order* to *Purchase* through its node tool  
+*Then* `ordering/purchase/order.py` holds the code with *Purchase* on each line that names the aggregate, every other line as it was, and the folder `ordering/order` is gone  
+  *And* `.context/domain-model.md` heads the aggregate `### Purchase`, every other line as it was  
+  *And* the code format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
