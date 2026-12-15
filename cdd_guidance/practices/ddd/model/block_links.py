@@ -12,6 +12,7 @@ from harness.annotations.name import Name
 from harness.graph.node_links import WrittenLinks
 
 from cdd_guidance.practices.clean_engineering.model import Property
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -102,6 +103,11 @@ class BlockLinks(WrittenLinks):
         """Why a block of aggregate, one it holds or one being added to it, cannot be linked to target, a node of a type
         the schema allows; empty when it can."""
         return ""
+
+
+def _called(parameter: Any) -> str:
+    """The name of parameter, without the mark TypeScript puts after one a caller may leave out."""
+    return parameter.name.rstrip("?")
 
 
 def entered_only_by_root(aggregate: Node, target: Node) -> str:
@@ -212,19 +218,48 @@ class TakenObjects(BlockLinks):
     def changed_on(self, read: Any, change: LinkChange) -> None:
         if change.out:
             for operation in read.operations:
-                held = self._handed(operation, change.out)
-                for each in held if change.into else ():
-                    each.name = variable_of(change.into) if each.name == variable_of(change.out) else each.name
-                    each.type_hint = retyped(each.type_hint, change.out, change.into)
-                if held and not change.into:
-                    operation.parameters = [each for each in operation.parameters if not any(each is gone for gone in held)]
+                self._handed_another(read, operation, change)
             return
         added = read.member_of(self.declared(read.name, [change.into]))
         operation = self._taking(read, change.taken_by or added.name)
         if operation is None:
             read.member_put_on(added)
         else:
-            operation.parameters = [*operation.parameters, *added.parameters]
+            self._handed_too(read, operation, added.parameters[0])
+
+    def _handed_another(self, read: Any, operation: Any, change: LinkChange) -> None:
+        """Have operation of read take the class put in where it takes the one taken out, and no second one where it
+        takes it already; each parameter that took the one taken out goes when none is put in."""
+        held = self._handed(operation, change.out)
+        if not held:
+            return
+        if not change.into or self._handed(operation, change.into):
+            operation.parameters = [each for each in operation.parameters if not any(each is gone for gone in held)]
+            return
+        for each in held:
+            each.type_hint = retyped(each.type_hint, change.out, change.into)
+            if _called(each) == variable_of(change.out):
+                self._refused_when_called(read, operation, variable_of(change.into))
+                each.name = each.name.replace(_called(each), variable_of(change.into))
+
+    def _handed_too(self, read: Any, operation: Any, parameter: Any) -> None:
+        """Have operation of read take parameter too, before the first a caller may leave out, since none that must be
+        given can follow it; one of its name with no type yet is the one it is."""
+        named = next((each for each in operation.parameters if _called(each) == parameter.name and not each.type_hint), None)
+        if named is not None:
+            named.type_hint = parameter.type_hint
+            return
+        self._refused_when_called(read, operation, parameter.name)
+        held = operation.parameters
+        at = next((at for at, each in enumerate(held) if each.default or each.name.endswith("?") or each.name.startswith("*")), len(held))
+        operation.parameters = [*held[:at], parameter, *held[at:]]
+
+    def _refused_when_called(self, read: Any, operation: Any, name: str) -> None:
+        """Refuse to have operation of read take a parameter called name when it takes one already
+        (*AggregateRuleBroken*)."""
+        held = next((each for each in operation.parameters if _called(each) == name), None)
+        if held is not None:
+            raise AggregateRuleBroken(f"handing {read.name} one more aggregate", f"its operation {operation.name} takes a parameter called {name} already, `{held.name}: {held.type_hint}`; call that one something else first")
 
     def _taking(self, read: Any, name: str) -> Any:
         """The operation of read that takes what the block is linked to: the one called name, else the first of its

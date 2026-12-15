@@ -6,7 +6,8 @@ context, so each example only reads what it wrote."""
 from expects import be_below, be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, DOCUMENT, ORDER_PY, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, DOCUMENT, ORDER_PY, DomainOnGraph, DomainOpenedByNames, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -83,6 +84,9 @@ export class Basket {
   bookIds: BookId[];
 }
 """
+_IMPORTING_BASKET_TS = "import type { Basket } from '../basket/basket';\n\n"
+# What the operation of Checkout may take, besides or in place of the order alone.
+_TAKING = {"both": "order: Order, basket: Basket", "a caller's choice": "order: Order, *, loud: bool = False", "another basket": "order: Order, basket: list[str]"}
 # Each edit of a service but its add, made on a bookshop of its own.
 _EDITS = {
     "renamed": (_SERVICE, "rename", "TillCheckout"),
@@ -98,6 +102,17 @@ _ADDED = (_ORDER, "new_domain_service", "Pricing", [_ORDER, _BASKET])
 def _is_as_read(shop: DomainOnGraph) -> bool:
     """Whether the graph holds what a read of every file gives, each node by its id."""
     return (shop.held, shop.ids) == (shop.read_afresh, shop.ids_read_afresh)
+
+
+def _taking(operation: str) -> DomainOnGraph:
+    """The bookshop whose Checkout takes what _TAKING says of operation, on its card and in its code."""
+    taken = _TAKING[operation]
+    return DomainOnGraph(code=_ORDER_PY_WITH_SERVICE.replace("order: Order)", f"{taken})"), text=BOOKSHOP.replace("checkOut(order: Order)", f"checkOut({taken})"), formats=BOTH_FILES, basket_code=BASKET_PY)
+
+
+def _by_card(shop: DomainOnGraph) -> DomainClass:
+    """Checkout as a tool names it by its card."""
+    return DomainClass.from_graph_node(shop.node(_SERVICE), shop.practice, DOCUMENT)
 
 
 def _card(shop: DomainOnGraph, name: str) -> str:
@@ -347,9 +362,9 @@ with description("the domain services of an aggregate") as self:
             expect({said: _text_of(shop, _ORDER_TS) for said, shop in self.shops.items()}).to(equal({
                 "renamed": _ORDER_TS_WITH_SERVICE.replace("class Checkout", "class TillCheckout"),
                 "removed": _ORDER_TS_WITH_SERVICE.partition("\n/** Module: Ordering | custom · Order */\n@DomainService()")[0],
-                "linked": _ORDER_TS_WITH_SERVICE.replace("order: Order)", "order: Order, basket: Basket)"),
+                "linked": _IMPORTING_BASKET_TS + _ORDER_TS_WITH_SERVICE.replace("order: Order)", "order: Order, basket: Basket)"),
                 "unlinked": _ORDER_TS_WITH_SERVICE.replace("order: Order)", ")"),
-                "relinked": _ORDER_TS_WITH_SERVICE.replace("order: Order)", "basket: Basket)"),
+                "relinked": _IMPORTING_BASKET_TS + _ORDER_TS_WITH_SERVICE.replace("order: Order)", "basket: Basket)"),
             }))
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
@@ -360,3 +375,71 @@ with description("the domain services of an aggregate") as self:
 
         with it("should leave its code as it was when refused"):
             expect(_text_of(self.using, _ORDER_TS)).to(equal(_ORDER_TS_USING))
+
+    with context("whose operation takes more than the aggregates it works on"):
+        with before.all:
+            self.shops = {taken: _taking(taken) for taken in _TAKING}
+            self.shops["both"].edited(*_EDITS["relinked"])
+            self.shops["a caller's choice"].edited(*_EDITS["linked"])
+            self.before = self.shops["another basket"].texts()
+            self.refusal = refusal_of(self.shops["another basket"], *_EDITS["linked"])
+            self.unlike_a_read = [taken for taken, shop in self.shops.items() if not _is_as_read(shop)]
+
+        with after.all:
+            for shop in self.shops.values():
+                shop.removed()
+
+        with it("should take a root once, relinked to an aggregate it works on already"):
+            expect(self.shops["both"].code).to(contain("    def checkOut(self, basket: Basket) -> None:\n"))
+
+        with it("should take another root before what a caller may leave out"):
+            expect(self.shops["a caller's choice"].code).to(contain("    def checkOut(self, order: Order, basket: Basket, *, loud: bool = False) -> None:\n"))
+
+        with it("should refuse a root called what it calls something else, writing no line"):
+            expect(("takes a parameter called basket already, `basket: list[str]`" in self.refusal, self.shops["another basket"].texts())).to(equal((True, self.before)))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.unlike_a_read).to(be_empty)
+
+    with context("with code the knowledge graph has not read yet"):
+        with before.all:
+            self.unlike_a_read = []
+            for said, edit in (("added", _ADDED), *_EDITS.items()):
+                unread, read = (kind(code=_ORDER_PY_WITH_SERVICE, formats=BOTH_FILES, basket_code=BASKET_PY) for kind in (DomainOpenedByNames, DomainOnGraph))
+                for shop in (unread, read):
+                    shop.edited(*edit)
+                if unread.texts() != read.texts():
+                    self.unlike_a_read.append(said)
+                for shop in (unread, read):
+                    shop.removed()
+            self.in_typescript = DomainOpenedByNames(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: _BASKET_TS_CODE})
+            self.in_typescript.edited(*_ADDED)
+
+        with after.all:
+            self.in_typescript.removed()
+
+        with it("should write what it writes with every file read, whichever edit it is"):
+            expect(self.unlike_a_read).to(be_empty)
+
+        with it("should import the root of another aggregate in TypeScript too"):
+            expect(_text_of(self.in_typescript, _ORDER_TS)).to(contain(_IMPORTING_BASKET_TS + _ORDER_TS_WITH_SERVICE))
+
+    with context("given a type no file gives its code"):
+        with before.all:
+            hidden = _BASKET_TS_CODE.replace("export class", "class")
+            self.shops = [DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: basket}) for basket in (hidden, hidden, _BASKET_TS_CODE)]
+            self.linked = self.shops[0].edited(*_EDITS["linked"]).told_with_answer
+            self.added = self.shops[1].edited(*_ADDED)._edited.told_with_answer
+            edits = (("new_member", "+ last: Receipt"), ("edit_member", f"{_SERVICE}/last", "+ last: Receipt | Error"))
+            self.members = [getattr(_by_card(self.shops[2]), tool)(*said).told_with_answer for tool, *said in edits]
+
+        with after.all:
+            for shop in self.shops:
+                shop.removed()
+
+        with it("should answer the file, the line and the type to import, whichever edit gives it"):
+            told = [{"imports_missing": [f"{_ORDER_TS} line {line}: nothing gives it {name}; import it there"]} for line, name in ((11, "Basket"), (21, "Basket"), (11, "Receipt"))]
+            expect([self.linked, self.added, self.members[0]]).to(equal(told))
+
+        with it("should answer none that its code had before the edit"):
+            expect(self.members[1]).to(be_empty)

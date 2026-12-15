@@ -60,7 +60,7 @@ class MembersInCode:
             return MemberDeclaration(member.name, False, member.type_hint or "")
         earlier = [each.name for each in was.parameters] if was is not None and len(was.parameters) == len(member.parameters) else []
         parameters = tuple(
-            DeclaredParameter(each.name, each.type_hint or "", was=earlier[at] if earlier else "") for at, each in enumerate(member.parameters)
+            DeclaredParameter.as_it_is(each, each.type_hint or "", was=earlier[at] if earlier else "") for at, each in enumerate(member.parameters)
         )
         return MemberDeclaration(member.name, True, member.return_type or "", parameters)
 

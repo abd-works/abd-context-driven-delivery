@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from harness.annotations.name import Name
 from harness.agent_tools import agent_tool, agent_toolset
@@ -47,6 +47,7 @@ from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
 from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, EventPayloadInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
+from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -180,6 +181,44 @@ class DomainNode(PersistentNode):
         written = [*([place.file] if place is not None else []), *others]
         return FilesWrittenTogether(self.persisted_on, [Path(self._source_root) / file for file in written])
 
+    @property
+    @data_field
+    def imports_missing(self) -> list[str]:
+        """After an edit that puts a type in TypeScript code no file of the project gives it, each such line, with the
+        type to import there for the file to compile, such as `ordering/order/order.ts line 12: nothing gives it Money;
+        import it there`. Empty after any other edit."""
+        return self.__dict__.get("_imports_missing", [])
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """What a person must do for an edit's code to compile, told for each edit of a batch too."""
+        left = {"imports_missing": self.imports_missing} if self.imports_missing else {}
+        return {**super().told_with_answer, **left}
+
+    def persist(self, change: "NodeChange", made: Any, replaying: bool = False) -> Any:
+        """Keep change and make it as every node does, then say which types it put in code no file gives it
+        (``imports_missing``)."""
+        if replaying:
+            return super().persist(change, made, replaying)
+        types = TypesToImport(self._graph_node, change)
+        answer = super().persist(change, made, replaying)
+        edited = self._edited
+        if isinstance(edited, DomainNode):
+            # A read of the code the edit wrote may have let its node go, which then no longer knows the path it was at.
+            path = change.path_after(change.node_path) if edited is self else edited._graph_node.path
+            edited._imports_missing = types.unimported(path) if path else []
+        return answer
+
+    @property
+    def _edited(self) -> object:
+        """The node its edit changed, as a node of this model: the graph holds a building block and a section as a plain
+        node, which told a chat nothing of what the edit left to look at, and an add or a move failed in its answer."""
+        added = self._added
+        if added is not None and not isinstance(added, PersistentNode):
+            file = self.change_file if any(place.file == self.change_file for place in added.places.values()) else added.source.file
+            self._added = _kind_loading(added.type).from_graph_node(added, added.practice, file)
+        return super()._edited
+
     def part_at(self, path: str) -> PersistentNode:
         """The node at path written in this node's file (``PersistentNode.part_at``), else the node at path that the
         document describing this node heads (``DddReading.document_place``), such as a bounded context read from its own
@@ -242,6 +281,17 @@ class DomainNode(PersistentNode):
         if format in DRAWN_FORMATS:
             return EditWrite.DRAWN_AGAIN
         return EditWrite.OWN_LINES if format == self.lines_format == "markdown" else EditWrite.NOTHING
+
+
+def _kind_loading(node_type: str) -> "type[DomainNode]":
+    """The class of the DDD model that stands on a node of node_type: the one nearest to *DomainNode*, as *DomainClass*
+    does on every building block."""
+    waiting = list(DomainNode.__subclasses__())
+    for kind in waiting:
+        if kind.loads_type(node_type):
+            return kind
+        waiting.extend(kind.__subclasses__())
+    raise LookupError(f"no class of the DDD model stands on a node of type {node_type}")
 
 
 class InvariantObject(DomainNode, Property):
@@ -908,10 +958,13 @@ class DomainClass(DomainNode, OoadClass):
             reading.sections_read_again(file, {self._graph_node.path})
 
     def _declared_members_taken(self, arguments: dict) -> None:
-        """Have the graph hold the members of the class the code declares the block as, as the code now writes them."""
-        declared = self._declared_class
+        """Have the graph hold the members of the class the code declares the block as, as the code now writes them, and
+        the block the names of its properties there, which a block read from code keeps as a fact of its own."""
+        node, declared = self._graph_node, self._declared_class
         taken = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
         OoadClass.from_graph_node(declared, declared.practice)._members_read_again(taken, {"named_before": {"member": ""}, **arguments})
+        if node.has_fact("property_names"):
+            node.set_fact("property_names", sorted(declared.get_fact("held_fields") or {}))
 
     # The edits to a member a card holds; a block with no card holds its members on the class code declares it as.
     _members_edits = ("remove_member", "rename_member", "edit_member", "move_member_before", "move_member_to")
@@ -1216,7 +1269,8 @@ class DomainEvent(DomainNode, Property):
     def set_payload(self, payload: list[str]) -> "DomainEvent":
         """Have this event carry exactly the properties payload declares, such as `orderId: OrderId`, on its card under
         the aggregate that publishes it, which is drawn when it has none, and on the class the aggregate's code declares it
-        as, which is declared there when it has none; answer it, with each line of the class left for a person to look at
+        as, which is declared there when it has none. A field the class has of its own, a private one, a constant or one
+        its card never named, stays; answer the event, with each line of code left for a person to look at
         (``code_left_alone``)."""
         declared = [member_declared(each) for each in payload]
         if any(not isinstance(each, Property) for each in declared):
@@ -1225,12 +1279,16 @@ class DomainEvent(DomainNode, Property):
         carried = DomainClass.from_stereotypes(self.name, ["Domain Event"])
         carried.properties = declared
 
+        in_code = EventPayloadInCode(self._graph_node, carried)
+
         def edit(event: PublishedEvent) -> None:
             if event.card is None:
                 event.producer.put_card(carried)
+            else:
+                in_code.carried_until_now(event.card.properties)
             event.card.properties = declared
 
-        return self.event_edited("set_payload", edit, in_code=EventPayloadInCode(self._graph_node, carried))
+        return self.event_edited("set_payload", edit, in_code=in_code)
 
     def moved_under(self, parent: PersistentNode, before: str = "") -> "DomainEvent":
         """Have parent, another aggregate of its document, publish this event, the base class's ``move_under`` tool, and
@@ -1252,6 +1310,9 @@ class DomainEvent(DomainNode, Property):
         (*LinkEdit*)."""
         LinkEdit.from_arguments(self, edit, arguments).checked()
         links = self.editable_links[arguments["relation"]]
+        for path in (LinkText(arguments[name]).path for name in LINK_EDITS[edit] if name):
+            # A graph opened by names holds an aggregate no tool named yet without its code, which may still read the event.
+            self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
         out, into = (links.target_of(self, LinkText(arguments[name]).path) if name else None for name in LINK_EDITS[edit])
         in_code = EventUnlinkedInCode(self._graph_node, out) if out is not None else None
         return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))), in_code=in_code)
@@ -1282,9 +1343,10 @@ class DomainEvent(DomainNode, Property):
     @property
     @data_field
     def code_left_alone(self) -> list[str]:
-        """After its payload is set, each line of its class left as a person wrote it that a person is to look at: the
-        constructor that does not set a property added, and a line that still names one taken off, such as
-        `ordering/order/order.py line 31: def __init__(self) -> None:`. Empty after any other edit."""
+        """After its payload is set, each line of code left as a person wrote it that a person is to look at: the
+        constructor that does not set a property added, a line that still names one taken off, a field its card never
+        named, and each line that makes the event and now gives it too little or too much, such as
+        `shipping/van.py line 7: return OrderPlaced(1)`. Empty after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
     @property

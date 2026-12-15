@@ -5,17 +5,16 @@ harness/graph/change_log.py wrote `class EditTurn(WaitedLock):` and no import, s
 
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Optional
 
 from cdd_guidance.practices.clean_engineering.model.code_lines import CodeLines
 from harness.graph.location import Location
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
-
-# The kind of node the graph holds a class of the code as.
-_CLASS_TYPE = "OoadClass"
+    from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
 
 
 class BaseNotImportable(LookupError):
@@ -36,6 +35,7 @@ class BaseImports:
     def __init__(self, oclass: "OoadClass", format: str, place: Optional[Location]) -> None:
         self._class = oclass
         self._format = format
+        self._place = place
         node = oclass._graph_node
         self._file = place.file if place is not None else node.source.file
         self._root = Path(node.practice.reading.in_graph.source_root)
@@ -85,16 +85,14 @@ class BaseImports:
         return [line.rstrip("\r\n") for line in self._class.persisted_on.file_texts.of(self._path)]
 
     def _files_declaring(self, name: str) -> list[str]:
-        """Each code file of this format, other than this code and the specs, the graph reads a class called name from."""
-        in_graph = self._class._graph_node.practice.reading.in_graph
+        """Each code file of this format, other than this code and the specs, that declares a class called name,
+        whether or not the graph has read it (*ClassReferences* ``files_declaring``)."""
         suffix = PurePosixPath(self._file).suffix
-        files = {each.source.file for each in in_graph.nodes(_CLASS_TYPE) if each.name == name and _declared_in_code(each, suffix)}
-        return sorted(files - {self._file})
+        return [file for file in self._references.files_declaring(name) if file != self._file and file.endswith(suffix)]
 
-
-def _declared_in_code(node: Any, suffix: str) -> bool:
-    source = node.source
-    return source is not None and source.file.endswith(suffix) and not PurePosixPath(source.file).stem.endswith("_spec")
+    @cached_property
+    def _references(self) -> ClassReferences:
+        return self._class.references
 
 
 def _bare(base: str) -> str:
