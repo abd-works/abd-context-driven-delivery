@@ -19,7 +19,7 @@ CODE = "ordering/order/order.py"
 BASKET_CODE = "ordering/basket/basket.py"
 # The file of each bounded context, which marks the folder its code is in and links the aggregates it holds.
 _LINK = "../../.context/domain-model.md"
-_CONTEXT_FILES = {
+CONTEXT_FILES = {
     "ordering/.context/bounded-context.md": f"# Ordering\n\nAggregates:\n- [Order]({_LINK}#order)\n- [Basket]({_LINK}#basket)\n",
     "catalogue/.context/bounded-context.md": f"# Catalogue\n\nAggregates:\n- [Book]({_LINK}#book)\n- [Shelf]({_LINK}#shelf)\n",
 }
@@ -177,9 +177,11 @@ _KINDS: dict[str, type] = {"BoundedContext": BoundedContext, "Aggregate": Aggreg
 
 class DomainOnGraph(FileOnGraph):
     """The bookshop's domain model read into a graph of its own, with the code of Order, and Basket's, beside it when given, written in the
-    formats chosen for each fidelity, as a session chooses them, when they are given (``BOTH_FILES``)."""
+    formats chosen for each fidelity, as a session chooses them, when they are given (``BOTH_FILES``), each bounded
+    context's own file as context_files gives it."""
 
-    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None, basket_code: str = "") -> None:
+    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None, basket_code: str = "", context_files: dict[str, str] | None = None) -> None:
+        self._context_files = context_files or CONTEXT_FILES
         self._code = {file: written for file, written in {CODE: code, BASKET_CODE: basket_code}.items() if written}
         self._formats = formats
         super().__init__("ddd", DOCUMENT, text)
@@ -198,13 +200,13 @@ class DomainOnGraph(FileOnGraph):
 
         self._files_written()
         graph = Graph()
-        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, *self._code, *_CONTEXT_FILES])
+        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, *self._code, *self._context_files])
         return graph.practices.named("ddd")
 
     def _files_written(self) -> None:
         """Write the code and each bounded context's file beside the domain model, once."""
-        if not any((self.root / name).is_file() for name in _CONTEXT_FILES):
-            for name, text in {**self._code, **_CONTEXT_FILES}.items():
+        if not any((self.root / name).is_file() for name in self._context_files):
+            for name, text in {**self._code, **self._context_files}.items():
                 (self.root / name).parent.mkdir(parents=True)
                 (self.root / name).write_text(text, encoding="utf-8", newline="\n")
 
@@ -243,9 +245,23 @@ class DomainOnGraph(FileOnGraph):
             texts.write = write
         return None
 
+    @property
+    def ids(self) -> list[tuple[str, str]]:
+        """The graph id of each node the domain model gives, by its path."""
+        return _ids(self.practice)
+
+    @property
+    def ids_read_afresh(self) -> list[tuple[str, str]]:
+        """Those a graph that reads the files as they are now gives them."""
+        return _ids(self._read())
+
     def texts(self) -> dict[str, str]:
         """The domain model, the code and each bounded context's file as they are now, by path."""
-        return {file: (self.root / file).read_text(encoding="utf-8") for file in (DOCUMENT, *self._code, *_CONTEXT_FILES) if (self.root / file).is_file()}
+        return {file: (self.root / file).read_text(encoding="utf-8") for file in (DOCUMENT, *self._code, *self._context_files) if (self.root / file).is_file()}
+
+
+def _ids(practice: Any) -> list[tuple[str, str]]:
+    return sorted((node.path, node.node_id) for node in practice.reading.in_graph.nodes() if node.source is not None)
 
 
 class DomainOpenedByNames(DomainOnGraph):

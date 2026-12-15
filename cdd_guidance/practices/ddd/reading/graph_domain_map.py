@@ -70,8 +70,8 @@ class GraphDomainMap:
             for node in self._reading.in_graph.nodes() if node.type in _SECTION_KINDS
             for place in node.places.values()
         }
-        headed = [*((context, document.context_lines(context.name)[0]) for context in document.map.every_context),
-                  *((aggregate, document.aggregate_lines(aggregate.name)[0]) for aggregate in document.map.every_aggregate)]
+        headed = [*((context, document.written.of_context(context)[0]) for context in document.map.every_context),
+                  *((aggregate, document.written.of_aggregate(aggregate)[0]) for aggregate in document.map.every_aggregate)]
         for section, line in headed:
             node = sections.get((document.relative, line))
             section.node_path = node.path if node is not None else ""

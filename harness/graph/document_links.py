@@ -81,6 +81,16 @@ class DocumentLinks:
                 self._link_file(node, beyond=False, only=None if whole else self._changed_paths)
             self._graph.documents.keep_sections_where_none(practice.reading.in_graph.nodes(FILE_NODE_TYPE))
 
+    def drawn_again(self, node: Node) -> None:
+        """Draw the links edges leaving node, a practice's File node, again from its file as it now reads, once an edit
+        wrote its links, as a read of the file draws them: each edge a link no longer writes taken off, none drawn
+        twice, and the links whose target is not there kept on node."""
+        index = node.practice.reading.in_graph.edge_index
+        index.drop_edges(list(index.from_parent(LINKS, node)))
+        self._documents.pop(id(node), None)
+        node.source.forget_text()
+        self._link_file(node, beyond=False)
+
     def link_beyond(self, node: Node) -> None:
         """Draw the edges the build leaves to the graph's *DocumentFiles*: from node, a practice's File node, to each
         file no practice holds a File node for that its links reach; from node, a File node no practice holds, to

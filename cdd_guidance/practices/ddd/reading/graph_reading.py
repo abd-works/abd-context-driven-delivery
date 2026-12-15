@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import posixpath
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
@@ -37,7 +39,6 @@ from harness.graph.kept_scans import KeptScans
 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDELITY, MODEL_FIDELITY
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
-from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND
@@ -45,7 +46,10 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
+from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
+from cdd_guidance.practices.ddd.reading.section_lines import SectionLines
+from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block
 
 if TYPE_CHECKING:
@@ -282,15 +286,24 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         lines = NodeLines(node, texts, Location(file, 1, max(1, count)))
         text = "\n".join(lines.text)
         edited = DescribedSections(file, text)
-        before, cards, headed = edited.lines, edited.cards, _aggregates_headed(edited.map)
+        before, cards = edited.lines, edited.cards
         edit(edited)
-        if not lines.rendered_over(before, edited.lines):
-            return False
-        if taken is not None:
-            taken()
-        ContextFileLinks(self, file).written(headed, _aggregates_headed(edited.map))
-        self.sections_read_again(file, {path for path, written in edited.cards.items() if cards.get(path) != written})
+        with self.sections_edited(file):
+            if not lines.rendered_over(before, edited.lines):
+                return False
+            if taken is not None:
+                taken()
+            self.sections_read_again(file, {path for path, written in edited.cards.items() if cards.get(path) != written})
         return True
+
+    @contextmanager
+    def sections_edited(self, file: str) -> Iterator[None]:
+        """Run an edit of the sections file, a document that describes the domain, heads, with the own file of each
+        bounded context linking them kept true (*ContextFileLinks*); when one of the files cannot be written, each is
+        put back and the graph reads them again (*FilesWrittenTogether*)."""
+        links = ContextFileLinks(self, file)
+        with FilesWrittenTogether(self.graph, [self.root / file, *links.files]).or_put_back(), links.kept():
+            yield
 
     def document_place(self, node: Node) -> Location | None:
         """Where node, a context, an aggregate or a building block, is written in a document that describes the domain;
@@ -305,7 +318,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
             document = self.domain_documents.of(held.relative)
             line = _written_sections(document).get(context.path, (None,))[0] if document is not None else None
             if line is not None:
-                start, end = next((lines for each in document.map.every_context if (lines := document.context_lines(each.name))[0] == line), (line, line))
+                start, end = next((lines for each in document.map.every_context if (lines := document.written.of_context(each))[0] == line), (line, line))
                 return Location(document.relative, start, end)
         return None
 
@@ -320,6 +333,13 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if document is not None:
             _DescribedDomain(self, _ContextFolders(), _LinkedAggregates(), [document]).read_again(cards or set())
             self._links_read_again()
+            self.ids_as_read(file)
+
+    def ids_as_read(self, file: str, renamed: Node | None = None, name: str = "") -> None:
+        """Give each section of file, a document that describes the domain, the id a read of it gives it, once an edit
+        made a name two aggregates share, or one of them alone again; before a rename, as if renamed were called name
+        (*SectionIds*)."""
+        SectionIds(self.in_graph, _posix(file)).as_read(renamed, name)
 
     def _links_read_again(self) -> None:
         """Link each repository to the root it keeps and each root to those its code links to, once the types the cards
@@ -989,10 +1009,11 @@ class _AggregateBlocks:
         """The building block of kind the class tactical holds is, not yet in the graph."""
         return BuildingBlock(self._reading.practice, tactical, kind)
 
-    def add(self, aggregate: Node, block: BuildingBlock, location: Location) -> Node:
-        """block, a class's building block, at location, in the aggregate: its root, or one of its parts."""
+    def add(self, aggregate: Node, block: BuildingBlock, location: Location, named: str = "") -> Node:
+        """block, a class's building block, at location, in the aggregate: its root, or one of its parts. Its id names
+        it by its class's name, or named, what tells it from a card of that name in another aggregate."""
         kind, tactical = block.type, block.tactical
-        added = self._reading.in_graph.add(block, self.id_of(kind, location.file, tactical.oclass.name), location)
+        added = self._reading.in_graph.add(block, self.id_of(kind, location.file, named or tactical.oclass.name), location)
         # The fidelity goes by what the class holds, in any format: tactics once one of its operations has a body, as
         # Clean Engineering read it at code, else the model, so a rule only tactics holds leaves a class with no bodies out.
         added.read_at(TACTICS_FIDELITY if tactical.oclass.is_read_at(CODE_FIDELITY) else MODEL_FIDELITY)
@@ -1008,7 +1029,7 @@ class _AggregateBlocks:
         index = in_graph.edge_index
         aggregate = next((edge.parent for edge in index.of() if edge.child is block and edge.kind in ("root", "owns")), None)
         in_graph.release(block)
-        block.node_id = self.id_of(kind, block.source.file, block.name)
+        block.node_id = f"ddd:{kind}:{block.node_id.removeprefix(f'ddd:{block.type}:')}"
         block.type = kind
         in_graph.hold(block)
         block.forget_rules()
@@ -1085,26 +1106,17 @@ class _DomainDocument:
 
     def __init__(self, relative: str, text: str, read: MarkdownBoundedContextMap | None = None) -> None:
         self.relative = relative
-        self.cards = CardLines(text)
         self.map = MarkdownBoundedContextMap().parse(text) if read is None else read
+        # Where each context, aggregate and card of the map is written, two of one name each at its own lines.
+        self.written = SectionLines(text, self.map)
+        # What the id of each aggregate and card names it by.
+        self.names = SectionNames.from_map(self.map)
         # The classes of the map, each at its card's lines, which a drawing of the document draws.
         self.classes = [oclass for aggregate in self.map.every_aggregate for oclass in aggregate.classes]
         for oclass in self.classes:
-            self.cards.place(oclass)
+            self.written.place(oclass)
         self._lines = text.splitlines()
         self._text = MarkdownText(text)
-
-    def context_lines(self, name: str) -> tuple[int, int]:
-        """The first and last line of the bounded context called name: its `## Name | owner` heading through the line
-        before the next `## ` heading; the document's first line when no heading names it."""
-        headings = [number for number, line in enumerate(self._lines, start=1) if line.startswith("## ")]
-        start = next((number for number in headings if self._lines[number - 1][3:].split("|", 1)[0].strip() == name), None)
-        if start is None:
-            return (1, 1)
-        return (start, next((number - 1 for number in headings if number > start), len(self._lines)))
-
-    def aggregate_lines(self, name: str) -> tuple[int, int]:
-        return self.cards.section_of(name) or (1, 1)
 
     def line_anchored(self, anchor: str) -> int | None:
         """The line of the heading a link names by anchor, as the Files app opens it; none when no heading has it."""
@@ -1190,7 +1202,7 @@ class _DescribedDomain:
         one, else under the practice's root."""
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
-        location = Location(document.relative, *document.context_lines(described.name))
+        location = Location(document.relative, *document.written.of_context(described))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         parent = self._context_nodes.get(id(described.parent))
         self._edges.link("owns", parent or self._in_graph.root, node)
@@ -1310,13 +1322,13 @@ class _DescribedDomain:
         kept."""
         if block.type != kind:
             self._blocks.retyped(block, kind)
-        card = next((each for aggregate in document.map.every_aggregate for each in aggregate.classes if each.line == line), None)
+        described, card = next(((aggregate, each) for aggregate in document.map.every_aggregate for each in aggregate.classes if each.line == line), (None, None))
         if card is None:
             return
-        document.cards.place(card)
+        document.written.place(card)
         if _posix(block.source.file) == document.relative:
             self._card_facts_taken(block, kind, card)
-        self._members_matched(document, block, card)
+        self._members_matched(document, block, card, document.names.of_card(described, card.name))
 
     def _card_facts_taken(self, block: Node, kind: str, card: OoadClass) -> None:
         """Have block hold the facts card, the card it is read from, now gives it."""
@@ -1327,7 +1339,7 @@ class _DescribedDomain:
             _facts_taken(block, read.facts)
         block.name = card.name
 
-    def _members_matched(self, document: _DomainDocument, block: Node, card: OoadClass) -> None:
+    def _members_matched(self, document: _DomainDocument, block: Node, card: OoadClass, owner: str) -> None:
         """Have block hold one node for each member card declares, in the card's order: one it declares still keeps its
         node and takes its facts, one it declares no longer is dropped, and one written anew is added."""
         index = self._in_graph.edge_index
@@ -1342,7 +1354,7 @@ class _DescribedDomain:
                     member.source_facts.load()
                 _facts_taken(held[name], {fact: getattr(member, fact) for fact in member.graph_facts if hasattr(member, fact)})
                 _placed_at(held[name], document.relative, (member.line or card.line, member.line or card.line))
-        self._read_members(document, block, card, set(held) & set(written))
+        self._read_members(document, block, card, owner, set(held) & set(written))
         following = None
         members = {each.local_name: each for each in index.direct_children(block) if each.type in _MEMBER_KINDS}
         for name in reversed(written):
@@ -1361,7 +1373,7 @@ class _DescribedDomain:
             if node is not None:
                 self._context_nodes[id(described)] = node
             if node is not None and _is_written_in(node, document.relative):
-                _placed_at(node, document.relative, document.context_lines(described.name))
+                _placed_at(node, document.relative, document.written.of_context(described))
                 above = self._context_nodes.get(id(described.parent))
                 if above is not None and not self._edges.from_parent("belongsTo", node):
                     self._edges.relate("belongsTo", node, above)
@@ -1372,7 +1384,7 @@ class _DescribedDomain:
             self._aggregates.setdefault(key, node)
             if not _is_written_in(node, document.relative):
                 continue
-            _placed_at(node, document.relative, document.aggregate_lines(described.name))
+            _placed_at(node, document.relative, document.written.of_aggregate(described))
             self._hold_blocks(document, node, described, key)
 
     def _hold_blocks(self, document: _DomainDocument, aggregate: Node, described: Aggregate, key: tuple[str, ...]) -> None:
@@ -1383,7 +1395,7 @@ class _DescribedDomain:
             block = held.get(Name(card.name).kebab)
             if block is None:
                 continue
-            document.cards.place(card)
+            document.written.place(card)
             _placed_at(block, document.relative, (card.line, card.end_line or card.line))
             members = {child.name: child for child in index.direct_children(block) if child.type in _MEMBER_KINDS}
             for written in (each for each in (*card.properties, *card.operations) if each.name in members and each.line):
@@ -1441,7 +1453,7 @@ class _DescribedDomain:
         document describes holds, which takes the section's place, else one added at the section, under the bounded
         context whose own file links that section, else under the context its heading names. It holds a building block
         for each class the document draws in it."""
-        start, end = document.aggregate_lines(described.name)
+        start, end = document.written.of_aggregate(described)
         linked = self._links.opening(document, start)
         node = self._held_aggregate(document, described)
         if node is not None:
@@ -1451,7 +1463,7 @@ class _DescribedDomain:
         else:
             context = linked[0] if linked is not None else self._context_of(document, described)
             aggregate = Aggregate(described.name, 1)
-            node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
+            node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{document.names.of_aggregate(described)}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
         self._description_given(node, described)
@@ -1501,16 +1513,16 @@ class _DescribedDomain:
         kind = tactical.inferred_kind([each.name for each in described.classes])
         if kind is None:
             return
-        document.cards.place(oclass)
+        document.written.place(oclass)
         start = aggregate.source.start_line
         location = Location(document.relative, oclass.line or start, oclass.end_line or start)
         block = self._declared_block(aggregate, oclass)
         if block is not None:
             block.written_at(location)
         else:
-            block = self._blocks.add(aggregate, self._blocks.block_of(tactical, kind), location)
+            block = self._blocks.add(aggregate, self._blocks.block_of(tactical, kind), location, document.names.of_card(described, oclass.name))
             block.set_fact(DESCRIBED_FACT, True)
-        self._read_members(document, block, oclass)
+        self._read_members(document, block, oclass, document.names.of_card(described, oclass.name))
         self._described.setdefault(document.relative, []).append((block, oclass))
         if kind == "EntityRoot":
             self._roots[self._keys.of(described)] = block
@@ -1523,37 +1535,37 @@ class _DescribedDomain:
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
         return next((block for block in found if block.type in BLOCK_KINDS and Name(block.name).kebab == name and not block.has_fact(DESCRIBED_FACT)), None)
 
-    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass, held: set[str] = frozenset()) -> None:
+    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[str] = frozenset()) -> None:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
         a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
         a scenario's realization that names an operation links its step to it, as a story test's step links to the code
         it calls. An event the event map puts on the root's card is read by ``_read_events``, under the aggregate that
-        emits it, not as a property. The members block holds already, named in held, are left as they are."""
+        emits it, not as a property. Each member's id names its card owner. The members block holds already, named in held, are left as they are."""
         for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent) and item.local_name not in held):
             prop.keep_owner()
             line = prop.line or block.source.start_line
-            node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{oclass.name}", Location(document.relative, line, line))
+            node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{owner}", Location(document.relative, line, line))
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
             self._typed.setdefault(document.relative, []).append((node, "hasType", getattr(prop, "type_hint", "") or ""))
-        self._read_operations(document, block, oclass, held)
-        self._read_concepts(document, block, oclass)
+        self._read_operations(document, block, oclass, owner, held)
+        self._read_concepts(document, block, oclass, owner)
 
-    def _read_concepts(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
+    def _read_concepts(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str) -> None:
         """Each concept the card gathers its members by, under its block at the line of its heading, grouping the
         members that serve it, so the class box shows one section for each."""
         for concept in oclass.concepts:
             line = concept.line or block.source.start_line
-            node = self._in_graph.add(concept, f"ddd:Concept:{document.relative}:{concept.name}:{oclass.name}", Location(document.relative, line, line))
+            node = self._in_graph.add(concept, f"ddd:Concept:{document.relative}:{concept.name}:{owner}", Location(document.relative, line, line))
             self._edges.link("concepts", block, node)
             concept.members.record_all()
 
-    def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass, held: set[str]) -> None:
+    def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[str]) -> None:
         for operation in (item for item in oclass.operations if item.local_name not in held):
             operation.keep_owner()
             operation.source_facts.load()
             line = operation.line or block.source.start_line
-            node = self._in_graph.add(operation, f"ddd:Operation:{document.relative}:{operation.name}:{oclass.name}", Location(document.relative, line, line))
+            node = self._in_graph.add(operation, f"ddd:Operation:{document.relative}:{operation.name}:{owner}", Location(document.relative, line, line))
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
             self._typed.setdefault(document.relative, []).append((node, "returnType", operation.return_type or ""))
@@ -1570,14 +1582,14 @@ class _DescribedDomain:
         for relative, described in self._described.items():
             classes = _DocumentClasses(self._reading.domain_documents.of(relative), relative, [block for block, _card in described])
             for node, kind, written in self._typed.get(relative, []):
-                for other in classes.named_in(written):
+                for other in classes.named_in(written, node):
                     self._edges.relate(kind, node, other)
             self._relate_dependencies(classes, described)
 
     def _relate_dependencies(self, classes: "_DocumentClasses", described: list[tuple[Node, OoadClass]]) -> None:
         """Each described block to every other block of its document its card relates it to (``dependsOn``)."""
         for block, card in described:
-            for other in (other for other in classes.named_in(_card_relations(card)) if other is not block):
+            for other in (other for other in classes.named_in(_card_relations(card), block) if other is not block):
                 self._edges.relate("dependsOn", block, other)
             self._relate_links(classes, block, card)
 
@@ -1589,7 +1601,7 @@ class _DescribedDomain:
         if links is None or block.type == "Repository":
             return
         allowed = block.schema.linked_types(block.type, links.relation)
-        for named in classes.named_in(links.named_on(card)):
+        for named in classes.named_in(links.named_on(card), block):
             target = self._edges.direct_parent(named) if links.relation == "worksOn" and named.type == "EntityRoot" else named
             if target is not None and target is not block and not set(allowed).isdisjoint(target.schema.types_it_is(target.type)):
                 self._edges.relate(links.relation, block, target)
@@ -1612,7 +1624,7 @@ class _DescribedDomain:
         for field in Integration.FIELDS:
             setattr(mapping, field, getattr(integration, field))
         entry = f"- {integration.target}"
-        line = document.line_of(entry, document.aggregate_lines(described.name))
+        line = document.line_of(entry, document.written.of_aggregate(described))
         if any(self._reaches(node, local, remote) for node in self._in_graph.nodes("ContextMapping")):
             return
         node = self._in_graph.add(mapping, f"ddd:ContextMapping:{document.relative}:{line}", Location(document.relative, line, line))
@@ -1680,11 +1692,11 @@ class DescribedSections:
 
     def context(self, line: int) -> BoundedContext:
         """The context whose heading is on line."""
-        return next(each for each in self.map.contexts if self._document.context_lines(each.name)[0] == line)
+        return next(each for each in self.map.contexts if self._document.written.of_context(each)[0] == line)
 
     def aggregate(self, line: int) -> Aggregate:
         """The aggregate whose heading is on line."""
-        return next(each for each in self.map.every_aggregate if self._document.aggregate_lines(each.name)[0] == line)
+        return next(each for each in self.map.every_aggregate if self._document.written.of_aggregate(each)[0] == line)
 
     def card(self, line: int) -> OoadClass:
         """The card whose heading is on line, under the aggregate that draws it (``holder_of``)."""
@@ -1699,10 +1711,10 @@ class DescribedSections:
         that path."""
         return next(each for each in [*self.map.every_context, *self.map.every_aggregate] if "/".join(heading_path(each)) == path)
 
-
-def _aggregates_headed(described: MarkdownBoundedContextMap) -> dict[str, list[str]]:
-    """The names of the aggregates each context of described heads, by the path the context is headed at."""
-    return {"/".join(heading_path(context)): [aggregate.name for aggregate in context.aggregates] for context in described.every_context}
+    def renamed(self, line: int, name: str) -> None:
+        """Call the context or aggregate whose heading is on line name."""
+        section = next((each for each in self.map.every_aggregate if self._document.written.of_aggregate(each)[0] == line), None)
+        self.map.renamed(section or self.context(line), name)
 
 
 def _written_sections(document: _DomainDocument) -> dict[str, tuple[int, str | None]]:
@@ -1710,10 +1722,10 @@ def _written_sections(document: _DomainDocument) -> dict[str, tuple[int, str | N
     at, each before what is under it."""
     written: dict[str, tuple[int, str | None]] = {}
     for context in document.map.every_context:
-        written.setdefault("/".join(heading_path(context)), (document.context_lines(context.name)[0], "BoundedContext"))
+        written.setdefault("/".join(heading_path(context)), (document.written.of_context(context)[0], "BoundedContext"))
     for aggregate in document.map.every_aggregate:
         path = "/".join(heading_path(aggregate))
-        written.setdefault(path, (document.aggregate_lines(aggregate.name)[0], "Aggregate"))
+        written.setdefault(path, (document.written.of_aggregate(aggregate)[0], "Aggregate"))
         names = [each.name for each in aggregate.classes]
         for card in aggregate.classes:
             kind = TacticalClass(card).inferred_kind(names)
@@ -1739,10 +1751,10 @@ class DomainModelAsRead:
         """The context whose heading the document writes on line; else the aggregate whose heading the document writes on line; else the class whose card an aggregate draws
         beginning on line, as a read places a building block under its aggregate (*CardLines*)."""
         for context in self._document.map.every_context:
-            if self._document.context_lines(context.name)[0] == line:
+            if self._document.written.of_context(context)[0] == line:
                 return context
         for aggregate in self._document.map.every_aggregate:
-            if self._document.aggregate_lines(aggregate.name)[0] == line:
+            if self._document.written.of_aggregate(aggregate)[0] == line:
                 return aggregate
             card = next((each for each in aggregate.classes if each.line == line), None)
             if card is not None:
@@ -1850,24 +1862,38 @@ def _callee_receiver(callee: str) -> str:
 
 class _DocumentClasses:
     """The building blocks one document describes, as its cards' types name them: by a link to a block's heading in
-    that document, or by the name of a block it describes."""
+    that document, or by the name of a block it describes: of two called by one name, the one in the aggregate of the card
+    that names it, else the first the document writes."""
 
     def __init__(self, document: "_DomainDocument | None", relative: str, blocks: list[Node]) -> None:
         self._document = document
         self._relative = relative
         self._blocks = blocks
-        self._by_name = {block.name: block for block in blocks}
+        self._by_name: dict[str, list[Node]] = {}
+        for block in blocks:
+            self._by_name.setdefault(block.name, []).append(block)
 
-    def named_in(self, written: str) -> list[Node]:
-        """The blocks written names, each once, in the order it names them: each link's heading, then each name outside
-        the links."""
+    def named_in(self, written: str, naming: Node) -> list[Node]:
+        """The blocks written, the words of naming, a block or a member of one, names, each once, in the order it names
+        them: each link's heading, then each name outside the links."""
         found: list[Node] = []
         for link in _LINK.finditer(written):
             found.extend(self._at_heading(link))
         for name in _TYPE_NAME.findall(_LINK.sub(" ", written)):
             if name in self._by_name:
-                found.append(self._by_name[name])
+                found.append(self._beside(naming, self._by_name[name]))
         return list(dict.fromkeys(found))
+
+    @staticmethod
+    def _beside(naming: Node, called: list[Node]) -> Node:
+        """The one of called, the blocks of one name, in naming's aggregate; else the first."""
+        if len(called) == 1:
+            return called[0]
+        parent_of = naming.practice.reading.in_graph.edge_index.direct_parent
+        aggregate = parent_of(naming)
+        while aggregate is not None and aggregate.type != "Aggregate":
+            aggregate = parent_of(aggregate)
+        return next((block for block in called if parent_of(block) is aggregate), called[0])
 
     def _at_heading(self, link: re.Match) -> list[Node]:
         """The block whose card sits at the heading a link to this document names; none for a link elsewhere."""

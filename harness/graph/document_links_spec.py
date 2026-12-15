@@ -182,6 +182,22 @@ with description("a markdown link between two files the graph reads"):
             board = self.graph.practices.opened["stories"].reading.in_graph.file_node(_BOARD)
             expect([missing["link"] for missing in board.get_fact("missing_links") or []]).to(equal(["notes.txt"]))
 
+    with context("whose file an edit wrote other links in, drawn again with no refresh"):
+        with before.all:
+            _write(self.root, _SHELF, _SHELF_MAP.replace("the [board](../../board/.context/story-map.md)", "the [till](../../till/.context/story-map.md) and [the list](list.txt)"))
+            self.shelf = self.graph.practices.opened["stories"].reading.in_graph.file_node(_SHELF)
+            # Drawn twice, as two edits of one batch draw them.
+            for _edit in range(2):
+                DocumentLinks(self.graph, list(self.graph.practices.opened.values())).drawn_again(self.shelf)
+            self.fresh = _read(self.root)
+
+        with it("should hold the links a fresh read holds, none of those removed and none twice"):
+            expect(_links(self.graph)).to(equal(_links(self.fresh)))
+            expect([end for end in _links(self.graph) if end[1] == _SHELF]).to(equal([("stories", _SHELF, "stories", _TILL)]))
+
+        with it("should keep on the linking file the link to the file not there"):
+            expect([missing["link"] for missing in self.shelf.get_fact("missing_links") or []]).to(equal(["list.txt"]))
+
 
 # Seed (card 81a03d844366): a folder of code whose .context holds two model documents, each declaring a class the code
 # does not hold, the first linking to the second; a load names the folder, whose files leave out its .context.

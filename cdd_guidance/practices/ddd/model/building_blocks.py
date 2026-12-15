@@ -9,6 +9,8 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -135,6 +137,23 @@ class DomainNode(PersistentNode):
         if place is None or not reading.document_edited(node, place.file, lambda sections: edit(sections, place.line), taken):
             raise OwnLinesNotWritten(self, operation)
         return self
+
+    @contextmanager
+    def renamed_among_shared_names(self, name: str) -> Iterator[None]:
+        """Run this node's rename to name with each section of its document under the id it has once the node is called
+        name, so a node of another aggregate called name already is not let go for it (``DddReading.ids_as_read``);
+        a rename that fails gives each its id back."""
+        reading = self._graph_node.practice.reading
+        place = reading.document_place(self._graph_node)
+        if place is None:
+            yield
+            return
+        reading.ids_as_read(place.file, self._graph_node, name)
+        try:
+            yield
+        except Exception:
+            reading.ids_as_read(place.file)
+            raise
 
     def files_together(self, others: list[str]) -> FilesWrittenTogether:
         """The document that describes this node and others, files an edit of it writes too, by their paths from the
@@ -459,7 +478,8 @@ class DomainClass(DomainNode, OoadClass):
         node = self._graph_node
         index = node.practice.reading.in_graph.edge_index
         naming = [owner for edge in index.reaching(node) if edge.kind in _REFERENCES and (owner := index.direct_parent(edge.parent)) is not None]
-        renamed = PersistentNode.rename(self, name)
+        with self.renamed_among_shared_names(name):
+            renamed = PersistentNode.rename(self, name)
         self._document_read_again({node.path, *(each.path for each in naming)})
         return renamed
 

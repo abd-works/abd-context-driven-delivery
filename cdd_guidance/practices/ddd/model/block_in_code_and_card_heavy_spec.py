@@ -8,7 +8,7 @@ from mamba import context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a graph applies as overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ddd.model.domain_on_graph import _CONTEXT_FILES, BASKET_CODE, BASKET_PY, BOOKSHOP, CODE, DOCUMENT, ORDER_PY
+from cdd_guidance.practices.ddd.model.domain_on_graph import CONTEXT_FILES, BASKET_CODE, BASKET_PY, BOOKSHOP, CODE, DOCUMENT, ORDER_PY
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
@@ -36,7 +36,7 @@ class _Bookshop:
         session = self.root / ".sessions" / "bookshop"
         session.mkdir(parents=True)
         (session / "session.json").write_text(json.dumps({"name": "bookshop"}), encoding="utf-8")
-        for path, written in {DOCUMENT: BOOKSHOP, CODE: ORDER_PY, BASKET_CODE: BASKET_PY, **_CONTEXT_FILES}.items():
+        for path, written in {DOCUMENT: BOOKSHOP, CODE: ORDER_PY, BASKET_CODE: BASKET_PY, **CONTEXT_FILES}.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(written, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)

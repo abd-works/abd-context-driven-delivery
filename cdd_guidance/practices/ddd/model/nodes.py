@@ -19,11 +19,13 @@ from harness.graph.field_text import FieldText
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd, NodeNotAddable
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
+from harness.graph.location import Location
 from harness.graph.node_move import NodeMove
 from harness.graph.persistent_node import PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_names import NodeNames
 from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
 from harness.annotations.annotation import hosted_only
@@ -144,6 +146,18 @@ class Integration:
         go."""
         self.context, self.aggregate, self.entity, self.held_by = target.parent.name, target.name, "", ""
         self.link, self.reached = f"#{heading_anchor(target.name)}", target
+
+    def target_renamed(self, old: str, new: str) -> None:
+        """Open the heading of the aggregate the arc reaches, which was called old, under its name new; a class the arc
+        names keeps its own name."""
+        self.link = f"#{heading_anchor(new)}"
+        if self.aggregate == old:
+            self.aggregate = new
+
+    def context_renamed(self, old: str, new: str) -> None:
+        """Name the context of the aggregate the arc reaches, which was called old, new."""
+        if self.context == old:
+            self.context = new
 
     @classmethod
     def read_arcs(cls, lines: list[str]) -> list["Integration"]:
@@ -279,7 +293,12 @@ class SectionNode(DomainNode):
             in_graph = self._graph_node.practice.reading.in_graph
             gone = [each for each in in_graph.nodes("Aggregate") if each.path == path or each.path.startswith(f"{path}/")]
             lines = [self._line_of(each) for each in gone if in_graph.practice.reading.document_place(each) is not None]
-            self.document_edited("remove", lambda sections, line: sections.map.let_go([sections.aggregate(each) for each in lines]))
+            reading = self._graph_node.practice.reading
+            with reading.sections_edited(place.file):
+                self.document_edited("remove", lambda sections, line: sections.map.let_go([sections.aggregate(each) for each in lines]))
+                super().removed()
+            reading.ids_as_read(place.file)
+            return self
         return super().removed()
 
     def _line_of(self, node: Any) -> int:
@@ -319,15 +338,18 @@ class SectionNode(DomainNode):
             raise OwnLinesNotWritten(self, operation)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name on lines, its section, by rendering the section through the document's adapter before and after
-        the rename and writing only the lines it changed; a section the adapter cannot read, or whose changed line it
-        cannot find, is not renamed (*OwnLinesNotWritten*)."""
-        read = self.span_read(lines.text, type(self._document_adapter()))
-        if read is None:
-            raise OwnLinesNotWritten(self, "rename")
-        before = self.span_render(read)
-        self.span_edited(read, "rename", {"name": name})
-        if not lines.rendered_over(before, self.span_render(read)):
+        """Write name on lines, its section's heading in a document that describes the domain, and in each link of the
+        document that opens the heading (``BoundedContextMap.renamed``), since a link left opening the old heading
+        loses what it joins at the next read; and have the knowledge graph call it name with them. A file that heads no
+        section, or a document whose changed line cannot be found, refuses it (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        reading = node.practice.reading
+        place = lines.place or Location(node.source.file, node.source.start_line)
+
+        def taken() -> None:
+            NodeNames(reading.in_graph).call(node, name)
+
+        if not reading.describes_the_domain(Path(reading.root) / place.file) or not reading.document_edited(node, place.file, lambda sections: sections.renamed(place.line, name), taken):
             raise OwnLinesNotWritten(self, "rename")
 
     def span_taken(self, moved: Any, operation: str, arguments: dict[str, Any]) -> None:
@@ -356,12 +378,13 @@ class SectionNode(DomainNode):
         reading, path = node.practice.reading, node.path
 
         def edit(sections: DescribedSections) -> None:
-            sections.headed_at(path).name = name
+            sections.map.renamed(sections.headed_at(path), name)
 
         others = [file for file in reading.documents_heading(node, [path]) if file != Path(self.change_file).as_posix()]
         if not reading.documents_take(node, others, edit):
             raise OwnLinesNotWritten(self, "rename")
-        renamed = PersistentNode.rename(self, name)
+        with self.renamed_among_shared_names(name):
+            renamed = PersistentNode.rename(self, name)
         for file in others:
             if not reading.document_edited(node, file, edit):
                 raise OwnLinesNotWritten(self, "rename")
@@ -1414,6 +1437,21 @@ class BoundedContextMap(FormatAdapter):
 
     def append_context(self, context: BoundedContext) -> None:
         self.contexts.append(context)
+
+    def renamed(self, section: BoundedContext | Aggregate, name: str) -> None:
+        """Call section, a context or an aggregate of the map, name, and have each link of the map to its heading open it
+        under that name: an integration that reaches it or an aggregate of it, and the line of each context nested in
+        it. An event names its consumers by the aggregates themselves."""
+        arcs = [(each, self.aggregate_reached_by(each)) for aggregate in self.every_aggregate for each in aggregate.integrations]
+        nested = [each for each in self.contexts if isinstance(section, BoundedContext) and section.is_opened_by(each.part_of)]
+        old, section.name = section.name, name
+        for integration, reached in arcs:
+            if reached is section:
+                integration.target_renamed(old, name)
+            elif reached is not None and reached.parent is section:
+                integration.context_renamed(old, name)
+        for context in nested:
+            context.part_of = section.heading_link
 
     def let_go(self, aggregates: list[Aggregate]) -> None:
         """Take out what joins aggregates to the rest of the map: each integration to one of them, the events they emit
