@@ -11,7 +11,8 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import anyio
@@ -37,6 +38,9 @@ Reporter = Callable[[str], None]
 ToolWork = Callable[[ToolCall, Reporter], SentValue]
 # The fewest seconds between two progress reports a caller hears; the reports in between are dropped.
 _REPORT_SECONDS = 0.25
+# How often a caller waiting for an answer hears that its call still runs, well under the five minutes Claude Code waits
+# for a word.
+_HEARS_AFTER_SECONDS = 60.0
 
 
 class ThrottledReporter:
@@ -55,6 +59,32 @@ class ThrottledReporter:
             return
         self._last = now
         self._reporter(message)
+
+
+@asynccontextmanager
+async def kept_hearing(say: Callable[[str], Awaitable[None]] | None, tool: str, every: float = _HEARS_AFTER_SECONDS) -> AsyncIterator[None]:
+    """Have say tell the caller, every so many seconds while the block waits for tool's answer, that tool still runs: a
+    tool that reports nothing for five minutes is otherwise given up on by Claude Code, and its answer lost. A caller
+    that hears no progress has no say."""
+    if say is None:
+        yield
+        return
+    began = time.monotonic()
+
+    async def told() -> None:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await say(f"{tool} is still running after {time.monotonic() - began:.0f} s")
+            except Exception as closed:  # whatever a connection its caller closed raises, the call itself goes on
+                logger.info("the caller of %s no longer hears it: %s", tool, closed)
+                return
+
+    telling = asyncio.create_task(told())
+    try:
+        yield
+    finally:
+        telling.cancel()
 
 
 class ToolCallStopped(Exception):

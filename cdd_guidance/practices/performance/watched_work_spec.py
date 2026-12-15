@@ -85,8 +85,8 @@ with description("the work of a call the cdd server answers") as self:
 
     with context("that refreshes written files"):
         with it("should be held to the target of as many files"):
-            expect([self.scenario("graph.refresh", paths=["cart.py"] * files) for files in (1, 2, 5, 6)]).to(
-                equal(["one-written-python-story-test-is-refreshed", "five-written-files-are-refreshed-together", "five-written-files-are-refreshed-together", None]))
+            expect([self.scenario("graph.refresh", paths=["cart.py"] * files) for files in (1, 2, 5)]).to(
+                equal(["one-written-python-story-test-is-refreshed", "five-written-files-are-refreshed-together", "five-written-files-are-refreshed-together"]))
 
         with it("should be held to none for a folder, which holds any number of files"):
             expect(self.work("graph.refresh", paths=["src"])).to(be_none)
@@ -125,9 +125,17 @@ with description("the work of a call the cdd server answers") as self:
         with it("should be held to the target of one file for the check after an edit"):
             expect(self.work("session.check_changed_artifact", path="cart.md").action).to(contain("1 file (cart.md)"))
 
-        with it("should be held to none for a check that reads more than those files"):
-            wider = ({"paths": None}, {"paths": ["cart.md"], "judge_all": True}, {"paths": ["cart.md"], "graph": True}, {"paths": ["cart.md"], "guidance": ["stories", "ddd"]})
-            expect([self.work("validate.validate", **{"guidance": "stories-scenarios", **each}) for each in wider]).to(equal([None] * 4))
+        # The person, 2026-12-15: a call that takes 30 seconds or more is a failure, whatever its tool may take over a
+        # whole repository.
+        with it("should be held to the 30 seconds of any call when it names files no scenario holds"):
+            wider = ({"paths": ["cart.md"] * 6}, {"paths": ["cart.md"], "judge_all": True}, {"paths": ["cart.md"], "guidance": ["stories", "ddd"]})
+            held = [self.work("validate.validate", **{"guidance": "stories-scenarios", **each}) for each in wider]
+            held += [self.work("graph.refresh", paths=["cart.md"] * 6), self.work("graph.load_files", files=["cart.py"])]
+            expect([each.node_path for each in held]).to(equal(["harness/mcp/server-watch/answered"] * 5))
+
+        with it("should be held to none when it names no file or a folder, which may take as long as its tool says"):
+            over_all = [self.work("validate.validate", guidance="stories-scenarios", paths=paths) for paths in (None, ["src"])]
+            expect([*over_all, self.work("graph.refresh", paths=["src"])]).to(equal([None] * 3))
 
     with context("that edits, refreshes and checks nothing"):
         with it("should be held to no target of its own"):

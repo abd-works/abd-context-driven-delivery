@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.metrics.limit_break import Break, FoundCause, WatchedWork
 from harness.metrics.measure_types import MEMORY
@@ -222,8 +222,8 @@ class ServerWatch:
 
     def _found(self, run: RunOnServer, seconds: float) -> FoundCause:
         """What made run slow as it stands now, seconds in: its own work, when it ran Python most of that time; else
-        the work of what it waited beside, named as that run's own is, so every call behind one long call is one cause
-        with it; else the place in the code it waits in."""
+        the work of the call that holds the lock it waits for, or of what it waited beside, named as that run's own is, so
+        every call behind one long call is one cause with it; else the place in the code it waits in."""
         held, beside, places = run.seconds_held, run.beside, _places_of(run.thread)
         running = ", ".join(f"{other.name} (ran Python for {other.seconds_held:.1f} s)" for other in beside) or "nothing else"
         stood = " < ".join(f"{place.operation} ({place.file}:{place.line})" for place in places) or "no operation of CDD, or it was over by then"
@@ -233,6 +233,9 @@ class ServerWatch:
     def _cause(self, run: RunOnServer, seconds: float, held: float, beside: list[RunBeside], places: list[_Place]) -> str:
         if held >= seconds * _OWN_WORK_SHARE:
             return f"the work of {run.call.request.tool}"
+        waits_behind = THREAD_WAITS.waits_behind(run.thread)
+        if waits_behind:
+            return f"the work of {waits_behind}"
         waited_beside = [other for other in beside if other.is_held_to_target or other.seconds_held >= seconds * _BESIDE_SHARE]
         if waited_beside:
             return f"the work of {max(waited_beside, key=lambda other: other.seconds_held).name}"
