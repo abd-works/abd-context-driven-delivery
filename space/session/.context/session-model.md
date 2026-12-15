@@ -314,8 +314,8 @@ Mixed into *Session*: the published tools that read and edit the three areas the
 	-> SessionFilter.add
 + remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 	-> SessionFilter.remove
-+ area_nodes(call: ToolCall | None): dict[str, list[AreaNode]]
-+ matching_nodes(text: str, call: ToolCall | None): list[AreaNode]
++ area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]
++ matching_nodes(text: str, call: ToolCall | None = None): list[AreaNode]
 
 ## SessionFilter
 

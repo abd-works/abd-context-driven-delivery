@@ -5,6 +5,7 @@ body, its decorators and the comments above it are never written again by a rend
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
@@ -62,6 +63,7 @@ class MemberLines:
         renamed together, and a constructor's parameter that sets a field follows the field's name and type."""
         members = members_called(self.read, name)
         chosen = next((each for each in members if getattr(each, "is_setter", False) == (declared.kind == "setter")), members[0])
+        declared = self._as_code_names(chosen, declared)
         written = list(self.lines)
         for member, said in sorted(self._declarations(members, chosen, declared), key=lambda edit: -(edit[0].line or 0)):
             start, end = self._span(member)
@@ -69,6 +71,13 @@ class MemberLines:
             assigned = isinstance(chosen, Property) and member is not chosen
             written[start:end] = self._field_assigned(lines, chosen.name, declared.name) if assigned else lines
         return written
+
+    def _as_code_names(self, chosen: "Operation | Property", declared: MemberDeclaration) -> MemberDeclaration:
+        """declared under the name the code gives chosen when chosen is the constructor and declared names it after the
+        class, as a class card writes a constructor: the code keeps its language's own name for it (`__init__`)."""
+        if declared.name != self.read.name or chosen is not self.read.constructor():
+            return declared
+        return replace(declared, name=chosen.name)
 
     def _declarations(self, members: list, chosen: "Operation | Property", declared: MemberDeclaration) -> list:
         """Each member declared writes over, with what it says of it: chosen, the others of its name once it is called

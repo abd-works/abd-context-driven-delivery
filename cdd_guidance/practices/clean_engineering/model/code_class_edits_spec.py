@@ -12,6 +12,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
+from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
@@ -81,6 +82,16 @@ PYTHON_FIELDS = [
     "        self.file = file",
     "        self.count = count",
 ]
+# A TypeScript class whose constructor sets its fields.
+TYPESCRIPT_CONSTRUCTED = [
+    "export class ChangeLog {",
+    "  file: string;",
+    "",
+    "  constructor(file: string) {",
+    "    this.file = file;",
+    "  }",
+    "}",
+]
 # A class whose constructor assigns its fields and declares none of them.
 PYTHON_FIELDS_ASSIGNED = [
     "class ChangeLog:",
@@ -117,6 +128,14 @@ def _member_added(lines: list[str], declaration: str) -> list[str]:
     adapter = CleanEngineering().formats.adapter_class("python")
     read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
     return MemberLines(read, lines).added(read.member_of(declaration))
+
+
+def _redeclared(lines: list[str], name: str, declaration: str, language: str = "python") -> list[str]:
+    """The lines of the declaration that change when the member called name is declared again as declaration says, as a
+    class card declares it, each without its indent."""
+    adapter = CleanEngineering().formats.adapter_class(language)
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return _changed(lines, MemberLines(read, lines).redeclared(name, MemberDeclaration.read(declaration)))
 
 
 def _card_member_added(lines: list[str], declaration: str) -> list[str]:
@@ -229,6 +248,14 @@ with description("a class's declaration rendered again for one edit of its class
                 _before, after = _edited("python", PYTHON_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
                 expect([line for line in after if "count" in line]).to(equal([]))
 
+        # Card 1d714c1b67d9: ooad-class.edit_member of Parameter's constructor, declared as its card writes it,
+        # "Parameter(name: str, ..., default: str = \"\")", renamed the code's __init__ to Parameter.
+        with context("that declares its constructor again as a card names it, after its class"):
+            with it("should keep the constructor's own name, its parameters as declared"):
+                expect(_redeclared(PYTHON_FIELDS, "__init__", "ChangeLog(file: Path, count: int = 0)")).to(
+                    equal(["def __init__(self, file: Path, count: int = 0) -> None:"])
+                )
+
     with description("in TypeScript"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its export and base kept"):
@@ -258,6 +285,12 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should take the parameter and the field it sets off the constructor"):
                 _before, after = _edited("typescript", TYPESCRIPT_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
                 expect([line for line in after if "count" in line]).to(equal([]))
+
+        with context("that declares its constructor again as a card names it, after its class"):
+            with it("should keep the constructor's own name, its parameters as declared"):
+                expect(_redeclared(TYPESCRIPT_CONSTRUCTED, "constructor", "ChangeLog(file: string, count: number = 0)", "typescript")).to(
+                    equal(["constructor(file: string, count: number = 0) {"])
+                )
 
     with after.all:
         made = getattr(self, "made_describe", None)

@@ -460,7 +460,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 
 ## Parameter : OoadNode
 
-+ Parameter(name: str, sequential_order: int = 0, type_hint: str = "")
++ Parameter(name: str, sequential_order: int = 0, type_hint: str = "", default: str = "")
 ------
 + type_hint: str
 + operation_name: str
