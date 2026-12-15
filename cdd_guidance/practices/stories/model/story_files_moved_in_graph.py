@@ -16,6 +16,10 @@ from cdd_guidance.practices.stories.model.story_folder_moved import RELATIVE_LIN
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
 
+# The fact a story or epic keeps of each heading it is written under in another file (``story_map.HEADED_IN_FACT``,
+# whose module imports this one).
+HEADED_IN_FACT = "headed_in"
+
 class StoryFilesMovedInGraph:
     """*StoryFilesMovedInGraph* is a move of story files, each from its old place to its new one, both absolute, made on
     what the knowledge graph holds of them. A node read from a moved file is read from the new place: its file, each
@@ -24,11 +28,14 @@ class StoryFilesMovedInGraph:
     read from a folder under the old folder the move emptied, such as the package a folder of code is, is read from the
     same folder under the new one, or given up when there is none."""
 
-    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path], links: dict[Path, dict[str, str]] | None = None) -> None:
+    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path], links: dict[Path, dict[str, str]] | None = None, taken_away: list[Path] | None = None) -> None:
         self._graph = graph
         self._moved = moved
         self._folders = folders
         self._links = links or {}
+        # Files the move took off the disk with no new place, such as a scenarios file joined to another
+        # (*ScenariosFileJoined*): a node read from one is dropped, and a node written or headed in one no longer is.
+        self._taken_away = taken_away or []
 
     @cached_property
     def held(self) -> list[tuple[Path, Path]]:
@@ -45,7 +52,7 @@ class StoryFilesMovedInGraph:
         graph holds them all, read first (``GraphReads.changed_in_place``): a story test in code is read by Clean
         Engineering as well as Stories, so naming Stories alone made the move on a graph that held none of its code."""
         old_folder = self._folders[0].resolve()
-        return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder)]
+        return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder) or any(self._read_of(nodes, file) for file in self._taken_away)]
 
     def _changes_nodes_of(self, nodes: PracticeNodes, old_folder: Path) -> bool:
         """Whether nodes holds a node read from a moved file held, or from a folder under old_folder."""
@@ -94,7 +101,7 @@ class StoryFilesMovedInGraph:
         if not file.resolve().is_relative_to(root):
             return []
         name = file.resolve().relative_to(root).as_posix()
-        return [node for node in nodes.naming_lines_of(name) if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())]
+        return [node for node in nodes.naming_lines_of(name) if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values()) or any(heading[0] == name for heading in node.data.get(HEADED_IN_FACT) or [])]
 
     def _made_in(self, nodes: PracticeNodes, held: list[tuple[Path, Path]]) -> None:
         root = Path(nodes.source_root).resolve()
@@ -113,8 +120,23 @@ class StoryFilesMovedInGraph:
                 self._read_from(nodes, node, was, now)
                 if node.source is not None and node.source.file == now and links:
                     _links_rewritten_in(node, links)
+        self._taken_away_in(nodes, root)
         self._folders_moved_in(nodes, root)
         nodes.graph.practices.rebuild_trees([nodes.root.practice])
+
+    def _taken_away_in(self, nodes: PracticeNodes, root: Path) -> None:
+        """Drop each of nodes read from a file taken away, and have each other one written or headed in it no longer
+        name it, so no edit later writes to a file that is gone."""
+        for file in self._taken_away:
+            if not file.resolve().is_relative_to(root):
+                continue
+            gone = file.resolve().relative_to(root).as_posix()
+            named = nodes.naming_lines_of(gone)
+            self._dropped(nodes, [node for node in named if node.source is not None and node.source.file == gone])
+            for node in [node for node in named if node.source is None or node.source.file != gone]:
+                _fact_left_naming(node, WRITTEN_IN_FACT, {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place[0] != gone})
+                _fact_left_naming(node, HEADED_IN_FACT, [heading for heading in node.data.get(HEADED_IN_FACT) or [] if heading[0] != gone])
+                node.files_changed()
 
     def _folders_moved_in(self, nodes: PracticeNodes, root: Path) -> None:
         """Have each of nodes read from a folder under the old folder that is gone now read from the same folder under
@@ -144,6 +166,9 @@ class StoryFilesMovedInGraph:
         places = node.data.get(WRITTEN_IN_FACT) or {}
         if any(place[0] == was for place in places.values()):
             node.set_fact(WRITTEN_IN_FACT, {name: [now, *place[1:]] if place[0] == was else place for name, place in places.items()})
+        headings = node.data.get(HEADED_IN_FACT) or []
+        if any(heading[0] == was for heading in headings):
+            node.set_fact(HEADED_IN_FACT, [[now, *heading[1:]] if heading[0] == was else heading for heading in headings])
         if was in node.node_id:
             nodes.release(node)
             node.node_id = node.node_id.replace(was, now)
@@ -191,6 +216,14 @@ class StoryLinksMovedInGraph:
                 _links_rewritten_in(node, self._links)
                 node.source.forget_text()
         return True
+
+
+def _fact_left_naming(node: Node, fact: str, kept: dict | list) -> None:
+    """Keep kept as node's fact, what it named but a file taken away; the fact forgotten once it names nothing."""
+    if kept:
+        node.set_fact(fact, kept)
+    elif node.has_fact(fact):
+        node.forget_fact(fact)
 
 
 def _under(file: str, folder: str) -> bool:

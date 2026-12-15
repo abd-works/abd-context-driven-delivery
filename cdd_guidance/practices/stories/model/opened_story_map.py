@@ -29,6 +29,7 @@ from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders
 from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
+from cdd_guidance.practices.stories.model.scenarios_file_joined import ScenariosFileJoined, heads_no_story
 from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
@@ -542,9 +543,10 @@ class OpenedStoryMap(OpenedSections):
         it, that heads it, into file, another scenarios file there, named from the project: put in after what file holds,
         with what the file it left writes above its stories that the section links (*StorySectionMoved* ``joined_to``),
         or as the story's own file when file is not there yet; have the knowledge graph take the move in place
-        (*StorySectionMovedInGraph*) and answer the map as it then holds it. Refused (*StoryMapEditRefused*), before any
-        line is written, when file is no scenarios file in those folders or no other file there heads the story; and
-        (*OwnLinesNotWritten*) when one heads it at no line."""
+        (*StorySectionMovedInGraph*) and answer the map as it then holds it. A file the move leaves heading no story is
+        joined to file (``_scenarios_file_joined``). Refused (*StoryMapEditRefused*), before any line is written, when
+        file is no scenarios file in those folders or no other file there heads the story; and (*OwnLinesNotWritten*)
+        when one heads it at no line."""
         into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
         if not into.name.endswith(STORY_FILE_SUFFIXES) or into.resolve().parent not in folders:
             names = " or ".join(self._session.paths.from_project(folder) for folder in folders)
@@ -556,7 +558,32 @@ class OpenedStoryMap(OpenedSections):
             raise OwnLinesNotWritten(story, "move_scenarios_to", 0)
         for heading in headed:
             self._story_section_moved(story, heading, (story.read_path.rpartition("/")[0], story.read_path, story.read_path), into)
+        root = Path(self._practice.reading.in_graph.source_root)
+        for left in dict.fromkeys(file for file, _line in headed):
+            self._scenarios_file_joined(root / left, into)
         return self._shown_as_held()
+
+    def _scenarios_file_joined(self, left: Path, into: Path) -> None:
+        """Take left, a scenarios file a move of scenarios into into left heading no story, off the disk, and give each
+        story test of its folder named for it into's name, naming into where it named left (*ScenariosFileJoined*);
+        have the knowledge graph take both in place, reading nothing again (*StoryFilesMovedInGraph*). A file still
+        heading a story is left as it is."""
+        texts = self._session.graph.file_texts
+        if not heads_no_story("".join(texts.of(left))):
+            return
+        # A write of left still held would put it back once the writes held are made.
+        texts.write_held()
+        joined = ScenariosFileJoined(left, into)
+        renames = joined.renames()
+        in_graph = StoryFilesMovedInGraph(self._session.graph, renames, (left.parent, left.parent), taken_away=[left])
+        # Worked out, with the moves the graph takes, before any file moves.
+        practices = in_graph.practices
+        for old, new in renames:
+            text = "".join(texts.of(old))
+            long_path(new).write_text(joined.text_renamed(text, renames), encoding="utf-8", newline="")
+            long_path(old).unlink()
+        long_path(left).unlink()
+        self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
 
     def _sub_epic_folders(self, story: StoryNode) -> tuple[Path, ...]:
         """The folders under story_tests that keep story's scenarios files: its sub-epic's, and its own under it."""

@@ -105,6 +105,10 @@ _SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In
 _STORY_UI_BLOCK = '# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the story ui panel"):\n            pass\n'
 _KANBAN_BLOCK = '# Story: Open Kanban Side Panel From Chat Bar\nwith story("Open Kanban Side Panel From Chat Bar"):\n    with scenario("Press opens the board"):\n        with when("the Person presses the wide panel"):\n            pass\n'
 SHARED_STORY_TEST = _SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK + "\n" + _KANBAN_BLOCK
+# The line a story test writes naming the scenarios file it is named for, and that story test once the file's last story
+# moved into the other scenarios file of the sub-epic, named for it (card df1025fcc70a).
+_SCENARIOS_NAMED = f'"""Scenarios: {Path(SCENARIO_FILE).name}."""\n'
+JOINED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open_side_panels_story.test.py"
 # The same two stories' story test in a brace language, its step library imported by a path relative to it.
 def _brace_story_test(library: str) -> tuple[str, str, str]:
     """The head, the Story UI story's block and the Kanban story's block of the shared story test importing library."""
@@ -470,10 +474,10 @@ class ReadBesideAnEdit:
         build, changing = self._graph.build, self._graph.reads.changing
         read_again, waited_for = build._read_again, changing._waited_for_holder
 
-        def held_once_dropped(files, changed):
+        def held_once_dropped(files, changed, *rest):
             self._came.set()
             self._let_go.wait(10)
-            return read_again(files, changed)
+            return read_again(files, changed, *rest)
 
         def waiting():
             (self._came if threading.current_thread() is self._reading else self._asked).set()
@@ -2740,6 +2744,41 @@ with description("a story map edited through its tools") as self:
             with it("should hold the other story's scenario at its line in the file it shared"):
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        with context("with the last story's scenarios moved out of the scenarios file it shared, into another scenarios file of its sub-epic, beside a story test named for the file it leaves (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.write(SHARED_STORY_TEST_FILE, _SCENARIOS_NAMED + SHARED_STORY_TEST)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in markdown for nothing"):
+                expect(self.changes.failure_of("markdown")).to(equal(""))
+
+            with it("should take away the scenarios file it left, which heads no story now"):
+                expect((self.project.root / SCENARIO_FILE).exists()).to(be_false)
+
+            with it("should give the story test named for that file the other file's name, naming the other file in it"):
+                expect(self.project.text(JOINED_STORY_TEST_FILE)).to(equal(_SCENARIOS_NAMED.replace(Path(SCENARIO_FILE).name, Path(JOINED_SCENARIOS_FILE).name) + SHARED_STORY_TEST))
+
+            with it("should leave no story test under the old name"):
+                expect((self.project.root / SHARED_STORY_TEST_FILE).exists()).to(be_false)
+
+            with it("should hold nothing in the knowledge graph read from the file taken away or the story test's old name"):
+                expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file in (SCENARIO_FILE, SHARED_STORY_TEST_FILE)]).to(equal([]))
+
+            with it("should hold each scenario written in the story test under its new name"):
+                places = [node.places.get("python") for scenario in ("open-story-ui-side-panel-from-chat-bar/press-opens-the-editor", "open-kanban-side-panel-from-chat-bar/press-opens-the-board") for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/{scenario}")]
+                expect([place.file for place in places if place is not None]).to(equal([JOINED_STORY_TEST_FILE, JOINED_STORY_TEST_FILE]))
+
+            with it("should head the sub-epic in no file taken away"):
+                headed = [file for node in self.stories.nodes_at_path(CHAT_BAR_FOLDER) for file, _line in node.get_fact("headed_in") or []]
+                expect(headed).not_to(contain(SCENARIO_FILE))
 
         with context("with a story's scenarios moved to a scenarios file of another sub-epic (card df1025fcc70a)"):
             with before.all:
