@@ -72,6 +72,8 @@ class StoryFolderMoved:
         file moves."""
         if self._old == self._new or not long_path(self._old).is_dir():
             return []
+        # What an edit before this one in the same batch wrote in a file goes with it.
+        self._texts.write_held()
         pairs = [(file, self._new / file.relative_to(self._old)) for file in self._files()]
         texts = {file: self._text_moved(file, there) for file, there in pairs}
         for file, there in pairs:

@@ -10,7 +10,8 @@ members under its heading, read onto a class and written from one.
     	// an invariant the operation keeps
     	-> Line.create                  a call the operation makes
     - recalculate()                     a private operation, read as `_recalculate`
-    ---<<runs>>--> Git                  a dependency on another class
+    	---<<raises>>--> NoStock        a dependency on another class, written under the member that has it
+    ---<<runs>>--> Git                  a dependency of the whole class, below its members
 
 A card may instead gather its members into one section for each concept they serve: a `// Lines` comment at the start
 of a line, then that concept's properties and its operations, with no ``----`` between them.
@@ -167,6 +168,8 @@ class ClassCard:
         self._writes_constructor = writes_constructor
         self._divides_no_operations = divides_no_operations
         self._keeps_order = keeps_order
+        # The arrows of the class it writes that stand under a member, each as its line.
+        self._arrows_under: set[str] = set()
 
     ## reading
 
@@ -190,8 +193,16 @@ class ClassCard:
         """Read the card onto oclass: its intent, its constructor, its properties and operations, the dependencies it
         names, and the invariants its **Invariants** list names."""
         at = next((index for index, line in enumerate(self._lines) if line.strip().lower().startswith(INVARIANTS_LIST.lower())), len(self._lines))
-        oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:] if line.strip().startswith("- ")]
-        text_lines, dependencies = Relationship.split_off(self._lines[:at])
+        # A card that writes the list above its members ends it where they begin; one that writes it below ends with it.
+        is_above = not any(line.strip() == PROPERTIES for line in self._lines[:at])
+        ends = next((index for index in range(at, len(self._lines)) if is_above and _opens_members(self._lines[index])), len(self._lines))
+        oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:ends] if line.strip().startswith("- ")]
+        written = [*self._lines[:at], *self._lines[ends:]]
+        # An arrow set in under a member is that member's, with more members after it; the first one at the start of a
+        # line opens the dependencies that end the card.
+        last = next((index for index, line in enumerate(written) if Relationship.read_line(line) and not line[:1].isspace()), len(written))
+        text_lines = written[:last]
+        dependencies = Relationship.read_lines([*filter(Relationship.read_line, text_lines), *written[last:]])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
         intent, constructor_line, constructor_notes, above_divider = self._read_head(head, oclass.name)
         oclass.intent = intent
@@ -273,6 +284,8 @@ class ClassCard:
                 continue
             if not stripped or stripped.startswith("#"):
                 continue
+            if _takes_arrow(last, line):
+                continue
             if stripped.startswith((NOTE, CALL, "→")):
                 (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
                 continue
@@ -291,6 +304,8 @@ class ClassCard:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
+            if _takes_arrow(props[-1] if props else None, line):
+                continue
             if stripped.startswith((NOTE, CALL)):
                 _note_on_property(props[-1] if props else None, stripped)
                 continue
@@ -305,6 +320,8 @@ class ClassCard:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
+            if _takes_arrow(ops[-1] if ops else None, line):
+                continue
             if stripped.startswith((NOTE, CALL, "→")):
                 _note_on_operation(ops[-1] if ops else None, stripped)
                 continue
@@ -316,11 +333,14 @@ class ClassCard:
     def lines_of(self, oclass: OoadClass, properties: Optional[List[Property]] = None) -> List[str]:
         """oclass's members as the card writes them: properties, every one of oclass's when none are given."""
         constructors = [operation for operation in oclass.operations if _builds(oclass, operation)]
+        members = [*oclass.properties, *oclass.operations] if self._keeps_order else []
+        held = {item.line() for item in oclass.dependencies}
+        self._arrows_under = {mark for member in members for mark in member.marks_under if mark in held}
         lines: List[str] = []
         if self._writes_constructor:
             lines.append(public_line(_constructor_line(oclass, constructors)))
             for operation in constructors:
-                lines.extend(lines_under(operation.callees, operation.invariant_lines()))
+                lines.extend(self._lines_under(operation))
         lines.append(PROPERTIES)
         properties = oclass.properties if properties is None else properties
         if serves_several_concepts([*properties, *self._operations_of(oclass)]):
@@ -331,7 +351,7 @@ class ClassCard:
             if operations or self._divides_no_operations:
                 lines.append(OPERATIONS)
             lines.extend(operations)
-        lines.extend(line for item in oclass.dependencies for line in item.lines())
+        lines.extend(line for item in oclass.dependencies if item.line() not in self._arrows_under for line in item.lines())
         if oclass.invariants:
             lines.extend(["", INVARIANTS_LIST, ""])
             lines.extend(f"- {item}" for item in oclass.invariants)
@@ -347,7 +367,9 @@ class ClassCard:
         return [line for operation in self._operations_of(oclass) for line in (operation_line(operation), *self._lines_under(operation))]
 
     def _lines_under(self, member: "Property | Operation") -> List[str]:
-        return member_lines_under(member) if self._keeps_order else member.card_notes
+        if not self._keeps_order:
+            return member.card_notes
+        return [line for line in member_lines_under(member) if line.strip() in self._arrows_under or Relationship.read_line(line) is None]
 
     def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
         """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
@@ -436,9 +458,9 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
 
 def lines_under(callees: List[str], notes: List[str], order: Sequence[str] = ()) -> List[str]:
     """The notes and calls written under a member, indented, notes first as the model files hold them; or in order, the
-    mark of each line a person wrote there, with any more after them."""
+    mark of each line a person wrote there, an arrow's being its whole line, with any more after them."""
     left = {NOTE: list(notes), CALL: list(callees)}
-    written = [f"\t{mark} {left[mark].pop(0)}" for mark in order if left[mark]]
+    written = [f"\t{mark} {left[mark].pop(0)}" if mark in left else f"\t{mark}" for mark in order if left.get(mark, True)]
     return [*written, *(f"\t{mark} {each}" for mark, rest in left.items() for each in rest)]
 
 
@@ -477,6 +499,20 @@ def _concept_lines(lines: List[str]) -> set:
         index for index, line in enumerate(lines)
         if line.startswith(NOTE) and (not divided or index == 0 or not lines[index - 1].strip() or _DIVIDER.fullmatch(lines[index - 1]))
     }
+
+
+def _opens_members(line: str) -> bool:
+    """Whether line opens the part of a card that lists its members: its constructor's line, or the ``------``."""
+    return line.startswith("+ ") or line.strip() == PROPERTIES
+
+
+def _takes_arrow(member: "Property | Operation | None", line: str) -> bool:
+    """Whether line is an arrow to another class, which member, the one above it, keeps the place of among its notes and
+    calls; the class holds what it says (``ClassCard.read_into``)."""
+    arrow = Relationship.read_line(line)
+    if arrow is not None and member is not None:
+        member.marks_under.append(arrow.line())
+    return arrow is not None
 
 
 def _note_on_property(prop: Optional[Property], stripped: str) -> None:

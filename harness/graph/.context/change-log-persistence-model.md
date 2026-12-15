@@ -62,8 +62,7 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 // Writing Formats
 + active_formats: list[str]
 	// read from each fidelity's formats in the session, never kept by the graph
-+ active_formats = formats: list[str]
-	// saved to each fidelity's formats in the session; every format added is synched before the setter returns
+	// once set, saved to each fidelity's formats in the session; every format added is synched before the setter returns
 	-> synch()
 + synch(): int
 	// each file that waits is written first; then each format makes the changes it has not worked out, in order, one whole change at a time

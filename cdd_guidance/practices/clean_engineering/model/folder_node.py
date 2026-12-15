@@ -1,0 +1,262 @@
+"""FolderNode. What a module and a package share as folders of the project: each is added, renamed and moved with its
+folder by a node tool (cards 92a30153e17a and 456322f0d755)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from harness.agent_tools import agent_tool
+from harness.annotations.annotation import hosted_only
+from harness.annotations.name import Name
+from harness.graph.change_log import NodeChange
+from harness.graph.drawn_again import DrawnBefore
+from harness.graph.edit_write import EditWrite
+from harness.graph.graph import Graph
+from harness.graph.persistent_node import persisted
+from harness.graph.skipped_folders import CONTEXT_FOLDER
+from harness.installation.data_class import data_field
+from harness.markdown.format import Format
+from harness.mcp.mcp_annotations import mcp
+
+from cdd_guidance.practices.clean_engineering.model.module_card_files import why_no_folder
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
+from cdd_guidance.practices.clean_engineering.model.module_drawings import ModuleDrawings
+from cdd_guidance.practices.clean_engineering.model.module_move import ModuleMove, ModuleNotMovable
+from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
+from cdd_guidance.practices.clean_engineering.model.package_files import NewPackage, code_files_in
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
+
+_MOVE_UNDER, _NEW_PACKAGE, _RENAME = "move_under", "new_package", "rename"
+# The two types of folder the graph reads, as the reading names them.
+_MODULE, _PACKAGE = FOLDER_TYPES
+
+
+def _is_same_name(one: str, other: str) -> bool:
+    """Whether one and other, a folder's name and one a person gives it, are spellings of the same words."""
+    return Name(one).kebab == Name(other).kebab
+
+
+@hosted_only
+class FolderNode(OoadNode):
+    """A folder of the project the graph reads as a node: a module, which its card describes, or a package, which holds
+    code and no card. Its node tools add a package in it, rename it and move it, with everything in it and each import,
+    link and setting of the project that names it."""
+
+    # The class of each type of folder node, by the type the graph gives it.
+    kinds_by_type: dict[str, type[FolderNode]] = {}
+
+    def __init_subclass__(cls, **named: Any) -> None:
+        super().__init_subclass__(**named)
+        FolderNode.kinds_by_type.setdefault(cls._semantic_type_name, cls)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_package(self, name: str, description: str = "") -> FolderNode:
+        """Add a package called name, the name of its folder, inside this folder, and answer it: a folder of code with no
+        module card of its own, opened by the one file that makes it a package, `__init__.py` with description as its
+        docstring beside Python code, `index.ts` or `index.js` with description as its comment beside scripts. Refused
+        before any line is written: a folder that holds code or a card already, a name that is no folder's or no Python
+        package's, one in another casing than a folder there, one no read of the project enters, such as `build`, and a
+        folder beside no code, which says no language (*PackageNotAddable*). Give it classes next, with
+        `ooad-class.move_to` or `ooad-class.new_class_after`."""
+        added = NewPackage(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
+        added.made()
+        return self._standing_in(added.folder)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename(self, name: str) -> FolderNode:
+        """Call this module or package name, the new name of its folder, and answer it there: the folder, with every module and
+        every file in it, gets that name where it is, a module's card and each import, link, dependency and setting that names it
+        are rewritten, and each line that still names the old place is named in mentions_left, as ``move_under`` does and
+        is refused (*ModuleNotMovable*), also for a name no folder can have. A folder that has the name already, as one
+        whose card alone a person changed, and the project's own folder stay as they are: the card alone is written."""
+        to = self._folder_named(name)
+        if to == self._folder:
+            return super().rename(name)
+        if why := why_no_folder(name):
+            raise ModuleNotMovable(self._folder, to, why)
+        return self._moved(to)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_under(self, parent: str) -> FolderNode:
+        """Move this folder, with every module and every file in it, under parent, and answer it there.
+        parent is a module's path on the graph or a folder's path from the project; empty moves it to the project's root.
+        Each import of it and in it, each link, each dependency another module's card writes, the heading of each card in
+        it, and each setting that names it is rewritten. Each line that still names the old place, such as a comment or a
+        path in a JSON file, is named in mentions_left: look at each. Every change is worked out before the first is
+        written, and a move is refused with every file as it was (*ModuleNotMovable*): under itself or a folder in it,
+        where a folder of its name is, when an import cannot follow, and when a file of it changed on disk since it was
+        read. A write that fails puts back what was moved."""
+        return self._moved(self._folder_under(parent))
+
+    def _moved(self, to: str) -> FolderNode:
+        """The module or package once its folder is to, with each line that still names it where it was kept for the answer."""
+        move = ModuleMove(self.persisted_on, self._source_root_read, self._folder, to).checked()
+        move.made(self._read_toward(to))
+        self._mentions_left = move.mentions_left
+        return self._standing_in(to)
+
+    @classmethod
+    def _moves_folder(cls, operation: str) -> bool:
+        """Whether operation is the move or the rename of the folder here: a kind of module that has its own, as an
+        aggregate does, moves and is renamed as that says."""
+        return operation in (_MOVE_UNDER, _RENAME) and getattr(cls, operation) is getattr(FolderNode, operation)
+
+    def _folder_named(self, name: str) -> str:
+        """The folder this one is once called name: one of that name beside its own, or its own when that has the name
+        already, in whatever spelling of the same words, and when it is the project's."""
+        holder, _, named = self._folder.rpartition("/")
+        return self._folder if named in ("", ".") or _is_same_name(named, name) else "/".join(each for each in (holder, name) if each)
+
+    def _read_toward(self, folder: str) -> list[Path]:
+        """The files the answer reads to find this node once it is in folder, such as the documents of the module it goes
+        under: read with the files moved, they are linked once. Read after them, one document took as long as half the
+        move. The other files of that module are left unread: 65 of them took two thirds of a move that changed 5."""
+        reading = self._graph_node.practice.reading
+        return [file for file in self.persisted_on.reads.files_toward(reading.practice.key, self._path_at(folder)) if not self.persisted_on.reads.has_read(file)]
+
+    @property
+    @data_field
+    def mentions_left(self) -> list[str]:
+        """After a move, a rename or a removal, each line that still names the folder where it was, left as it is, and after a move
+        each line in it that counts folders up out of it: `docs/notes.json line 4`. Look at each. Empty after any other
+        edit."""
+        return self.__dict__.get("_mentions_left", [])
+
+    @property
+    @data_field
+    def files_left(self) -> list[str]:
+        """After a removal, each other file of the folder, which stays there. Empty after any other edit."""
+        return self.__dict__.get("_files_left", [])
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """What a move, a rename or a removal left to look at, told for each edit of a batch too."""
+        left = {"mentions_left": self.mentions_left, "files_left": self.files_left}
+        return {name: lines for name, lines in left.items() if lines}
+
+    @property
+    def _folder(self) -> str:
+        """Its folder, by its path from the project."""
+        return self._graph_node.source.file
+
+    @property
+    def _source_root_read(self) -> Path:
+        return Path(self._graph_node.practice.reading.in_graph.source_root)
+
+    def _folder_under(self, parent: str) -> str:
+        """Where this folder goes under parent, a module's or a package's path on the graph or a folder's."""
+        in_graph, name = self._graph_node.practice.reading.in_graph, PurePosixPath(self._folder).name
+        named = parent.replace("\\", "/").strip("/")
+        if not named or named == ".":
+            return name
+        held = {node.source.file for node in in_graph.nodes_at_path(named) if node.type in FOLDER_TYPES}
+        if (self._source_root_read / named).is_dir():
+            held.add(PurePosixPath(named).as_posix())
+        if len(held) != 1:
+            why = f"the path is that of {' and '.join(sorted(held))}; give the folder's path" if held else "there is no such module and no such folder"
+            raise ModuleNotMovable(self._folder, named, why)
+        return f"{held.pop()}/{name}"
+
+    def _path_at(self, folder: str) -> str:
+        """The path the graph gives this node once its folder is at folder: under the nearest folder above it that the
+        graph holds."""
+        in_graph = self._graph_node.practice.reading.in_graph
+        held = {node.source.file: node.path for kind in FOLDER_TYPES for node in in_graph.nodes(kind)}
+        above = next((held[each.as_posix()] for each in PurePosixPath(folder).parents if each.as_posix() in held), "")
+        return "/".join(each for each in (above, self._graph_node.path.rpartition("/")[2]) if each)
+
+    def _standing_in(self, folder: str) -> FolderNode:
+        """The module or package the graph now reads from folder, which the edit just made or moved."""
+        node = next(node for kind in FOLDER_TYPES for node in self._graph_node.practice.reading.in_graph.nodes(kind) if node.source.file == folder)
+        self._added = node
+        card = f"{folder}/{CONTEXT_FOLDER}/{CARD_NAME}" if node.type == _MODULE else folder
+        return FolderNode.kinds_by_type[node.type].from_graph_node(node, node.practice, card)
+
+    @classmethod
+    def folder_of(cls, file: str) -> str | None:
+        """The folder of the node its tools name by file; none for a file that names none."""
+        return file
+
+    @classmethod
+    def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
+        """The file and the path a move or a rename of the folder gives its node: a file in the folder it left is at the
+        same place in the folder it went to, and the path is the one the graph reads from there; none for a rename that
+        wrote a module's card alone."""
+        left = cls.folder_of(change.file) if cls._moves_folder(change.operation) else None
+        if left is None:
+            return None
+        holder, _, named = left.rpartition("/")
+        if change.operation == _MOVE_UNDER:
+            holder = change.arguments["parent"]
+        elif not _is_same_name(named, change.arguments["name"]):
+            named = change.arguments["name"]
+        else:
+            return None
+        to = "/".join(each for each in (holder, named) if each)
+        in_graph = graph.practices.of(cls.practice_class).reading.in_graph
+        root = Path(in_graph.source_root)
+        card = root / to / CONTEXT_FOLDER / CARD_NAME
+        graph.reads.open_files([card] if card.is_file() else code_files_in(root / to)[:1])
+        held = [(node.source.file, node.path) for kind in FOLDER_TYPES for node in in_graph.nodes(kind)]
+        # The node is elsewhere by now when a later change moved it again, which names it where this one left it.
+        named_later = [(cls.folder_of(later.file), later.node_path) for later in graph.changes.after(change.position)]
+        path = next((path for folder, path in (*held, *named_later) if folder == to), None)
+        if path is None:
+            return None
+        return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
+
+    @property
+    def _module_drawings(self) -> ModuleDrawings:
+        return ModuleDrawings(self._graph_node)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit: a move or a rename rewrites the code as it moves the folder, so code writes nothing of
+        it after, and no drawing draws a package."""
+        if Format(format).is_code and (edit == _MOVE_UNDER or self._moves_folder(edit)):
+            return EditWrite.NOTHING
+        return EditWrite.NOTHING if edit == _NEW_PACKAGE else super().writes_edit_in(format, edit)
+
+    def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
+        """What the drawing beside a module's card draws; before a move or a rename, of every module it shows."""
+        drawn = self._drawn_in(format) if self._moves_folder(operation) else None
+        return self._module_drawings.modules_before(drawn[0], format) if drawn is not None else super()._drawn_before(format, root, operation)
+
+    def other_drawings_before(self, operation: str) -> dict[str, dict[str, DrawnBefore]]:
+        """Before a move or a rename, what the drawing beside each model document of the folder draws."""
+        return self._module_drawings.classes_before() if self._moves_folder(operation) else super().other_drawings_before(operation)
+
+    def _drawn_moved_under(self, format: str, change: NodeChange) -> bool:
+        return self._drawn_at_its_folder(format, change) if self._moves_folder(change.operation) else super()._drawn_moved_under(format, change)
+
+    def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
+        return self._drawn_at_its_folder(format, change) if self._moves_folder(change.operation) else super()._drawn_renamed(format, change)
+
+    def _drawn_at_its_folder(self, format: str, change: NodeChange) -> bool:
+        """Draw a move or a rename of this folder in the modules drawing, and in the drawing beside each model document
+        of its folder."""
+        return self._module_drawings.drawn(format, change, self.folder_of(change.file) or change.file)
+
+    def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
+        """Keep change and make it as every node does. A move is kept with the folder it names its parent by, so a change
+        found again after the parent's path changed finds this node, and with the path the graph gives it there, which
+        is not its folder's where the project keeps its code in `src/`: the change log follows the modules in it by that
+        path. It answers the path the graph read there."""
+        if change.operation == _MOVE_UNDER and self._moves_folder(_MOVE_UNDER) and not replaying:
+            to = self._folder_under(change.arguments["parent"])
+            change = replace(change, arguments={**change.arguments, "parent": to.rpartition("/")[0]}, new_path=self._path_at(to))
+        self._mentions_left = self._files_left = []
+        answer = super().persist(change, made, replaying)
+        edited = self._edited
+        if isinstance(edited, FolderNode):
+            edited._mentions_left, edited._files_left = self._mentions_left, self._files_left
+            if self._moves_folder(change.operation) and self._added is not None:
+                edited._path_answered = self._added.path
+        return answer

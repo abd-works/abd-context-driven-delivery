@@ -46,9 +46,17 @@ class DocumentFiles:
         practice that reads it, else one the graph reads itself; none when the file is not there."""
         node = self.target(path)
         if node is not None and id(node) not in self._linked:
-            self._linked.add(id(node))
-            DocumentLinks(self._graph, list(self._graph.practices.opened.values())).link_beyond(node)
+            self._forget_when_written()
+            self._link(node)
+            # A missing link found first is a new fact of a practice's node, and a fact changed forgets what is held
+            # here, the links just drawn with it; linked again, the node holds that fact already.
+            if id(node) not in self._linked:
+                self._link(node)
         return node
+
+    def _link(self, node: Node) -> None:
+        self._linked.add(id(node))
+        DocumentLinks(self._graph, list(self._graph.practices.opened.values())).link_beyond(node)
 
     def target(self, path: Path) -> Node | None:
         """The File node of the file at path, as file_node answers it, without linking it: a link reaches it."""
@@ -58,12 +66,23 @@ class DocumentFiles:
             return held
         if not path.is_file():
             return None
+        self._forget_when_written()
+        return self.held_by_none(path)
+
+    def held_by_none(self, path: Path) -> Node:
+        """The File node of the file at path, a whole path, which is there and which no practice holds, as the graph last
+        read it: what a link pass follows each link to, once file_node saw that no file read was written since. Asked
+        again for each link, the 750 links of this repository's story map took 3 s (card 300fb6bcbc31)."""
         with self._holding:
-            if any(self._read.is_written_since(str(read), read) for read in list(self._own)):
-                self.forget()
             if path not in self._own:
                 self._own[path] = self._read_file(path)
             return self._own[path]
+
+    def _forget_when_written(self) -> None:
+        """Forget what is held here once a file read here was written since."""
+        with self._holding:
+            if any(self._read.is_written_since(str(read), read) for read in list(self._own)):
+                self.forget()
 
     def links(self, node: Node) -> list[Edge]:
         """The links edges leaving node: those the build drew between practices' nodes, then those drawn here."""

@@ -21,6 +21,8 @@ These dependencies are owned by the modules named; this model only uses them. Ea
 
 Every epic, increment, story, background, scenario, step, and example. It keeps the facts story-map graph rules read (*NameFacts*) as its own facts, which the graph saves with it.
 
+Each of its edits, `rename`, `edit_description`, `move_before`, `moved_to_end_of` and `remove`, is a tool (`@mcp`, `@agent_tool`) that names the node by its file and identity, built on ModelNode's edit of the same name. It answers the story map as the graph now holds it, with no file rendered or read back and no rule run. A story map is saved as plain text (`plain_name`), as every format reads it back.
+
 + StoryNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + name: str
@@ -44,9 +46,6 @@ Every epic, increment, story, background, scenario, step, and example. It keeps 
 	// a copy of this node as its own class, each of its parts a clone keeping its own class, so a markdown story under a plain epic stays a markdown story
 - _copy_fields(original: StoryNode, copy_part: CopyPart): None
 	// the one list of a node's fields that copy_of and clone share; copy_part makes each part
-// concept: Edits
-	// each is a tool (@mcp @agent_tool) that names the node by its file and identity, built on ModelNode's edit of the same name; it answers the story map as the graph now holds it, with no file rendered or read back and no rule run
-	// a story map is saved as plain text (plain_name), as every format reads it back
 + rename(name: str): StoryMap
 	-> ModelNode.rename(plain_name(name))
 + edit_description(description: str): StoryMap

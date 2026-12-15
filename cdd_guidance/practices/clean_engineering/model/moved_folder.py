@@ -24,6 +24,8 @@ from cdd_guidance.practices.source_code.script_imports import LANGUAGE_ADAPTER_A
 from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
 
 _PYTHON, _MARKDOWN = ".py", ".md"
+# An import by the dots from the file's own package, which a move may have to write by its whole name.
+_RELATIVE_IMPORT = re.compile(r"(?m)^[ \t]*from[ \t]+\.")
 # The files that set a Python project up, whose strings name its packages and its folders.
 _PYTHON_SETTINGS = ("pyproject.toml", "setup.cfg", "pytest.ini", "tox.ini", "mypy.ini")
 # The files that set a TypeScript or JavaScript project up, whose strings name files by paths from their own folder.
@@ -88,7 +90,7 @@ class MovedFolder:
         for file, text in texts.items():
             if file.endswith(_PYTHON) and (self.holds(file) or self._named.search(text)):
                 read_from = {roots.root_of(module, file) for module, name in self._modules_imported(text) if self._is_in_it(roots.root_of(module, file), module, name)}
-                own = roots.own_root_of(file) if self.holds(file) else ""
+                own = roots.own_root_of(file) if self.holds(file) or _RELATIVE_IMPORT.search(text) else ""
                 self._roots_of[file] = tuple(each.rstrip("/") for each in sorted({*read_from, own}) if each)
         # The folder the modules of this one's files are read from, though no file of the project reads one.
         own = roots.own_root_of(f"{self.left}/__init__{_PYTHON}").rstrip("/")

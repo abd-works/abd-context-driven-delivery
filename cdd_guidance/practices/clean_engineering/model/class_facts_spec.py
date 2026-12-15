@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TER
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
 _TRAY = "desk/tray"
+_LINE = "desk/line"
 _TILL, _DRAWER = "till/till", "till/drawer"
 
 # Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
@@ -75,6 +76,17 @@ PARTS = (
          {DESK_CARD: "+ lines: list[Line]\n\t// a line is handed over once\n", DESK: '    # a line is handed over once\n    lines: list["Line"]\n'}),
     Fact("an invariant reworded", _DESK, "edit_invariant", {"member": f"{_DESK}/lines", "invariant": "a line is handed over once", "text": "a line is handed over whole"},
          {DESK_CARD: "\t// a line is handed over whole\n", DESK: "    # a line is handed over whole\n"}, {DESK_CARD: "over once", DESK: "over once"}),
+    Fact("an invariant of an operation added", _DESK, "new_invariant", {"member": f"{_DESK}/take", "text": "the till is open"},
+         {DESK_CARD: "\t// the amount is never negative\n\t// the till is open\n"}, {DESK: "the till is open"}),
+    Fact("an invariant of an operation reworded", _DESK, "edit_invariant", {"member": f"{_DESK}/take", "invariant": "the amount is never negative", "text": "the amount is over zero"},
+         {DESK_CARD: "\t// the amount is over zero\n\t// the till is open\n", DESK: "        # the amount is over zero\n        assert amount >= 0\n\n        self.taken"}, {DESK_CARD: "never negative", DESK: "never negative"}),
+    Fact("an invariant of an operation taken off", _DESK, "remove_invariant", {"member": f"{_DESK}/take", "invariant": "the amount is over zero"},
+         {DESK_CARD: "+ take(amount: int): None\n\t// the till is open\n", DESK: "loud: bool = False) -> None:\n        assert amount"}, {DESK_CARD: "over zero", DESK: "over zero"}),
+    Fact("an invariant of a property only its card writes", _LINE, "edit_invariant", {"member": f"{_LINE}/price", "invariant": "in pence", "text": "in whole pence"},
+         {DESK_CARD: "\t// in whole pence\n", DESK: "class Line:\n    price: int = 0\n"}),
+    Fact("that invariant taken off", _LINE, "remove_invariant", {"member": f"{_LINE}/price", "invariant": "in whole pence"}, {DESK_CARD: "+ price: int\n----\n"}, {DESK_CARD: "pence"}),
+    Fact("an invariant of a TypeScript operation reworded", _DRAWER, "edit_invariant", {"member": f"{_DRAWER}/open", "invariant": "opened once a sale", "text": "opened for a sale"},
+         {TILL_CARD: "+ open(): void\n\t-> Till.close\n\t// opened for a sale\n", TILL: "  open(): void {\n    // opened for a sale\n    this.notes = 1;\n"}, {TILL: "once a sale"}),
     Fact("the first concepts of a class", _DESK, "new_concept", {"name": "Money", "members": [f"{_DESK}/taken", f"{_DESK}/take"], "rest": "Lines"},
          {DESK_CARD: "// Lines\n+ lines: list[Line]\n\t// a line is handed over whole\n+ count(): int\n\n// Money\n+ taken: int\n+ take(amount: int): None\n", DESK: "    # concept: Money\n    taken: int = 0\n"}),
     Fact("a concept renamed", _DESK, "rename_concept", {"concept": f"{_DESK}/money", "name": "Takings"}, {DESK_CARD: "// Takings\n+ taken", DESK: "# concept: Takings\n"}, {DESK_CARD: "// Money", DESK: "concept: Money"}),
@@ -89,7 +101,17 @@ PARTS = (
     Fact("a concept taken off a class whose code names none", _TRAY, "remove_concept", {"concept": f"{_TRAY}/taking-a-line-in"}, {DESK_CARD: "+ lines: list[Line]\n----\n+ empty(): None\n+ hold("}, {DESK_CARD: "// Taking"}),
     Fact("a dependency added", _DESK, "link", {"relation": "dependsOn", "target": "[hands over through](#desk/runner)"}, {DESK_CARD: "---<<hands over through>>--> Runner\n"}),
     Fact("a dependency said another way", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": "[hands lines to](#desk/runner)"}, {DESK_CARD: "---<<hands lines to>>--> Runner\n"}, {DESK_CARD: "---<<hands over"}),
+    Fact("an invariant of an operation below one that writes an arrow", "desk/runner", "new_invariant", {"member": "desk/runner/stop", "text": "once a day"},
+         {DESK_CARD: "+ run(): None\n\t---<<raises>>--> Line\n+ stop(): None\n\t// once a day\n---<<asks>>--> Desk\n"}),
+    Fact("an arrow under an operation taken off", "desk/runner", "unlink", {"relation": "dependsOn", "target": _LINE},
+         {DESK_CARD: "+ run(): None\n+ stop(): None\n\t// once a day\n---<<asks>>--> Desk\n"}, {DESK_CARD: "<<raises>>"}),
     Fact("a dependency of a class with two on another", "desk/runner", "link", {"relation": "dependsOn", "target": "desk/line"}, {DESK_CARD: "---<<asks>>--> Desk\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}),
+    Fact("one of two dependencies on a class taken off", "desk/runner", "unlink", {"relation": "dependsOn", "target": f"[asks](#{_DESK})"},
+         {DESK_CARD: "+ stop(): None\n\t// once a day\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}, {DESK_CARD: "---<<asks>>"}),
+    Fact("a second dependency on a class", "desk/runner", "link", {"relation": "dependsOn", "target": f"[waits for](#{_DESK})"},
+         {DESK_CARD: "---<<tells>>--> Desk\n---<<uses>>--> Line\n---<<waits for>>--> Desk\n"}),
+    Fact("one of two dependencies on a class said another way", "desk/runner", "relink", {"relation": "dependsOn", "old": f"[tells](#{_DESK})", "new": f"[calls](#{_DESK})"},
+         {DESK_CARD: "---<<calls>>--> Desk\n---<<uses>>--> Line\n---<<waits for>>--> Desk\n"}, {DESK_CARD: "---<<tells>>"}),
     Fact("a dependency on another class", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": _SHELF}, {DESK_CARD: "---<<uses>>--> Shelf\n"}, {DESK_CARD: "---<<hands"}),
     Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<uses>>--> Shelf"}),
 )
@@ -418,10 +440,15 @@ with description("an edit of a member a class cannot take"):
             "a property added with parameters": refusal_of("new_member", _DESK, DESK, declaration="first(at: int): Line {property}"),
             "a member renamed to another's name": refusal_of("rename_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", name="record"),
             "a member renamed on the card to another's name": refusal_of("rename_member", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", name="total"),
+            "an invariant of an operation the card lists not": refusal_of("new_invariant", _TRAY, DESK, {**FILES, DESK_CARD: FILES[DESK_CARD].replace("+ empty(): None\n", "+ emptied: int\n")}, member=f"{_TRAY}/empty", text="once a day"),
+            "an invariant an operation does not keep": refusal_of("edit_invariant", _DESK, DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
+            "one of two dependencies on a class, named by the class alone": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=_DESK),
+            "a dependency in words the class does not write": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=f"[calls](#{_DESK})"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
     with it("should be refused by name, with every file as it was"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, moved]))
+        no_rule = ("ClassPartNotEditable", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), moved]))

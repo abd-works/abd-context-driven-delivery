@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
+
+from cdd_guidance.practices.stories.model.said_otherwise import SaidOtherwise
 from harness.graph.node_names import NodeNames
 from harness.markdown.relative_links import RELATIVE_LINK
 
@@ -169,6 +171,7 @@ class StoryFilesMovedInGraph:
         headings = node.data.get(HEADED_IN_FACT) or []
         if any(heading[0] == was for heading in headings):
             node.set_fact(HEADED_IN_FACT, [[now, *heading[1:]] if heading[0] == was else heading for heading in headings])
+        SaidOtherwise(node).keep_moved(was, now)
         if was in node.node_id:
             nodes.release(node)
             node.node_id = node.node_id.replace(was, now)

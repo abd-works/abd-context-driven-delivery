@@ -51,27 +51,32 @@ def why_no_folder(name: str) -> str:
     return f"no read of the project looks in a folder called {name}" if skips_folder(name) else ""
 
 
+def why_not_there(holder: Path, name: str) -> str:
+    """Why nothing can be added in the folder called name in holder, one that may be there already: it is no folder's name
+    (``why_no_folder``), a folder there has that name in another casing, or a file has it; empty when it can."""
+    if why := why_no_folder(name):
+        return why
+    beside = next((each.name for each in long_path(holder).iterdir() if each.name.casefold() == name.casefold()), name)
+    if beside != name:
+        return f"{beside} is there already, which some systems take for the same folder"
+    return "a file of that name is there" if long_path(holder / name).is_file() else ""
+
+
 class NewModule:
     """The module called name that goes in the folder of that name under holder, a module's folder, by its path from the
     project at root, described by description."""
 
     def __init__(self, graph: "Graph", root: Path, holder: str, name: str, description: str) -> None:
         self._graph, self._root, self._name = graph, root, name
-        self.folder = f"{holder}/{name}"
+        self._holder, self.folder = holder, f"{holder}/{name}"
         self._description = " ".join(description.split())
         self._card = root / self.folder / CONTEXT_FOLDER / CARD_NAME
 
     def checked(self) -> "NewModule":
         """This module, once nothing refuses it (*ModuleNotAddable*): a name that is no folder's, one whose folder no
         read of the project enters, a folder of that name in another casing, and a folder that has a card already."""
-        if why := why_no_folder(self._name):
+        if why := why_not_there(self._root / self._holder, self._name):
             raise ModuleNotAddable(self.folder, why)
-        holder = (self._root / self.folder).parent
-        beside = next((each.name for each in long_path(holder).iterdir() if each.name.casefold() == self._name.casefold()), self._name)
-        if beside != self._name:
-            raise ModuleNotAddable(self.folder, f"{beside} is there already, which some systems take for the same folder")
-        if long_path(holder / self._name).is_file():
-            raise ModuleNotAddable(self.folder, "a file of that name is there")
         if long_path(self._card).is_file():
             raise ModuleNotAddable(self.folder, "it is a module already; change its card with module.edit_description or module.edit_field")
         return self

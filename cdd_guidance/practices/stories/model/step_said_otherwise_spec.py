@@ -13,6 +13,8 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from cdd_guidance.practices.stories.rules.acceptance_tests import StoryTestWritesItsScenariosSteps  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, SCENARIO, SCENARIOS_FILE, SHARED_FILE, BoardsProject  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
@@ -32,6 +34,12 @@ SHARED = (
     'shared_stories = SharedStories("Open Boards")\n\n\n@shared_stories.scenario("Open Any Board", "Open a board")\ndef _(s):\n'
     + SEEDED
     + '    @s.when("the Person presses Open")\n    def _(world):\n        world.press()\n\n    @s.then("the board opens")\n    def _(world):\n        world.opened()\n'
+)
+# A story test of the story's own, whose Given says another, in words enough alike to be shown as its code.
+OWN_TEST = "story_tests/show-boards/open-boards/open-any-board/open_any_board_story.test.py"
+OWN = (
+    'from story_test import given, scenario, story, then, when\n\nwith story("Open Any Board"):\n    with scenario("Open a board"):\n'
+    '        with given("a session of the Person holds a board"):\n            world.seed()\n        with when("the Person presses Open"):\n            world.press()\n'
 )
 
 
@@ -146,6 +154,37 @@ with description("an edit of a step whose story test writes other steps than its
 
         with it("should say it there too, and leave no line alone"):
             expect([self.edit.shared, self.edit.left]).to(equal([SHARED.replace("the Person presses Open", "the Person clicks Open"), ""]))
+
+    with context("whose story was renamed first, which names its story test anew"):
+        with before.all:
+            project = BoardsProject({MAP_FILE: MAP, SCENARIOS_FILE: WRITTEN, OWN_TEST: OWN})
+            project.call_from_chat("graph.refresh", paths=[SCENARIOS_FILE, OWN_TEST])
+            project.call_from_chat("story.rename", file=MAP_FILE, read_path="show-boards/open-boards/open-any-board", name="Open Every Board")
+            project.call_from_chat("step.rename", file=SCENARIOS_FILE, read_path=f"{SCENARIO.replace('any', 'every')}/step-1", name="a session holds two boards")
+            self.test = next(text for file, text in project.sources.items() if file.endswith("open-every-board/open_any_board_story.test.py"))
+
+        with it("should still leave the line that says another step"):
+            expect(self.test).to(equal(OWN.replace("Open Any Board", "Open Every Board")))
+
+    # Read one by one on 2026-12-15: of this repository's 114 steps joined to a line that says other words, 48 showed another
+    # step's line and code.
+    with context("as the knowledge graph reads it"):
+        with before.all:
+            reworded = SHARED.replace("the board opens", "the dialog lists the boards, each by name")
+            project = BoardsProject({MAP_FILE: MAP, SCENARIOS_FILE: WRITTEN, BROWSER_TEST: OPEN_TESTS, SHARED_FILE: reworded})
+            project.call_from_chat("graph.refresh", paths=[SCENARIOS_FILE, SHARED_FILE])
+            nodes = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+            self.read = {place: next(iter(nodes.nodes_at_path(f"{SCENARIO}/{place}".rstrip("/")))) for place in ("", "step-1", "step-2", "step-3")}
+
+        with it("should show no code for a step whose line says another"):
+            expect([self.read["step-1"].places.get("python"), self.read["step-1"].get_fact("body_text")]).to(equal([None, ""]))
+
+        with it("should show the code of a step its line says, word for word or with a few words more"):
+            expect([self.read[place].places["python"].line for place in ("step-2", "step-3")]).to(equal([10, 14]))
+
+        with it("should say once, on the scenario, which steps its story tests have no line for"):
+            found = StoryTestWritesItsScenariosSteps().check(self.read[""], None)
+            expect([len(found), "'a session holds a board'" in found[0].message]).to(equal([1, True]))
 
     with after.all:
         self.made.remove()

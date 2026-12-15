@@ -183,12 +183,19 @@ class _OfOtherFiles:
     code: CodeBody
 
 
-def _code_of(step: Node) -> CodeBody:
+def code_of(step: Node) -> CodeBody:
     """The code step's story test gives it, as the graph holds it: a node a saved graph made keeps its text alone."""
     if (body := getattr(step, "body", None)) is not None:
         return body
     written = step.data.get(WRITTEN_IN_FACT) or {}
     return CodeBody(str(step.data.get("body_text") or ""), next((language for language in CODE_LANGUAGES if language.name in written), None))
+
+
+def code_kept(step: Node, code: CodeBody) -> None:
+    """Give step, read again from its scenarios file alone, code, what its story test gave the node before it."""
+    if not code.is_empty:
+        step.body = code
+        step.forget_rules()
 
 
 class FileAsItReads:
@@ -458,7 +465,7 @@ class StoryMovedInGraph(MovedInGraph):
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 
-        return [_OfOtherFiles({fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT, SAID_OTHERWISE_FACT) if node.data.get(fact)}, _code_of(node)) for node in nodes]
+        return [_OfOtherFiles({fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT, SAID_OTHERWISE_FACT) if node.data.get(fact)}, code_of(node)) for node in nodes]
 
     def _keep_written_elsewhere(self, written: list[_OfOtherFiles], nodes: list[Node | None]) -> None:
         """Give each of nodes, read again from this file, what its node before held from its other files
@@ -467,9 +474,7 @@ class StoryMovedInGraph(MovedInGraph):
         for held, node in zip(written, nodes):
             if node is None:
                 continue
-            if not held.code.is_empty:
-                node.body = held.code
-                node.forget_rules()
+            code_kept(node, held.code)
             if held.places:
                 node.data.update(held.places)
                 node.files_changed()

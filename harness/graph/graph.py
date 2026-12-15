@@ -1380,7 +1380,7 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        self.reads.open_viewed(node)
+        self.reads.open_own_file(node)
         node = self.node(node_id) or node
         reached = LinesReached([node, *self.member_nodes()])
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)

@@ -84,19 +84,18 @@ class ImportRoots:
 
     def own_root_of(self, file: str, importer: str = "") -> str:
         """The folder the modules of file's own package are read from: the one importer's imports, when given, already
-        read a module beside it from, else the one the files around it read theirs from, else `src/`, when file is in a
-        folder of that name which is no package."""
+        read a module beside it from, else the one the files around it read theirs from, else `src/`, when the outermost
+        package file is in, or file itself, is in a folder of that name which is no package."""
         above = _folders_above(file)
         if importer:
             used = {self.root_of(module, importer): module for module in self._modules_named(importer)}
             if found := next((folder for folder in above if folder in used), None):
                 return found
-        for folder in above:
-            if _PACKAGE in self._listed(folder)[0]:
-                return ""
+        packages = next((at for at, folder in enumerate(above) if _PACKAGE in self._listed(folder)[0]), len(above))
+        for folder in above[:packages]:
             if (is_read_from := self._is_read_from(folder)) is not None:
                 return folder if is_read_from else ""
-        return next((folder for folder in above if PurePosixPath(folder).name == _SOURCE), "")
+        return next((folder for folder in above[:packages] if PurePosixPath(folder).name == _SOURCE), "")
 
     ## how a root is found
 

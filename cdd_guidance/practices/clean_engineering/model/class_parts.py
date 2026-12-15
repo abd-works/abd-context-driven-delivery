@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from cdd_guidance.practices.clean_engineering.model.concepts import serves_several_concepts
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
+from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Invariant, Property
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from harness.annotations.name import Name
@@ -17,7 +18,6 @@ from harness.graph.node_links import LinkText, WrittenLinks
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
     from cdd_guidance.practices.clean_engineering.model.concept import Concept
-    from cdd_guidance.practices.clean_engineering.model.operation import Operation
     from harness.graph.graph import Node
     from harness.graph.moved_in_graph import MovedInGraph
     from harness.graph.persistent_node import PersistentNode
@@ -111,16 +111,39 @@ class ClassParts:
 
     def _invariant_edited(self, member: "Property | Operation", operation: str, arguments: dict[str, Any]) -> None:
         texts = member.invariant_lines()
+        # The mark of each `//` line its card writes under the member, in the order they stand among its calls.
+        marks = [at for at, mark in enumerate(member.marks_under) if mark == "//"]
         if operation == "new_invariant":
             texts.append(self._rule(operation, member, texts, arguments["text"]))
+            member.marks_under.insert(marks[-1] + 1 if marks else 0, "//")
         else:
             named = arguments["invariant"].strip()
             if named not in texts:
                 raise ClassPartNotEditable(self._class, operation, f"{member.name} keeps no invariant {named!r}; it keeps {texts or 'none'}")
             at = texts.index(named)
             texts[at:at + 1] = [self._rule(operation, member, texts, arguments["text"])] if operation == "edit_invariant" else []
+            if isinstance(member, Operation):
+                # Code writes it as a comment in the body; a card's operation has no body.
+                member.body = member.body.with_comment(named, texts[at] if operation == "edit_invariant" else None)
+            if operation == "remove_invariant" and marks:
+                # A property's cardinality and origin are written before its rules.
+                del member.marks_under[marks[at + len(marks) - len(texts) - 1]]
         member.invariants = [Invariant(text, order) for order, text in enumerate(texts, start=1)]
         member.description = "\n".join(texts)
+
+    def holds_invariant_edit(self, operation: str, arguments: dict[str, Any]) -> bool:
+        """Whether the class is already as an edit of an invariant leaves it. Code keeps a rule as a comment only where
+        somebody wrote it as one, since the code itself keeps it: of the 928 rules the cards of this repository write of
+        operations code declares, its bodies hold none. So code with no such comment has none to change, and a new
+        rule of an operation is written on the card alone."""
+        member = self._member(arguments["named_before"]["member"])
+        if member is None:
+            return True
+        texts, is_card = member.invariant_lines(), self._class.span_is_card
+        if operation == "new_invariant":
+            return " ".join(arguments["text"].split()) in texts or (isinstance(member, Operation) and not is_card)
+        is_left = operation == "remove_invariant" or not is_card or " ".join(arguments["text"].split()) in texts
+        return arguments["invariant"].strip() not in texts and is_left
 
     def _rule(self, operation: str, member: "Property | Operation", held: list[str], text: str) -> str:
         """text as one line a member's card writes under it; refused when it is none, held already, or read as a
@@ -193,8 +216,21 @@ class DependencyLinks(WrittenLinks):
     links: a link's words are what the arrow says, and a link that names the class alone says it uses it. The file names
     the class and not its path, so a link is held, and found, by the class's name."""
 
+    are_told_by_words = True
+
     def __init__(self) -> None:
         super().__init__("dependsOn", "dependencies")
+
+    def held_named(self, node: "PersistentNode", written: str) -> list[str]:
+        """The arrows node's card writes to the class written names, the one of its words alone when it gives any; an
+        arrow written under two operations, as `raises` can be, is one."""
+        words, held = self._words_of(node, written), list(dict.fromkeys(super().held_named(node, written)))
+        return [link for link in held if not words or LinkText(link).words == words]
+
+    def _words_of(self, node: "PersistentNode", written: str) -> str:
+        """What a caller's link to a class has its arrow say; empty for one that only names the class."""
+        link = LinkText(written)
+        return "" if link.words == self.named_by(node, written) else link.words
 
     def held_by(self, node: "PersistentNode") -> list[str]:
         """The arrows node's card writes; none for a class with no card, whose code shows each as the call that makes it."""
@@ -233,9 +269,9 @@ class DependencyLinks(WrittenLinks):
 
     def by_name(self, node: "PersistentNode", written: str) -> str:
         """written, a caller's link to a class, as the arrow to it holds it: with the class's name, and what the arrow
-        says."""
-        link, name = LinkText(written), self.named_by(node, written)
-        return f"[{link.words if link.words and link.words != name else _DEPENDENCY_LABEL}](#{name})"
+        says: its words, else those of the arrow the class has to it already, else that it uses it."""
+        words, held = self._words_of(node, written), self.held_named(node, written)
+        return held[0] if held and not words else f"[{words or _DEPENDENCY_LABEL}](#{self.named_by(node, written)})"
 
     def taken(self, moved: "MovedInGraph", node: "PersistentNode", links: list[str]) -> None:
         """Nothing here: the graph reads the class's file again, which gives its node each arrow it now writes."""
