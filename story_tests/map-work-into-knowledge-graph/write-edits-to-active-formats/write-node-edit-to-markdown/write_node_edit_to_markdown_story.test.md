@@ -334,13 +334,13 @@ node.persist(change)
 | Clean Engineering | gives base classes to | class *NodeChange* | ChangeLog | `harness/graph/.context/change-log-persistence-model.md` | `## NodeChange <<Value Object>> : ChangeLog` |
 | DDD | makes a domain service of | repository *OrderRepository* | Domain Service | `.context/domain-model.md` | `#### OrderRepository <<Domain Service>>` |
 
-#### Scenario: A rename markdown cannot write fails for markdown alone and keeps the change
+#### Scenario: A rename waits in a file the system will not write and is made everywhere else
 
 *Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only  
 *When* the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ saying that `.context/domain-model.md`, the model document markdown writes, waits to be written with the rename, and why  
   *And* `.context/domain-model.md` is as it was  
-  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the text that file waits for, while python has passed the rename
 
 #### Scenario: A story renamed on the story map warns on every read while the folder of its old path keeps its story files
 
