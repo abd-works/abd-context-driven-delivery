@@ -169,6 +169,18 @@ with description("a change that waits, discarded") as self:
             expect(self.refused).to(contain("use/first.py was changed outside this session"))
             expect((self.texts, self.logged)).to(equal(({**TASK, CALLER: FILES[CALLER], "use/first.py": TASK["use/first.py"].replace("first", "mine")}, ["rename"])))
 
+    with context("with a file it was written in changed outside the session since, in other lines"):
+        with before.all:
+            shop = _renamed_and_held()
+            file, self.added = shop.project.root / "use/first.py", "\n\ndef third() -> int:\n    return 3\n"
+            file.write_bytes((TASK["use/first.py"] + self.added).replace("\n", "\r\n").encode())
+            self.refused = _discarded(shop)
+            self.written, self.texts, self.differences = file.read_bytes(), shop.project.texts, shop.project.differences
+
+        with it("should be undone there too, with what was written beside it kept"):
+            expect((self.refused, self.written)).to(equal(("", (FILES["use/first.py"] + self.added).replace("\n", "\r\n").encode())))
+            expect((self.texts[CALLER], self.texts["work/job.py"], self.differences)).to(equal((FILES[CALLER], FILES["work/job.py"], set())))
+
     with context("with the file that waits changed outside the session"):
         with before.all:
             shop = _renamed_and_held()

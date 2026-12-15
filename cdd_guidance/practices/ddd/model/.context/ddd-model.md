@@ -350,7 +350,7 @@ A fact one aggregate publishes and others react to, named in the past tense (*Ev
 
 ## ClassInCode
 
-A building block or a domain event as the code of its aggregate declares it, before an edit of it (`class_in_code.py`): the class it is by, or none. Each edit is of its own kind, *ClassRenamedInCode*, *ClassRemovedInCode*, *ClassLinkedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainNode.edited_with_code` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesOfEdit*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the block's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
+A building block or a domain event as the code of its aggregate declares it, before an edit of it (`class_in_code.py`): the class it is by, or none. Each edit is of its own kind, *ClassRenamedInCode*, *ClassRemovedInCode*, *ClassLinkedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainNode.edited_with_code` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesOfEdit*) or would lose something a person wrote (*CodeKept*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the block's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
 
 ------
 + files: list[str]
@@ -358,6 +358,18 @@ A building block or a domain event as the code of its aggregate declares it, bef
 ----
 + made(): None
 + written(): None
+
+## CodeKept
+
+A code file before an edit of a building block or an event writes it (`code_kept.py`). Each edit in code is checked against it: the file must still read in its language, and every word a person wrote must still be there but the names the edit takes out, with the lines that only declare or set them. Where a whole class is taken out or moved, its words are not looked at. Any other edit is refused (*CodeNotKept*).
+
+------
+----
++ check(after: list[str], taken: Iterable[str] | None = None): None
+
+## CodeNotKept
+
+The refusal of an edit that would leave a code file its language cannot read, or take out a word a person wrote there that the edit does not change (`code_kept.py`). It names the file and what would be wrong, and every file of the edit is as it was.
 
 ## ClassRenamedInCode : ClassInCode
 
@@ -427,11 +439,22 @@ The constructor of an event's class that a person wrote more in (`payload_constr
 
 ## TypesToImport
 
-The types an edit of a building block or an event puts in its TypeScript code that no file of the project gives it (`types_to_import.py`). The file does not compile until a person imports each, so the edit's answer names the file, the line and the type. A type the code named before the edit is not told.
+The types an edit of a building block or an event puts in its code that no file of the project gives it (`types_to_import.py`). A TypeScript file does not compile until a person imports each, and Python fails where something asks for the type, so the edit's answer names the file, the line and the type. A type the code named before the edit is not told.
 
 ------
 ----
 + unimported(path: str): list[str]
+
+## UnmarkedClass
+
+The class that has a building block's or an event's name in the code of its aggregate while nothing marks it as one: no decorator, and no name the naming convention reads (`unmarked_class.py`). A read joins the block to no such class, so an edit of the block is made in the document alone, and its answer names the class, its file and line, and the decorator to give it. Code written for the block would declare its name a second time.
+
+------
++ told: list[str]
+----
++ {static} of(block: Node): UnmarkedClass | None
++ {static} left_without(aggregate: Node, name: str): list[str]
++ told_of(undeclared: str): list[str]
 
 ## EventMovedInCode : ClassInCode
 
@@ -548,6 +571,23 @@ the section's own card, then the repository a `**Name** «Repository»` line wri
 + read_body(body: list[str]): None
 	// its members in the class-card notation, then the invariants its **Invariants** lists
 + lines(): list[str]
+
+## EventMapSection
+
+The `## Event map` section of a domain document, written as a list or as the table of `templates/tactics.md` (`markdown/event_map.py`): each event, the aggregate that emits it and those that react to it, joined by the links an entry writes to their headings. An edit writes again only the entries it changes, so the section keeps the shape and the other columns a person gave it; the first event of a document that has no event map begins one. A change to an entry that names its aggregates in words is refused (*EventMapInWords*).
+
+------
++ entries: list[str]
+----
++ line_of(name: str): int | None
++ joined(events: list[DomainEvent | None], aggregates: list[Aggregate]): None
++ reacting_by_name(events: list[DomainEvent], aggregates: list[Aggregate]): None
++ lines(events: list[DomainEvent], aggregates: list[Aggregate]): list[str]
++ refuse_reaction(name: str, reacting: Aggregate): None
+
+## EventMapInWords
+
+The refusal of an edit that changes what a line of the event map says while that line names its event or an aggregate in words, without a link to its heading (`markdown/event_map.py`). It names the line and gives it written with its links, so the edit can be made again.
 
 ## CardNodeLines : HeadingNodeLines
 

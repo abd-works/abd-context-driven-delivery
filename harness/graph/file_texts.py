@@ -57,6 +57,12 @@ class WritesWaiting:
     def wrote(self, path: Path) -> None:
         """Keep that the file at path holds the text it waited for."""
 
+    def edited_as_read(self, path: Path, kept: str | None) -> bool:
+        """Whether the file at path, changed outside since the graph read it, is read from here on as the graph read it
+        until the edit running now is over, so the edit is made on that text and joined with the file's own after; kept
+        is the text last kept of the file."""
+        return False
+
     def may_write(self, path: Path) -> bool:
         """Whether nobody else's words are on disk at path, where a file waits."""
         return True
@@ -131,6 +137,8 @@ class FileTexts:
             self._kept_stamp(resolved, stamp)
             return list(lines)
         if stamp is not None and not self._as_read(resolved):
+            if self._waiting.edited_as_read(resolved, self._kept_text(resolved)):
+                return self.of(path)
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
         self._lines[resolved] = lines
         self._kept_stamp(resolved, stamp)
@@ -452,10 +460,22 @@ class FileTexts:
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it
         (*FileChangedOutside*)."""
+        if self._is_changed(resolved) and self._waiting.edited_as_read(resolved, self._kept_text(resolved)):
+            self._refused_if_changed(resolved)
+            return
         if self.changed_since_kept(resolved):
             raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if _stamp(resolved) is not None else [])
-        if resolved not in self._stamps and _stamp(resolved) is not None and not self._as_read(resolved):
+        if self._is_changed(resolved):
             raise FileChangedOutside(resolved, [], _read(resolved))
+
+    def _is_changed(self, resolved: Path) -> bool:
+        """Whether the file at resolved changed since its text was kept, or since the graph read it when none was."""
+        if resolved in self._stamps:
+            return self.changed_since_kept(resolved)
+        return _stamp(resolved) is not None and not self._as_read(resolved)
+
+    def _kept_text(self, resolved: Path) -> str | None:
+        return "".join(self._lines[resolved]) if resolved in self._lines else None
 
 
 class HeldWrites:

@@ -13,11 +13,11 @@ from harness.graph.change_log import FidelityFormat, NodeChange
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_ids import DrawnKeys
-from harness.graph.edit_in_log import EditInLog, FileWrite, same_text, text_mark
+from harness.graph.edit_in_log import EditInLog, FileWrite, same_text, text_mark, with_endings_of
 from harness.graph.edits_left_halfway import holds_still
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
-from harness.graph.files_waiting import text_on_disk
+from harness.graph.files_waiting import joined_or_why, text_on_disk
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.graph_synch import GraphSynch
 from harness.graph.practice_drawings import PracticeDrawings
@@ -42,13 +42,17 @@ class ChangeDiscarded:
 
     Each file the edit wrote is put back as it was before the edit, one that holds it and one that waits for it alike, as
     one edit of its own: either all are, or none (*FilesOfEdit*). So each is looked at first, and one whose words a later
-    edit or somebody outside the session wrote since refuses the discard, by its name. A file that waits and holds
+    edit or somebody outside the session wrote since refuses the discard, by its name. What was written outside the session
+    in other lines of a file stays, the edit taken out beside it (*JoinedText*). A file that waits and holds
     somebody else's words, or was taken away, stays as it is: it only stops waiting."""
 
     def __init__(self, graph: Graph, position: int) -> None:
         self._graph = graph
         self._log = graph.changes
         self._position = position
+        # The text each file changed outside since the edit is put back with, what was changed there kept, by its name
+        # in the log, beside the text it held when that was worked out.
+        self._joined: dict[str, tuple[str, str]] = {}
 
     def in_format(self, format: str) -> None:
         """Have format alone stop waiting for the change, its files as they are: each fidelity that waits for it there
@@ -99,7 +103,11 @@ class ChangeDiscarded:
             if not _is_one_chain(writes) or edit.later.get(file) not in (None, *(text_mark(text) for text in _texts(writes))):
                 raise self._refused(f"{self._later_change_of(file, edit)} wrote {file} after it, on its words: discard that one first, or undo this one with the node tools")
             if not waits and not any(same_text(now, text) for text in _texts(writes)):
-                raise self._refused(f"{file} was changed outside this session since it was written there: undo it there with the node tools, or put the file back as the edit left it and discard it again")
+                joined, why_not = joined_or_why(self._on_disk(file), writes[-1].after, writes[0].before, now)
+                if joined is not None:
+                    self._joined[file] = with_endings_of(joined.text, now), now
+                    continue
+                raise self._refused(f"{file} was changed outside this session since it was written there, {why_not}: undo it there with the node tools, or put the file back as the edit left it and discard it again")
 
     def _later_change_of(self, file: str, edit: EditInLog) -> str:
         path = self._on_disk(file)
@@ -112,6 +120,10 @@ class ChangeDiscarded:
 
     def _put_back(self, edit: EditInLog, file: str, writes: list[FileWrite]) -> None:
         path, texts = self._on_disk(file), _texts(writes)
+        if file in self._joined:
+            text, made_from = self._joined[file]
+            self._graph.file_texts.write_now(path, text, made_from=made_from)
+            return
         if file in edit.waits:
             now = text_on_disk(path)
             if now is None or not any(same_text(now, text) for text in texts):

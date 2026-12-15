@@ -216,8 +216,8 @@ class OpenedModel(ABC, Generic[Model]):
         """Refuse the edit when the file changed by hand since the knowledge graph read it (*FileChangedOutside*): the
         model the edit was made on does not hold that change, so writing it would undo it. The node that persists the
         edit tells the chat the hand edit, and the change waits in the log for graph.synch."""
-        manifest = self._session.graph.manifest
-        if manifest is not None and manifest.file_key.changed_since_read(self._path):
+        graph = self._session.graph
+        if graph.manifest is not None and graph.manifest.file_key.changed_since_read(self._path) and not graph.files_waiting.edited_as_read(self._path, None):
             raise FileChangedOutside(self._path, [], text_at(self._path).splitlines(keepends=True))
 
     @property

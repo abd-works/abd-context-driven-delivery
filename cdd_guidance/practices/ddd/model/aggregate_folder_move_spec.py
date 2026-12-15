@@ -25,6 +25,29 @@ from ..basket.basket import (
 import ordering.basket.basket as b
 """
 
+# Seed: Order in TypeScript, and what imports it through each path alias a tsconfig gives: of the context's folder, of the
+# project's, and of the aggregate's own folder; beside a package and an alias that leads elsewhere.
+_ORDER_TS = "ordering/order/order.ts"
+_BESIDE = {"ui/elsewhere.ts": "import { order } from 'order';\nimport { Basket } from '@ordering/basket/order';\n"}
+_SCRIPTS = {
+    _ORDER_TS: "/** Module: Ordering | custom / Order */\n@AggregateRoot()\nexport class Order {}\n",
+    "ui/in_context.ts": "import { Order } from '@ordering/order/order';\n",
+    "ui/in_project.tsx": 'import { Order } from "@/ordering/order/order";\n',
+    "ui/in_folder.ts": "import { Order } from '@o/order';\n",
+    **_BESIDE,
+}
+_TSCONFIG = '{"compilerOptions": {"baseUrl": ".", "paths": {"@ordering/*": ["ordering/*"], "@o/*": ["ordering/order/*"], "@/*": ["./*"]}}}\n'
+
+
+def _importing_after(tool: str, *arguments: str) -> dict[str, str]:
+    """Each script beside Order in TypeScript, as it stands once tool edited the aggregate."""
+    shop = DomainOnGraph(context_files=CONTEXT_FILES, other_code=_SCRIPTS)
+    (shop.root / "tsconfig.json").write_text(_TSCONFIG, encoding="utf-8")
+    shop.edited("ordering/order", tool, *arguments)
+    importing = {file: (shop.root / file).read_text(encoding="utf-8") for file in _SCRIPTS if file != _ORDER_TS}
+    shop.removed()
+    return importing
+
 
 class _EditedCode:
     """The bookshop with the code of Order and Basket beside its domain model and its contexts' own files, and the files
@@ -105,6 +128,26 @@ import catalogue.basket.basket as b
 
         with it("should leave the knowledge graph holding what a fresh read of every file gives"):
             expect([each.unlike_a_fresh_read for each in self.every]).to(equal([[] for _each in self.every]))
+
+    with context("with an aggregate whose code scripts import through a path alias"):
+        with before.all:
+            self.renamed, self.moved = _importing_after("rename", "Purchase"), _importing_after("move_under", "catalogue")
+
+        with it("should have them import it through the alias where that leads to the new folder, else by a relative path"):
+            relative = "import { Order } from '../catalogue/order/order';\n"
+            expect([self.renamed, self.moved]).to(
+                equal(
+                    [
+                        {
+                            "ui/in_context.ts": "import { Order } from '@ordering/purchase/order';\n",
+                            "ui/in_project.tsx": 'import { Order } from "@/ordering/purchase/order";\n',
+                            "ui/in_folder.ts": "import { Order } from '../ordering/purchase/order';\n",
+                            **_BESIDE,
+                        },
+                        {"ui/in_context.ts": relative, "ui/in_project.tsx": 'import { Order } from "@/catalogue/order/order";\n', "ui/in_folder.ts": relative, **_BESIDE},
+                    ]
+                )
+            )
 
     with context("with a bounded context renamed"):
         with before.all:

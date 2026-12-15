@@ -33,6 +33,15 @@ class NoFilesWait:
     def is_waiting(self, path: Path) -> bool:
         return False
 
+    def edited_as_read(self, path: Path, kept: str | None) -> bool:
+        return False
+
+    def edit_over(self) -> list[Path]:
+        return []
+
+    def joined_since(self, edit: object) -> list[Path]:
+        return []
+
     def tell_those_of(self, edit: object) -> None:
         """Nothing waits, so nothing is told."""
 

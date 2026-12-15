@@ -29,22 +29,23 @@ def same_text(one: str | None, other: str | None) -> bool:
     as it checks a file out; None, a file that is not there, is the same as None alone."""
     if one is None or other is None:
         return one is other
-    return one == other or _plain(one) == _plain(other)
+    return one == other or plain_text(one) == plain_text(other)
 
 
 def with_endings_of(text: str, held: str) -> str:
     """text with the line endings and the byte-order mark of held, the file's text now."""
     marked = _BYTE_ORDER_MARK if held.startswith(_BYTE_ORDER_MARK) else ""
-    return marked + (_plain(text).replace("\n", "\r\n") if "\r\n" in held else _plain(text))
+    return marked + (plain_text(text).replace("\n", "\r\n") if "\r\n" in held else plain_text(text))
 
 
 def text_mark(text: str | None) -> str:
     """What tells one text of a file from another, the same for two that are the same text (``same_text``); empty for
     None."""
-    return "" if text is None else hashlib.blake2b(_plain(text).encode("utf-8", LOSSLESS), digest_size=16).hexdigest()
+    return "" if text is None else hashlib.blake2b(plain_text(text).encode("utf-8", LOSSLESS), digest_size=16).hexdigest()
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
+    """text without its byte-order mark and with one kind of line ending, as two texts of a file are compared."""
     return text.removeprefix(_BYTE_ORDER_MARK).replace("\r\n", "\n")
 
 

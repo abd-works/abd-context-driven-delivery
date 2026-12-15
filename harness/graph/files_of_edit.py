@@ -41,8 +41,10 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     """Keep what this thread writes while the block runs as one edit's in graph's change log (``ChangeLog.edit_whole``),
     asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
     opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
-    can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for; the chat is told each file that waits since this edit. Each markdown and code format that has
-    not written a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
+    can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for. Once the edit
+    is over, or failed, each file changed outside that it was made in is joined with what was written there, and read as
+    it is then; the chat is told each file that waits since this edit. Each markdown and code format that has not written
+    a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
     log, waiting = graph.changes, graph.files_waiting
     if log.edit_made_here is not None:
         yield log.edit_made_here
@@ -51,12 +53,28 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     if read_again:
         graph.reads.refresh([str(path) for path in read_again], apart=False, checks=False)
     call = CALLS_BEING_ANSWERED.current
-    with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:
-        try:
-            yield edit
-        finally:
-            edit.left = _formats_behind(graph, edit)
+    try:
+        with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:
+            try:
+                yield edit
+            finally:
+                edit.left = _formats_behind(graph, edit)
+    except BaseException:
+        _read_again(graph, waiting.edit_over())
+        raise
+    _read_again(graph, list(dict.fromkeys([*waiting.joined_since(edit), *waiting.edit_over()])))
     waiting.tell_those_of(edit)
+
+
+def _read_again(graph: Graph, paths: list[Path]) -> None:
+    """Have graph read the files and folders at paths again; nothing once its holder let go of it meanwhile, since the one
+    it makes next reads them as they are."""
+    if not paths:
+        return
+    try:
+        graph.reads.refresh([str(path) for path in paths], apart=False, checks=False)
+    except GraphLetGo:
+        return
 
 
 def _formats_behind(graph: Graph, edit: EditInLog) -> list[str]:
@@ -118,17 +136,8 @@ class FilesOfEdit:
             if holds := holds_still(self._texts, path, noted.before[path], [noted.wrote[path]], noted.folders_made.get(path)):
                 left[path] = holds
         if is_read_again:
-            self._read_again([*dict.fromkeys([*self._named, *(path for path in noted.before if self._is_read(path))]), *self._folders])
+            _read_again(self._graph, [*dict.fromkeys([*self._named, *(path for path in noted.before if self._is_read(path))]), *self._folders])
         return left
-
-    def _read_again(self, paths: list[Path]) -> None:
-        if not paths:
-            return
-        try:
-            self._graph.reads.refresh([str(path) for path in paths], apart=False, checks=False)
-        except GraphLetGo:
-            # Its holder let go of the graph meanwhile; the one it makes next reads the files as they are.
-            return
 
     def _is_read(self, path: Path) -> bool:
         """Whether the graph holds the file at path: one opened by names holds only those its calls opened."""

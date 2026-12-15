@@ -1438,7 +1438,7 @@ class GraphBuild:
         return files
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
-        with self.graph.files_waiting.read_here(), BuildReads():
+        with self.graph.files_waiting.read_here(is_heard=self.graph.files_waiting.graph is self.graph), BuildReads():
             self._build(task, state)
 
     def carry_out(self, order: BuildOrder) -> SavedGraph:

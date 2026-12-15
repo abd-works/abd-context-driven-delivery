@@ -186,8 +186,8 @@ class DomainNode(PersistentNode):
     @property
     @data_field
     def imports_missing(self) -> list[str]:
-        """After an edit that puts a type in TypeScript code no file of the project gives it, each such line, with the
-        type to import there for the file to compile, such as `ordering/order/order.ts line 12: nothing gives it Money;
+        """After an edit that puts a type in TypeScript or Python code no file of the project gives it, each such line,
+        with the type to import there for the file to compile, such as `ordering/order/order.ts line 12: nothing gives it Money;
         import it there`. Empty after any other edit."""
         return self.__dict__.get("_imports_missing", [])
 
@@ -617,7 +617,10 @@ class DomainClass(DomainNode, OoadClass):
         """After what a factory, a specification or a domain service is linked to is edited, each line of code that calls
         an operation of it that takes something else now, such as `ordering/basket/basket.py line 21:
         till.checkOut(self)`: hand it what the operation takes; and each parameter of that operation its card does not
-        show, such as `...codes: string[]`, which stays as it was. Empty after any other edit."""
+        show, such as `...codes: string[]`, which stays as it was. After any edit of a block its code declares and
+        nothing marks as the block, where that class is and the decorator to give it (*UnmarkedClass*), since the edit
+        is then on the card alone; and after one whose operation's code cannot be read, where that operation is. Empty
+        after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
     @property
@@ -1424,7 +1427,9 @@ class DomainEvent(DomainNode, Property):
         """After its payload is set, each line of code left as a person wrote it that a person is to look at: the
         constructor that does not set a property added, a line that still names one taken off, a field its card never
         named, and each line that makes the event and now gives it too little or too much, such as
-        `shipping/van.py line 7: return OrderPlaced(1)`. Empty after any other edit."""
+        `shipping/van.py line 7: return OrderPlaced(1)`. After any edit of an event whose class nothing marks as one,
+        where that class is and the decorator to give it (*UnmarkedClass*), since the edit is then in the document
+        alone. Empty after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
     @property

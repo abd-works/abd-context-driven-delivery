@@ -4,6 +4,7 @@ path, which Windows opens at any length with its long paths switched on, and a n
 
 from __future__ import annotations
 
+import io
 import ntpath
 import os
 import time
@@ -15,7 +16,7 @@ from types import TracebackType
 from typing import Callable, Iterator
 
 from harness.markdown.markdown import MarkdownText
-from harness.process.texts_waiting import read_as_text, text_waiting
+from harness.process.texts_waiting import read_as_text, tell_read, text_waiting
 
 # The length from which Windows refuses a plain path when long paths are switched off (LongPathsEnabled 0): a folder
 # can be no longer than 247 characters (MAX_PATH, 260, less the 12 a file name inside it needs), and a file no longer
@@ -214,14 +215,20 @@ def bytes_at(path: Path) -> bytes:
     on disk. Every reader of a file a node is written in reads it here or through ``text_at``, or one screen shows
     the edit that waits while another does not."""
     waiting = text_waiting(path)
-    return long_path(path).read_bytes() if waiting is None else waiting.encode("utf-8", "surrogateescape")
+    return _read_from_disk(path) if waiting is None else waiting.encode("utf-8", "surrogateescape")
 
 
 def text_at(path: Path, encoding: str = "utf-8", errors: str = "strict") -> str:
     """The text of the file at path as ``bytes_at`` gives its bytes, each line ending read as one new line, as
     ``Path.read_text`` reads it."""
     waiting = text_waiting(path)
-    return long_path(path).read_text(encoding=encoding, errors=errors) if waiting is None else read_as_text(waiting, encoding, errors)
+    return io.StringIO(_read_from_disk(path).decode(encoding, errors), newline=None).read() if waiting is None else read_as_text(waiting, encoding, errors)
+
+
+def _read_from_disk(path: Path) -> bytes:
+    data = long_path(path).read_bytes()
+    tell_read(path, data)
+    return data
 
 
 class PathKind(Enum):
