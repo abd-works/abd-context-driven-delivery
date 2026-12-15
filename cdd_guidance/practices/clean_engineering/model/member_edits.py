@@ -297,7 +297,9 @@ class CardMember:
     def declared(self, declared: MemberDeclaration) -> None:
         """Have the card write the member as declared says."""
         member, name = self._member, self._member.name
-        if isinstance(member, Operation):
+        if isinstance(member, Operation) and declared.kind == "property":
+            self._shown_as(declared)
+        elif isinstance(member, Operation):
             self._operation_declared(member, declared)
         elif declared.kind in _CALLED:
             self._called_for(declared)
@@ -329,8 +331,22 @@ class CardMember:
         operation = Operation(declared.name, return_type=declared.type_hint or self._member.type_hint)
         operation.callees, operation.invariants = list(self._member.callees), list(self._member.invariants)
         self._operation_declared(operation, declared)
+        self._replaced_by(operation)
+
+    def _shown_as(self, declared: MemberDeclaration) -> None:
+        """Write an operation the code now shows as a property, by a getter, among the card's properties, as a property
+        added with that kind is written."""
+        shown = Property(declared.name, type_hint=declared.type_hint or self._member.return_type)
+        shown.callees, shown.invariants = list(self._member.callees), list(self._member.invariants)
+        self._replaced_by(shown)
+
+    def _replaced_by(self, written: "Property | Operation") -> None:
+        """Write written on the card in place of the member, among the members of its own kind."""
+        concept = self._member.concept
         self._class.member_taken_off(self._member.name)
-        self._class.member_put_on(operation)
+        self._class.member_put_on(written)
+        if concept is not None:
+            concept.group(written)
 
     def _constructor_follows(self, name: str, declared: MemberDeclaration) -> None:
         """Give the constructor's parameter that sets the property called name the name and type declared gives it."""

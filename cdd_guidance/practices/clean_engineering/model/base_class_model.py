@@ -800,8 +800,8 @@ class OoadClass(OoadNode):
         """Have the graph take a member edit rendered at place once the graph took it: from the code that declares this
         class, the members read again from it after a member taken off or renamed on the class's card
         (``_members_read_again``), and a member added on the card taken from the code with its line on the card
-        (``_card_member_coded``); from the class's card, the line of a member its code took, or one moved there
-        (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
+        (``_card_member_coded``); from the class's card, the line of a member its code took or declares again, or
+        one moved there (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
         node = self._graph_node
         is_code = place.file == node.source.file
         if operation in LINK_EDITS and not self._links_read_from_file(arguments):
@@ -814,7 +814,8 @@ class OoadClass(OoadNode):
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
         elif is_code and operation == "new_member" and self.change_file != node.source.file:
             self._card_member_coded(self.member_of(arguments["declaration"]).name, arguments)
-        elif not is_code and operation == "new_member":
+        elif not is_code and operation in ("new_member", "edit_member"):
+            # A member declared again as a property, or no longer one, stands among the card's members of that kind.
             self._member_carded(place.file, self.member_of(arguments["declaration"]).name)
         if operation == "move_member_before":
             self._member_carded(self.change_file if is_code else place.file, arguments["named_before"]["member"])
