@@ -4,8 +4,11 @@
 # ---
 #
 # One class per building block. Keep only the operations this type is allowed to have.
+# Its decorator says which block it is, so a reader and CDD's tools both find it. An entity that is not its aggregate's root carries the entity decorator alone.
 # {DomainName} is the aggregate or the concept the block is about.
 
+@aggregate_root
+@entity
 class {DomainName}(Entity):
     """Identity stays the same when values change. Members change with it."""
 
@@ -14,6 +17,7 @@ class {DomainName}(Entity):
         self.is_root = False
 
 
+@value_object
 class {DomainName}Value:
     """No setters. create, clone, and mix each return a new instance."""
 
@@ -27,6 +31,7 @@ class {DomainName}Value:
         return {DomainName}Value()
 
 
+@repository
 class {DomainName}Repository:
     """A collection. Keep any of these. search may appear more than once; name it search plus what it searches."""
 
@@ -46,6 +51,7 @@ class {DomainName}Repository:
         ...
 
 
+@domain_service
 class {DomainName}Service:
     """No state. The operation is one no domain object can perform."""
 
@@ -53,6 +59,7 @@ class {DomainName}Service:
         ...
 
 
+@domain_event
 class {DomainName}{EventName}:
     """The subject is the state of the event."""
 
@@ -62,6 +69,7 @@ class {DomainName}{EventName}:
         self.subject = None
 
 
+@specification
 class {DomainName}Specification:
     """True when the candidate matches this rule."""
 
@@ -69,6 +77,7 @@ class {DomainName}Specification:
         ...
 
 
+@factory
 class {DomainName}Factory:
     """Builds the aggregate in a valid state."""
 

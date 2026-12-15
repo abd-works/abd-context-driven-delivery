@@ -1005,7 +1005,7 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("A rename markdown cannot write fails for markdown alone and keeps the change"):
+    with scenario("A rename waits in a file the system will not write and is made everywhere else"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
@@ -1016,11 +1016,11 @@ with story("Write Node Edit To Markdown"):
             #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> FileTexts.write -> PermissionError
             #   -> FilesWaiting.refused -> WriteFailuresTold.failed(FileWaits)
             self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
-        with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes"):
+        with then("the chat is sent a Failed Write saying that `.context/domain-model.md`, the model document markdown writes, waits to be written with the rename, and why"):
             expect([told for told in self.failures.told if told.startswith(f"{(self.project.root / DOMAIN_MODEL).resolve()} waits to be written with change 1 (rename on ordering/order/order-repository):")]).not_to(be_empty)
         with and_("`.context/domain-model.md` is as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT))
-        with and_("the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it"):
+        with and_("the Change Log keeps the text that file waits for, while python has passed the rename"):
             log = ToolCall({}, self.project.root).session.graph.changes
             expect(([(file, [edit.positions for edit in edits]) for file, edits in log.files_waiting.items()], log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal(([(DOMAIN_MODEL, [[1]])], 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

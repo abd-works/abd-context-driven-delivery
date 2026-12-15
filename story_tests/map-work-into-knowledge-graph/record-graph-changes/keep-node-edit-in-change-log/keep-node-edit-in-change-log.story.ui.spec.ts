@@ -1,10 +1,10 @@
 /**
- * A single node edit answers the person before the formats' files are written, at the browser tier: a story renamed and
+ * A single node edit answers the person before its drawings are drawn, at the browser tier: a story renamed and
  * a step's text edited in the Story editor, on the throwaway fixture project (space/kanban/app/test-utils/fixture-repo.ts)
  * holding this repository's story map and every scenarios file beside the bookshop's, with the story map's
  * markdown, drawio and whiteboard, the scenarios' markdown and the story tests' python chosen. The second is timed from
- * the Enter that saves the edit to the Story editor showing it as the cdd server answered it; the formats' files are
- * written after that answer, each badge yellow until its format holds the edit. Nothing here intercepts a request.
+ * the Enter that saves the edit to the Story editor showing it as the cdd server answered it; the drawings are
+ * drawn after that answer, each badge yellow until its format holds the edit. Nothing here intercepts a request.
  *
  * Story: Keep Node Edit In Change Log (.context/story-map.md, Record Graph Changes).
  */
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
-  BOOKSHOP_STORY_MAP, BROWSE_CATALOGUE_SCENARIOS, BROWSE_CATALOGUE_SCENARIOS_FILE, STORY_MAP_FILE, expect, fieldHolding, fixtureRoot, openStoryScenarios,
+  BOOKSHOP_STORY_MAP, BROWSE_CATALOGUE_SCENARIOS, BROWSE_CATALOGUE_SCENARIOS_FILE, STORY_MAP_FILE, expect, fieldHolding, fixtureRoot, fixtureText, openStoryScenarios,
   openStoryUi, resetSessions, seedActive, step, storyCard, test, writeInto,
 } from '../../../../space/kanban/app/tests/story-ui'
 import type { Response } from '@playwright/test'
@@ -26,7 +26,7 @@ const SESSION = 'checkout-flow'
 const ANSWER_BUDGET_MILLISECONDS = 1_000
 // The longest the page may take to open: the first show reads this repository's story map into the session's graph.
 const OPENED_MILLISECONDS = 180_000
-// The longest the formats' files take to be written after the answer: the badges are read again every two seconds.
+// The longest the drawings take to be drawn after the answer: the badges are read again every two seconds.
 const CAUGHT_UP_MILLISECONDS = 20_000
 const SCENARIO_MILLISECONDS = 300_000
 // Every format the Stories fidelities offer here, chosen in the session.
@@ -95,9 +95,10 @@ test.beforeAll(() => seedRepositorySizedProject())
 test.describe('Keep Node Edit In Change Log', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)
 
-  test('A single node edit answers the person before the formats\' files are written: a story renamed from the Story editor', async ({ page }) => {
+  test('A single node edit answers the person before its drawings are drawn: a story renamed from the Story editor', async ({ page }) => {
     let saved: { milliseconds: number; answered: Response } | undefined
     let logged = ''
+    let markdown = ''
     await step(page, 'Given the Stories practice holds the story View Book in a project the size of this repository\'s story map, with markdown, drawio, whiteboard and code active', () => openStoryUi(page, 'View Book', OPENED_MILLISECONDS))
     await step(page, 'When the Person renames the story View Book to Look At Book from the Story editor', async () => {
       const name = storyCard(page, 'View Book').locator('.story-name-input')
@@ -106,6 +107,7 @@ test.describe('Keep Node Edit In Change Log', () => {
       await page.keyboard.type('Look At Book')
       saved = await savedWithin(page, /\/story\/.+\/rename$/)
       logged = changeLogText()
+      markdown = fixtureText(STORY_MAP_FILE)
     })
     await step(page, 'Then the Story editor shows the renamed story Look At Book within one second of the Enter', async () => {
       expect(saved?.answered.ok(), `${saved?.answered.status()} ${await saved?.answered.text()}`).toBe(true)
@@ -113,12 +115,16 @@ test.describe('Keep Node Edit In Change Log', () => {
       await expect(storyCard(page, 'Look At Book')).toBeVisible()
     })
     await step(page, 'And the change log holds the rename within that second', () => expect(logged).toContain('"name": "Look At Book"'))
-    await step(page, 'And the formats\' files are written after the Story editor answers, each badge yellow until its format holds the rename', () => expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS }))
+    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each badge yellow until its format holds the rename', async () => {
+      expect(markdown).toContain('Look At Book')
+      await expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS })
+    })
   })
 
-  test('A single node edit answers the person before the formats\' files are written: a step\'s text edited from the Story editor', async ({ page }) => {
+  test('A single node edit answers the person before its drawings are drawn: a step\'s text edited from the Story editor', async ({ page }) => {
     let saved: { milliseconds: number; answered: Response } | undefined
     let logged = ''
+    let markdown = ''
     await step(page, 'Given the Stories practice holds the step the shopper searches for Dune in a project the size of this repository\'s story map, with markdown, drawio, whiteboard and code active', async () => {
       await openStoryUi(page, 'Search Books', OPENED_MILLISECONDS)
       await openStoryScenarios(page, 'Search Books')
@@ -127,6 +133,7 @@ test.describe('Keep Node Edit In Change Log', () => {
       await (await fieldHolding(page, '.step-text-input', 'the shopper searches for Dune')).fill('the shopper searches for the title Dune')
       saved = await savedWithin(page, /\/step\/.+\/rename$/)
       logged = changeLogText()
+      markdown = fixtureText(BROWSE_CATALOGUE_SCENARIOS_FILE)
     })
     await step(page, 'Then the Story editor shows the edited step within one second of the Enter', async () => {
       expect(saved?.answered.ok(), `${saved?.answered.status()} ${await saved?.answered.text()}`).toBe(true)
@@ -134,6 +141,9 @@ test.describe('Keep Node Edit In Change Log', () => {
       await expect(fieldHolding(page, '.step-text-input', 'the shopper searches for the title Dune')).resolves.toBeDefined()
     })
     await step(page, 'And the change log holds the edit within that second', () => expect(logged).toContain('the shopper searches for the title Dune'))
-    await step(page, 'And the formats\' files are written after the Story editor answers, each badge yellow until its format holds the edit', () => expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS }))
+    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each badge yellow until its format holds the edit', async () => {
+      expect(markdown).toContain('the shopper searches for the title Dune')
+      await expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS })
+    })
   })
 })

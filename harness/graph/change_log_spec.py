@@ -423,6 +423,25 @@ with description("the change log a graph keeps its edits in"):
         with it("should follow the node to the kebab case of its new name under the same parent"):
             expect(ChangeLog(self.file).path_since("orders/place-order", 0)).to(equal("customer-orders/place-order"))
 
+    with context("that moved a node under another at a path the graph worked out, as a module whose new parent's folder gives no level of it"):
+        with before.each:
+            self.edited = self.log.append(NodeChange("cart.Book", "shop/ledger/book", "shop/ledger/book.py", "edit_description", {"description": "Keeps sales"}))
+            self.log.append(NodeChange("cart.Ledger", "shop/ledger", "shop/ledger", "move_under", {"parent": "src/desk"}, new_path="desk/ledger"))
+            self.withdrawn = self.log.append(NodeChange("cart.Ledger", "desk/ledger", "src/desk/ledger", "move_under", {"parent": "src/till"}, new_path="till/ledger"))
+            self.log.withdraw(self.withdrawn)
+
+        with it("should find the node, and every node under it, at that path, also for an edit made before the move"):
+            expect([self.log.path_since(path, self.edited.position - 1) for path in ("shop/ledger", "shop/ledger/book")]).to(equal(["desk/ledger", "desk/ledger/book"]))
+
+        with it("should find it there in the log read again, a move withdrawn after it moving nothing"):
+            expect(ChangeLog(self.file).path_since("shop/ledger/book", 0)).to(equal("desk/ledger/book"))
+
+    with context("that moved a node under another and keeps no path, as every move logged before one was kept"):
+        with it("should find the node under the parent the move names, in the log as it was made and read again"):
+            self.log.append(NodeChange("cart.Ledger", "shop/ledger", "shop/ledger", "move_under", {"parent": "desk"}))
+            found = [log.path_since("shop/ledger/book", 0) for log in (self.log, ChangeLog(self.file))]
+            expect(["new_path" in self.file.read_text(encoding="utf-8"), *found]).to(equal([False, "desk/ledger/book", "desk/ledger/book"]))
+
 
 def _an_edit(log: ChangeLog, chat: str = "") -> AbstractContextManager:
     # Mamba reads a `with` on an attribute's method as a context of its own.

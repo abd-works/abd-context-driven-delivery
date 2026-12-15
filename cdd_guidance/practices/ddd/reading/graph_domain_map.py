@@ -1,20 +1,23 @@
 """GraphDomainMap. The bounded-context map a drawing of a domain model document draws, as the knowledge graph's DDD
 reading holds it, each class card carrying the place its building block's node keeps of it in the document, which the
-card links to. A card is tied to its node by the line it starts on, never by its name."""
+card links to. A card is tied to its node by the line it starts on; one the node keeps no place in, since another
+document describes the block too, by the path its heading stands at, as the read joined the two."""
 
 from __future__ import annotations
 
 import os
+from collections.abc import Collection
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness.annotations.name import Name
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from cdd_guidance.practices.ddd.reading.graph_reading import BLOCK_KINDS
+from cdd_guidance.practices.ddd.reading.graph_reading import BLOCK_KINDS, heading_path
 
 # The kinds of node a DDD document writes as a section under its heading.
 _SECTION_KINDS = ("BoundedContext", "Aggregate")
@@ -27,9 +30,8 @@ if TYPE_CHECKING:
 
 class GraphDomainMap:
     """The map the DDD reading holds of one domain model document (``DddReading.domain_documents``), already read with
-    the graph, each class card at the place of the building block whose node is written at the card's line: its
-    heading in the document. A card no building block is written at, a class the document draws that is no block,
-    carries no place. A drawing beside such a document is a render format the graph holds nothing of (CDR 0006)."""
+    the graph, each class card of a building block at its heading in the document. A card the graph holds no building
+    block of, a class the document draws that is no block, carries no place. A drawing beside such a document is a render format the graph holds nothing of (CDR 0006)."""
 
     def __init__(self, reading: DddReading) -> None:
         self._reading = reading
@@ -45,8 +47,9 @@ class GraphDomainMap:
         if document is None:
             return self._code_drawn(paths)
         written = self._blocks_written_in(relative)
+        stands_at = {id(oclass): (*heading_path(aggregate), Name(oclass.name).kebab) for aggregate in document.map.every_aggregate for oclass in aggregate.classes}
         for oclass in document.classes:
-            node = written.get(oclass.line or 0)
+            node = written.get(oclass.line or 0) or self._held_at(stands_at.get(id(oclass), ()), BLOCK_KINDS)
             oclass.node_place = self._headings.at(self._root / relative, oclass.line) if node is not None else None
             oclass.node_path = node.path if node is not None else ""
         self._sections_placed(document)
@@ -73,8 +76,15 @@ class GraphDomainMap:
         headed = [*((context, document.written.of_context(context)[0]) for context in document.map.every_context),
                   *((aggregate, document.written.of_aggregate(aggregate)[0]) for aggregate in document.map.every_aggregate)]
         for section, line in headed:
-            node = sections.get((document.relative, line))
+            node = sections.get((document.relative, line)) or self._held_at(heading_path(section), _SECTION_KINDS)
             section.node_path = node.path if node is not None else ""
+
+    def _held_at(self, path: tuple[str, ...], kinds: Collection[str]) -> Node | None:
+        """The one node of kinds at path, where a heading of the document stands: a block two documents describe keeps
+        its place in one alone, so a drawing of the other finds it here, not by the line. None for a path no node of
+        kinds is at, or that several siblings of one name share."""
+        found = [node for node in self._reading.in_graph.nodes_at_path("/".join(path)) if node.type in kinds] if path else []
+        return found[0] if len(found) == 1 else None
 
     def _code_drawn(self, paths: list[Path]) -> CleanEngineeringModel | None:
         """The classes the code at paths declares, as the Clean Engineering reading DDD extends draws them, each at the

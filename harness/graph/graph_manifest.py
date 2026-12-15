@@ -58,6 +58,11 @@ def content_hash(path: Path) -> str:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
 
 
+def _same_lines(one: Path, other: Path) -> bool:
+    """Whether the files at one and other hold the same, whatever line endings each is written with."""
+    return long_path(one).read_bytes().replace(b"\r\n", b"\n") == long_path(other).read_bytes().replace(b"\r\n", b"\n")
+
+
 class FileState:
     """One candidate file as a file key keeps it: its size, its modification time in nanoseconds, and
     the hash of its content."""
@@ -123,6 +128,21 @@ class FileKey:
     def from_record(cls, project: Path, record: dict[str, Any]) -> FileKey:
         states = {str(path): FileState.from_record(state) for path, state in dict(record["files"]).items()}
         return cls(project, states, int(record["checked_ns"]))
+
+    def moved_to(self, checkout: Path) -> FileKey:
+        """This key as checkout, another of the same repository, keeps it: each file named there at the same place, kept
+        as it is there when the two differ in their line endings alone, as git writes them anew in a new worktree, since
+        every practice reads the same from both: on Windows 1,600 files of this repository did, so a graph that started
+        from another checkout's was read whole all the same."""
+        moved = FileKey(checkout, self._states, self._checked_ns)
+        for name, kept in self._states.items():
+            there = moved._state_now(moved._project / name, None, every=True)
+            if there is None or there.content_hash == kept.content_hash:
+                continue
+            here = self._state_now(self._project / name, None, every=True)
+            if here is not None and here.content_hash == kept.content_hash and _same_lines(self._project / name, moved._project / name):
+                moved._states[name] = there
+        return moved
 
     @property
     def record(self) -> dict[str, Any]:

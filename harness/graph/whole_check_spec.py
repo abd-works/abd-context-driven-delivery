@@ -14,8 +14,10 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
 from harness.graph.file_lines import FileNotUtf8
 from harness.graph.graph import Graph, Node
+from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph
+from harness.graph.whole_check import WHOLE_CHECK_FOLDER
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -112,6 +114,31 @@ with description("a whole check made again") as self:
         module.parent.mkdir()
         module.write_bytes(b"# Shop\n\n## Purpose\n\nSells caf\xe9.\n")
         expect(lambda: self.shop.whole()).to(raise_error(FileNotUtf8, contain("module-context.md is not UTF-8")))
+
+# CDR 0007: the first whole check of a checkout read this repository whole, over four minutes, though the main checkout
+# had saved one that held nearly all of it (a session.file with cross_file took 308 s on 2026-12-15).
+with description("the first whole check of a checkout that starts from the one the repository's main checkout saved") as self:
+    with before.all:
+        self.repository, self.shop = NamedShop(), NamedShop()
+        for checkout in (self.repository, self.shop):
+            for at in range(4):  # more than a quarter of the files changed has the whole read again
+                endings = "\r\n" if checkout is self.shop else "\n"  # as git writes a new worktree's on Windows
+                (checkout.root / f"shop/shelf{at}.py").write_text(WITHIN_LIMIT.replace("Cart", f"Shelf{at}"), encoding="utf-8", newline=endings)
+        self.repository.whole().reads.save_whole()
+        (self.shop.root / "shop/till.py").write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+        self.shop.names.reads.whole_check.starts_from(self.repository.names.kept_in, self.repository.root)
+        with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
+            self.found = {violation.location for violation in SavedGraph.from_graph(self.shop.whole()).violations() if violation.rule == TOO_MANY_PARAMETERS}
+
+    with after.all:
+        self.repository.removed()
+        self.shop.removed()
+
+    with it("should find what is broken in a file both hold and in one only it holds, without reading the whole again"):
+        expect(self.found).to(equal({"shop/cart.py", "shop/till.py"}))
+
+    with it("should keep what it found in its own folder"):
+        expect((self.shop.names.kept_in / WHOLE_CHECK_FOLDER / GRAPH_FILE_NAME).is_file()).to(be_true)
 
 with description("a call reading whether anything is broken from a graph opened by names") as self:
     with before.each:
