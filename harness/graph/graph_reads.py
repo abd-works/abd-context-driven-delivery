@@ -1385,7 +1385,6 @@ class GraphReads:
         batches to the calls waiting for the graph: a running of all of it in one refresh held the graph's worker a
         minute, so a check arriving meanwhile waited it out (card c62eddea46ce). Whether it ran a batch: none for a graph that has no rule not yet run, does not hold the whole working copy
         as read, or whose batch stayed not yet run, as a build that failed leaves it, so the running never goes on for ever."""
-        graph = self._graph
         with self.taken():
             if not self.holds_whole_read:
                 return False
@@ -1401,6 +1400,7 @@ class GraphReads:
     def _rules_batch_run(self, rules_batch: RulesBatchNotYetRun, apart: bool) -> None:
         """Run rules_batch as a refresh of no files that runs the rules, then read again what another call changed
         meanwhile."""
+        graph = self._graph
         report_progress(f"Running the rules not yet run, {rules_batch.practice}")
         graph.scope = graph.scope.refreshing([])
         task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, rules_batch=rules_batch)
