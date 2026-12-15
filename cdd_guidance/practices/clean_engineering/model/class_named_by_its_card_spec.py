@@ -22,6 +22,7 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.render_stamps import RenderStamps
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.markdown.format import Format
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNodeNotFound
 from harness.installation.data_class import data_of
@@ -42,6 +43,8 @@ _MODULES_DRAWING = ".context/modules.drawio"
 _QUEUE = "tools/prompt-queue/queue"
 # The path of a class only the card declares: the module the model markdown describes.
 _GIVEN_ANSWER = "tools/given-answer"
+# The projects the examples hold open (``_projects_closed``).
+_OPEN: list["_ToolsProject"] = []
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "cdd_guidance.practices.clean_engineering.model.base_class_model:Module", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 
 
@@ -101,6 +104,14 @@ def _held_by_another_call(reads):
         holder.join(_HELD_SECONDS)
 
 
+def _projects_closed() -> None:
+    """Close every project open, each once the writes waiting after its edits' answers are made: a project whose folder
+    went first left them failing on files that were gone, printed beside the examples as if one had failed."""
+    while _OPEN:
+        _OPEN.pop().settled()
+    OPEN_PROJECTS.close_all()
+
+
 class _ToolsProject:
     """A throwaway project holding the tools module, its model markdown and the code of its Queue, its session's
     Clean Engineering model written in markdown, whose class tools run on a ProjectToolsets; the model markdown ends
@@ -118,6 +129,13 @@ class _ToolsProject:
             (self.root / relative).write_text(text, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in _TOOLSETS])
+        _OPEN.append(self)
+
+    def settled(self) -> None:
+        """Make the writes still waiting after an edit's answer."""
+        graph = ToolCall({}, self.root).session.session_graph.graph
+        if graph is not None:
+            WRITES_AFTER_ANSWER.of(graph.changes).write_waiting()
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
@@ -190,7 +208,7 @@ with description("a class of a module's model markdown that code declares too, n
         self.project = _ToolsProject()
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -274,7 +292,7 @@ with description("a member the code of a class already declares, added on the cl
         self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="accept_reviews(): dict")
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -316,7 +334,7 @@ with description("a class with a card, while a spec beside its code has a privat
         self.project.call("ooad-class.new_member", file=_CODE, read_path=_QUEUE, declaration="close(): None")
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -349,7 +367,7 @@ with description("a class's description, written on its card and as its code's d
         self.made_describe = SPEC_FOLDERS.since()
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -398,7 +416,7 @@ with description("a class whose card's heading names its file in brackets"):
         self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="close(): None")
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -423,7 +441,7 @@ with description("a member added by a chat's agent to a class only its card decl
         ]
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -551,7 +569,7 @@ with description("a class added just after a class card of a module's model mark
             expect(self.project.text(_MODEL)).to(equal(self.before))
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
@@ -585,7 +603,7 @@ with description("a class renamed in the code that declares it, named by that co
             self.project.call("ooad-class.rename", file=_DIALOG, read_path="tools/src/root-choice-client", name="AreasDialogClient")
 
         with after.all:
-            OPEN_PROJECTS.close_all()
+            _projects_closed()
 
         with it("should write the new name on the declaration line, every other line as it was"):
             expect(self.project.text(_DIALOG)).to(equal(_DIALOG_TEXT.replace("class RootChoiceClient", "class AreasDialogClient")))
@@ -604,7 +622,7 @@ with description("a class added on a model document, whose code the chat's graph
         self.project.chat_call("ooad-class.new_member", file=_MODEL, read_path=self.answered["read_path"], declaration="weight: int")
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
 
     with it("should be answered at the path its code gives it"):
         expect((self.by_names, self.answered["read_path"])).to(equal((True, "tools/post/parcel")))
@@ -634,7 +652,7 @@ with description("a member renamed before the last edit of a batch, its override
         self.kept = [(change.operation, change.node_path) for change in graph.changes.after(0)]
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
 
     with it("should rename the override and each call with it"):
         texts = {file: self.project.text(file) for file in _PARCELS}
@@ -679,7 +697,7 @@ with description("a class carded in two model documents, edited"):
         self.one_card = self.project.chat_call("graph.batch", edits=[batched])["edits"][0]["told"]
 
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
 
     with it("should name the line of the card each edit left, by the member it names or by the card's heading"):
         left = next(file for file in (_POST, _SENT) if "## Parcel" in self.project.text(file))
@@ -688,6 +706,54 @@ with description("a class carded in two model documents, edited"):
 
     with it("should name none once no second card has the class's name"):
         expect(self.one_card).to(equal({}))
+
+
+# Card e8ba6f4fecb3: a class renamed left every other card that named it typed by, and extending, a class that was gone.
+_LINES_CODE = "class OrderLine:\n    price: int\n\n\nclass Order:\n    lines: list[OrderLine]\n\n    def add(self, line: OrderLine) -> OrderLine:\n        return line\n"
+_NAMING_CARDS = {
+    "tools/order/order.py": _LINES_CODE,
+    "tools/order/.context/order-model.md": "# order\n\n## OrderLine\n\n------\n+ price: int\n\n## Order\n\nHolds each OrderLine.\n\n------\n+ lines: list[OrderLine]\n----\n+ add(line: OrderLine): OrderLine\n\t// an OrderLine it has\n",
+    "tools/desk/desk.py": "from tools.order.order import OrderLine\n\n\nclass Desk:\n    last: OrderLine\n\n\nclass Wide(OrderLine):\n    pass\n",
+    "tools/desk/.context/desk-model.md": "# desk\n\n## Desk\n\n------\n+ last: OrderLine\n\n## Wide : OrderLine\n",
+    "tools/till/till.py": "class OrderLine:\n    pass\n\n\nclass Till:\n    shown: OrderLine\n",
+    "tools/till/.context/till-model.md": "# till\n\n## Till\n\n------\n+ shown: OrderLine\n",
+    "tools/plan/.context/plan-model.md": "# plan\n\n## Plan\n\n------\n+ next: OrderLine\n",
+}
+
+
+def _with_class_renamed(files: dict[str, str]) -> dict[str, str]:
+    """files with OrderLine called Line, but in what is written of the cards in words, in till, whose OrderLine is its
+    own, and in plan, whose code does not say."""
+    renamed = {file: re.sub(r"(?<!each )(?<!an )OrderLine", "Line", text) for file, text in files.items()}
+    return {**renamed, **{file: text for file, text in files.items() if "/till/" in file or "/plan/" in file}}
+
+
+with description("a class renamed that other classes' cards name"):
+    with before.all:
+        self.renamed, self.left = {}, {}
+        for file in ("tools/order/order.py", "tools/order/.context/order-model.md"):
+            project = _ToolsProject(("markdown", "python"), files=_NAMING_CARDS)
+            answered = project.chat_call("ooad-class.rename", file=file, read_path="tools/order/order-line", name="Line")
+            project.settled()
+            self.renamed[file] = {each: project.text(each) for each in _NAMING_CARDS}
+            self.left[file] = answered["cards_left_alone"]
+        self.batched = _ToolsProject(("markdown", "python"), files=_NAMING_CARDS)
+        spare = {"file": "tools/desk/.context/desk-model.md", "read_path": "tools/desk/desk", "declaration": "spare: OrderLine"}
+        line = {"file": "tools/order/.context/order-model.md", "read_path": "tools/order/order-line", "name": "Line"}
+        self.batched.chat_call("graph.batch", edits=[{"tool": "ooad-class.new_member", "arguments": spare}, {"tool": "ooad-class.rename", "arguments": line}])
+        self.batched.settled()
+
+    with after.all:
+        _projects_closed()
+
+    with it("should be renamed on each card the graph links to it, its own words and another class of the name left"):
+        expect(self.renamed).to(equal(dict.fromkeys(self.renamed, _with_class_renamed(_NAMING_CARDS))))
+
+    with it("should name the line of the card the graph links to no class"):
+        expect(self.left).to(equal(dict.fromkeys(self.left, ["tools/plan/.context/plan-model.md line 6: + next: OrderLine"])))
+
+    with it("should be renamed on a line that an edit before it in the same batch wrote"):
+        expect(self.batched.text("tools/desk/.context/desk-model.md")).to(contain("+ last: Line\n+ spare: Line\n"))
 
 
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read
@@ -703,7 +769,7 @@ with description("a module its tools name by its folder"):
             self.project.call("module.rename", file="tools", read_path="tools", name="kit")
 
         with after.all:
-            OPEN_PROJECTS.close_all()
+            _projects_closed()
 
         with it("should write the new name on its card"):
             expect(self.project.text(_MODULE_CARD)).to(equal("# kit\n"))
@@ -714,7 +780,7 @@ with description("a module its tools name by its folder"):
             self.project.call("module.set_dependencies", file="tools", read_path="tools", dependencies=["harness/git"])
 
         with after.all:
-            OPEN_PROJECTS.close_all()
+            _projects_closed()
 
         with it("should write them on its card"):
             expect(self.project.text(_MODULE_CARD)).to(contain("harness/git"))
@@ -731,7 +797,7 @@ with description("a module its tools name by its folder"):
             self.project.call("graph.synch")
 
         with after.all:
-            OPEN_PROJECTS.close_all()
+            _projects_closed()
 
         with it("should write them on its card"):
             expect(self.project.text(_MODULE_CARD)).to(contain("- **Seam (terms):** Queue, Robot\n"))
@@ -800,7 +866,7 @@ _RELEASE_TEXT = _TURN_TEXT[_TURN_TEXT.index("    def release("):_TURN_TEXT.index
 
 with description("the members and bases of a class only its code declares, edited through that code"):
     with after.all:
-        OPEN_PROJECTS.close_all()
+        _projects_closed()
 
     with context("that has an operation with a written body taken off, which another operation calls"):
         with before.all:

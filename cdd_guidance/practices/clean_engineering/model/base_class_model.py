@@ -31,6 +31,7 @@ from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
+from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
@@ -396,7 +397,9 @@ class OoadClass(OoadNode):
         """After an edit its card writes, each line that a second card of the class, in the same document or another,
         writes as it was before: `work/.context/job-model.md line 8: + run(): None` for a member edited, renamed or
         taken off, the card's heading for any other. The graph holds one card of a class and an edit writes that one, so
-        make the edit on the other by hand, or take one of the cards away. Empty for a class with one card."""
+        make the edit on the other by hand, or take one of the cards away. After the class is renamed, each line of
+        another class's card that names it by the old name and that the graph links to no class too, such as
+        `desk/.context/desk-model.md line 6: + last: OrderLine`. Empty when the edit left none."""
         return self.__dict__.get("_cards_left_alone", [])
 
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
@@ -408,7 +411,7 @@ class OoadClass(OoadNode):
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if change.operation in _CARD_EDITS and not replaying and isinstance(edited, OoadClass):
-            edited._cards_left_alone = edited.references.other_cards(change.node_name, named)
+            edited._cards_left_alone = [*edited.references.other_cards(change.node_name, named), *(line for node in {id(self): self, id(edited): edited}.values() for line in node.__dict__.pop("_cards_left_naming", []))]
         return answer
 
     @property
@@ -438,9 +441,21 @@ class OoadClass(OoadNode):
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old wherever format's code names the class: each import of it, in every file that
         imports it, and each use an import gives that name, so no file is left naming a class its module no longer
-        declares; then have the graph read each other file written again (*ClassReferences* ``renamed``)."""
+        declares; and on each other class's card that names it (*CardReferences*); then have the graph read each other
+        file written again (*ClassReferences* ``renamed``)."""
+        # The cards are written as the rename is made, before the code: its imports, and the graph's links read from them,
+        # say which class a card means, and they name the class new once they are written.
+        references = self.references
+        if self._writes_cards:
+            named = {file: lines for each in references.code_formats for file, lines in self.code_references_in(each).items()}
+            self._cards_left_naming = CardReferences(references, old, named).renamed(new)
         if Format(format).is_code:
-            self.references.renamed(format, old, new, self.code_references_in(format))
+            references.renamed(format, old, new, self.code_references_in(format))
+
+    @property
+    def _writes_cards(self) -> bool:
+        """Whether an edit of the class is written on cards: markdown is active for it, or no session chooses formats."""
+        return self.lines_format == "markdown" or not self.formats_active or "markdown" in self.formats_active
 
     def _lines_in_change_file(self, edit: str) -> Any:
         """Its lines in the file its tools named it by, as the base node takes them; for a rename, once every code file

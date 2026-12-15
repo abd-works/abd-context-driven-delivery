@@ -77,8 +77,9 @@ class ClassReferences:
         self._root = Path(root)
         self._persisted_on = persisted_on
         self._texts = persisted_on.file_texts
-        # The text of each file an edit searches, read once for it.
+        # The text of each file an edit searches, read once for it, and the importers it finds, by what it asks.
         self._searched: dict[Path, str] = {}
+        self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
 
     @property
     def code_formats(self) -> list[str]:
@@ -117,6 +118,13 @@ class ClassReferences:
         return {format: place for each in (*classes, self._node) for format, place in each.places.items()}
 
     def _importers(self, old: str, declared: str, named: dict[Path, set[int]]) -> tuple[list[str], set[str]]:
+        """``_importers_read``, found once for one edit."""
+        asked = (old, declared, frozenset(named))
+        if asked not in self._importers_found:
+            self._importers_found[asked] = self._importers_read(old, declared, named)
+        return self._importers_found[asked]
+
+    def _importers_read(self, old: str, declared: str, named: dict[Path, set[int]]) -> tuple[list[str], set[str]]:
         """Each file whose imports bring in old from declared, or from another such file that passes it on under that
         name; and declared with every file that passes it on. They are those the read kept the imports of, and of the
         files named, those whose text imports it."""
@@ -225,6 +233,19 @@ class ClassReferences:
         """The classes declared, a class of the code, extends."""
         return [edge.child for edge in self._persisted_on.edges.from_parent("baseClass", declared)]
 
+    def files_meaning(self, old: str, named: dict[Path, set[int]]) -> set[Path]:
+        """Each code file in which old means the class: the one that declares it, each that imports it from there, and
+        each of named."""
+        declared = [self._places[format].file for format in self.code_formats]
+        importers = (importer for file in declared for importer in self._importers(old, file, named)[0])
+        return {*(self._root / file for file in (*declared, *importers)), *named}
+
+    def brings_in(self, file: Path, name: str) -> bool:
+        """Whether file's code declares a class called name, or imports one by that name."""
+        text = self.text_of(file)
+        imported = ScriptImports(text).class_references(file, self._root)
+        return re.search(rf"\b(?:class|interface|enum|struct|record|type)\s+{re.escape(name)}\b", text) is not None or any(reference.name == name for reference in imported)
+
     def importers_of(self, name: str, declared: str) -> tuple[list[str], set[str]]:
         """Each file whose imports bring in the class the file declared declares as name, and those passing it on."""
         return self._importers(name, declared, {})
@@ -239,7 +260,7 @@ class ClassReferences:
         named = re.compile(rf"\s*(?:[-*]\s+)?[+#~-]?\s*(?:<<[^>]*>>\s*)?{re.escape(member)}\s*[:(]")
         found = []
         for path in self._model_documents:
-            lines, is_card = self._document_lines(path), False
+            lines, is_card = self.document_lines(path), False
             for at, line in enumerate(lines, 1):
                 if line.startswith("#"):
                     is_card = heading.match(line) is not None and self._is_another_card(path, at, name)
@@ -268,14 +289,38 @@ class ClassReferences:
         around = dict.fromkeys(folder for place in self._places.values() for folder in (self._root / place.file).parents if folder.is_relative_to(self._root))
         return [path for folder in around for path in sorted((folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))]
 
-    def _document_lines(self, path: Path) -> list[str]:
+    @cached_property
+    def every_model_document(self) -> list[Path]:
+        """Every model document a whole read of the graph reads."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING
+
+        return [path for path in GraphSources(self._persisted_on).files if path.name.endswith(MODEL_DOCUMENT_ENDING)]
+
+    @property
+    def nodes_named(self) -> "list[Node]":
+        """The class's node, and for a node of another practice a class of the code is, that class's."""
+        return [self._node, *(edge.child for edge in self._persisted_on.edges.from_parent(_IS_A, self._node))]
+
+    def nodes_carded_at(self, document: str, line: int) -> "list[Node]":
+        """Every practice's nodes the graph holds whose card is headed at that line of document, by its path."""
+        nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
+        return [node for node in nodes if (place := node.places.get("markdown")) is not None and (place.file, place.line) == (document, line)]
+
+    @property
+    def card(self) -> "Location | None":
+        """Where the class's own card is; none for a class with no card."""
+        return self._places.get("markdown")
+
+    def classes_named(self, name: str) -> "list[Node]":
+        """Every class of the code or of a card called name."""
+        return self.code_index.classes_named(name) if self.code_index is not None else []
+
+    def document_lines(self, path: Path) -> list[str]:
         """The lines of the model document at path, as the graph's edits leave them, a batch's still held among them."""
-        if not self._is_unread(path):
-            try:
-                return self._texts.of(path)
-            except FileChangedOutside:
-                return self.text_of(path).splitlines()
-        return self.text_of(path).splitlines()
+        try:
+            return self._texts.of(path)
+        except FileChangedOutside:
+            return self.text_of(path).splitlines()
 
     ## the files that may name a member
 
@@ -354,9 +399,9 @@ class ClassReferences:
         from cdd_guidance.practices.clean_engineering.model.python.python_names import PythonNames
 
         read = PythonNames if file.suffix == ".py" else CodeNames
-        return read(self._lines_now(file), self.relative(file), self._root)
+        return read(self.lines_now(file), self.relative(file), self._root)
 
-    def _lines_now(self, file: Path) -> list[str]:
+    def lines_now(self, file: Path) -> list[str]:
         """The lines of file, read again by the graph when a hand, or another chat, changed it since: a file that only
         may name the class holds no edit to keep apart. One that declares it is refused, as its own edit is."""
         try:
