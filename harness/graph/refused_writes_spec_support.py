@@ -39,7 +39,7 @@ class NoFilesWait:
     def edit_over(self) -> list[Path]:
         return []
 
-    def said_of(self, edit: object) -> list[str]:
+    def not_written_of(self, edit: object) -> list[str]:
         return []
 
     def written_together(self, noted: object = None) -> None:
