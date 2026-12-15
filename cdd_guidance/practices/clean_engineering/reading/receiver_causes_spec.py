@@ -1,10 +1,12 @@
 import shutil
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from mamba import description, context, it, before, after
-from expects import expect, contain
+from expects import expect, contain, equal
 
+from cdd_guidance.practices.clean_engineering.reading import receiver_causes
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 
 IMPORTS_THE_TILL = "import shop.till\n"
@@ -34,3 +36,36 @@ with description("the imports of the code read"):
 
             with it("should ask the file system about the module again"):
                 expect(self.imports.names_of("order.py", IMPORTS_THE_TILL, False)).not_to(contain("shop"))
+
+    with context("that a read names a changed file of, while a read on another thread works out another file's"):
+        with before.each:
+            self.root = Path(tempfile.mkdtemp(prefix="receiver-causes-"))
+            self.till = self.root / "shop" / "till.py"
+            self.till.parent.mkdir()
+            self.imports = OutsideImports(lambda: self.root)
+            reaches = receiver_causes._reaches
+
+            def reached_as_another_reads(module: str, named: str) -> bool:
+                self.imports.names_of("order.py", "import lamp.shade\n", False)
+                return reaches(module, named)
+
+            self.forget = lambda: self.imports.forget_reaching([self.till])
+            self.read_meanwhile = patch.object(receiver_causes, "_reaches", reached_as_another_reads)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
+        with it("should forget the names of a file that imports it from outside the code"):
+            self.imports.names_of("cart.py", IMPORTS_THE_TILL, False)
+            with self.read_meanwhile:
+                self.forget()
+            self.till.write_text("", encoding="utf-8")
+            expect(self.imports.names_of("cart.py", IMPORTS_THE_TILL, False)).to(equal(frozenset()))
+
+        with it("should ask the file system again about the module it was"):
+            self.till.write_text("", encoding="utf-8")
+            self.imports.names_of("cart.py", IMPORTS_THE_TILL, False)
+            with self.read_meanwhile:
+                self.forget()
+            self.till.unlink()
+            expect(self.imports.names_of("shelf.py", IMPORTS_THE_TILL, False)).to(contain("shop"))

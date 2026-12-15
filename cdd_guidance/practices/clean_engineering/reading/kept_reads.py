@@ -112,5 +112,6 @@ class KeptByFile(Generic[_Read]):
         return found
 
     def forget_where(self, dropped: Callable[[_Read], bool]) -> None:
-        """Forget what was kept of each file whose result dropped answers yes for, so the next ask reads it again."""
-        self._kept = {relative: kept for relative, kept in self._kept.items() if not dropped(kept[1])}
+        """Forget what was kept of each file whose result dropped answers yes for, so the next ask reads it again. A copy is
+        walked, since a read on another thread may keep another file meanwhile."""
+        self._kept = {relative: kept for relative, kept in list(self._kept.items()) if not dropped(kept[1])}

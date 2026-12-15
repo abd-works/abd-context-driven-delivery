@@ -116,7 +116,8 @@ class OutsideImports:
 
     def forget_reaching(self, paths: Iterable[Path] | None) -> None:
         """Forget the names of each file that imports, from outside the code, a Python module one of paths may be or
-        hold; those of every file when paths is none, as a read of the whole working copy names none."""
+        hold; those of every file when paths is none, as a read of the whole working copy names none. What is kept is
+        copied before it is walked, since a read on another thread may add to it meanwhile."""
         if paths is None:
             self._kept.forget_where(lambda imported: True)
             self._in_code.clear()
@@ -125,8 +126,8 @@ class OutsideImports:
         named = {module for module in (_module_at(Path(path), root) for path in paths) if module}
         if named:
             self._kept.forget_where(lambda imported: any(_reaches(module, each) for module in imported.modules for each in named))
-            for module in [module for module in self._in_code if any(_reaches(module, each) for each in named)]:
-                del self._in_code[module]
+            for module in [module for module in list(self._in_code) if any(_reaches(module, each) for each in named)]:
+                self._in_code.pop(module, None)
 
     def _imported(self, text: str, _relative: str, is_script: bool) -> _Imported:
         if is_script:
