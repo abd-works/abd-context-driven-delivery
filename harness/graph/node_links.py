@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.field_text import NotEditable
@@ -25,6 +28,30 @@ _WRITTEN = re.compile(r"^\[(?P<words>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
 # The edits of a node's links, as its tools and the change log name them, each with the argument that names the link it
 # takes out and the one that names the link it writes.
 LINK_EDITS = {"link": ("", "target"), "unlink": ("target", ""), "relink": ("old", "new")}
+
+
+class LinksToRemovedTakenOut:
+    """Whether the links being taken out lead to a node an edit is removing (*LinksToRemoved*): such a link is taken
+    out even when it is the last of a relation the schema requires, since nothing is left to lead it to, and the rule
+    that requires it then says so of its holder."""
+
+    def __init__(self) -> None:
+        self._held = ContextVar("taking_out_links_to_removed", default=False)
+
+    @property
+    def is_taking_out(self) -> bool:
+        return self._held.get()
+
+    @contextmanager
+    def taking_out(self) -> Iterator[None]:
+        token = self._held.set(True)
+        try:
+            yield
+        finally:
+            self._held.reset(token)
+
+
+TAKING_OUT_LINKS_TO_REMOVED = LinksToRemovedTakenOut()
 
 
 class LinkText:
@@ -302,7 +329,7 @@ class LinkEdit:
         if len(named) > 1 and self._links.are_told_by_words:
             raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
         path = self._put_in.path
-        if self._taken_out and not path and (why := self._links.refused_as_last(self._node, self._path_out)):
+        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_taking_out and (why := self._links.refused_as_last(self._node, self._path_out)):
             raise LinkRequired(self._node, self._relation, self._taken_out, why)
         why = self._links.refused(self._node, path) if path else ""
         if not why and path and not self._taken_out:

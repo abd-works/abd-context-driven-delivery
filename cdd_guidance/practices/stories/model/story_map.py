@@ -644,7 +644,8 @@ class StoryNode(PersistentNode, ABC):
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it. Each link from
         another practice's file to a path the removal changed, such as the place of a step after it, is rewritten to
-        the new path (*LinksFollowed*); a link to the node removed is left, and the next read reports it."""
+        the new path (*LinksFollowed*); each link to the node removed, or to a node under it, is taken out of the file that
+        holds it first (*LinksToRemoved*)."""
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         edited = self.scenarios_edited()

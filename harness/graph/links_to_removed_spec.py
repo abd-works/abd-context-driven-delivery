@@ -1,0 +1,149 @@
+"""A node a node tool removes, with every node under it, takes every link that reaches one of them out of the file that
+holds it, in the same edit, whatever practice holds the link (the person, 2026-12-15: "you remove a node, you remove
+its edges. FULL STOP", and "you remove its children, you remove the children's edges. FULL STOP"). Before card
+0b14034d3d3b a removal left each link in another file naming a node nobody held, and a UX screen a nav component linked
+could not be removed at all."""
+
+import json
+import re
+from pathlib import Path
+
+from expects import be_empty, contain, equal, expect, raise_error
+from mamba import after, before, description, it
+
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, ShopProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
+
+_UX = "cdd_guidance.practices.ux.model.nodes"
+_DDD = "cdd_guidance.practices.ddd.model"
+_SCENARIOS = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
+_UX_FILE = "ux/ux.json"
+_MODEL = ".context/domain-model.md"
+_STORY = "sell-books/fill-cart/add-book-to-cart"
+_ADD_ONE, _ADD_TWO = f"{_STORY}/add-one-book", f"{_STORY}/add-two-books"
+_MODEL_TEXT = """# Domain Model
+
+## Ordering | custom
+
+### Cart
+
+#### Cart <<Aggregate Root>> <<Entity>>
+
+------
++ cartId: CartId
++ << composition >> lines: CartLine[]
+----
++ addBook(bookId: BookId): CartLine
+
+#### CartLine <<Value Object>>
+
+------
++ quantity: int
+"""
+_CART_LINE = "[CartLine](../../../.context/domain-model.md#cartline-value-object)"
+_CART = "[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)"
+_FILES = {
+    MAP_FILE: "# (E) Sell Books\n## (E) Fill Cart\n### (S) Customer --> Add Book To Cart\n",
+    _MODEL: _MODEL_TEXT,
+    _SCENARIOS: (
+        "# Sub-epic: Fill Cart\n\n## Story: Add Book To Cart\n\n"
+        f"### Scenario: Add one book\n\n*Given* an empty {_CART}\n*When* the Customer adds a book\n*Then* the cart holds one {_CART_LINE}\n\n"
+        "### Scenario: Add two books\n\n*Given* an empty cart\n*When* the Customer adds two books\n*Then* the cart holds two lines\n"
+    ),
+    _UX_FILE: json.dumps({"name": "shop", "screens": [{
+        "type": "Screen", "name": "Cart", "slug": "cart", "regions": [],
+        "story_keys": [f"[Add Book To Cart](#{_STORY})"],
+        "scenario_keys": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
+    }]}, indent=2),
+}
+_TOOLSETS = (
+    f"{_UX}:Screen",
+    f"{_DDD}.building_blocks:DomainClass",
+    f"{_DDD}.nodes:Aggregate",
+    f"{_DDD}.nodes:BoundedContext",
+)
+
+
+def _paths_linked(text: str) -> list[str]:
+    """The path each link of text names, in its order."""
+    return re.findall(r"\]\(#([^)]*)\)", text)
+
+
+with description("a node a node tool removes") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        self.made.remove()
+
+    with description("a scenario a UX screen links, in the scenarios file"):
+        with before.all:
+            self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("scenario.remove", file=_SCENARIOS, read_path=_ADD_ONE)
+            self.ux = self.project.text_of(_UX_FILE)
+
+        with it("should take the screen's link to the scenario out of the UX map"):
+            expect(_paths_linked(self.ux)).to(equal([_STORY, _ADD_TWO]))
+
+        with it("should leave the scenario's sibling linked, at the path it has now"):
+            expect(self.ux).to(contain(f"(#{_ADD_TWO})"))
+
+        with it("should keep the UX map whole JSON"):
+            expect(json.loads(self.ux)["screens"][0]["name"]).to(equal("Cart"))
+
+    with description("a DDD class a scenario's step links, in the domain model"):
+        with before.all:
+            self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("domain-class.remove", file=_MODEL, read_path="ordering/cart/cart-line")
+            self.scenarios = self.project.text_of(_SCENARIOS)
+
+        with it("should take the step's link to the class out of the scenarios file"):
+            expect(self.scenarios).not_to(contain("#cartline-value-object"))
+
+        with it("should keep the step's words"):
+            expect(self.scenarios).to(contain("*Then* the cart holds one CartLine"))
+
+    with description("a DDD class whose removal is refused, a scenario's step linking it"):
+        with before.all:
+            self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.refused = lambda: self.project.call_from_chat("domain-class.remove", file=_MODEL, read_path="ordering/cart/cart")
+
+        with it("should be refused, as the only root of an aggregate that holds other classes"):
+            expect(self.refused).to(raise_error(AggregateRuleBroken))
+
+        with it("should leave the step's link to the class as it was"):
+            expect(self.project.text_of(_SCENARIOS)).to(equal(_FILES[_SCENARIOS]))
+
+    with description("a DDD aggregate whose class a scenario's step links, the class under the aggregate"):
+        with before.all:
+            self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("aggregate.remove", file=_MODEL, read_path="ordering/cart")
+            self.scenarios = self.project.text_of(_SCENARIOS)
+
+        with it("should take the link to the class under it out of the scenarios file"):
+            expect(self.scenarios).not_to(contain("domain-model.md#"))
+
+    with description("a UX screen a nav component and a transition link, in the same map"):
+        with before.all:
+            self.project = ShopProject()
+            self.project.server.invoke("screen.remove", {"file": SHOP_MAP, "read_path": DETAILS})
+            self.map = json.loads((self.project.root / SHOP_MAP).read_text(encoding="utf-8"))
+
+        with it("should remove the screen"):
+            expect([screen["name"] for screen in self.map["screens"]]).to(equal(["Book List"]))
+
+        with it("should take the nav component's link to it out"):
+            expect([nav.get("destinations") for nav in self.map["nav_components"] if nav["name"] == "Top Nav"]).to(equal([[{"path": "book-list"}]]))
+
+        with it("should leave no link to it anywhere in the map"):
+            expect(re.findall(r'"path": "book-details"', json.dumps(self.map))).to(be_empty)
