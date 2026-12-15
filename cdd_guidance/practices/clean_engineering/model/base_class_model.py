@@ -318,12 +318,12 @@ class OoadClass(OoadNode):
         card alone."""
         try:
             return super().load(file, read_path, call=call)
-        except PersistentNodeNotFound as refused:
+        except PersistentNodeNotFound:
             graph = call.session.session_graph.graph
             if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
                 raise
-            carded = {path.rsplit("/", 1)[-1] for path in refused.held_at}
-            unread = graph.practices.of(OoadClass.practice_class).reading.code_of_cards(call.session.paths.path_named(file).parent.parent, carded)
+            reading, document = graph.practices.of(OoadClass.practice_class).reading, call.session.paths.path_named(file)
+            unread = reading.code_of_cards(document.parent.parent, {Name(found.name).kebab for found in reading.names_in_text.of(document)})
             if not unread:
                 raise
             graph.reads.open_files(unread)

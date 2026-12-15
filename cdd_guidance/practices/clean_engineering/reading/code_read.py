@@ -27,6 +27,7 @@ from harness.process.whole_path import whole_path
 from harness.whiteboard import UnreadableBoard
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
+    MODEL_DOCUMENT_ENDING,
     Module,
     OoadClass,
     UnreadableSource,
@@ -115,7 +116,7 @@ class CodeRead:
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
         # A file a call names in a folder no scan enters, such as a whiteboard in a `.context`, is no code a whole read reads.
-        self._files = [file for file in reading.scope.source_files(self._root, reading.practice.formats.suffixes) if _is_scanned(file.parent, self._root)]
+        self._files = [file for file in reading.scope.source_files(self._root, reading.practice.formats.suffixes) if is_scanned(file.parent, self._root)]
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
         self._tried: dict[Path, Module | None] = {} if parsed is None else parsed
         self._modules: dict[Path, Module] = {}
@@ -382,9 +383,9 @@ class DescribedClasses:
         in_graph = self._in_graph
         found = {_kebab(node.name) for node in in_graph.nodes_read_now("OoadClass")}
         found.update(_kebab(name) for kind, name in in_graph.loading.forgotten_names if kind == "OoadClass")
-        described = sorted(self._documents.described_now(found), key=lambda pair: -_depth(_described_folder(pair[0])))
+        described = sorted(self._documents.described_now(found), key=lambda pair: -_depth(described_folder(pair[0])))
         for relative, oclass in described:
-            code = self._code_of(_described_folder(relative), oclass)
+            code = self.code_of(described_folder(relative), oclass.name)
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
@@ -397,17 +398,17 @@ class DescribedClasses:
         oclass.set_fact(DESCRIBED_FACT, True)
         oclass.set_fact(PRODUCTION_FACT, True)
 
-    def _code_of(self, folder: str, card: OoadClass) -> "Node | None":
-        """The class of the code at card's path, folder and the kebab case of its name: of several there, the one whose
-        name is written as card's is; none when no class of the code is there, or several are written alike."""
+    def code_of(self, folder: str, card: str) -> "Node | None":
+        """The class of the code at the path of the card called card, folder and the kebab case of its name: of several
+        there, the one whose name is written as the card's is; none when no class of the code is there, or several are written alike."""
         if self._code_at is None:
             self._code_at = {}
-            for node in self._in_graph.nodes("OoadClass"):
-                if not node.has_fact(DESCRIBED_FACT):
+            for node in (*self._in_graph.nodes("OoadClass"), *self._in_graph.named_only("OoadClass")):
+                if not node.has_fact(DESCRIBED_FACT) and not node.source.file.endswith(MODEL_DOCUMENT_ENDING):
                     self._code_at.setdefault((self._naming_folder_of(node.source.file), _kebab(node.name)), []).append(node)
-        found = self._code_at.get((folder, Name(card.name).kebab), [])
+        found = self._code_at.get((folder, _kebab(card)), [])
         if len(found) > 1:
-            found = [node for node in found if node.name == card.name]
+            found = [node for node in found if node.name == card]
         return found[0] if len(found) == 1 else None
 
     def _naming_folder_of(self, file: str) -> str:
@@ -436,7 +437,7 @@ def _kebab(name: str) -> str:
     return Name(name).kebab
 
 
-def _described_folder(document: str) -> str:
+def described_folder(document: str) -> str:
     """The folder a model document describes, the one holding its ``.context``: ``.`` for the practice's root."""
     return Path(document).parent.parent.as_posix()
 
@@ -781,7 +782,7 @@ class ClassJoins:
         self._in_graph.edge_index.drop_touching([document])
 
 
-def _is_scanned(folder: Path, root: Path) -> bool:
+def is_scanned(folder: Path, root: Path) -> bool:
     """Whether a read of the whole working copy under root enters folder: a read of named files takes its code from no
     other folder, so it holds the folders and files a whole read holds."""
     return not any(skips_folder(name) for name in folder.relative_to(root).parts)
@@ -954,7 +955,7 @@ class CodeFolders:
         """Each folder read, by its path from the root: the folders of the scope, or every folder under the folders the
         practice takes files from, or under the root."""
         if scope is not None:
-            scanned = [folder for folder in scope if _is_scanned(folder, self._root)]
+            scanned = [folder for folder in scope if is_scanned(folder, self._root)]
             found = {folder.relative_to(self._root).as_posix(): self._folder_module(folder, os.listdir(folder)) for folder in scanned}
             return {relative: module for relative, module in found.items() if module is not None}
         folders: dict[str, Module] = {}

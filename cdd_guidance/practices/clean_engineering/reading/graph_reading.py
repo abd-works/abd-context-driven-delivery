@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
+from typing import Callable
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
@@ -23,6 +24,8 @@ from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_reach import ChangeSoFar
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.load_scope import LoadScope
+from harness.graph.location import Location
+from harness.graph.names_in_text import NameInText
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
@@ -43,7 +46,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, PUBLIC_SOURCES_READ, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, PUBLIC_SOURCES_READ, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder, described_folder, is_scanned
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -54,6 +57,7 @@ from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNo
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.folder_files import FolderFiles, declaring
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
+from cdd_guidance.practices.clean_engineering.reading.class_names import class_names_in
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ImportRoots, ScriptImports
@@ -405,7 +409,57 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each module's card, which names the module its folder is."""
         return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
 
-    types_viewed_whole = FOLDER_TYPES
+    def files_named_in_text(self) -> list[Path]:
+        """Each code file a whole read reads, and each model document of the practice's own."""
+        root = Path(self.in_graph.source_root)
+        scope = LoadScope(self.graph.scope.folder).within(self.folders_taken_from)
+        code = [file for file in scope.source_files(root, _MEASURED_SUFFIXES) if is_scanned(file.parent, root)]
+        return [*code, *self.model_documents.every()]
+
+    def names_found_in(self, file: Path, text: str) -> list[NameInText]:
+        return class_names_in(file, text)
+
+    def folders_listed_by(self, node: Node) -> list[Path]:
+        """The folder node stands for and, for a class of the code, the folder of the model documents that card it, which
+        a view reads (``files_viewed``): a card of theirs is its code's class only where the graph holds that class."""
+        if node.type in FOLDER_TYPES:
+            return [self._folder_of(node)]
+        return list({document.parent.parent for document in self.files_viewed(node) if document.name.endswith(MODEL_DOCUMENT_ENDING)})
+
+    def files_listed_in(self, folder: Path) -> list[Path]:
+        """The source files of folder and, where it holds model documents, those documents and every source file under it,
+        since a document cards the classes of the folders below too."""
+        documents, suffixes = self.model_documents.of_folder(folder), self.practice.formats.suffixes
+        if not documents:
+            return FolderFiles(folder, suffixes).own()
+        return [*documents, *(file for file in self.files_named_in_text() if file.suffix in suffixes and file.is_relative_to(folder))]
+
+    def is_unread(self, node: Node) -> bool:
+        """A folder is unread until the names of its files are listed; any other node as ``PracticeReading`` says."""
+        if node.type not in FOLDER_TYPES:
+            return super().is_unread(node)
+        return not self.names_listed.holds(self._folder_of(node)) and self.not_read_yet(node)
+
+    def _folder_of(self, node: Node) -> Path:
+        return whole_path(Path(self.in_graph.source_root) / node.source.file)
+
+    def files_viewed(self, node: Node) -> list[Path]:
+        """The file a node is read from and, for a class of the code, the model documents that card it, whose description
+        of it a view shows; none for a folder, whose classes the graph holds by the names the text of its files gives."""
+        viewed = super().files_viewed(node)
+        if node.type != "OoadClass" or not viewed or node.source.file.endswith(MODEL_DOCUMENT_ENDING):
+            return viewed
+        return [*viewed, *self._documents_carding(node)]
+
+    def _documents_carding(self, cls: Node) -> list[Path]:
+        """The model documents that card cls, a class of the code: those in the ``.context`` of the folder that names its
+        path, the nearest at or above its file that holds one, whose text cards a class at its kebab name."""
+        root = whole_path(Path(self.in_graph.source_root))
+        for folder in (root / cls.source.file).parents:
+            documents = self.model_documents.of_folder(folder)
+            if documents or folder == root:
+                return [each for each in documents if any(Name(found.name).kebab == Name(cls.name).kebab for found in self.names_in_text.of(each))]
+        return []
 
     def files_behind(self, node: Node) -> list[Path]:
         """A folder's own source files, and the model documents that describe its classes; any other node's are the file it
@@ -441,16 +495,58 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         return declaring([path for path in files if not reads.has_read(path)], parts)
 
     def _folder_files(self, folder: Node) -> FolderFiles:
-        return FolderFiles(whole_path(Path(self.in_graph.source_root) / folder.source.file), self.practice.formats.suffixes)
+        return FolderFiles(self._folder_of(folder), self.practice.formats.suffixes)
 
     def read_names(self) -> None:
         """Add each folder of code as its module or package, under the folder around it, with its card; no source file is
-        read."""
+        read, and the classes their text names are listed as a folder is opened (``names_listed``)."""
         report_progress("clean_engineering · names")
         self.code_index.forget()
         folders = CodeFolders(self, LoadScope(self.graph.scope.folder).within(self.folders_taken_from))
         folders.add()
         folders.link()
+        self.names_listed.forget()
+
+    def hold_names(self, files: list[Path]) -> None:
+        """Hold the classes files name, and those of each listed model document above one of them again: a class it alone
+        carded may be declared there now."""
+        above = {folder for file in files for folder in file.parents if self.names_listed.holds(folder)}
+        documents = (document for folder in above for document in self.model_documents.of_folder(folder) if not self.graph.reads.has_read(document))
+        super().hold_names(list(dict.fromkeys([*files, *documents])))
+
+    def nodes_named(self, files: list[Path]) -> list[Node]:
+        """A class node at each class the text of files names, under the folder of its file: of a code file at the id its
+        read gives it, so a card names the code's class before and after either is read, and of a model document only
+        each class no code declares. A folder the graph does not hold yet is added."""
+        documents = {file for file in files if file.name.endswith(MODEL_DOCUMENT_ENDING)}
+        code = {file.relative_to(Path(self.in_graph.source_root)).as_posix(): file for file in files if file not in documents}
+        held = self._folders_holding(code)
+        nodes = [self._class_named(relative, held(relative), found) for relative, file in code.items() for found in self.names_in_text.of(file)]
+        described = DescribedClasses(self, ClassNodes(self))
+        for file in sorted(documents):
+            relative = file.relative_to(Path(self.in_graph.source_root)).as_posix()
+            uncoded = (found for found in self.names_in_text.of(file) if described.code_of(described_folder(relative), found.name) is None)
+            nodes += [self._class_named(relative, self.model_documents.holder_of(relative), found) for found in uncoded]
+        return nodes
+
+    def _class_named(self, relative: str, folder: Node, found: NameInText) -> Node:
+        """The node of a class the text of the file at relative names, under folder, held at the line that names it."""
+        node_id = f"clean_engineering:{found.node_type}:{relative}:{found.name}"
+        node = self.in_graph.add_named(found.node_type, found.name, node_id, Location(relative, found.line, found.line))
+        self.graph.edges.link("owns", folder, node)
+        return node
+
+    def _folders_holding(self, code: dict[str, Path]) -> Callable[[str], Node]:
+        """What gives the folder that holds a file of code, by its path from the source root, or the practice's root for a
+        file in none; a folder of code the graph does not hold yet is added first."""
+        held = {node.source.file: node for node in folders_of(self.in_graph)}
+        unheld = [str(file) for relative, file in code.items() if PurePosixPath(relative).parent.as_posix() not in (".", *held)]
+        if unheld:
+            folders = CodeFolders(self, LoadScope(self.graph.scope.folder, unheld))
+            folders.add()
+            folders.link()
+            held = {node.source.file: node for node in folders_of(self.in_graph)}
+        return lambda relative: next((held[above.as_posix()] for above in PurePosixPath(relative).parents if above.as_posix() in held), self.in_graph.root)
 
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class
@@ -969,6 +1065,15 @@ class ModelDocuments:
         found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}") if self._is_opened(model)} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
 
+    def every(self) -> list[Path]:
+        """Each model document of the practice's own under the folders it reads."""
+        kept = (document for document in context_documents(self._root) if document.name.endswith(MODEL_DOCUMENT_ENDING) and self._reading.reads(document.parent.parent))
+        return [document for document in kept if not self._read_by_another_practice(document)]
+
+    def of_folder(self, folder: Path) -> list[Path]:
+        """Each model document of the practice's own in the ``.context`` of folder."""
+        return sorted(document for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}") if not self._read_by_another_practice(document))
+
     def _is_opened(self, document: Path) -> bool:
         """Whether a read of the folders around document reads it: always, but on a graph opened by names, where only a
         document the graph has read is, so one waits until its folder is opened; opening one code file of harness/graph
@@ -986,7 +1091,7 @@ class ModelDocuments:
 
     def describes(self, folder: Path) -> bool:
         """Whether the ``.context`` of folder holds a model document of the practice's own."""
-        return any(not self._read_by_another_practice(document) for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))
+        return bool(self.of_folder(folder))
 
     def _read_by_another_practice(self, document: Path) -> bool:
         """Whether another practice the graph holds reads the document in a model format of its own."""

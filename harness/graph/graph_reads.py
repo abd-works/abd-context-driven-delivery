@@ -375,7 +375,16 @@ class GraphReads:
         """Read what a view showing node shows of it (``PracticeReading.files_viewed``), unless the graph has read it. A
         node no practice holds, or a group of a node's links, has nothing of its own to read."""
         if self.opened_by_names and node.practice is not None and not node.is_group:
-            self.open_files(node.practice.reading.files_viewed(node))
+            reading = node.practice.reading
+            if reading.names_listed.add(reading.folders_listed_by(node)):
+                self._names_held_again()
+            self.open_files(reading.files_viewed(node))
+
+    def list_every_name(self) -> None:
+        """Hold each name the text of a practice's files gives (``PracticeReading.names_listed``), as a search by name and
+        an answer of every node of a type ask, since a class of a folder nobody opened is not held before."""
+        if self.opened_by_names and any([practice.reading.names_listed.add_every() for practice in self._graph.practices.chosen]):
+            self._names_held_again()
 
     def open_own_file(self, node: Node) -> None:
         """Read the one file node is written in (``PracticeReading.own_file``), unless the graph has read it: all the
@@ -425,6 +434,7 @@ class GraphReads:
         code, and answered that there was none. At most ``FILES_OPENED_AT_ONCE``, those naming text alone first."""
         if not self.opened_by_names or not text.strip():
             return
+        self.list_every_name()
         unread = [file for file in GraphSources(self._graph).files if not self.has_read(file)]
         self.open_files(FilesNaming(unread, text).best_first[:FILES_OPENED_AT_ONCE])
 
@@ -857,7 +867,27 @@ class GraphReads:
             self.open_names(folder)
             return check.rebuilt
         self._read_changed(check, False)
+        self._names_held_again()
         return None
+
+    def _names_held_again(self) -> None:
+        """Hold the names the listed files of each practice give in their text as they are now
+        (``PracticeReading.hold_names``), searching only those written, added, gone or listed since they were searched; a
+        file the graph has read is none of them, since the read of what it changed says what it holds."""
+        graph = self._graph
+        with self.taken():
+            changed_in = []
+            for practice in graph.practices.chosen:
+                reading = practice.reading
+                changed = [file for file in reading.names_in_text.changed(reading.names_listed.files) if not self.has_read(file)]
+                if changed:
+                    reading.hold_names(changed)
+                    reading.in_graph.put_in_source_order()
+                    changed_in.append(practice)
+            if changed_in:
+                graph.build.changed()
+                graph.practices.rebuild_trees(changed_in)
+                self._folders_named = self._folders_held()
 
     def _replayed_once(self, apart: bool) -> None:
         """The first time the graph holds the files as they are now, replay every change its Change Log keeps that an
