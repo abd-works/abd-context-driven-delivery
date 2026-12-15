@@ -618,9 +618,38 @@ Where each story file a code story map loads puts its stories: on the epic or su
 
 How the story tests of one code format name the stories of a story map where they write no block of a story: a shared story file names a story in the decorator of each of its scenarios. A story's rename writes the new name in each, a new scenario of a story no story test writes a block of goes after the story's last one there, and graph.synch first writes the new name in each file a rename passed over, found by the path the change log's renames give it. An edit under a story a file still names as before is refused (*StoryNamedAsBefore*), so it waits rather than pass unwritten.
 
+## SectionInCode
+
+A story's or a scenario's Background on the lines of its block in a story test, in any language: given words, put in, or taken out, its givens found by *GivensInCode*. A Background is its givens and nothing else of its block. Where its scenarios stand in that block, as the scenario templates write them, taking it out leaves them, one level further out. A scenario's own Background is never taken for the story's: which one a given stands in is read from the code's structure (*StoryCall*). Code a person wrote beside the givens keeps the Background in the file, and the chat is told its line (*StoryTestLeft*).
+
+------
+----
++ made(operation, arguments): list[str]
+	// the block's lines as the edit leaves them
++ code_taken(operation, arguments): list[tuple[int, str]]
+	// the code people wrote that the edit would take out, each line with its place
+
 ## GivensInCode
 
-The givens of one Background on the lines of a story test, in any language: one said anew, put in or taken out, with the code people wrote for every other given kept. A given is found by its place, the given it is or is chained onto and its place in that one's chain, though its call is written over several lines. One whose words the code names instead of writing is refused, not guessed.
+The givens of one Background on the lines of a story test, in any language: one said anew, put in or taken out, with the code people wrote for every other given kept. A given is found by the words it had before the edit (*SaidGiven*), which the change log keeps; its place decides only between two that say the same. One whose words are not there, or which the code names instead of writing, is refused, not guessed.
+
+## StoryCall
+
+One call a story test writes a story, a background, a scenario or a step with (`story_calls.py`): what it says, where it is written, and the calls inside it. Read from Python's syntax tree, and from the brackets of TypeScript and JavaScript, where a mark in a comment, a text or a pattern is none.
+
+## StoryTestKept
+
+The one check every edit of a story test passes before the file is written (`StoryTestBlock.rendered_keeping`): the file still reads as code, and every scenario and every line in it is still there but those the edit takes out or writes anew. An edit that would lose more is refused (*StoryTestLeft*), and the file is left as it was.
+
++ StoryTestKept(before, after, is_python)
+------
+----
++ still_reads: bool
++ refuse_lost(given_up, scenarios_given_up): None
+
+## StoryTestLeft : OwnLinesNotWritten
+
+What tells the chat that an edit left a story test as it was: the line in the way, when one is, and why. The edit stands in every other file, and waits in this one until it is made there.
 
 ## StoryWriting
 

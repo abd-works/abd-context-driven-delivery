@@ -748,7 +748,13 @@ class PersistentNode(ModelNode):
             return True
         before = written.span_render(read)
         self.span_edited(read, operation, arguments)
-        return lines.rendered_over(before, written.span_render(read))
+        return written.span_written(lines, read, before)
+
+    def span_written(self, lines: NodeLines, read: PersistentNode, before: list[str]) -> bool:
+        """Write read, the node its span was read into, once edited, over lines, its span as rendered before the edit;
+        whether each line the edit changed was written. A kind that checks what an edit leaves before it is written,
+        as a story test's node does, says so here."""
+        return lines.rendered_over(before, self.span_render(read))
 
     def span_lines_edited(self, texts: FileTexts, place: Location | None, edit: str) -> NodeLines | None:
         """Its own span, as its kind spans it (``span_lines``), at place, else at the lines it is read from: the one way

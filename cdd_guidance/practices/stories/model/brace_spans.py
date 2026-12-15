@@ -102,6 +102,14 @@ class BraceSpanAsRead(SpanAsRead):
             return parts[-1][1] if parts else len(self.lines) - 2
         return next((end for start, end in parts if start <= line <= end), None)
 
+    @property
+    def lines_given_up(self) -> List[str]:
+        """Those of any span, the line that closes the part a step is chained onto, and a chained call taken out with the
+        closing line above it."""
+        if self.unchained:
+            return list(self.lines)
+        return [*super().lines_given_up, *([self.lines[self.unended]] if self.unended is not None else [])]
+
     def call_rendered(self, pattern: re.Pattern, rendered: str) -> List[str]:
         """The lines as read, the call pattern finds on the opening line written as the writing writes it in
         rendered, every other character of the line as read, such as the callback it opens."""

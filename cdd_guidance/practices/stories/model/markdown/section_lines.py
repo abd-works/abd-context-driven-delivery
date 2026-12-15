@@ -8,17 +8,19 @@ import re
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, TABLE_LINE, strip_markup, table_cells, table_line
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
 from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
 
 _LINE_BREAK = "  "
 _NOTE = re.compile(r"^>\s?")
-# A step's line up to the first of its words: ``*Given* `` or ``- Given ``.
-_STEP_OPENED = re.compile(r"^\s*(?:\*(?:Given|When|Then|And|But)\*|[-*]\s+(?:Given|When|Then|And|But)\b)\s*", re.IGNORECASE)
 # What opens a step written as a bullet, up to its keyword.
 _BULLET = re.compile(r"^\s*[-*]\s+(?=(?:Given|When|Then|And|But)\b)", re.IGNORECASE)
+# A step of a background: what is given, or what goes on with it.
+_GIVEN_STEP = re.compile(r"^\s*(?:\*(?:Given|And|But)\*|[-*]\s+(?:Given|And|But)\b)", re.IGNORECASE)
 _FENCE = "```"
+# The fence that opens the call graph of the steps above it, as a scenarios file is read (*RealizationFence*).
+_REALIZATION = re.compile(r"^\s*```\s*(?:realization|call-graph)?\s*$", re.IGNORECASE)
 # The line that opens and closes a file's front matter.
 _FRONT_MATTER = "---"
 _EPIC_HEADING = re.compile(r"^#{1,6}\s+\(E\)")
@@ -40,72 +42,147 @@ class TablePlace(NamedTuple):
     last: int
 
 
+class GivenLines(NamedTuple):
+    """Where one given of a background is written: its line, the last line of the tables and the fences of its own right
+    under it, and the first and last line of the ```realization block under it, the setup of every given since the block
+    before, none when no such block follows."""
+
+    line: int
+    last: int
+    realization: Optional[Tuple[int, int]] = None
+
+
 class BackgroundLines:
     """*BackgroundLines* are the lines of a scenarios file one background is written on: its heading, the line heading
-    counted from 1, and its givens, each counted from 0 as they are written, down to the blank line that closes them. Each
-    edit changes lines, those of the whole file, in place."""
+    counted from 1, and its givens, each counted from 0 as they are written. A story's go on to its next heading, whatever
+    stands between them; a scenario's own end at the blank line before the scenario's steps. Each edit changes lines,
+    those of the whole file, in place, and leaves what a person wrote that is no given."""
 
-    def __init__(self, lines: List[str], heading: int) -> None:
+    def __init__(self, lines: List[str], heading: int, of_scenario: bool) -> None:
         self._lines = lines
         self._heading = heading - 1
+        self._of_scenario = of_scenario
 
     def renamed(self, name: str) -> None:
         self._lines[self._heading] = f"{self._lines[self._heading].split(':', 1)[0]}: {name}"
 
     def taken(self) -> None:
-        """Take it out, with its givens and the blank lines after them."""
+        """Take it out, with its givens, the tables and blocks under them, and the blank lines they leave."""
         givens = self._givens
-        last = _fence_after(self._lines, givens[-1] if givens else self._heading)
-        while last + 1 < len(self._lines) and not self._lines[last + 1].strip():
-            last += 1
-        del self._lines[self._heading:last + 1]
+        self._taken_out({self._heading, *(at for given in givens for at in self._lines_of(given)), *(at for given in givens for at in self._realization_of(given))})
 
     def given_said(self, at: int, text: str) -> None:
         """Write text as what the given at at says, its keyword kept."""
-        line = self._givens[at]
+        line = self._given(at).line
         self._lines[line] = _said(self._lines[line], text)
 
     def given_put(self, after: int, keyword: str, text: str) -> None:
-        """Put in a given saying text after the one at after, written as that one is: in italics, or as a bullet."""
-        givens = self._givens
-        above = self._lines[givens[after]]
-        bullet = _BULLET.match(above)
-        if bullet:
-            written = f"{bullet.group(0)}{keyword} {text}"
-        else:
-            written = _steps_written([(keyword, text)])[0] + (_LINE_BREAK if after + 1 < len(givens) else "")
-            self._lines[givens[after]] = above.rstrip() + _LINE_BREAK
-        self._lines.insert(_fence_after(self._lines, givens[after]) + 1, written)
+        """Put in a given saying text after the one at after, written as that one is, in italics or as a bullet: above the
+        ```realization block under it, which sets up the givens above it."""
+        above = self._given(after)
+        bullet = _BULLET.match(self._lines[above.line])
+        written = f"{bullet.group(0)}{keyword} {text}" if bullet else _steps_written([(keyword, text)])[0]
+        at = above.last + 1
+        self._lines[at:at] = [written] if above.last == above.line else ["", written]
+        self._broken([above.line, at, at + 1])
 
     def givens_taken(self, at: int, count: int) -> None:
-        """Take out count givens from the one at at, each with the fence under it."""
+        """Take out count givens from the one at at, each with the tables and blocks of its own under it. The
+        ```realization block under several givens, which sets them all up, stays until the last of them goes."""
         givens = self._givens
-        is_last = at + count >= len(givens)
-        end = _fence_after(self._lines, givens[-1]) + 1 if is_last else givens[at + count]
-        del self._lines[givens[at]:end]
-        if is_last and at:
-            self._lines[givens[at - 1]] = self._lines[givens[at - 1]].rstrip()
+        taken = givens[at:at + count]
+        out = {line for given in taken for line in self._lines_of(given)}
+        for held in self._set_up_together(givens):
+            if all(given in taken for given in held):
+                out.update(self._realization_of(held[-1]))
+        above = givens[at - 1].line if at else None
+        self._taken_out(out)
+        if above is not None:
+            self._broken([above])
+
+    def _given(self, at: int) -> GivenLines:
+        givens = self._givens
+        if at >= len(givens):
+            raise SectionLinesRefused(f"its Background writes {len(givens)} givens under line {self._heading + 1}, and the one to edit is not among them")
+        return givens[at]
+
+    def _lines_of(self, given: GivenLines) -> range:
+        return range(given.line, given.last + 1)
+
+    def _realization_of(self, given: GivenLines) -> range:
+        return range(given.realization[0], given.realization[1] + 1) if given.realization is not None else range(0)
+
+    def _set_up_together(self, givens: List[GivenLines]) -> List[List[GivenLines]]:
+        """givens, those one ```realization block sets up together."""
+        groups: List[List[GivenLines]] = [[]]
+        for given in givens:
+            groups[-1].append(given)
+            if given.realization is not None:
+                groups.append([])
+        return [group for group in groups if group]
+
+    def _taken_out(self, out: "set[int]") -> None:
+        """Take the lines out, with the blank lines after each stretch of them when one stands before it already."""
+        kept: List[str] = []
+        after_cut = False
+        for at, line in enumerate(self._lines):
+            if at in out:
+                after_cut = True
+                continue
+            if after_cut and not line.strip() and (not kept or not kept[-1].strip()):
+                continue
+            after_cut = False
+            kept.append(line)
+        self._lines[:] = kept
+
+    def _broken(self, steps: List[int]) -> None:
+        """End each of steps that writes a step in italics in a line break when another step follows it, and in none
+        when none does."""
+        for at in steps:
+            if at < len(self._lines) and STEP_LINE.match(self._lines[at]):
+                follows = at + 1 < len(self._lines) and _is_step(self._lines[at + 1])
+                self._lines[at] = self._lines[at].rstrip() + (_LINE_BREAK if follows else "")
 
     @property
-    def _givens(self) -> List[int]:
-        """The line of each given, up to the blank line that closes them, a fence between two of them passed over."""
-        found: List[int] = []
-        fenced = False
-        for at in range(self._heading + 1, len(self._lines)):
+    def _givens(self) -> List[GivenLines]:
+        """Each given with what stands under it."""
+        found: List[GivenLines] = []
+        at = self._heading + 1
+        while at < len(self._lines) and not heading_of(self._lines[at])[0]:
             line = self._lines[at]
-            if line.strip().startswith(_FENCE):
-                fenced = not fenced
-            elif not fenced and STEP_LINE.match(line):
-                found.append(at)
-            elif not fenced and self._closes(at, bool(found)):
+            fence = _fence_at(self._lines, at)
+            if fence is not None:
+                is_realization = _REALIZATION.match(line) is not None
+                if found and is_realization:
+                    found[-1] = found[-1]._replace(realization=(at, fence))
+                elif found and found[-1].realization is None:
+                    found[-1] = found[-1]._replace(last=fence)
+                if is_realization and self._of_scenario and found and not self._lines[at - 1].strip():
+                    break
+                at = fence + 1
+                continue
+            if _is_step(line):
+                if not _GIVEN_STEP.match(line):
+                    break
+                found.append(GivenLines(at, at))
+            elif TABLE_LINE.match(line) and found and found[-1].realization is None:
+                found[-1] = found[-1]._replace(last=at)
+            elif found and not line.strip() and self._of_scenario and (at + 1 >= len(self._lines) or not self._lines[at + 1].strip().startswith(_FENCE)):
                 break
+            at += 1
         return found
 
-    def _closes(self, at: int, has_given: bool) -> bool:
-        """Whether the line at at ends the givens: a heading, or a blank line after one that no fence follows."""
-        line = self._lines[at]
-        is_followed = at + 1 < len(self._lines) and self._lines[at + 1].strip().startswith(_FENCE)
-        return bool(heading_of(line)[0]) or (has_given and not line.strip() and not is_followed)
+
+def _is_step(line: str) -> bool:
+    """Whether line writes a step, in italics or as a bullet, as a scenarios file is read."""
+    return bool(STEP_LINE.match(line) or _BULLET.match(line))
+
+
+def _fence_at(lines: List[str], at: int) -> Optional[int]:
+    """The last line of the fence that opens at line at; none when none does, or it never closes."""
+    if not lines[at].strip().startswith(_FENCE):
+        return None
+    return next((each for each in range(at + 1, len(lines)) if lines[each].strip().startswith(_FENCE)), None)
 
 
 def _fence_after(lines: List[str], at: int) -> int:
@@ -155,7 +232,7 @@ class SectionLines:
 
     def background_at(self, heading: int) -> BackgroundLines:
         """The background headed at line heading, counted from 1."""
-        return BackgroundLines(self.lines, heading)
+        return BackgroundLines(self.lines, heading, self.is_scenario)
 
     ## its note
 
@@ -182,7 +259,7 @@ class SectionLines:
         for at in range(self.heading + 1, self.end):
             if self.lines[at].strip().startswith(_FENCE):
                 fenced = not fenced
-            elif not fenced and STEP_LINE.match(self.lines[at]):
+            elif not fenced and _is_step(self.lines[at]):
                 found.append(at)
         return found
 
@@ -434,7 +511,7 @@ def _level(line: str) -> int:
 
 def _said(line: str, text: str) -> str:
     """line, a step's, saying text after its keyword, its line break kept."""
-    return _STEP_OPENED.match(line).group(0) + text.strip() + (_LINE_BREAK if line.endswith(_LINE_BREAK) else "")
+    return STEP_OPENED.match(line).group(0) + text.strip() + (_LINE_BREAK if line.endswith(_LINE_BREAK) else "")
 
 
 def _steps_written(givens: List[Tuple[str, str]]) -> List[str]:
