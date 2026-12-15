@@ -431,9 +431,12 @@ class OpenedStoryMap(OpenedSections):
             files[own] = self._first_scenarios_file_of(story, scenario, moved, named)
         else:
             files[own] = moved.put_before(put_in, line, named) if before is not None else moved.put_last_in(put_in, line, named)
+        # Taken out, then put in, each a write of its own: a file that has both in one would pair the lines of one of two
+        # scenarios alike with the other's, and each node of the file moves with its own lines.
+        self._file_rewritten(root / left, moved.left)
         for file, text in files.items():
             long_path(file.parent).mkdir(parents=True, exist_ok=True)
-            texts.write(file, text.splitlines(keepends=True))
+            self._file_rewritten(file, text)
         read_own = None if place is not None else lambda: self._session.session_graph.read_again([own])
         self._session.session_graph.changed_in_place(list(files), lambda: made.made(read_own), [self._practice.key])
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
