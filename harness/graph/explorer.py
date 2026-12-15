@@ -220,6 +220,14 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def is_unread(self) -> bool:
+        """Whether a file that holds what its node holds is one the graph has not read yet (``PracticeReading.is_unread``):
+        no metric, warning or child here then says only that none is known. ``graph.explorer_branch`` and
+        ``graph.source`` read it."""
+        return self._node.practice is not None and self._node.practice.reading.is_unread(self._node)
+
+    @property
+    @data_field
     def edge(self) -> Edge | None:
         """The relationship edge that puts the entry at its place, from the node above it; none for a part placed
         straight under its parent."""
@@ -273,10 +281,18 @@ class _Placed:
         self.at_home = at_home
         self.matched = matched
         self.kept_below = 0
+        # Whether files not read yet may hold an entry the filter keeps below it.
+        self.may_hold = False
 
     @property
     def kept(self) -> bool:
-        return self.matched or self.kept_below > 0
+        return self.matched or self.left_out > 0
+
+    @property
+    def left_out(self) -> int:
+        """How many entries an answer leaves out below it: at least one where a file not read yet may hold one, so a
+        person can open it."""
+        return self.kept_below or int(self.may_hold)
 
 
 class _KeptWalk:
@@ -315,10 +331,12 @@ class _KeptWalk:
             frames.pop()
             if not frames:
                 return frame[2]
-            on_the_way.discard(frame[0].node_id)
-            if frame[3] is not None:
-                frame[3].kept_below = frame[2]
-            frames[-1][2] += frame[2] > 0 or self._keeps(frame[0])
+            node, below, placed = frame[0], frame[2], frame[3]
+            on_the_way.discard(node.node_id)
+            may_hold = not below and (placed is not None or not self._keeps(node)) and self._wanted.may_keep_below(node)
+            if placed is not None:
+                placed.kept_below, placed.may_hold = below, may_hold
+            frames[-1][2] += below > 0 or may_hold or self._keeps(node)
 
     def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
         """Count each of frame's entries the filter keeps until one is at its node's home, then the frame that walks it;
@@ -376,7 +394,8 @@ class ExplorerLevel:
 
     def label_at(self, node: Node, via: Node | None = None) -> str:
         """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
-        of the files the filter reaches are not checked when it asks for broken rules (*UncheckedFiles*)."""
+        of the files the filter reaches are not checked when it asks for broken rules, or not read when it asks for a name,
+        a relationship or a metric (*UncheckedFiles*)."""
         place = via if via is not None else node.parent
         if place is not None:
             return PlaceLabels(place).of(node)
@@ -389,8 +408,8 @@ class ExplorerLevel:
         if not placed.at_home:
             return ExplorerEntry(node, label=label, edge=edge)
         if not placed.matched:
-            return ExplorerEntry(node, children_left_out=placed.kept_below, label=label, edge=edge)
-        return ExplorerEntry(node, children_left_out=placed.kept_below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings)
+            return ExplorerEntry(node, children_left_out=placed.left_out, label=label, edge=edge)
+        return ExplorerEntry(node, children_left_out=placed.left_out, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings)
 
     def _rules(self, node: Node) -> list[GraphRule]:
         """The rules of node the filter shows at its home place; none for a practice's root or a group."""

@@ -749,10 +749,11 @@ class Node:
         self.forget_rules()
         self._rules_ran = False
 
-    def rules_ran_as_on(self, checked: Node) -> None:
-        """Take what the rules found on checked, this node in another graph that read its file with the same content."""
+    def rules_found(self, violations: list[Violation]) -> None:
+        """Take violations as what the rules found on this node, in another graph that read its file with the same
+        content."""
         self.forget_rules()
-        for violation in checked.violations:
+        for violation in violations:
             self.rules.restore(violation)
         self.rules_were_run()
 
@@ -1370,16 +1371,18 @@ class GraphExplorer:
         new practices still hold stay chosen, and every node type of each practice added is chosen."""
         return FilterChoices(self, practices, node_types, practices_before)
 
+    @long_call
     @mcp
     @agent_tool
     def source(self, node_id: str) -> NodeSource | None:
-        """Return the source of the node node_id: its file, text, and lines, with every class, operation, and property the loaded graph holds, so calls in it can be opened in place. None for an id with no source, such as a rule's row."""
+        """Return the source of the node node_id: its file, text, and lines, with each class, operation, and property its lines reach, and each those reach in turn, so calls in it can be opened in place. The node's file is read first when the graph has not read it. None for an id with no source, such as a rule's row."""
         node = self.node(node_id)
         if node is None:
             return None
-        members = self.member_nodes()
-        reached = LinesReached([node, *members])
-        return NodeSource(node, members=self._sources_of(members, reached), reached=reached)
+        self.reads.open_viewed(node)
+        node = self.node(node_id) or node
+        reached = LinesReached([node, *self.member_nodes()])
+        return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
 
     @mcp
     @agent_tool
@@ -1406,6 +1409,15 @@ class GraphExplorer:
         lines open in place."""
         members = self.member_nodes()
         return self._sources_of(members, LinesReached(members))
+
+    def members_reached_from(self, file: Path) -> list[NodeSource]:
+        """Each class, operation, and property the lines of file, an absolute path, reach, and each those reach in turn,
+        as ``source_members`` gives each; file is read first when the graph has not read it."""
+        self.reads.open_files([file])
+        members = self.member_nodes()
+        reached = LinesReached(members)
+        written = [node for node in members if node.source is not None and node.source.file and whole_path(Path(node.source.root, node.source.file)) == whole_path(file)]
+        return self._sources_of(reached.members_from(written), reached)
 
     def member_nodes(self) -> list[Node]:
         """Every class, operation, and property the open practices hold."""
@@ -1447,13 +1459,16 @@ class GraphExplorer:
         level = ExplorerLevel(wanted)
         return [tree for practice in named if (tree := level.opened(practice.reading.in_graph.root)) is not None]
 
+    @long_call
     @mcp
     @agent_tool
     def explorer_branch(self, node_id: str, filter: FilterRequest | None = None) -> ExplorerEntry | None:
-        """Return the node node_id's explorer entry as the filter keeps it, with the entries below it, closed as explorer_trees closes them; None for an id the graph no longer holds. filter takes the keys return_nodes takes, the same filter the tree was read with."""
+        """Return the node node_id's explorer entry as the filter keeps it, with the entries below it, closed as explorer_trees closes them, once the files that hold them are read; None for an id the graph no longer holds. filter takes the keys return_nodes takes, the same filter the tree was read with."""
         node = self.node(node_id)
         if node is None:
             return None
+        self.reads.open_viewed(node)
+        node = self.node(node_id) or node
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
         return kept if kept is not None else ExplorerEntry(node, label=level.label_at(node, node.parent))

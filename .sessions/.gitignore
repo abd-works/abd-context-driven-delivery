@@ -5,6 +5,7 @@
 **/*.lock
 **/_removing-*
 **/graph.json
+**/found.jsonl
 **/edited-graph.json
 **/change-log.jsonl
 **/render-stamps.jsonl

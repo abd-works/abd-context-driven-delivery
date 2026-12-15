@@ -32,7 +32,8 @@ def place_of(member: object) -> Tuple[Optional[Concept], bool]:
 def concept_sections(*parts: Sequence[Member]) -> List[Tuple[Optional[Concept], List[Member]]]:
     """The members of parts (a class's properties, then its operations) gathered into the sections a card writes, each
     with the concept its members serve: first the class's identity, under none; then one section for each concept in
-    the order each first comes, each followed by the members written outside every group after that concept's members
+    the order the class holds them, as its file first names each, so a concept of operations alone written above one
+    that has a property stays above it; each followed by the members written outside every group after that concept's members
     in their part, under none, so they keep their place and never join the group above them. A member outside every
     group with no concept above it in its part follows the last concept."""
     sections: dict = {}
@@ -47,7 +48,7 @@ def concept_sections(*parts: Sequence[Member]) -> List[Tuple[Optional[Concept], 
                 sections.setdefault((above, True), []).append(member)
             else:
                 late.append(member)
-    concepts = list(dict.fromkeys(concept for concept, _after in sections if concept is not None))
+    concepts = sorted(dict.fromkeys(concept for concept, _after in sections if concept is not None), key=lambda concept: concept.sequential_order)
     if late and concepts:
         sections.setdefault((concepts[-1], True), []).extend(late)
     elif late:

@@ -71,6 +71,24 @@ _WRITTEN: dict[str, tuple[dict[str, str], tuple[str, dict]]] = {
         },
         _TOTAL,
     ),
+    "two subclasses of one name, each in a file of its own": (
+        {
+            "a/line.py": _LINE,
+            "b/half.py": "from a.line import Line\n\n\nclass Part(Line):\n    def «total»(self) -> int:\n        return 1\n",
+            "c/third.py": "from a.line import Line\n\n\nclass Part(Line):\n    def «total»(self) -> int:\n        return 2\n",
+            "c/use.py": "from b import half\nfrom c import third\n\nprint(half.Part().«total»(), third.Part().«total»())\n",
+        },
+        _TOTAL,
+    ),
+    "a field that subclasses give another value": (
+        {
+            "a/line.py": _LINE.replace("price", "«price»").replace("«total»", "total"),
+            "b/flat.py": "from a.line import Line\n\n\nclass Flat(Line):\n    «price» = 4\n\n\nclass Pair(Flat):\n    «price», count = 4, 2\n",
+            "b/kept.py": "from a.line import Line\n\n\nclass Kept(Line):\n    def __init__(self) -> None:\n        super().__init__()\n        self.«price» = 4\n",
+            "c/made.py": "from b.kept import Kept\n\n\nclass Made(Kept):\n    def grow(self) -> None:\n        self.«price» = 5\n",
+        },
+        _PRICE,
+    ),
     "a subclass and a docstring that reads like one": (
         {
             "a/line.py": _LINE,

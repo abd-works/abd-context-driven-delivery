@@ -1,6 +1,7 @@
 """A whole check of a graph opened by names (*WholeCheck*): the graph opened by names holds a name for everything and has
 run no rule, so a call that asks whether anything is broken is answered from a graph of the whole working copy, beside it."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
@@ -19,6 +20,7 @@ from harness.graph.graph import Graph, Node
 from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph
+from harness.graph.kept_findings import FINDINGS_FILE_NAME
 from harness.graph.whole_check import WHOLE_CHECK_FOLDER
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -48,9 +50,13 @@ class NamedShop:
         self.cart = self.root / "shop/cart.py"
         self.cart.parent.mkdir()
         self.cart.write_text(OVER_LIMIT, encoding="utf-8")
+        self.opened()
+
+    def opened(self) -> None:
+        """Open the graph by names, as a server starting on the shop does."""
         self.names = Graph([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key == "clean_engineering"])
         self.names.kept_in = self.root / ".sessions/main"
-        self.names.kept_in.mkdir(parents=True)
+        self.names.kept_in.mkdir(parents=True, exist_ok=True)
         self.names.reads.open_names(self.root)
 
     def whole(self) -> Graph:
@@ -219,8 +225,28 @@ with description("a filter for broken rules on a graph opened by names") as self
     with it("should say so on the practice's root of the explorer tree"):
         expect([tree.label for tree in self.names.explorer_trees(self.wanted)]).to(equal(["clean_engineering (1 file not checked)"]))
 
+    with it("should say how many files are not read when it asks for a relationship or a metric"):
+        expect([tree.label for tree in self.names.explorer_trees({"relationships": ["invokes"]})]).to(equal(["clean_engineering (1 file not read)"]))
+
     with it("should send the chat the files to check when Fix all finds nothing broken"):
         expect(self.names.fix_prompt(self.wanted)).to(contain("1 file not checked: shop/cart.py"))
+
+# A person opens the folder on the Graph app's page after a check: what it found is shown, not worked out again.
+with description("a folder of code opened on the page after a whole check, its file as the check read it") as self:
+    with before.all:
+        self.shop = NamedShop()
+        self.shop.whole()
+        shop = next(node for node in self.shop.names.practices.named("clean_engineering").reading.in_graph.nodes() if node.path == "shop")
+        self.cart = next(child for child in self.shop.names.explorer_branch(shop.node_id).children if child.node.name == "Cart")
+        self.sell = next(child for child in self.shop.names.explorer_branch(self.cart.node.node_id).children if child.node.type == "Operation")
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should show the rule broken there, and no rule as unchecked"):
+        statuses = {rule.slug: rule.status for rule in self.sell.rules}
+        expect(statuses[TOO_MANY_PARAMETERS]).to(equal("violating"))
+        expect([rule.status for rule in [*self.cart.rules, *self.sell.rules]]).not_to(contain("unchecked"))
 
 with description("a search by name on a graph opened by names") as self:
     with before.each:
@@ -474,3 +500,90 @@ with description("a whole check whose rules are made by other code than the save
 
     with it("should no longer find what only the rule as it was found"):
         expect(self.run.again_as_before()).not_to(contain(TOO_MANY_PARAMETERS))
+
+class RestartedShop:
+    """A shop of two folders checked whole and saved, then opened by names again, as a server started after it would, once
+    change was made to it."""
+
+    def __init__(self, change: Callable[["RestartedShop"], object] = lambda _shop: None) -> None:
+        self.shop = NamedShop()
+        self.till = self.shop.root / "shop/till.py"
+        self.till.write_text(WITHIN_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+        self.shop.whole().reads.save_whole()
+        self.found = self.shop.names.kept_in / WHOLE_CHECK_FOLDER / FINDINGS_FILE_NAME
+        self.shop.names.reads.let_go()
+        change(self)
+        self.shop.opened()
+        self.names = self.shop.names
+
+    @property
+    def said(self) -> list[str]:
+        """What the tree says of the files nothing opened."""
+        return [tree.label for tree in self.names.explorer_trees({"violations": True})]
+
+    def rules_of(self, class_name: str) -> dict[str, str]:
+        """What each rule of the operation of class_name says once its folder is opened, by slug."""
+        in_graph = self.names.practices.named("clean_engineering").reading.in_graph
+        shop = next(node for node in in_graph.nodes() if node.path == "shop")
+        declaring = next(child for child in self.names.explorer_branch(shop.node_id).children if child.node.name == class_name)
+        operation = next(child for child in self.names.explorer_branch(declaring.node.node_id).children if child.node.type == "Operation")
+        return {rule.slug: rule.status for rule in operation.rules}
+
+    def mend_cart(self) -> None:
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+
+    def cut_short(self) -> None:
+        """Leave the file as a write stopped halfway through its last line would."""
+        kept = self.found.read_bytes()
+        self.found.write_bytes(kept[: len(kept) - 40])
+
+    def made_unreadable(self) -> None:
+        self.found.write_bytes(b"\xff\xfe not json")
+
+    def made_by_other_rules(self) -> None:
+        said, _, files = self.found.read_text(encoding="utf-8").partition("\n")
+        rules = {practice: f"other than {rules}" for practice, rules in json.loads(said)["rules"].items()}
+        self.found.write_text(json.dumps({**json.loads(said), "rules": rules}) + "\n" + files, encoding="utf-8")
+
+    def removed(self) -> None:
+        self.shop.removed()
+
+
+def opened_after(change: Callable[[RestartedShop], object]) -> tuple[list[str], str, str]:
+    """What the tree says after change and a restart, and what the rule of too many parameters says in each file."""
+    restarted = RestartedShop(change)
+    said = restarted.said, restarted.rules_of("Cart")[TOO_MANY_PARAMETERS], restarted.rules_of("Till")[TOO_MANY_PARAMETERS]
+    restarted.removed()
+    return said
+
+
+# Card b87917ef2e1a: a restart left every file of this repository unchecked until it was validated again.
+with description("what a whole check found, after a restart of the server") as self:
+    with before.all:
+        self.restarted = RestartedShop()
+        self.said = self.restarted.said
+        self.cart, self.till = self.restarted.rules_of("Cart"), self.restarted.rules_of("Till")
+        self.changed, self.other_rules = opened_after(RestartedShop.mend_cart), opened_after(RestartedShop.made_by_other_rules)
+        self.cut_short, self.unreadable = opened_after(RestartedShop.cut_short), opened_after(RestartedShop.made_unreadable)
+
+    with after.all:
+        self.restarted.removed()
+
+    with it("should be counted on the tree before any file is opened"):
+        expect(self.said).to(equal(["clean_engineering (2 files with broken rules not shown)"]))
+
+    with it("should be shown on a file opened since, and no rule there as unchecked"):
+        expect((self.cart[TOO_MANY_PARAMETERS], self.till[TOO_MANY_PARAMETERS])).to(equal(("violating", "passing")))
+        expect([*self.cart.values(), *self.till.values()]).not_to(contain("unchecked"))
+
+    with it("should leave a file changed since not checked, and say what it found in the others"):
+        expect(self.changed).to(equal((["clean_engineering (1 file not checked, 1 file with broken rules not shown)"], "unchecked", "passing")))
+
+    with it("should leave every file not checked once the practice's rules are others"):
+        expect(self.other_rules).to(equal((["clean_engineering (2 files not checked)"], "unchecked", "unchecked")))
+
+    with it("should open the page all the same when the file that keeps it is cut short, what it says nothing of not checked"):
+        expect(self.cut_short[0]).to(equal(["clean_engineering (1 file not checked, 1 file with broken rules not shown)"]))
+
+    with it("should open the page all the same when the file that keeps it cannot be read, every file not checked"):
+        expect(self.unreadable).to(equal((["clean_engineering (2 files not checked)"], "unchecked", "unchecked")))

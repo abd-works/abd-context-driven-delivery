@@ -6,7 +6,8 @@ member breaks that call and refusing the rename for it would leave a common name
 from __future__ import annotations
 
 import re
-from pathlib import Path, PurePosixPath
+from functools import cached_property
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER, UnreadableSource
@@ -28,6 +29,9 @@ _TEST = re.compile(r"[._](?:test|spec|story|scenario)\b")
 _MOST_READ = 60
 # How many files deep a type is followed: an object's class, the class of what it holds, and so on.
 _MOST_DEEP = 4
+# What a class calls the operations the code has an object give another by without naming them: entered, called, walked,
+# and asked for an item.
+_GIVING_UNNAMED = frozenset({"__enter__", "__aenter__", "__call__", "__iter__", "__getitem__"})
 
 
 class MemberCallers:
@@ -46,15 +50,13 @@ class MemberCallers:
         self._left_lines: dict[Path, set[int]] = {}
         # Why a file that may name the member could not be read, by file.
         self._unread: dict[Path, str] = {}
-        # What tells which uses of a common name may be on an object of the class, once too many files write it to read.
-        self._reach: MemberReach | None = None
         # The files that write none of those.
         self._passed: set[Path] = set()
         self._names: dict[Path, CodeNames] = {}
         self._reads: dict[Path, MemberReads] = {}
         files = references.files_naming_member(member.name, self.overrides.members)
         self._code = references.code
-        self._code.read([*self._worth_reading(files), *(references.files_giving_argument(member.name, self.overrides.classes) if self._is_field else ())])
+        self._code.read([*self._worth_reading(files), *self.overrides.files_extending, *(references.files_giving_argument(member.name, self.overrides.classes) if self._is_field else ())])
         # An edit of a member before this one changed the members the index holds, with no read to renew it.
         references.code_index.forget()
         self._linked = self._linked_lines()
@@ -62,6 +64,7 @@ class MemberCallers:
             self._find_named(file)
         self._follow_types()
         self._follow_steps()
+        self._find_given_again()
         self._find_arguments()
         self._find_texts()
         for file, lines in self.overrides.lines_not_told.items():
@@ -76,6 +79,11 @@ class MemberCallers:
     def _is_field(self) -> bool:
         return self._member.type == "Property" and not self._member.get_fact("is_property")
 
+    @cached_property
+    def _reach(self) -> MemberReach:
+        """What tells which uses of the name may be on an object of the class by their text alone."""
+        return MemberReach(self._references, self._member.name, self.overrides.classes, self._names_in)
+
     def _worth_reading(self, files: list[Path]) -> list[Path]:
         """Those of files to read for whose member each names. All of a few; of more, those that may name it on an object
         of the class (*MemberReach*), since reading each file a common name is in holds the edit for minutes."""
@@ -84,8 +92,7 @@ class MemberCallers:
         # A function of a module is named on the module, by whatever name a file imports it.
         if len(unread) <= _MOST_READ or not classes or MODULE_FUNCTION_HOLDER in classes:
             return files
-        self._reach = reach = MemberReach(self._references, self._member.name, classes, self._names_in)
-        self._passed = {file for file in unread if not reach.is_in(file)}
+        self._passed = {file for file in unread if not self._reach.is_in(file)}
         return [file for file in files if file not in self._passed]
 
     def _follow_types(self) -> None:
@@ -96,7 +103,7 @@ class MemberCallers:
         for file, names in waiting.items():
             asked = [file]
             for _deep in range(_MOST_DEEP):
-                asked = [path for each in asked for path in self._references.files_followed(each, names, self._code.has_read)]
+                asked = [path for each in asked for path in self._references.files_followed(each, names | _GIVING_UNNAMED, self._code.has_read)]
                 followed.update(dict.fromkeys(asked))
         if not self._code.read(followed):
             return
@@ -174,7 +181,10 @@ class MemberCallers:
         reads = self._reads_of(file)
         followed = set(reads.names_not_told)
         whose = reads.whose(place)
-        if self._reach is not None and not self._reach.is_at(file, place):
+        # What the reading finds no class for is another's only when no name it is reached by gives an object of the class.
+        if whose is Whose.OF_NO_CLASS:
+            whose = Whose.NOT_TOLD if self._reach.is_at(file, place) else Whose.ANOTHERS
+        if self._passed and not self._reach.is_at(file, place):
             reads.names_not_told = followed
         return whose
 
@@ -201,10 +211,26 @@ class MemberCallers:
     def _reads_of(self, file: Path) -> MemberReads:
         if file not in self._reads:
             relative = self._references.relative(file)
-            self._reads[file] = MemberReads(self._names_in(file), relative, self._code.nodes_of(relative), self.code_index, self.overrides.members)
+            self._reads[file] = MemberReads(self._names_in(file), relative, self._code.nodes_of(relative), self.code_index, self.overrides.members, self.overrides.not_told)
         return self._reads[file]
 
-    ## the arguments that give a field its value
+    ## where a field gets its value
+
+    def _find_given_again(self) -> None:
+        """Keep where a class that extends one of the member's gives the member, a field, another value with no type,
+        `sides = 4`, which the graph holds no property for."""
+        for declared in self._inheriting if self._is_field else ():
+            file = self._references.file_at(declared.source.file)
+            given = self._names_in(file).given_in_class(range(declared.source.start_line, declared.source.end_line + 1), self._member.name)
+            if given:
+                self.places.setdefault(file, set()).update(given)
+
+    @property
+    def _inheriting(self) -> "list[Node]":
+        """Each class that extends one that declares the member, at any depth, and declares none of its own."""
+        declaring = [each for each in map(self.code_index.class_declaring, self.overrides.members) if each is not None]
+        extending = dict.fromkeys(each for declared in declaring for each in self.code_index.subclasses_of(declared))
+        return [each for each in extending if each not in declaring]
 
     def _find_arguments(self) -> None:
         """Keep where code gives the member, a field of a class that writes no constructor, such as a dataclass, its

@@ -38,6 +38,7 @@ from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.markdown import link_words
 from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
 from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_in, concept_sections, gather_concepts, serves_several_concepts
@@ -840,7 +841,18 @@ class WhiteboardCleanEngineeringModel(DrawsClassLinks, KeepsDocumentOnBoard, Dia
             self.translate_from(canonical)
         citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
         self.class_links = ClassModelLinks(written.folder, citation) if citation is not None else None
-        return self.board().drawn_over(str(written.previous))
+        board = self.board()
+        self._note_arrows_gone(board, str(written.previous))
+        return board.drawn_over(str(written.previous))
+
+    def _note_arrows_gone(self, board: Whiteboard, previous: str) -> None:
+        """Note (*RewrittenLines*) each arrow an earlier render drew on previous, the board's file before this render, that
+        board draws no more, so the save takes it off: an arrow's id names its kind, so one whose relationship changed
+        is drawn under another id, and the old one would stay beside it (card 1d425694db9c)."""
+        drawn = {str(element.id) for element in board.elements}
+        for element in Whiteboard.from_text(previous).elements if previous else ():
+            if isinstance(element, Arrow) and element.id.is_given_by_a_render and str(element.id) not in drawn:
+                RewrittenLines.note(str(element.id))
 
     def board(self) -> Whiteboard:
         """The model drawn: its modules view, or its class view."""

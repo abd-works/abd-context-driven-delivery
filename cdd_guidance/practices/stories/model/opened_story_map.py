@@ -26,9 +26,11 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
+from cdd_guidance.practices.stories.model.code_taken import code_told
 from cdd_guidance.practices.stories.model.opened_sections import OpenedSections
 from cdd_guidance.practices.stories.model.own_story_test import OwnStoryTest
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
+from cdd_guidance.practices.stories.model.said_otherwise import SaidOtherwise
 from cdd_guidance.practices.stories.model.scenario_moved_in_graph import ScenarioMovedInGraph
 from cdd_guidance.practices.stories.model.scenario_moved_in_code import ScenarioMovedInCode, ScenarioPlaces, story_test_kind
 from cdd_guidance.practices.stories.model.outline_runs import OutlineRuns
@@ -783,8 +785,8 @@ class OpenedStoryMap(OpenedSections):
         return self._code_taken.said if self._code_taken is not None else ""
 
     def code_left_told(self, left: list[str]) -> StoryMap:
-        """The map an edit of an example just saved, ``code_left`` saying each of left, a story test with the lines of
-        code in the steps that say the cell changed."""
+        """The map an edit of an example or a step just saved, ``code_left`` saying each of left, a story test with the
+        lines of code the edit leaves for the person."""
         self.code_left = "\n".join(left)
         return self._told_by_this_answer_alone()
 
@@ -1307,8 +1309,8 @@ class OpenedStoryMap(OpenedSections):
 
         writing = self._practice.formats.adapter_class(format)().writing
         texts = self._session.graph.file_texts
-        placed = [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
-        again = [(node, place.file) for node in self._practice.reading.in_graph.nodes_at_path(path) for place in self._practice.reading.written_again_at(node, format)]
+        placed = [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format) if not SaidOtherwise(node).holds(node.places[format])]
+        again = [(node, place.file) for node in self._practice.reading.in_graph.nodes_at_path(path) for place in self._practice.reading.written_again_at(node, format) if not SaidOtherwise(node).holds(place)]
         return [*placed, *(StoryTestBlock(node, texts, format, writing, again_in=file) for node, file in again)]
 
     def browser_tests_of(self, story: StoryNode) -> list[str]:
@@ -1348,15 +1350,34 @@ class OpenedStoryMap(OpenedSections):
         format, a code format: its place in that format (``Node.places``), and a story's call among the headings it is
         written under there (``StoriesReading.headings_of``), and a scenario's or a step's block in a second story test
         that writes it too (``written_again_at``); one node for each place, so a story test read as its own
-        file and headed by the scenarios file beside it gives its story's block once."""
+        file and headed by the scenarios file beside it gives its story's block once. A line that says another step
+        than the one at path is none of its places (*SaidOtherwise*)."""
         held = self._practice.reading.in_graph.nodes_at_path(path)
         placed = [(node, node.places[format]) for node in held if node.places.get(format) is not None and node.places[format].line]
         headed = [(node, place) for node in held for place in self._practice.reading.headings_of(node) if Format.from_extension(Path(place.file).suffix).name == format]
         again = [(node, place) for node in held for place in self._practice.reading.written_again_at(node, format)]
         each: dict[tuple[str, int], tuple[Node, Location]] = {}
         for node, place in [*placed, *headed, *again]:
-            each.setdefault((place.file, place.line), (node, place))
+            if not SaidOtherwise(node).holds(place):
+                each.setdefault((place.file, place.line), (node, place))
         return list(each.values())
+
+    def says_otherwise(self, step: StoryNode, file: str) -> bool:
+        """Whether the line of file, a story test, that the graph gives step says another step (*SaidOtherwise*)."""
+        return bool(step.read_path) and any(SaidOtherwise(node).holds(Location(file)) for node in self._practice.reading.in_graph.nodes_at_path(step.read_path))
+
+    def lines_said_otherwise(self, steps: list[StoryNode]) -> list[str]:
+        """Each line the graph gives one of steps that says another step (*SaidOtherwise*), in each story test an edit is
+        written in now, under its file (``code_told``)."""
+        lines: dict[str, dict[int, str]] = {}
+        for step in steps:
+            for node in self._practice.reading.in_graph.nodes_at_path(step.read_path) if step.read_path else []:
+                for format in self.code_formats_written(step):
+                    for place in [node.places.get(format), *self._practice.reading.written_again_at(node, format)]:
+                        if place is not None and place.line and SaidOtherwise(node).holds(place):
+                            text = self._session.graph.file_texts.of(Path(self._practice.reading.in_graph.source_root) / place.file) or []
+                            lines.setdefault(place.file, {})[place.line] = text[place.line - 1] if place.line <= len(text) else ""
+        return code_told([(file, sorted(held.items())) for file, held in lines.items()])
 
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each scenario the knowledge graph holds directly under the story at path is written as in a story

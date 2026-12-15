@@ -16,7 +16,7 @@ ITSELF = frozenset({"self", "cls", "this"})
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp)
 # The kinds of node that bring a name in, give one its value or say its class, few of all a file has.
-_SAYING = frozenset({ast.Import, ast.ImportFrom, ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension, ast.withitem, ast.arg, *_FUNCTIONS, ast.Call, ast.Match})
+_SAYING = frozenset({ast.Import, ast.ImportFrom, ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension, ast.withitem, ast.arg, *_FUNCTIONS, ast.Call, ast.Match, ast.Global})
 # The expressions each part of which may be the object.
 _ONE_OF_ITS_PARTS = (ast.BoolOp, ast.IfExp, ast.BinOp, ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred, ast.Await, ast.NamedExpr)
 
@@ -35,6 +35,7 @@ class TypingNames:
         # The function each name is read in, by the node that reads it, and the one each function is written in.
         self._read_in: dict[int, int] = {}
         self._around: dict[int, int] = {}
+        self._of_the_module: list[tuple[int, str]] = []
         self._module = id(tree)
         waiting: list[tuple[ast.AST, int, bool]] = [(each, self._module, True) for each in tree.body]
         while waiting:
@@ -49,12 +50,19 @@ class TypingNames:
                 inside = id(node)
                 self._around[inside] = function
             waiting += [(each, inside, is_outermost and isinstance(node, ast.ClassDef)) for each in ast.iter_child_nodes(node)]
+        # What a function gives a name it says is the module's, the module gives.
+        for function, name in self._of_the_module:
+            given = self._given.pop((function, name), [])
+            self._given.setdefault((self._module, name), []).extend(given)
+            self._reached.setdefault(name, []).extend(given)
 
     def _read(self, node: ast.AST, function: int, is_outermost: bool) -> None:
         """Keep what node says, written in function."""
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             for alias in node.names:
                 self._called.setdefault(alias.asname or alias.name, set()).add(alias.name)
+        elif isinstance(node, ast.Global):
+            self._of_the_module += [(function, name) for name in node.names]
         for name, value, is_field in _given_by(node):
             if not is_field:
                 self._given.setdefault((function, name), []).append(value)
@@ -136,12 +144,19 @@ def _names_in(target: ast.AST) -> Iterator[tuple[str, bool]]:
         yield from _names_in(target.value)
 
 
+def _last_of(written: ast.AST) -> str:
+    return written.attr if isinstance(written, ast.Attribute) else getattr(written, "id", "")
+
+
 def _typed_by(written: ast.AST) -> Iterable[ast.AST]:
     """The expressions that say of what class the object of written is, or of what class those it holds are."""
     if isinstance(written, ast.Call):
         called = written.func.attr if isinstance(written.func, ast.Attribute) else getattr(written.func, "id", "")
         held = [written.func.value] if called in _ANSWERING_HELD and isinstance(written.func, ast.Attribute) else []
-        return [written.func, *held, *(written.args if called in ANSWERING_HANDED or called in _ANSWERING_HELD else ())]
+        handed = written.args if called in ANSWERING_HANDED or called in _ANSWERING_HELD else ()
+        # A class itself is handed to what makes objects of it, or ones that pass for them: `Mock(spec=Order)`.
+        made = [each for each in (*written.args, *(named.value for named in written.keywords)) if _last_of(each)[:1].isupper() and not _last_of(each).isupper()]
+        return [written.func, *held, *handed, *made]
     if isinstance(written, ast.Subscript):
         # What is in the brackets of a type hint, `list[Job]`, says what it holds.
         return [written.value, written.slice]

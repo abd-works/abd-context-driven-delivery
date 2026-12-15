@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.rules_code import RulesCode
+from harness.graph.rules_code import RulesCode, RulesOfPractices
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -70,3 +70,44 @@ with description("the code a graph's rules run"):
 
         with it("should be the same each time that process says it"):
             expect(self.rules.made_by(self.loaded)).to(equal(self.rules.made_by(self.loaded)))
+
+
+class TwoPractices:
+    """The guidance of two practices, each with a rule, a schema and a reader of its files, and a pattern with a rule for
+    the first."""
+
+    def __init__(self) -> None:
+        self.folder = RulesFolder()
+        for practice in ("stories", "ddd"):
+            self.folder.write(f"practices/{practice}/rules/limit.py", "LIMIT = 3\n")
+            self.folder.write(f"practices/{practice}/model/schema.yaml", "nodes: []\n")
+            self.folder.write(f"practices/{practice}/model/reading.py", "def read(): pass\n")
+        self.folder.write("patterns/lern/practices/stories/model/rules.yaml", "rules: []\n")
+        self.before = self.made_by()
+
+    def made_by(self) -> dict[str, str]:
+        rules = RulesOfPractices(self.folder.root, time.time_ns() + 60_000_000_000)
+        return {practice: rules.with_choices_of(self.folder.project, practice, frozenset(("stories", "ddd"))) for practice in ("stories", "ddd")}
+
+    def changed_by(self, path: str) -> list[str]:
+        """The practices whose rules are made by other code once the file at path is written again."""
+        self.folder.write(path, "# changed\n")
+        now = self.made_by()
+        return [practice for practice in now if now[practice] != self.before[practice]]
+
+
+with description("what each practice's own rules are made by") as self:
+    with before.each:
+        self.practices = TwoPractices()
+
+    with it("should change with that practice's rules, and with no other's"):
+        expect(self.practices.changed_by("practices/ddd/rules/limit.py")).to(equal(["ddd"]))
+
+    with it("should change with that practice's schema"):
+        expect(self.practices.changed_by("practices/ddd/model/schema.yaml")).to(equal(["ddd"]))
+
+    with it("should change with the rules a pattern adds to that practice"):
+        expect(self.practices.changed_by("patterns/lern/practices/stories/model/rules.yaml")).to(equal(["stories"]))
+
+    with it("should stay as it is when a reader of its files changes"):
+        expect(self.practices.changed_by("practices/ddd/model/reading.py")).to(equal([]))

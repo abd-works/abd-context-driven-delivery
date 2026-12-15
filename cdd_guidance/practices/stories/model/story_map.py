@@ -57,6 +57,7 @@ from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
 from .background_in_code import BackgroundInCode
 from .givens_not_run import GivensNotRun
+from .said_otherwise import SaidOtherwise, StepInCode, is_said
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import lines_with_code
 from .story_test_left import StoryTestLeft
@@ -89,7 +90,7 @@ NOTE_FACT = "note"
 # heading does not say.
 SHARED_BACKGROUND = "background"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
-_STEP_NAME_LENGTH = 80
+STEP_NAME_LENGTH = 80
 # The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
 _RUN = "run"
 # What each row of an outline whose columns an edit changes was called by before it, as a story test calls the scenario
@@ -144,7 +145,7 @@ def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
 # The row placeholder an outline's name may end with, in markdown or in code: ``: ${example}``, ``: ${row.example}``.
 _ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
 # A row placeholder anywhere in an outline's name: ``{column}`` and ``<column>`` in markdown, ``${row.column}`` in code.
-_PLACEHOLDER_WITHIN = re.compile(r"\$?\{[^}]*\}|<[^>]*>")
+PLACEHOLDER_WITHIN = re.compile(r"\$?\{[^}]*\}|<[^>]*>")
 
 
 @dataclass(frozen=True)
@@ -837,7 +838,7 @@ class StoryNode(PersistentNode, ABC):
         there, as once a person took it out by hand: the block writes the steps the scenarios file does now, or none at
         place. A block file writes no step of, or no block at all, says nothing of the step."""
         chains = self.steps_written_in_code(format, file)
-        if chains and [[chain[0][1], len(chain)] for chain in chains] == [[step.phase, 1 + len(step.ands)] for step in self.steps]:
+        if chains and [[chain[0].phase, len(chain)] for chain in chains] == [[step.phase, 1 + len(step.ands)] for step in self.steps]:
             return True
         first, _, chained = place.partition("/")
         at, under = _place_named(first), _place_named(chained) if chained else 0
@@ -866,11 +867,10 @@ class StoryNode(PersistentNode, ABC):
     def step_chains_written_in_code(self, format: str, file: str) -> List[List[int]]:
         """The first line in file, a story test of format, of each step its block there writes, in order, each followed
         by the first line of each step chained onto it (``steps_written_in_code``)."""
-        return [[line for line, _ in chain] for chain in self.steps_written_in_code(format, file)]
+        return [[step.line for step in chain] for chain in self.steps_written_in_code(format, file)]
 
-    def steps_written_in_code(self, format: str, file: str) -> List[List[Tuple[int, str]]]:
-        """The first line in file, a story test of format, of each step its block there writes, with its phase, given,
-        when or then, in order, each followed by those of each step chained onto it: each part of its block read as a
+    def steps_written_in_code(self, format: str, file: str) -> List[List[StepInCode]]:
+        """Each step its block in file, a story test of format, writes, in order, each followed by each step chained onto it: each part of its block read as a
         step by the format's kind of step (``span_read``), a continuation, And or But, put in the chain of the step it
         continues. None when file writes no block of it, or holds it at no line (``span_lines_read``), or writes a step
         of it elsewhere than among those parts, such as under a helper of a person's: a step is found by its place
@@ -886,19 +886,22 @@ class StoryNode(PersistentNode, ABC):
         if read is None:
             return []
         chains = self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
-        among = {line for chain in chains for line, _ in chain}
+        among = {step.line for chain in chains for step in chain}
         return chains if all(block.line in among for block in self.story_map.opened.step_blocks_under(self.read_path, format) if block.file == file) else []
 
-    def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[Tuple[int, str]]]:
-        """The first line, from top, and the phase of each part of span its format reads as a step of step_kind, a
-        continuation put in the chain of the step before it."""
-        chains: List[List[Tuple[int, str]]] = []
+    def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[StepInCode]]:
+        """Each part of span, whose first line is top, that its format reads as a step of step_kind, a continuation put
+        in the chain of the step before it."""
+        chains: List[List[StepInCode]] = []
         for start, end in span.placed:
             step = step_kind.named("").span_read(span.lines[start:end + 1], adapter)
-            if step is not None and step.continuation and chains:
-                chains[-1].append((top + start, step.phase))
-            elif step is not None:
-                chains.append([(top + start, step.phase)])
+            if step is None:
+                continue
+            read = StepInCode(top + start, step.phase, step.text)
+            if step.continuation and chains:
+                chains[-1].append(read)
+            else:
+                chains.append([read])
         return chains
 
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
@@ -1676,7 +1679,7 @@ class Step(CodeHeld):
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
         keyword, the concepts, values and actor its line names, and where it sits, is set on the step afterwards."""
-        label = text.strip()[:_STEP_NAME_LENGTH] if text.strip() else f"step-{sequential_order}"
+        label = text.strip()[:STEP_NAME_LENGTH] if text.strip() else f"step-{sequential_order}"
         super().__init__(name=label, sequential_order=sequential_order)
         self.text = text
         self.step_type = step_type
@@ -1694,6 +1697,8 @@ class Step(CodeHeld):
         self.code_file = ""
         # The step as each other story test writes it, such as one in another language, each with its file.
         self.other_code: List[Tuple["Step", str]] = []
+        # What each line given to it by its kind alone says, where those are other words, by its story test.
+        self.said_otherwise: Dict[str, str] = {}
 
     def _copy_fields(self, original: "Step", copy_part: CopyPart) -> None:
         """Take what original says, with the links its words carry, and was read with, its code, and each step chained
@@ -1706,6 +1711,7 @@ class Step(CodeHeld):
         self.call_graph = CallGraph(getattr(original, "call_graph", None) or [])
         self.code_written, self.code_file = original.code_written, original.code_file
         self.other_code = list(original.other_code)
+        self.said_otherwise = dict(original.said_otherwise)
         self.take_code_from(original)
         self.ands = [copy_part(extra, type(self)) for extra in original.ands]
 
@@ -1737,12 +1743,39 @@ class Step(CodeHeld):
     def rename(self, name: str) -> "StoryMap":
         """Change what this step says, save its story map, and return it: a step's name is its words, so its line is
         written again through its scenario's render (``OpenedStoryMap.save_step_said``), its keyword and indent kept."""
-        followed = self.story_map.opened.links_followed()
+        followed, alone = self.story_map.opened.links_followed(), self._lines_left_alone([self])
         self.text = name
-        self.name = name.strip()[:_STEP_NAME_LENGTH] or self.name
+        self.name = name.strip()[:STEP_NAME_LENGTH] or self.name
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_said(self)
-        return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
+        return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited()), alone)
+
+    def _lines_left_alone(self, edited: List["Step"]) -> List[str]:
+        """Each line of a story test an edit of edited, itself and the steps chained onto it that go with it, leaves as
+        it is, under the story test: one the graph gave it by its kind alone, which says other words (*SaidOtherwise*), those of the scenarios
+        a story test writes for the rows of its outline among them (*OutlineRuns* ``said_otherwise``)."""
+        outline, opened = self._held_in, self.story_map.opened
+        runs = []
+        if isinstance(outline, Scenario) and outline.is_outline:
+            runs = [each for format in self.formats_active if Format(format).is_code for each in outline.runs_in(format).said_otherwise(outline, edited)]
+        return [*opened.lines_said_otherwise(edited), *code_told(runs)]
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: "StoryNode") -> "StoryMap":
+        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario
+        or of another on the same story map; save the map and return it. Each link from another practice's file to a path
+        the move changed is rewritten to the new path (*LinksFollowed*). ``code_left`` names each line of a story test
+        left where it is, since it says another step than this one."""
+        alone = self._lines_left_alone([self, *self.ands])
+        return _told_left_alone(super().move_before(other), alone)
+
+    def code_files_in(self, format: str) -> List[Path]:
+        """The story tests of format that write it, so that its removal, written once format can, is made in them: none
+        whose line for it says other words (*SaidOtherwise*)."""
+        files = {place.file for _, place in self.story_map.opened.code_places_of(self.read_path, format)}
+        return sorted(Path(self._practice.reading.in_graph.source_root) / file for file in files)
 
     @mcp
     @agent_tool
@@ -1787,12 +1820,13 @@ class Step(CodeHeld):
         """Take this step, with the And and But lines chained onto it, off its scenario or background, in its scenarios
         file and in each story test, the code of the other steps kept; return the story map. Each link from another
         practice's file to a step after it is rewritten to the step's new place. A given's realization block that sets up
-        other givens too stays, and ``code_left`` names its lines: take out those that set up this one. The only given of a
+        other givens too stays, and ``code_left`` names its lines: take out those that set up this one; it names too
+        each line of a story test left as it is, since it says another step than this one. The only given of a
         background is refused with StoryMapEditRefused: background.remove takes the background out."""
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_taken(self)
-        taken = self._code_taken(self._code_written_with_it())
-        return taken.told_by(super().remove())
+        taken, alone = self._code_taken(self._code_written_with_it()), self._lines_left_alone([self, *self.ands])
+        return _told_left_alone(taken.told_by(super().remove()), alone)
 
     def _code_written_with_it(self) -> List[Tuple[str, List[Tuple[int, str]]]]:
         """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, in each
@@ -1816,11 +1850,11 @@ class Step(CodeHeld):
         self._refuse_in_a_background("edit_keyword")
         if word not in allowed:
             raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
-        followed = self.story_map.opened.links_followed()
+        followed, alone = self.story_map.opened.links_followed(), self._lines_left_alone([self])
         self.keyword = word
         if word in ("Given", "When", "Then"):
             self.step_type = StepType(word.lower())
-        return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
+        return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited()), alone)
 
     @property
     def body_text(self) -> str:
@@ -1887,9 +1921,9 @@ class Step(CodeHeld):
         interaction pairing the When this step answers takes the new line among its Thens."""
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_continued(self, keyword, text)
-        followed = self.story_map.opened.links_followed()
+        followed, alone = self.story_map.opened.links_followed(), [*self.story_map.opened.lines_said_otherwise([self]), *self._held_in.steps_not_continued(self)]
         continued = self.continue_with(keyword, text)
-        return followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited())
+        return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited()), alone)
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """A drawing of a story map draws no step, so a step's edit has nothing to write there."""
@@ -1924,13 +1958,14 @@ class Step(CodeHeld):
             if isinstance(background, Background):
                 said = {"name": background.recorded_name, "given": self._said_before(change), "text": self._said_by(change), "others": givens_said(change, _BESIDE_KEPT) or background.words_beside([self])}
                 return BackgroundInCode(background.parent).written(format, "given_said", said)
+            SaidOtherwise(self._graph_node).drop_said_before(change.node_name)
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
         if isinstance(self._held_in, Background) and change.operation == "new_continuation":
             return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), [*givens_said(change), *givens_said(change, _BESIDE_KEPT)], self._said_before(change))
         if isinstance(self._held_in, Background) and change.operation == "remove":
             return self._held_in.given_taken_in_code(format, change, _step_lines([self]))
         if change.operation == "new_continuation":
-            return self._continuation_written_in_code(format)
+            return self._continuation_written_in_code(format, change)
         if change.operation == "remove":
             return self._taken_out_of_its_scenario(format)
         if change.operation == "move_before":
@@ -1980,8 +2015,9 @@ class Step(CodeHeld):
         blocks = [block for held in self._blocks_held(format)[:1] for block in held]
         written = True
         for file in dict.fromkeys(block.file for block in blocks):
-            lines = sorted({block.line for block in blocks if block.file == file})
-            written = self._held_in.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
+            # Each on its own, the last first: a line between two of them may be another step's.
+            for line in sorted({block.line for block in blocks if block.file == file}, reverse=True):
+                written = self._held_in.parts_taken_out_in_code(format, file, (line, line)) and written
         return written
 
     @classmethod
@@ -2026,7 +2062,22 @@ class Step(CodeHeld):
         holder = StoryMap.load(change.file, call=call).part_with(holder_path)
         if isinstance(holder, Step):
             holder, leaf = holder.parent, f"{holder_path.rpartition('/')[2]}/{leaf}"
-        return holder.step_gone_from_code(format, file, leaf) or holder.step_taken_out_in_code(format, file, leaf)
+        if holder.step_gone_from_code(format, file, leaf):
+            return True
+        said = cls._said_at(holder, format, file, change.node_name)
+        return holder.step_taken_out_in_code(format, file, leaf) if said is None else not said or holder.parts_taken_out_in_code(format, file, (said[0], said[-1]))
+
+    @classmethod
+    def _said_at(cls, holder: "StoryNode", format: str, file: str, name: str) -> Optional[List[int]]:
+        """The line of the step named name, before it was removed, in holder's block in file, a story test of format,
+        that writes more or fewer steps than its scenarios file did, so that a place there is not the step's: the one
+        line that says those words, else none, since the others are other steps'. None at all, where both wrote as many,
+        each step at its place whatever the story test calls it, or where file writes no block of holder."""
+        written = [step for chain in holder.steps_written_in_code(format, file) for step in chain]
+        if not written or len(written) == len(_step_lines(holder.steps)) + 1:
+            return None
+        saying = [step.line for step in written if is_said(name, step.words)]
+        return saying if len(saying) == 1 else []
 
     @classmethod
     def chain_at(cls, scenario: "StoryNode", format: str, file: str, place: int) -> List[int]:
@@ -2035,11 +2086,11 @@ class Step(CodeHeld):
         chains = scenario.step_chains_written_in_code(format, file)
         return chains[place - 1] if 1 <= place <= len(chains) else []
 
-    def _continuation_written_in_code(self, format: str) -> bool:
+    def _continuation_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the step last chained onto it in each scenario block of format that writes it, just after the block of
         the last step of its chain there, the scenario rendered through the format's adapter, as its scenario puts each
         step a story test lacks at its path (*Scenario* ``steps_put_in_code``)."""
-        return self.parent.steps_put_in_code(format)
+        return self.parent.steps_put_in_code(format, change.arguments["text"])
 
     @property
     def continuation(self) -> bool:
@@ -2118,6 +2169,8 @@ class Step(CodeHeld):
             recording.written_again(node, self.code_written, self.code_file)
             for code, code_file in self.other_code:
                 recording.written_again(node, code, code_file)
+        for code_file, words in self.said_otherwise.items():
+            SaidOtherwise(node).keep(code_file, words)
         recording.graph.edges.link(kind, parent, node)
         for continuation in continuations:
             continuation.record(recording, file, node, owner)
@@ -2195,6 +2248,17 @@ def _paired_steps(own: List["Step"], again: List["Step"]) -> List[tuple]:
                 unpaired.remove(same_kind)
                 paired[id(step)] = (step, same_kind)
     return [paired[id(step)] for step in own if id(step) in paired]
+
+
+def _told_left_alone(saved: "StoryMap", alone: List[str]) -> "StoryMap":
+    """saved, the map an edit of a step left, its answer naming alone, the lines of its story tests the edit left."""
+    return saved.opened.code_left_told(alone) if alone else saved
+
+
+def _words_told_apart(step: "Step") -> str:
+    """What step says, as a scenarios file and a story test are compared: without its links, marks and case, and with
+    each placeholder of a row left out, which either names its way."""
+    return _without_placeholders(step.words_in_code)
 
 
 def _steps_key(steps: List["Step"]) -> tuple:
@@ -2913,7 +2977,7 @@ class Scenario(Grounded):
         if change.operation == "rename":
             return self.name_written_in_code(format, change)
         if change.operation == "new_step":
-            return self.steps_put_in_code(format) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
+            return self.steps_put_in_code(format, change.arguments["text"]) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
         if change.operation == "remove":
             blocks = [block for held in self._blocks_held(format)[:1] for block in held]
             files = {block.file for block in blocks}
@@ -3112,22 +3176,32 @@ class Scenario(Grounded):
         shell.steps = []
         return shell
 
-    def steps_put_in_code(self, format: str) -> bool:
+    def steps_put_in_code(self, format: str, text: str = "") -> bool:
         """Put each of its steps, and each step chained onto one, that a story test of format does not hold at its path
         in among the parts of its block there, just after the part before it, else after its last part, the scenario
         rendered through the format's adapter (``put_in_code``); whether each was put. A step the story test holds at its
         path is written on its own lines already, so a change written again, as a replay of the change log writes one
-        from the map as it now stands, puts no step twice and still puts each one it lacks. A scenario with no steps,
-        such as one made again from its change alone, has none to put."""
+        from the map as it now stands, puts no step twice and still puts each one it lacks. Where the story test leaves
+        out other steps too, or says others, only the step an edit added, saying text, is put, and an And or a But only
+        where the step it continues is written (``steps_not_continued``): the rest are left out on purpose. A scenario with no steps, such as one made
+        again from its change alone, has none to put."""
         if not self.steps:
             return True
         opened = self.story_map.opened
         written = True
         for holder, at in opened.code_places_of(self.read_path, format):
-            before = None
-            for part in [each for step in self.steps for each in (step, *step.ands)]:
+            before, parts = None, _step_lines(self.steps)
+            holding = [part for part in parts if opened.lines_holding(part, format, at.file)]
+            alone = [part for part in parts if opened.says_otherwise(part, at.file)]
+            added = [part for part in parts if part not in (*holding, *alone) and (not part.read_path or is_said(text, part.text))]
+            put = [part for part in added if not part.continuation or part.parent in (*holding, *added)] if added and (holding or alone) else parts
+            for part in parts:
+                if part in alone:
+                    # Its line says another step, so a step put after it has no place of its own there.
+                    before = None
+                    continue
                 held = opened.lines_holding(part, format, at.file)
-                if not held:
+                if not held and part in put:
                     after = None if before is None else before - at.line
                     if not self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part):
                         written = False
@@ -3135,6 +3209,17 @@ class Scenario(Grounded):
                     held = opened.lines_holding(part, format, at.file)
                 before = max(held) if held else before
         return written
+
+    def steps_not_continued(self, step: Step) -> List[str]:
+        """Each story test that writes steps of this scenario but none for step, under which an edit's answer says that
+        a step just chained onto it is not put there (``steps_put_in_code``)."""
+        opened, told = self.story_map.opened, []
+        for format in opened.code_formats_written(self):
+            for _, at in opened.code_places_of(self.read_path, format):
+                parts = [part for part in _step_lines(self.steps) if opened.lines_holding(part, format, at.file) or opened.says_otherwise(part, at.file)]
+                if parts and step not in parts:
+                    told.append(f"{at.file}\nwrites no step saying {step.words_in_code}, so what continues it is not put there")
+        return told
 
     def examples_written_in_code(self, format: str) -> bool:
         """Write its own examples, and whether it is an outline, over the comment lines its block carries them on in
@@ -3164,8 +3249,9 @@ class Scenario(Grounded):
 
     def take_code_of(self, written_again: "Scenario", file: str) -> None:
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
-        gives the step of this one that says the same its body and, when this one writes no realization, its
-        realization, the steps paired by place (``_paired_steps``); and, unless this one is an
+        gives the step of this one it is paired with (``_paired_steps``) its body and, when this one writes no
+        realization, its realization, a step paired by its kind alone with one that says other words keeping what that
+        one says (*SaidOtherwise*); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         if self.code_file and self.code_file != file:
@@ -3176,6 +3262,8 @@ class Scenario(Grounded):
             if step.code_written is not None and step.code_file != file:
                 step.other_code.append((step.code_written, step.code_file))
             step.code_written, step.code_file = code, file
+            if len(own) != len(again) and _words_told_apart(step) != _words_told_apart(code):
+                step.said_otherwise[file] = code.text
             step.body = code.body
             if not step.call_graph:
                 step.call_graph = code.call_graph
@@ -4303,7 +4391,8 @@ class StoryMap(StoryNode, FormatAdapter):
         """Each line of code a person wrote in a step whose words a cell of an example changed (``Example.edit_field``),
         under its story test and its line there, since no tool changes it and it may still use the value the cell held;
         and each line of the realization block that set up several givens together, under its scenarios file, when one of
-        them is taken out (``Step.remove``), since it may set up that one; and, of a scenario made plain
+        them is taken out (``Step.remove``), since it may set up that one; each line of a story test an edit of a step
+        left as it is, since it says another step (*SaidOtherwise*); and, of a scenario made plain
         (``Scenario.make_plain``), each line that still runs it for each row or stands in a step that names a column;
         empty on every other answer."""
         return self.opened.code_left
@@ -4656,7 +4745,7 @@ def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
 def _without_placeholders(written: str) -> str:
     """The local name of a scenario written as written (*scenario_local_name*), with every placeholder of a row within
     it left out too, ``{column}``, ``${row.column}`` or ``<column>``, as markdown and code each name the row their way."""
-    return scenario_local_name(_PLACEHOLDER_WITHIN.sub(" ", written))
+    return scenario_local_name(PLACEHOLDER_WITHIN.sub(" ", written))
 
 
 def scenario_local_name(written: str) -> str:

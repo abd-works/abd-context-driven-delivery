@@ -4,6 +4,7 @@ the class as a format read it, so one edit is written on the card and in the cod
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, Optional
 
 from cdd_guidance.practices.clean_engineering.model.concepts import serves_several_concepts
@@ -141,6 +142,7 @@ class ClassParts:
         concept = self._concept(operation, arguments["concept"])
         if operation == "rename_concept":
             self._refused_when_held(operation, arguments["name"])
+            self._responsibility_renamed(concept.name, arguments["name"].strip())
             concept.name = arguments["name"].strip()
         elif operation == "group_member":
             member = self._member(arguments["named_before"]["member"])
@@ -157,16 +159,21 @@ class ClassParts:
         operation = "new_concept"
         self._refused_when_held(operation, arguments["name"])
         named = [self._member(name) for name in arguments["named_before"]["members"].split(_BETWEEN_NAMES)]
-        added = self._class.concept_named(arguments["name"].strip())
-        for member in filter(None, named):
-            added.group(member)
-        if arguments.get("rest", "").strip():
-            others = self._class.concept_named(arguments["rest"].strip())
-            for member in self._members:
-                if member.concept is None and not self._class.is_constructor(member):
-                    others.group(member)
+        rest = arguments.get("rest", "").strip()
+        # Each concept is made as its first member comes, the order a card writes them in.
+        for member in self._members:
+            if any(member is each for each in named):
+                self._class.concept_named(arguments["name"].strip()).group(member)
+            elif rest and member.concept is None and not self._class.is_constructor(member):
+                self._class.concept_named(rest).group(member)
         if not serves_several_concepts(self._members):
             raise ClassPartNotEditable(self._class, operation, "a class writes its concepts once its members serve two: name in rest the concept the other members serve")
+
+    def _responsibility_renamed(self, old: str, new: str) -> None:
+        """Name the responsibility bullet that opens with old, `- **Lines.** The Cart adds...`, new: a concept is named
+        as its bullet names the responsibility, so one renamed alone would leave the class saying two names for it."""
+        bullet = re.compile(rf"^(\s*- \*\*){re.escape(old)}(?=[.:]?\*\*)", re.IGNORECASE | re.MULTILINE)
+        self._class.intent = bullet.sub(lambda opened: opened.group(1) + new, self._class.intent)
 
     def _concept(self, operation: str, path: str) -> "Concept":
         """The concept at path, the graph's path of it or its name."""
@@ -203,8 +210,16 @@ class DependencyLinks(WrittenLinks):
         return [f"[{each.label}](#{each.target})" for each in read.dependencies]
 
     def write_in(self, read: Any, links: list[str]) -> None:
-        held = {each.target: each for each in read.dependencies}
-        read.dependencies = [held.get(LinkText(link).path) or Relationship(target=LinkText(link).path, kind="dependency", label=LinkText(link).words) for link in links]
+        """Have read write links: an arrow it has as it is, with its details, and one that says something else of a class
+        an arrow of it leads to, with that arrow's details. A class may write two arrows to one class, as 15 of this
+        repository's do, so an arrow is found by what it says and the class it leads to."""
+        held = {(each.target, each.label): each for each in read.dependencies}
+        details = {each.target: each.details for each in read.dependencies}
+        named = [LinkText(link) for link in links]
+        read.dependencies = [
+            held.get((link.path, link.words)) or Relationship(target=link.path, kind="dependency", label=link.words, details=dict(details.get(link.path, {})))
+            for link in named
+        ]
 
     def named_by(self, node: "PersistentNode", written: str) -> str:
         path = LinkText(written).path

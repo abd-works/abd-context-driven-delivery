@@ -49,7 +49,7 @@ class _StepsInTest:
         self.scenario = scenario
         self.node = node
         self.at = at
-        self.chains = [[_StepHeld(_CONTINUED if chained else kind, line) for chained, (line, kind) in enumerate(chain)] for chain in scenario.steps_written_in_code(format, at.file)]
+        self.chains = [[_StepHeld(_CONTINUED if chained else kind, line) for chained, (line, kind, _) in enumerate(chain)] for chain in scenario.steps_written_in_code(format, at.file)]
 
     @property
     def are_as_on_map(self) -> bool:

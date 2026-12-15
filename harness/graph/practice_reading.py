@@ -274,6 +274,26 @@ class PracticeReading:
         read_from = Path(self.in_graph.source_root) / file
         return [whole_path(read_from)] if file and read_from.is_file() else []
 
+    # The node types whose files behind a view opens, where the files hold more than the node's own does.
+    types_viewed_whole: tuple[str, ...] = ()
+
+    def files_viewed(self, node: Node) -> list[Path]:
+        """The files a view showing what node holds reads: those behind it for a node of ``types_viewed_whole``, such as
+        a story, whose scenarios are written in files of their own; for any other the one file it is written in, since
+        an edit may need more files than a view shows, as one of an aggregate does its code."""
+        return self.files_behind(node) if node.type in self.types_viewed_whole else PracticeReading.files_behind(self, node)
+
+    def is_unread(self, node: Node) -> bool:
+        """Whether a view showing what node holds reads a file the graph has not read yet (``files_viewed``). A node read
+        from its own file is told by the file's name alone, since a view asks it of every node it shows."""
+        manifest = self.graph.manifest
+        if manifest is None or node.is_group or node.source is None or not node.source.file:
+            return False
+        if node.type in self.types_viewed_whole:
+            return self.not_read_yet(node)
+        file = Path(self.in_graph.source_root, node.source.file)
+        return not manifest.file_key.keeps(file) and file.is_file()
+
     def files_drawn_with(self, file: Path) -> list[Path]:
         """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from
         the same model, as a story map's thin slice."""

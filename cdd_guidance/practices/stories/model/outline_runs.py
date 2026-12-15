@@ -13,6 +13,7 @@ from harness.annotations.name import Name
 from harness.graph.change_log import RemovalPlaces
 
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
+from cdd_guidance.practices.stories.model.said_otherwise import StepInCode, is_said
 from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_call, story_calls
 from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
 from cdd_guidance.practices.stories.model.written_in_every import written_in_every
@@ -169,7 +170,38 @@ class OutlineRuns:
         outline."""
         place, opened = step.read_path[len(outline.read_path):], outline.story_map.opened
         places = [place, *(f"{place}/step-{at}" for at in range(1, len(step.ands) + 1))]
-        return [block for run in dict.fromkeys(node.path for node in self.of(outline.name)) for each in places for block in opened.story_test_blocks(f"{run}{each}", self._format)]
+        alone = {(file, line) for file, lines in self.said_otherwise(outline, [step, *step.ands]) for line, _ in lines}
+        blocks = [block for run in dict.fromkeys(node.path for node in self.of(outline.name)) for each in places for block in opened.story_test_blocks(f"{run}{each}", self._format)]
+        return [block for block in blocks if (block.file, block.line) not in alone]
+
+    def said_otherwise(self, outline: Scenario, steps: list[Step]) -> list[tuple[str, list[tuple[int, str]]]]:
+        """Each story test beside the line it writes at the place of one of steps in the scenario of a row of
+        outline, where that says another step (``_says_at``), so an edit of the step leaves it alone."""
+        found: dict[str, dict[int, str]] = {}
+        opened = outline.story_map.opened
+        for run in (self.scenario_of(row) for row in self.rows_written(outline).values()):
+            for file in dict.fromkeys(place.file for _, place in opened.code_places_of(run.read_path, self._format)):
+                for each in steps:
+                    place = _step_place(each.read_path)
+                    held = self._step_at(run, file, place)
+                    if held is not None and not self._says_at(run, file, place, each.text):
+                        found.setdefault(file, {})[held.line] = held.words
+        return [(file, sorted(lines.items())) for file, lines in found.items()]
+
+    def _says_at(self, run: Scenario, file: str, place: str, words: str, taken: int = 0) -> bool:
+        """Whether the step file writes at place in run, the scenario of a row, is the one that says words on its
+        outline: where file writes as many steps as run has, and taken, those an edit just took out of it, whatever file
+        calls it, else only where it says them, since another step stands there otherwise."""
+        written = sum(len(chain) for chain in run.steps_written_in_code(self._format, file))
+        held = self._step_at(run, file, place)
+        return written == taken + sum(1 + len(step.ands) for step in run.steps) or (held is not None and is_said(words, held.words))
+
+    def _step_at(self, run: Scenario, file: str, place: str) -> StepInCode | None:
+        """The step file writes at place, ``step-2`` or ``step-2/step-1``, in run; none when it writes none there."""
+        first, _, chained = place.partition("/")
+        chains = run.steps_written_in_code(self._format, file)
+        at, under = int(first.rpartition("-")[2]), int(chained.rpartition("-")[2]) if chained else 0
+        return chains[at - 1][under] if at <= len(chains) and under < len(chains[at - 1]) else None
 
     def lacking(self, outline: Scenario) -> list[Example]:
         """Each row of outline that no scenario runs, where a story test writes others of its rows so; none where none
@@ -233,10 +265,14 @@ class OutlineRuns:
 
     def steps_saying(self, example: Example, column: str) -> list[Step]:
         """Each step of the scenario that runs example whose words name column, saying the cells as they are now."""
-        run = self.scenario_of(example)
+        return [step for _, step in self._said_with(self.scenario_of(example), example, column)]
+
+    @staticmethod
+    def _said_with(run: Scenario, example: Example, column: str) -> list[tuple[Step, Step]]:
+        """Each step of example's outline whose words name column, beside that step of run, the scenario of example."""
         templates = [each for step in example.scope.steps for each in (step, *step.ands)]
         said = [each for step in run.steps for each in (step, *step.ands)]
-        return [step for template, step in zip(templates, said) if column in columns_named(template.text)]
+        return [(template, step) for template, step in zip(templates, said) if column in columns_named(template.text)]
 
     def cell_written(self, run: str, example: Example, column: str) -> bool:
         """Write the cell of example under column in the scenario run, which ran example before the edit: its name
@@ -246,7 +282,14 @@ class OutlineRuns:
         from cdd_guidance.practices.stories.model.background_in_code import BackgroundInCode
 
         self.renamed(run, self.called(example), example.scope)
-        steps, opened = self.steps_saying(example, column), example.story_map.opened
+        opened = example.story_map.opened
+        now = self.scenario_of(example)
+        steps = []
+        for template, step in self._said_with(now, example, column):
+            held, before = {place.file for _, place in opened.code_places_of(step.read_path, self._format)}, self.said_in(run, example, template.text)
+            # A line that says another step is left as it is.
+            if all(self._says_at(now, file, _step_place(step.read_path), before) for file in held):
+                steps.append(step)
         files = {place.file for step in steps for _, place in opened.code_places_of(step.read_path, self._format)}
         written = all([step.rendered_in_code(step.read_path, self._format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in steps])
         if files:
@@ -294,8 +337,11 @@ class OutlineRuns:
     def _step_edited_in(self, run: Scenario, file: str, change: NodeChange, step: Step | None) -> bool:
         """Write change in run, the scenario of one row, in file, as ``step_edited`` does."""
         if change.operation in ("new_step", "new_continuation"):
-            return run.steps_put_in_code(self._format)
+            return run.steps_put_in_code(self._format, change.arguments["text"])
         place = _step_place(change.node_path)
+        taken = 1 + len(step.ands if step is not None else ()) if change.operation == "remove" else 0
+        if self._step_at(run, file, place) is not None and not self._says_at(run, file, place, change.node_name, taken):
+            return True
         if change.operation == "remove":
             return run.step_gone_from_code(self._format, file, place) or run.step_taken_out_in_code(self._format, file, place)
         if change.operation == "move_before":

@@ -118,7 +118,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.measuring_tools: dict[str, type[MeasuringTool]] = dict(TOOLS)
         # The choices read, with the session, or the folder the graph reads from, they were read for.
         self._chosen_tools: tuple[object, ChosenTools] | None = None
-        # Each member the last refresh linked again that now calls other members than it did; none after a whole read.
+        # Each member the refresh under way, and those before it whose links are still owed, linked again that now calls
+        # other members than it did; none after a whole read, nor in a refresh that reads no code.
         self.calls_changed: list[Node] | None = None
         # What each member of the files the refresh under way reads again called before it dropped them, with the scope
         # of that refresh (``refresh_begins``).
@@ -145,7 +146,11 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     def refresh_begins(self, files: list[Path]) -> None:
         """Note what each operation and property read from files calls, by its identity and theirs, before the refresh
         drops them: a member read again that calls what it called before drives what it drove, so the specs reaching
-        code through it need not be linked again (``CallLinks.link``)."""
+        code through it need not be linked again (``CallLinks.link``). What an earlier refresh found changed
+        (``calls_changed``) is let go of, unless a practice still owes the links it made: kept, each story opened after
+        a folder of code had BDD link again every spec the graph held."""
+        if not self.graph.build.links_owed.owed:
+            self.calls_changed = None
         read_from = self.in_graph.loading.from_root(files)
         edges = self.in_graph.edge_index
         calls = {
@@ -400,6 +405,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each module's card, which names the module its folder is."""
         return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
 
+    types_viewed_whole = FOLDER_TYPES
+
     def files_behind(self, node: Node) -> list[Path]:
         """A folder's own source files, and the model documents that describe its classes; any other node's are the file it
         was read from."""
@@ -463,7 +470,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             # The read works out the files it links again (``relinked_files``) once it has added every node.
             CodeRead(self).read()
         ClassLinks(self).link()
-        self.calls_changed = CallLinks(self).link()
+        changed = CallLinks(self).link()
+        self.calls_changed = None if changed is None else [*(self.calls_changed or []), *changed]
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
