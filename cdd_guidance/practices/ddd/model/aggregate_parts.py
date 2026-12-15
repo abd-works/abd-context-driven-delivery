@@ -63,8 +63,13 @@ class AggregateParts:
     def code_file(self) -> str:
         """The code file that declares a class of its parts, the class each such part is by (``isA``); empty when code
         declares none of them."""
+        return next((each.source.file for each in self.classes), "")
+
+    @property
+    def classes(self) -> list[Node]:
+        """The class code declares each of its parts as (``isA``), for those it declares."""
         index = self.aggregate.practice.reading.in_graph.edge_index
-        return next((edge.child.source.file for part in self._parts for edge in index.leaving(part) if edge.kind == "isA" and edge.child.source is not None), "")
+        return [edge.child for part in self._parts for edge in index.leaving(part) if edge.kind == "isA" and edge.child.source is not None]
 
     def let_in_code(self, edit: str, kind: str | None) -> None:
         """Refuse edit when it would bring an entity or a value object no code declares into parts whose classes code

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, annotations_of
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
+from cdd_guidance.practices.ddd.model.aggregate_folder_move import AggregateCode
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove, BlockInCode
 from cdd_guidance.practices.ddd.model.payload_fields import PayloadFields
@@ -19,7 +20,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.code_lines import CodeLines
     from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
-    from harness.graph.graph import Node
+    from harness.graph.graph import Location, Node
 
 
 class EventInCode:
@@ -50,12 +51,25 @@ class EventInCode:
             self._written()
             self._read_again()
 
+    @property
+    def left_alone(self) -> list[str]:
+        """Each line of code the edit left as a person wrote it, for that person to look at: `order.py line 31: ...`."""
+        return []
+
     def _written(self) -> None:
         """Write the edit in each of its files."""
+
+    def _refused_over(self, edit: str, reading: list[str]) -> None:
+        """Refuse edit while reading, files that still read its class, are not none (*AggregateRuleBroken*)."""
+        if reading:
+            raise AggregateRuleBroken(f"{edit} {self._event.path}", f"{', '.join(reading)} still reads its class {self._class.name}; take it out of there first")
 
     def _lines_of(self, edit: str) -> CodeLines:
         """The lines its class is declared on, as they are now, for edit to write."""
         return self._class._written_by(self._format).span_lines_edited(self._class.persisted_on.file_texts, None, edit)
+
+    def _lines_at(self, place: Location) -> list[str]:
+        return self._reading.graph.file_texts.of(self._root / place.file)[place.start_line - 1:place.end_line]
 
     def _read_again(self) -> None:
         graph, document = self._reading.graph, self._reading.document_place(self._aggregate).file
@@ -116,8 +130,7 @@ class EventRemovedInCode(EventInCode):
         needing = [other for path in sorted(references.importing_files()) if (other := references.relative(path)) != file]
         if _needs(self._lines_of("remove").file_without(), name, file):
             needing.append(file)
-        if needing:
-            raise AggregateRuleBroken(f"removing {self._event.path}", f"{', '.join(needing)} still reads its class {name}; take it out of there first")
+        self._refused_over("removing", needing)
 
     def _written(self) -> None:
         lines = self._lines_of("remove")
@@ -125,16 +138,39 @@ class EventRemovedInCode(EventInCode):
         lines.taken_out_apart()
 
 
+class EventUnlinkedInCode(EventInCode):
+    """The event consumer, an aggregate of its document, reacts to no more. It changes no code, so it is refused while
+    the code of consumer still reads the event's class, since the code would react to it and the document say it does
+    not (*AggregateRuleBroken*)."""
+
+    def __init__(self, event: Node, consumer: Node) -> None:
+        super().__init__(event)
+        if self._class is not None:
+            self._refused_over(f"taking {consumer.path} off the consumers of", self._files_reading(consumer))
+
+    def _files_reading(self, consumer: Node) -> list[str]:
+        """The files of the code of consumer that read the event's class: each that imports it, and the file that
+        declares it, where a class of consumer beside it names it."""
+        references, file = self._class.references, self._declared.source.file
+        classes = AggregateParts(consumer).classes
+        code = AggregateCode.of(consumer)
+        held = {*(each.source.file for each in classes), *(code.code_files if code is not None else [])}
+        importing = {references.relative(path) for path in references.importing_files()} & held
+        beside = (line for each in classes if each.source.file == file for line in self._lines_at(each.source))
+        return sorted({*importing, *(file for line in beside if re.search(rf"(?<![\w$]){re.escape(self._class.name)}(?![\w$])", line))})
+
+
 class EventPayloadInCode(EventInCode):
     """The event carrying the properties of card and no other: a field of its class for each, declared as card declares
     it, and every other field taken off, its methods as they were. The constructor that only stores each field stores
-    these; one a person wrote more in keeps what it does, but for the fields taken off. An event its aggregate's code
+    these; one a person wrote more in keeps what it does, and takes and sets these (*PayloadFields*). An event its aggregate's code
     declares no class for yet is declared there (*BlockInCode*), once it carries something."""
 
     def __init__(self, event: Node, card: DomainClass) -> None:
         super().__init__(event)
         self._card = card
         self._beside = None
+        self._fields = None
         code = AggregateParts(self._aggregate).code_file
         if self._class is None and code and card.properties:
             self._beside = BlockInCode(self._aggregate, code).checked()
@@ -152,9 +188,18 @@ class EventPayloadInCode(EventInCode):
         lines = self._lines_of("set_payload")
         imports = TypeImports(self._class, self._format, lines.place)
         fields = PayloadFields(self._class._written_by(self._format), self._declared.practice.formats.adapter_class(self._format), lines.text)
+        self._fields = fields
         told, needed = imports.told(lines.text, fields.carrying(self._card), False)
         if lines.rendered_over(lines.text, told):
             imports.put_in(needed)
+
+    @property
+    def left_alone(self) -> list[str]:
+        if self._fields is None:
+            return []
+        place = self._declared.source
+        lines = [line.rstrip() for line in self._lines_at(place)]
+        return [f"{place.file} line {place.start_line + at}: {lines[at].strip()}" for at in self._fields.left_alone_in(lines)]
 
 
 class EventMovedInCode(EventInCode):

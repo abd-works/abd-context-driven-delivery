@@ -1331,10 +1331,11 @@ class _DescribedDomain:
         with schema_sync_paused():
             for document in self._documents:
                 self._hold_sections(document)
-            events = [node for node in self._in_graph.nodes("DomainEvent") if _posix(node.source.file) in files]
+            # An event code declares sits at its class, and at its line of the document among its other places.
+            events = [node for node in self._in_graph.nodes("DomainEvent") if any(_posix(place.file) in files for place in (node.source, *node.places.values()))]
             self._in_graph.edge_index.drop_edges([edge for node in events for kind in ("producer", "consumers") for edge in self._edges.from_parent(kind, node)])
             self._read_relations()
-        self._dropped([node for node in events if id(node) not in self._events_read and not node.has_fact(DESCRIBED_FACT)])
+        self._dropped([node for node in events if id(node) not in self._events_read and _posix(node.source.file) in files and not node.has_fact(DESCRIBED_FACT)])
         for document in self._documents:
             self._placed_in_order(document)
         for node in self._in_graph.nodes("ContextMapping"):
@@ -1789,6 +1790,10 @@ class DescribedSections:
         """The context whose heading is on line."""
         return next(each for each in self.map.contexts if self._document.written.of_context(each)[0] == line)
 
+    def path_of(self, described: BoundedContext | Aggregate) -> str:
+        """The path the heading of described stands at (``heading_path``)."""
+        return "/".join(heading_path(described))
+
     def aggregate(self, line: int) -> Aggregate:
         """The aggregate whose heading is on line."""
         return next(each for each in self.map.every_aggregate if self._document.written.of_aggregate(each)[0] == line)
@@ -1802,9 +1807,9 @@ class DescribedSections:
         return next(each for each in self.map.every_aggregate if any(card is held for held in each.classes))
 
     def headed_at(self, path: str) -> BoundedContext | Aggregate:
-        """The context or aggregate whose heading stands at path (``heading_path``), as a read joins it to the node of
+        """The context or aggregate whose heading stands at path (``path_of``), as a read joins it to the node of
         that path."""
-        return next(each for each in [*self.map.every_context, *self.map.every_aggregate] if "/".join(heading_path(each)) == path)
+        return next(each for each in [*self.map.every_context, *self.map.every_aggregate] if self.path_of(each) == path)
 
     def renamed(self, line: int, name: str) -> None:
         """Call the context or aggregate whose heading is on line name."""

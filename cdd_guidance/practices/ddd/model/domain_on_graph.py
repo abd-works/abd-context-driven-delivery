@@ -234,8 +234,9 @@ class DomainOnGraph(FileOnGraph):
             raise LookupError(f"no node at {path}; the graph holds {[each.path for each in self.practice.reading.in_graph.nodes()]}")
         return _KINDS.get(node.type, DomainClass).from_graph_node(node, self.practice)
 
-    def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> None:
-        getattr(self.tools_of(path), tool)(*arguments, **named)
+    def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> Any:
+        """The node tool answers, once the node at path is edited by it."""
+        return getattr(self.tools_of(path), tool)(*arguments, **named)
 
     def failure_writing(self, file: str, path: str, tool: str, *arguments: Any) -> Exception | None:
         """What the edit fails with when the system refuses each write of file, as it does one another program holds
@@ -310,13 +311,13 @@ class AggregateViewDrawn:
 
 
 class EditedShop:
-    """The bookshop once one tool edited the node at path, with how long the edit took and its aggregate view drawn
+    """The bookshop once one tool edited the node at path, with what it answered, how long the edit took and its aggregate view drawn
     again from the model the graph then holds; with Order's code, Basket's and the formats chosen, when given."""
 
     def __init__(self, path: str, tool: str, *arguments: Any, code: str = "", formats: dict[str, list[str]] | None = None, basket_code: str = "") -> None:
         self.shop = DomainOnGraph(code=code, formats=formats, basket_code=basket_code)
         started = time.perf_counter()
-        self.shop.edited(path, tool, *arguments)
+        self.answered = self.shop.edited(path, tool, *arguments)
         self.took = time.perf_counter() - started
         self.drawn = AggregateViewDrawn(self.shop)
 

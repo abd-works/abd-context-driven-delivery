@@ -337,6 +337,8 @@ A fact one aggregate publishes and others react to, named in the past tense (*Ev
 	// one or many
 + subject: Property
 	// the state of the event. A domain event always has one
++ reactions_taken_out: list[str]
++ code_left_alone: list[str]
 ----
 + rename(name: str): DomainEvent
 + remove(): DomainEvent
@@ -345,10 +347,11 @@ A fact one aggregate publishes and others react to, named in the past tense (*Ev
 
 ## EventInCode
 
-An event as the code of its aggregate declares it, before an edit of it (`event_in_code.py`): the class it is by, or none. Each edit is of its own kind, *EventRenamedInCode*, *EventRemovedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainEvent.event_edited` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesWrittenTogether*), so the domain model, the code and the knowledge graph say the same. This one, for an edit that changes no code, writes nothing.
+An event as the code of its aggregate declares it, before an edit of it (`event_in_code.py`): the class it is by, or none. Each edit is of its own kind, *EventRenamedInCode*, *EventRemovedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainEvent.event_edited` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesWrittenTogether*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the event's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
 
 ------
 + files: list[str]
++ left_alone: list[str]
 ----
 + made(): None
 
@@ -360,17 +363,31 @@ The event called by a new name in the code: its class, each import of it and eac
 
 The event taken out of the code: its class, with its decorators and its doc comment. Refused while other code imports the class or makes one, naming each file, since that code would no longer run.
 
+## EventUnlinkedInCode : EventInCode
+
+The event an aggregate reacts to no more. It changes no code, so it is refused while that aggregate's code still reads the event's class, naming each file, since the code would react to the event and the document say it does not.
+
 ## EventPayloadInCode : EventInCode
 
-The event carrying the properties of its card and no other: a field for each, its methods as they were. A constructor that only stores or declares the fields does so for the new ones; one a person wrote more in keeps what it does. An event with no class yet is declared beside the aggregate's classes once it carries something (*BlockInCode*).
+The event carrying the properties of its card and no other: a field for each, its methods as they were. A constructor that only stores or declares the fields does so for the new ones; one a person wrote more in keeps what it does, and takes and sets the new ones too (*PayloadFields*). An event with no class yet is declared beside the aggregate's classes once it carries something (*BlockInCode*).
 
 ## PayloadFields
 
-The fields of an event's class on the lines that declare it, and the constructor that gives them (`payload_fields.py`). Its language's own writer says what a constructor that only stores the fields looks like, so one a person wrote more in is told apart and kept.
+The fields of an event's class on the lines that declare it, and the constructor that gives them (`payload_fields.py`). Its language's own writer says what a constructor that only stores the fields looks like, so one a person wrote more in is told apart and kept, and given the new fields by *PayloadConstructor*. Each line left for a person to look at is found once the class is written: a constructor that sets a new field nowhere, and a line that still names a field taken off.
 
 ------
 ----
 + carrying(card: DomainClass): list[str]
++ left_alone_in(lines: list[str]): list[int]
+
+## PayloadConstructor
+
+The constructor of an event's class that a person wrote more in (`payload_constructor.py`). A field the event carries from now on is taken after the last one it takes and sets the same way, and set on the line after that one's, or declared by the parameter where a TypeScript constructor declares the others so; every other character stays. Where no field is set that plainly, or its language could not read the result, it stays as it was and the answer names it.
+
+------
++ text: str
+----
++ taking(name: str, parameter: str): str | None
 
 ## EventMovedInCode : EventInCode
 
