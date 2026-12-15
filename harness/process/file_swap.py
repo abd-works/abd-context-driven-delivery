@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import ctypes
 import functools
 import os
@@ -147,7 +148,10 @@ class FileSwap:
         """Rename staged over the target. A target marked read-only refuses every try, so its refusal is raised at
         once: waiting out the seconds only keeps the caller, such as a Story UI edit, from showing the failed save. The
         refusal names the target, the file the caller asked to write, since nobody finds the staged one once it is
-        taken away."""
+        taken away. Unix renames over a read-only file, since the folder's permission decides a rename, so the mark is
+        read before the first try and refused the same on every system."""
+        if self._is_read_only():
+            raise PermissionError(errno.EACCES, "the file is marked read-only", str(self._target))
         deadline = time.monotonic() + self._seconds
         while True:
             try:

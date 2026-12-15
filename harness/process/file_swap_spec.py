@@ -159,11 +159,20 @@ with description("a file written whole by staging its text beside it") as self:
             finally:
                 reader.let_go()
 
-        with it("should refuse the write"):
-            expect(self.refused).to(be_a(PermissionError))
+        # Only Windows keeps a file from being replaced while it is mapped; Unix renames over it, so there is nothing to
+        # wait out and the write goes through.
+        if os.name == "nt":
+            with it("should refuse the write"):
+                expect(self.refused).to(be_a(PermissionError))
 
-        with it("should keep the text it held"):
-            expect(self.file.read_text(encoding="utf-8")).to(equal("before"))
+            with it("should keep the text it held"):
+                expect(self.file.read_text(encoding="utf-8")).to(equal("before"))
+        else:
+            with it("should write it, since Unix replaces a mapped file"):
+                expect(self.refused).to(equal(None))
+
+            with it("should hold the new text"):
+                expect(self.file.read_text(encoding="utf-8")).to(equal("after"))
 
         with it("should leave nothing beside it"):
             expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))

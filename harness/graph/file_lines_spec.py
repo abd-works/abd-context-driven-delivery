@@ -206,7 +206,9 @@ with description("a folder the working copy's walk lists") as self:
         self.listed: list[str] = []
         scandir = os.scandir
         self.scandir = scandir
-        file_lines.os.scandir = lambda path: (self.listed.append(os.path.basename(path)), scandir(path))[1]
+        # os is one module for the whole process, so shutil.rmtree lists through this too: on Unix it lists a folder by
+        # its open descriptor, an int, which is passed through uncounted since the walk lists by path alone.
+        file_lines.os.scandir = lambda path=".": (None if isinstance(path, int) else self.listed.append(os.path.basename(path)), scandir(path))[1]
 
         def walked() -> list[tuple[str, list[str]]]:
             found = []

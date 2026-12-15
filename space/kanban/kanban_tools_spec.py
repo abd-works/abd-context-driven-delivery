@@ -1749,7 +1749,7 @@ with description("the board tools") as self:
         with it("should install adding a backlog item as the backlog slash command"):
             installed = SPEC_FOLDERS.made()
             CommandInstallation.into(InstallTarget(IdeLayout("Claude"), installed)).install(ToolsetReference.of(BacklogItem).made().tools["create"])
-            expect([file.name for file in Path(installed).rglob("*.md")]).to(equal(["backlog.md"]))
+            expect([file.relative_to(installed).as_posix() for file in Path(installed).rglob("*.md")]).to(equal(["commands/kanban/backlog.md"]))
 
         # An agent that opens a ticket must work in the ticket's own worktree, not in the chat that opened it.
         with it("should tell an agent opening a ticket to activate it and work in a chat in its worktree"):
