@@ -104,6 +104,11 @@ with description("the Graph app's page opened on a project") as self:
         trees = self.page.asked("graph.explorer_trees", filter={"types": ["Story"]})
         expect([child["node"]["name"] for tree in trees for child in tree["children"]]).to(equal(["Sell Books"]))
 
+    with it("should show the source of a story and of a folder of code, having read no other file for either"):
+        story = self.page.asked("graph.source", node_id=self.page.id_of("Story", _STORY))
+        shop = self.page.asked("graph.source", node_id=self.page.id_of("Module", "shop"))
+        expect((story["text"].strip(), shop["node"]["name"], self.page.read)).to(equal(("### (S) Shopper --> Add Book", "shop", [])))
+
     with it("should show an opened story's scenarios, having read that story's file alone"):
         story = self.page.branch("Story", "sell-books/fill-cart/add-book")
         expect((_names(story), self.page.read)).to(equal((["Add one book"], [STORIES])))

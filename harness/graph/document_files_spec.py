@@ -5,10 +5,13 @@ to what each link it writes reaches, so the Files app folds headings and opens l
 import os
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
-from expects import be_none, equal, expect
+from expects import be_empty, be_none, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.document_files import DocumentFiles
+from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -55,6 +58,36 @@ def _links(graph: Graph, root: Path, name: str) -> list:
     and the target each line writes."""
     node = graph.documents.file_node(root / name)
     return sorted((Path(edge.child.source.root, edge.child.source.file).resolve().relative_to(root.resolve()).as_posix(), edge.child.source.start_line, edge.named_on, edge.facts.get("link_targets", [])) for edge in graph.documents.links(node))
+
+
+# Card 300fb6bcbc31: the first click on a story took 3 to 11 s on this repository, its source following each of the 750
+# links of the story map for nothing it shows, and each link asking of every file reached before whether it was written.
+with description("a map that links to many files no practice reads"):
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made())
+        notes = [f"notes/note-{number}.md" for number in range(6)]
+        links = "\n".join(f"- [note](../../{note})" for note in notes)
+        for name, text in ((_MAP, f"{_MAP_TEXT}\n{links}\n"), (_PLAIN, _PLAIN_TEXT), (_TICKET, _TICKET_TEXT), *((note, _PLAIN_TEXT) for note in notes)):
+            _write(self.root, name, text)
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP])
+        story = next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes("Story"))
+        with patch.object(DocumentFiles, "_read_file", autospec=True, side_effect=DocumentFiles._read_file) as read:
+            self.folds = [fold.anchor for fold in self.graph.source(story.node_id).heading_folds]
+            self.read_to_show = [call.args[1] for call in read.call_args_list]
+        with patch.object(DocumentsRead, "is_written_since", autospec=True, side_effect=DocumentsRead.is_written_since) as checked:
+            self.linked = len(self.graph.documents.links(self.graph.documents.file_node(self.root / _MAP)))
+            self.times_checked = checked.call_count
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should show a story's source, folded at its heading, having read none of those files"):
+        expect(self.folds).to(equal(["s-person----open-board"]))
+        expect(self.read_to_show).to(be_empty)
+
+    with it("should link to each of them, having asked of none whether it was written since"):
+        expect((self.linked, self.times_checked)).to(equal((7, 0)))
 
 
 with description("the File node the graph holds for a file a view opens"):

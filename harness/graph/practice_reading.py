@@ -270,6 +270,11 @@ class PracticeReading:
         """The files that hold what node holds, each absolute: read when the node is opened (``GraphReads.open_node``). The
         file it was read from, unless the practice says a node of its type is written in others, as a story's scenarios
         are written beside the map that names the story."""
+        return self.own_file(node)
+
+    def own_file(self, node: Node) -> list[Path]:
+        """The one file node is written in, absolute, whose lines are its source; none for a node read from a folder, or
+        from a file that is gone."""
         file = node.source.file if node.source is not None else ""
         read_from = Path(self.in_graph.source_root) / file
         return [whole_path(read_from)] if file and read_from.is_file() else []
@@ -281,7 +286,7 @@ class PracticeReading:
         """The files a view showing what node holds reads: those behind it for a node of ``types_viewed_whole``, such as
         a story, whose scenarios are written in files of their own; for any other the one file it is written in, since
         an edit may need more files than a view shows, as one of an aggregate does its code."""
-        return self.files_behind(node) if node.type in self.types_viewed_whole else PracticeReading.files_behind(self, node)
+        return self.files_behind(node) if node.type in self.types_viewed_whole else self.own_file(node)
 
     def is_unread(self, node: Node) -> bool:
         """Whether a view showing what node holds reads a file the graph has not read yet (``files_viewed``). A node read
