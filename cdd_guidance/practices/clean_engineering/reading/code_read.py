@@ -80,6 +80,9 @@ UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
 # they were.
 PUBLIC_SOURCES_READ = "public_sources_read"
 SOURCE_DIGEST, SOURCE_NOTES = "digest", "internal_notes"
+# How many public source files of a folder no read has taken yet, on a graph opened by names: its count of public files
+# (``public_source_files``) and what they document leave them out until the folder is opened.
+PUBLIC_SOURCES_NOT_READ = "public_sources_not_read"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 # A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
@@ -193,13 +196,22 @@ class CodeRead:
         """Give each folder what its own public source files document: each one this read parsed, and each one an
         edited-file scope left out, as an earlier read kept it on the folder's node while the file holds the text that
         read parsed, else read now (``PUBLIC_SOURCES_READ``). A file that cannot be read counts as a file with no
-        documentation and is kept nowhere, so the next read tries it again."""
+        documentation and is kept nowhere, so the next read tries it again. On a graph opened by names, a file the graph
+        has not read is not read now either, and the folder counts it as not read yet (``PUBLIC_SOURCES_NOT_READ``)."""
         for folder, directory, paths in self._folders.public_files():
             # Each file by its whole path, the folder's worked out once for the files listed in it (card 2f5349326f11).
             whole, before = directory.resolve(), self._folders.public_sources_read_before(folder, directory)
-            read = {path.name: self._public_source_read(path, whole / path.name, before.get(path.name)) for path in paths}
+            read = {path.name: self._public_source_read(path, whole / path.name, before.get(path.name)) for path in paths if self._is_read(whole / path.name, before.get(path.name))}
             folder.source_facts.take_public_sources([source[SOURCE_NOTES] for source in read.values()])
             folder.set_fact(PUBLIC_SOURCES_READ, {name: source for name, source in read.items() if source[SOURCE_DIGEST]})
+            folder.set_fact(PUBLIC_SOURCES_NOT_READ, len(paths) - len(read))
+
+    def _is_read(self, resolved: Path, before: dict | None) -> bool:
+        """Whether this read takes what the public file at resolved documents: always, but on a graph opened by names,
+        where only a file this read parses, one an earlier read kept, or one the graph has read is; parsing every sibling
+        of a file opened took 1.0 s of opening one file of harness/graph (card baf9af6cecfc)."""
+        reads = self._reading.graph.reads
+        return not reads.opened_by_names or resolved in self._tried or before is not None or reads.has_read(resolved)
 
     def _public_source_read(self, path: Path, resolved: Path, before: dict | None) -> dict:
         """What the public source file at path, resolved its whole path, says of itself: as before, what an earlier read

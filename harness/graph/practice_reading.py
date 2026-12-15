@@ -118,6 +118,8 @@ class PracticeReading:
         # *PracticeNodes*: its root node, its nodes, and its edges); none until a graph holds the practice.
         self.graph: Graph | None = None
         self.in_graph: PracticeNodes | None = None
+        # Whether each node is not read yet, by its id, as the graph's manifest it was asked of says (``not_read_yet``).
+        self._not_read: tuple[object, dict[int, bool]] | None = None
         # The practice's files last worked out, with the revision of the graph's nodes they were worked out at.
         self._files: tuple[int | None, PracticeFiles] | None = None
 
@@ -245,6 +247,51 @@ class PracticeReading:
     def read_working_copy(self) -> None:
         """Read this practice's nodes and edges into its graph, and link them to the nodes of the practices it reads
         after. A practice that reads no files from the working copy reads nothing."""
+
+    def files_of_names(self) -> list[Path]:
+        """The files that hold the names the graph's first read takes of this practice, each absolute and read whole by
+        it: the story map, the module cards, the domain documents, the UX maps. Every other file is read when a node it
+        holds is opened. A practice whose names wait for that names none."""
+        return []
+
+    def read_names(self) -> None:
+        """Read the names ``files_of_names`` holds into the practice's graph, whose scope names the files of every
+        practice's names: a read of the working copy kept to them, unless the practice has a shorter way."""
+        if self.files_of_names():
+            self.read_working_copy()
+
+    def files_behind(self, node: Node) -> list[Path]:
+        """The files that hold what node holds, each absolute: read when the node is opened (``GraphReads.open_node``). The
+        file it was read from, unless the practice says a node of its type is written in others, as a story's scenarios
+        are written beside the map that names the story."""
+        file = node.source.file if node.source is not None else ""
+        read_from = Path(self.in_graph.source_root) / file
+        return [read_from.resolve()] if file and read_from.is_file() else []
+
+    def not_read_yet(self, node: Node) -> bool:
+        """Whether a file behind node is one the graph has not read, so what the graph holds under node is not all the
+        files write: a view says so of it, and never that it holds none. Kept for each node while the graph reads no
+        file, since a read of UX asks it of every story each of its links leads into."""
+        manifest = self.graph.manifest
+        if manifest is None:
+            return False
+        if self._not_read is None or self._not_read[0] is not manifest:
+            self._not_read = (manifest, {})
+        held = self._not_read[1]
+        if id(node) not in held:
+            held[id(node)] = any(not manifest.file_key.keeps(file) for file in self.files_behind(node))
+        return held[id(node)]
+
+    def waits_at(self, path: str) -> bool:
+        """Whether path, where no node of the practice is, lies under a node whose files the graph has not read yet, so
+        what is there is not known until that node is opened."""
+        above = path.rpartition("/")[0]
+        while above:
+            held = self.in_graph.nodes_at_path(above)
+            if held:
+                return any(self.not_read_yet(node) for node in held)
+            above = above.rpartition("/")[0]
+        return False
 
     def is_on_demand(self, node_type: str) -> bool:
         """Whether nodes of node_type are loaded only when asked for (``on_demand_types``)."""

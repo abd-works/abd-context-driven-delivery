@@ -180,6 +180,10 @@ class UxReading(PracticeReading):
             if named:
                 edge.facts[NAMED_ON_FACT] = [str(line_after(int(line))) for line in named]
 
+    def files_of_names(self) -> list[Path]:
+        """Each UX map kept as JSON, which names every screen; a drawing or a page of a map names the same screens."""
+        return [path for path in self.candidate_files(self.root) if path.name in _SLICE_FILE_NAMES]
+
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and
         control the graph holds to what it serves, and every screen to its domain classes: a node kept from an earlier
@@ -677,7 +681,8 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 
     def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
-        """The node link's path names, else none, with written kept on the root as a link that reaches nothing. A step
+        """The node link's path names, else none, with written kept on the root as a link that reaches nothing, unless the
+        story it lies in is not read yet (``_waits_for``), when nobody can say what it reaches. A step
         link whose place is past its scenario's last step is refused (*StepPlaceOutOfRange*), naming the file and line
         of node, which writes it, so the link is fixed there rather than lost."""
         if self._story_tree is None:
@@ -686,9 +691,14 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             found = link.found_in(self._story_tree)
         except StepPlaceOutOfRange as past_end:
             raise StepPlaceOutOfRange(past_end.written, past_end.steps, _written_at(node)) from None
-        if found is None:
+        if found is None and not self._waits_for(link):
             self._unreached(node, written)
         return found
+
+    def _waits_for(self, link: StoryLink) -> bool:
+        """Whether link leads into a story whose files the graph has not read yet: it is followed once a node of that
+        story is opened, as each read of Stories links UX again."""
+        return self._story_tree.stories.waits_at(link.path)
 
     def _unreached(self, node: Node, written: str) -> None:
         """Keep written, a link on node whose path no node is at, on the practice's root with node's file and line."""
@@ -907,6 +917,8 @@ class _InteractionPairLinks(_ServedStoryLinks):
             interaction.set_fact(STEP_PAIR_BROKEN, str(past_end))
             return
         unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
+        if unreached and any(self._waits_for(link) for link in pair.links):
+            return
         if unreached:
             interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")))
             return

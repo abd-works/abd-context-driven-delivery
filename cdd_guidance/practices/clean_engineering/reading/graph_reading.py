@@ -379,6 +379,18 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each module's card, which names the module its folder is."""
         return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
 
+    def files_behind(self, node: Node) -> list[Path]:
+        """A folder's own source files, and the model documents that describe its classes; any other node's are the file it
+        was read from."""
+        if node.type not in FOLDER_TYPES:
+            return super().files_behind(node)
+        folder = (Path(self.in_graph.source_root) / node.source.file).resolve()
+        suffixes = self.practice.formats.suffixes
+        own = [path for path in folder.iterdir() if path.is_file() and path.suffix.lower() in suffixes] if folder.is_dir() else []
+        kept = folder / ".context"
+        described = [path for path in kept.iterdir() if path.name.endswith(MODEL_DOCUMENT_ENDING)] if kept.is_dir() else []
+        return sorted([*own, *described])
+
     def read_names(self) -> None:
         """Add each folder of code as its module or package, under the folder around it, with its card; no source file is
         read."""
@@ -855,8 +867,16 @@ class ModelDocuments:
         edited = scope.edited_files
         folders = self._every_folder() if edited is None else {folder for folder in (self._root, *(scope.folders or [])) if self._reading.reads(folder)}
         named = {path for path in (edited or []) if path.name.endswith(MODEL_DOCUMENT_ENDING)}
-        found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}")} | named
+        found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}") if self._is_opened(model)} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
+
+    def _is_opened(self, document: Path) -> bool:
+        """Whether a read of the folders around document reads it: always, but on a graph opened by names, where only a
+        document the graph has read is, so one waits until its folder is opened; opening one code file of harness/graph
+        read its folder's three model documents and added 1,311 nodes of classes whose code nobody opened (card
+        baf9af6cecfc)."""
+        reads = self._reading.graph.reads
+        return not reads.opened_by_names or reads.has_read(document)
 
     def describes(self, folder: Path) -> bool:
         """Whether the ``.context`` of folder holds a model document of the practice's own."""

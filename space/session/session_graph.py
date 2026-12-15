@@ -22,16 +22,12 @@ from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLog
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
-from harness.graph.seed_graph import SeedGraph
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
-from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
 IDLE_GRAPH_SECONDS = 30 * 60
-# The session of the main clone whose saved graph is the repository's: every other session starts from it.
-REPOSITORY_GRAPH_SESSION = "main"
 # The turn the sessions' graphs warm their kept workers in, one session at a time: each warmed worker holds a whole graph
 # in a process of its own, and several made at once as a server starts filled a nearly full disk's page file.
 _WORKER_WARMS = WaitedTurn()
@@ -227,22 +223,10 @@ class SessionGraph(WriteFailuresTold):
         graph.kept_in = session.work_folder
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
-        graph.reads.open_saved(session.work_root, self._repository_graph())
+        graph.reads.open_names(session.work_root)
         if session.overlays:
             graph.overlays = session.overlays
         return graph
-
-    def _repository_graph(self) -> SeedGraph | None:
-        """The repository's saved graph, the main clone's main session's, which the session's graph starts from when it
-        has none of its own (CDR 0007): a new ticket worktree or a new session then reads again only the files that
-        differ from it, never the whole repository. None for a session working on a folder of its checkout, whose graph
-        is read from that folder alone, so a graph of the whole checkout cannot be moved onto it."""
-        session = self._session
-        checkout = Path(session.checkout.root)
-        if Path(session.work_root).resolve() != checkout.resolve():
-            return None
-        main_clone = Path(session.repo.main_clone.root)
-        return SeedGraph(main_clone / SESSIONS_FOLDER / REPOSITORY_GRAPH_SESSION / GRAPH_FILE_NAME, main_clone)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
@@ -271,12 +255,13 @@ class SessionGraph(WriteFailuresTold):
         except ChatNotConnectedError:
             WriteFailuresLogged().failed_said(failure, context)
 
-    def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
+    def current(self, call: ToolCall | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from
         the JSON file it was saved in, as after a restart of the cdd server, with only the files changed since it was
         read read again. When the whole graph had to be read again, write a ``graph`` line in the session log, pointing
-        at the chat whose call read it, so a rebuild is never silent, and answer why."""
-        return self._made_current(call, None)
+        at the chat whose call read it, so a rebuild is never silent, and answer why. files, those a view shows, are
+        read when the graph has not read them yet (``GraphReads.open_files``)."""
+        return self._made_current(call, None, files)
 
     def current_drawing(self, practices: list[str], call: ToolCall | None = None) -> bool:
         """Make the session's graph current, as ``current`` does, for a view that draws the practices keyed practices and
@@ -384,15 +369,9 @@ class SessionGraph(WriteFailuresTold):
         return False
 
     def _warmed_here(self, call: ToolCall | None) -> None:
-        """Make the graph current on this thread, unless the saved graph it opens on holds the whole read. The graph is
-        opened within the warm's call, as a chat's call, so it keeps a copy of the saved bytes its worker reads, never the
-        shared file the server a restart replaced saves again as it stops (#217)."""
+        """Open the graph by names and make it current on this thread, within the warm's call, as a chat's call."""
         try:
             with CALLS_BEING_ANSWERED.answering(self._warm_call):
-                if self.graph.reads.holds_whole_read:
-                    # The saved graph is held: each view reads again only its own practice's changed files
-                    # (``current_of``), so the story map never waits for, or reads, code changed since it was saved.
-                    return
                 self._made_current(call, None)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")

@@ -44,7 +44,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
-        rebuilt = self.session_graph.current(call)
+        rebuilt = self.session_graph.current(call, self._opened(paths))
         return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt)
 
     @mcp
@@ -55,7 +55,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return None
-        self.session_graph.current()
+        self.session_graph.current(None, self._opened(paths))
         return self.graph.explorer_branch(node_id, viewed)
 
     @mcp
@@ -74,7 +74,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ""
-        self.session_graph.current(call)
+        self.session_graph.current(call, self._opened(paths))
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
         return self.graph.fix_prompt(chosen, node_id)
 
@@ -86,9 +86,13 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths))
         if viewed is None:
             return []
-        self.session_graph.current()
+        self.session_graph.current(None, self._opened(paths))
         spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
+
+    def _opened(self, paths: list[str]) -> list[Path]:
+        """The files at paths, each whole, that a view of them opens: the graph reads those it has not read yet."""
+        return self.paths.paths_named(paths)
 
     @mcp
     @agent_tool

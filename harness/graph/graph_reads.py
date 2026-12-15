@@ -22,6 +22,7 @@ from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
+from harness.graph.skipped_folders import WALKS
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
@@ -130,6 +131,10 @@ class RefreshedFiles:
         return self.states_of(files) == self._states
 
 
+# The most files one opening reads: about a second of reading on this repository, while every other call waits.
+FILES_OPENED_AT_ONCE = 10
+
+
 class GraphReads:
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``): open it on a folder,
     with or without its saved graph; load the practices chosen, from the saved graph when it holds them; read only the
@@ -185,6 +190,11 @@ class GraphReads:
         self._batch_sizes = BatchSizes()
         # Whether the graph's holder let go of it (``let_go``), so every read or change of it from then on is refused.
         self._let_go = False
+        # Whether the graph was opened by names (``open_names``): it reads a node's files when the node is opened, in
+        # this process, and saves nothing, since what it holds is not the whole working copy.
+        self.opened_by_names = False
+        # The folders the names were read from (``_folders_held``).
+        self._folders_named: list[Path] = []
 
     def let_go(self) -> None:
         """Let go of the graph, as a session does of a graph it no longer holds: once no call reads or changes it, its
@@ -279,8 +289,62 @@ class GraphReads:
             # Holding no node yet, the graph stands on none of the working copy until a load reads it.
             graph.scope = LoadScope(folder, [])
             graph.manifest = None
+            self.opened_by_names = False
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
+
+    def open_names(self, folder: Path) -> None:
+        """Open the graph on folder holding names only: what each practice's first read takes from the few files that
+        hold them (``PracticeReading.files_of_names``), in this process, with no rule run. The manifest keeps those files
+        alone, so every other file is one the graph has not read yet (``has_read``) until a node it holds is opened."""
+        graph = self._graph
+        self.open(folder)
+        with self.taken():
+            with WALKS.walked_once():
+                files = sorted({path.resolve() for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
+                graph.scope = LoadScope(folder, files, over_whole=True)
+                manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
+                graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
+            graph.manifest = manifest
+            self.opened_by_names = True
+            self._folders_named = self._folders_held()
+
+    def _folders_held(self) -> list[Path]:
+        """Each folder a node of the graph was read from, such as a module or a package, which no manifest keeps: one
+        gone since is read again, so its nodes go (``_names_read_again``)."""
+        graph = self._graph
+        found = set()
+        for practice in graph.practices.opened.values():
+            in_graph = practice.reading.in_graph
+            root = Path(in_graph.source_root)
+            found |= {root / node.source.file for kind in practice.reading.folder_types for node in in_graph.nodes(kind) if node.source is not None and node.source.file}
+        return sorted(found)
+
+    def has_read(self, file: str | Path) -> bool:
+        """Whether the graph has read file, a path from its folder or absolute: the manifest keeps each file it read, and
+        what the graph holds of any other says nothing of what the file writes. A graph that keeps no manifest, as one
+        loaded from the files a call names, was asked for those alone and waits for no other."""
+        manifest = self._graph.manifest
+        return manifest is None or manifest.file_key.keeps(manifest.project / file)
+
+    def open_node(self, practice_key: str, node: Node) -> None:
+        """Read what node holds (``PracticeReading.files_behind``), as a view opening it or a tool naming something under
+        it asks, unless the graph has read it."""
+        self.open_files(self._graph.practices.named(practice_key).reading.files_behind(node))
+
+    def open_files(self, files: list[Path]) -> None:
+        """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run,
+        the first ``FILES_OPENED_AT_ONCE`` of them: a page listing a folder of hundreds of files leaves the rest not
+        read yet until it opens them, since every other call waits while the graph reads. A file it has read is left as
+        the graph holds it."""
+        unread = [path for path in files if Path(path).is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
+        if not unread:
+            return
+        with self.taken():
+            chosen = self._graph.practices.chosen
+            unread = [str(path) for path in unread if not self.has_read(path) and any(practice.reading.may_read([path]) for practice in chosen)]
+            if unread:
+                self.refresh(unread, apart=False, checks=False)
 
     def open_saved(self, folder: Path, seed: SeedGraph | None = None) -> None:
         """Open the graph on folder, then read back the graph saved in its ``.context`` when there is one, each saved
@@ -401,7 +465,7 @@ class GraphReads:
         it, read as last held while another call changes it; drawn as ``current`` takes it."""
         opened = self._graph.scope.folder
         if opened is None or opened.resolve() != folder.resolve():
-            self.open_saved(folder)
+            self.open_names(folder)
         return self.current(apart, practices, files, drawn)
 
     def load(self, force: bool, apart: bool) -> GraphLoaded:
@@ -446,6 +510,7 @@ class GraphReads:
         graph = self._graph
         _LOG.warning("reading the whole graph of %s: %s", graph.scope.folder, rebuilt.reason if rebuilt is not None else "a load asked for it")
         self._reading_whole = True
+        self.opened_by_names = False
         try:
             graph.practices.open_chosen()
             graph.manifest = manifest
@@ -478,6 +543,7 @@ class GraphReads:
         since = graph.changes.last_position
         self._views_first.began([practice.key for practice in first])
         self._reading_whole = True
+        self.opened_by_names = False
         try:
             graph.manifest = None
             self._build_or_mark_stale(BuildTask(BuildStep.READ, apart=True, checks=False), self._nothing_read_of(first))
@@ -623,9 +689,52 @@ class GraphReads:
         current as for a call naming no practice; but while a whole read reads those practices first, the call is
         answered once the graph holds them (*ViewsFirst*), and ``shows_first`` says the rest is still being read."""
         self.refused_once_let_go()
-        rebuilt = self._made_current(apart, practices, files, drawn)
+        if self.opened_by_names:
+            rebuilt = self._made_current_by_names(practices, files)
+        else:
+            rebuilt = self._made_current(apart, practices, files, drawn)
         self._replayed_once(apart)
         return rebuilt
+
+    def _made_current_by_names(self, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
+        """Make a graph opened by names current, in this process: once for each practice, read again each file it has
+        read that changed since, and the files of names added since, such as a new module card; opened by names again
+        when the practices or overlays it was read for changed, saying why. Then read files, the files of the nodes a
+        call asks for, that it has not read yet."""
+        with self.taken():
+            graph = self._graph
+            folder = graph.scope.folder
+            if folder is None or not graph.practices.held:
+                return None
+            self._choose_every_practice(folder)
+            rebuilt = None
+            if graph.manifest is None or practices is None or not self.holds_checked(practices):
+                rebuilt = self._names_read_again(folder)
+                self._unchecked -= set(practices or graph.practices.roots_by_key)
+        self.open_files(files or [])
+        return rebuilt
+
+    def _names_read_again(self, folder: Path) -> GraphRebuilt | None:
+        """Read again what changed of the files the graph has read, and the files of names added since; open the graph
+        by names again, and answer why, when it was opened for other practices or overlays, or holds no manifest."""
+        graph = self._graph
+        sources = GraphSources(graph)
+        if graph.manifest is None:
+            self.open_names(folder)
+            return None
+        gone = [str(folder) for folder in self._folders_named if not folder.is_dir()]
+        if gone:
+            self._folders_named = [folder for folder in self._folders_named if folder.is_dir()]
+            self.refresh(gone, apart=False, checks=False)
+        with WALKS.walked_once():
+            names = {path.resolve() for practice in graph.practices.chosen for path in practice.reading.files_of_names()}
+        kept = [graph.manifest.project / name for name in graph.manifest.file_key.paths]
+        check = graph.manifest.check(sources.key, sorted(names | {path for path in kept if path.exists()}))
+        if check.manifest is None:
+            self.open_names(folder)
+            return check.rebuilt
+        self._read_changed(check, False)
+        return None
 
     def _replayed_once(self, apart: bool) -> None:
         """The first time the graph holds the files as they are now, replay every change its Change Log keeps that an
@@ -956,7 +1065,7 @@ class GraphReads:
     def changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
         is read (``saving``), when the graph holds the whole working copy as read, as a restarted server trusts."""
-        if self.holds_whole_read:
+        if self.holds_whole_read and not self.opened_by_names:
             self.saving.add()
 
     @property
@@ -991,6 +1100,8 @@ class GraphReads:
         files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
         go to a worker; nothing for a graph that does not hold the whole working copy, or whose saved graph cannot be
         compared with the working copy, which the next ``current`` then reads whole, saying why."""
+        if self.opened_by_names:
+            return
         if not answers_a_chat():
             return
         graph = self._graph
@@ -1265,6 +1376,8 @@ class GraphReads:
         every call reads and changes the graph meanwhile, and a check that arrives between two of them is carried out
         between them. The warm runs in the background (``in_background``): a call waiting for the graph's worker takes it
         before the next refresh of the warm."""
+        if self.opened_by_names:
+            return
         with self.taken():
             if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
                 return

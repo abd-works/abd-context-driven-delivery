@@ -42,6 +42,7 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+from cdd_guidance.practices.stories.model.story_folder import StoryFolder
 from cdd_guidance.practices.stories.model.story_part_files import files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
@@ -444,6 +445,21 @@ class StoriesReading(PracticeReading):
         if nearest is None:
             return [path for path in self.candidate_files(self.root) if self._is_story_file(path) or may_hold_scenarios(path)]
         return [nearest, *(path for name in THIN_SLICING_FILES if (path := nearest.parent / name).is_file())]
+
+    def files_behind(self, node: Node) -> list[Path]:
+        """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``); any
+        other node's are the file it was read from."""
+        if node.type != "Story":
+            return super().files_behind(node)
+        story_files = self._story_files()
+        return [path for path in StoryFolder(self.root, node.path).files() if self._reads_as_a_story_file(path, story_files)]
+
+    def _reads_as_a_story_file(self, path: Path, story_files) -> bool:
+        """Whether Stories reads the file at path as a scenarios file or a story test, story_files telling the code
+        formats it reads."""
+        if path.name.endswith(STORY_FILE_SUFFIXES) or may_hold_scenarios(path):
+            return True
+        return any(reader.is_story_file(path.as_posix()) for reader in story_files.code_readers)
 
     def read_names(self) -> None:
         """Record the story map alone, none of the scenarios files or story tests its stories are written in; a project

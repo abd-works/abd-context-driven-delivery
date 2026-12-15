@@ -5,12 +5,13 @@ import json
 import os
 
 from expects import be_true, contain, equal, expect, have_key
+from pathlib import Path
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
 from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
-from cdd_guidance.practices.clean_engineering.reading.code_read import PUBLIC_SOURCES_READ, ClassNodes
+from cdd_guidance.practices.clean_engineering.reading.code_read import PUBLIC_SOURCES_NOT_READ, PUBLIC_SOURCES_READ, ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
@@ -22,6 +23,8 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIB
 from harness.graph.graph import Graph
 from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.saved_graph import SavedGraph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = (
     "class Cart:\n"
@@ -33,6 +36,8 @@ _TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till
 _TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
 # A file that does not parse, and how its folder lists it.
 _BROKEN = "class Broken(:\n    pass\n"
+# A model document of the shop describing a ledger no code declares.
+_SHOP_LEDGER = "# shop\n\n## Ledger <<Entity>>\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n"
 # Card 886337061b2a: each is kept as its path and its reason apart, so a path is never read back out of a sentence.
 _BROKEN_REASON = {"file": "shop/broken.py", "reason": "Python does not parse at line 1: invalid syntax"}
 
@@ -40,6 +45,18 @@ _BROKEN_REASON = {"file": "shop/broken.py", "reason": "Python does not parse at 
 def _till_of(type_name: str) -> str:
     """A till whose property's type is the class of type_name, imported from the cart's file."""
     return f"from shop.cart import {type_name}\n\n\nclass Till:\n    def __init__(self) -> None:\n        self.line: {type_name} = {type_name}()\n"
+
+
+def _parses_while(formats, act) -> list[str]:
+    """The names of the files parsed, for their classes or their documentation, while act runs."""
+    for_file = type(formats).for_file
+    parsed: list[str] = []
+    type(formats).for_file = lambda held, path: (parsed.append(path.name), for_file(held, path))[1]
+    try:
+        act()
+    finally:
+        type(formats).for_file = for_file
+    return parsed
 
 
 def _refresh_noting_parses(fixture, file: str, refused: set[str] = frozenset()) -> list[str]:
@@ -418,6 +435,46 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should keep what the unchanged files document"):
             expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+    # Card baf9af6cecfc (the Graph robot): opening one code file of a graph opened by names parsed every public sibling
+    # of its folder for its documentation, 1.0 s for harness/graph, and read every model document of its folder,
+    # adding 1,311 nodes of classes whose code nobody opened.
+    with context("with one file of its folder opened, in a graph opened by names"):
+        with before.all:
+            self.made = SPEC_FOLDERS.temporary()
+            root = Path(self.made.name).resolve()
+            files = {"shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": _SHOP_LEDGER, "shop/cart.py": _CART, "shop/till.py": _TILL}
+            for path, text in files.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph(PRACTICE_CATALOGUE.create_all())
+            self.graph.reads.open_names(root)
+            self.reading = self.graph.practices.named("clean_engineering").reading
+            self.parsed = _parses_while(self.reading.practice.formats, lambda: self.graph.reads.open_files([root / "shop/cart.py"]))
+            self.shop = next(node for node in self.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with after.all:
+            self.made.cleanup()
+
+        with it("should parse no sibling the graph has not read"):
+            expect(self.parsed).to(equal(["cart.py"]))
+
+        with it("should say how many of the folder's public files are not read yet"):
+            expect(self.shop.get_fact(PUBLIC_SOURCES_NOT_READ)).to(equal(1))
+
+        with it("should read no model document of the folder"):
+            expect([node.name for node in self.reading.in_graph.nodes("OoadClass")]).not_to(contain("Ledger"))
+
+        with context("then the folder opened"):
+            with before.all:
+                self.graph.reads.open_node("clean_engineering", self.shop)
+                self.shop = next(node for node in self.reading.in_graph.nodes("Module") if node.name == "shop")
+
+            with it("should read what every public file documents"):
+                expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+            with it("should read the folder's model documents"):
+                expect([node.name for node in self.reading.in_graph.nodes("OoadClass")]).to(contain("Ledger"))
 
     # Card 4ce06e39d4e0: what a sibling documents is kept only while it is unchanged, and a sibling that does not parse
     # stays on its folder with the reason while it is kept.

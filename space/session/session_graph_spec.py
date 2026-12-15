@@ -354,7 +354,9 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
-    # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below.
+    # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
+    # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
+    # and screens, and nothing whole, so no graph saved is no reason to read the whole working copy.
     with context("made current with no graph saved"):
         with before.all:
             self.current_home = ExampleHome()
@@ -367,21 +369,21 @@ with description("a session's graph"):
         with after.all:
             self.current_home.close()
 
-        with it("should answer that it rebuilt the whole graph, and why"):
-            expect(self.rebuilt).to(equal(GraphRebuilt("no graph is saved yet")))
+        with it("should answer that it rebuilt nothing, since it opened by names"):
+            expect(self.rebuilt).to(be_none)
 
-        with it("should write a graph line in the session log naming why"):
-            expect(self.logged).to(contain("graph rebuilt the whole graph: no graph is saved yet"))
+        with it("should write no line of a whole graph read in the session log"):
+            expect(self.logged).not_to(contain("graph rebuilt the whole graph"))
 
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):
                 expect(self.again).to(be_none)
 
-            with it("should write no other graph line"):
-                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
+            with it("should write no graph line"):
+                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(0))
 
-    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the whole read runs on a thread of its own, and
-    # a view asking while it runs waits for that read instead of starting a second one.
+    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the read runs on a thread of its own, and a view
+    # asking while it runs waits for that read instead of starting a second one.
     with context("warmed, then made current while the warm read runs"):
         with before.all:
             def warmed_then_current(session):
@@ -391,11 +393,11 @@ with description("a session's graph"):
 
             self.rebuilt, self.logged = _read_once(warmed_then_current)
 
-        with it("should answer that it rebuilt nothing, since the warm read made it current"):
+        with it("should answer that it rebuilt nothing"):
             expect(self.rebuilt).to(be_none)
 
-        with it("should read the whole graph once"):
-            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
+        with it("should read no whole graph, since it opens by names"):
+            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(0))
 
     # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
     # about 8 s of Python on this repository that every other call waited behind. The warm read places them.
@@ -441,28 +443,6 @@ with description("a session's graph"):
 
         with it("should read the graph as the chat's call, so its changes are written once they stop"):
             expect(self.answered).to(equal([True]))
-
-    # Card c68d1011c2f3: a render made just after a restart waited minutes for the warm read the server began as it
-    # started, heard nothing, and Claude Code gave up on it after five.
-    with context("warmed, then made current by a call that listens to its progress while the warm read runs on"):
-        with before.all:
-            def warmed_then_heard(session):
-                heard: list[str] = []
-
-                def slow_read(*_):
-                    report_progress("Reading the working copy")
-                    time.sleep(0.05)
-
-                with patch.object(Graph, "load_json", side_effect=slow_read), patch("space.session.session_graph.WAIT_REPORT_SECONDS", 0.01):
-                    session.session_graph.warm()
-                    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=heard.append)):
-                        session.session_graph.current()
-                return heard
-
-            self.heard = _read_once(warmed_then_heard)
-
-        with it("should tell its caller, while it waits, what the warm read last said it is doing"):
-            expect(self.heard).to(contain("Waiting for the session's graph read begun as it opened: Reading the working copy"))
 
     # Card f9404bdee491: an edit holding the Change Log's turn loaded a story map, which waited for the warm read, while
     # the warm read's replay of the log waited for that turn, and every tool waited behind them.
@@ -907,21 +887,20 @@ with description("a session's graph"):
                     self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                 expect(settles).to(equal([]))
 
-        # A change answered for a chat is written to graph.json only once the changes stop (*PutOffSave*), so a graph
-        # let go before then would lose it: the next ask opens the graph from its file.
-        with context("that holds a change its file does not"):
+        # A graph opened by names holds what its files write and no more (card baf9af6cecfc): the files are what the next
+        # ask reads, so letting it go writes no graph file.
+        with context("that was opened by names and changed"):
             with before.all:
-                def let_go_unsaved(session):
+                def let_go_changed(session):
                     session.session_graph.current()
-                    session.session_graph.saved_file.unlink()
-                    session.session_graph.graph.reads.saving.add()
+                    session.session_graph.graph.reads.changed_unsaved()
                     session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                     return session.session_graph.saved_file.is_file()
 
-                self.saved = _read_once(let_go_unsaved)
+                self.saved = _read_once(let_go_changed)
 
-            with it("should write the graph to its file before letting it go"):
-                expect(self.saved).to(be(True))
+            with it("should write no graph file as it lets it go"):
+                expect(self.saved).to(be(False))
 
         # Card e7b35642083b: the session gives its graph the session's own practices, which it keeps; each practice's
         # reading went on holding the graph and its nodes after the session let go of it, so no collection freed it.

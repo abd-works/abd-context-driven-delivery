@@ -98,9 +98,11 @@ NODES_READ_AGAIN_WORTH_SETTLING = 1_000
 
 class BuildStep(str, Enum):
     """What a build does with the graph it is given: read the working copy into it and run the rules (``read``); drop
-    the nodes of the files in scope, read those files again, and run the rules (``refresh``); or only run the rules on
-    what it holds (``check``), as a graph read back from ``graph.json`` does."""
+    the nodes of the files in scope, read those files again, and run the rules (``refresh``); only run the rules on
+    what it holds (``check``), as a graph read back from ``graph.json`` does; or read the names alone, from the files in
+    scope that hold them, and run no rule (``names``)."""
 
+    NAMES = "names"
     READ = "read"
     REFRESH = "refresh"
     CHECK = "check"
@@ -1274,7 +1276,7 @@ class GraphBuild:
         edits after it are never held by a collection walking the graph."""
         named = self.graph.scope.named
         self._noted_meanwhile(None if named is None else list(named))
-        if (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
+        if not self.graph.reads.opened_by_names and (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
             self.heap_settled(self._run_apart(task, state))
             return
         self._run_in_process(task, state)
@@ -1563,6 +1565,9 @@ class GraphBuild:
             self._check()
             return
         self.graph.schema_edges.syncs = False
+        if step is BuildStep.NAMES:
+            self._read_names()
+            return
         reach = None
         read = None
         files = self.graph.scope.named or []
@@ -1578,6 +1583,18 @@ class GraphBuild:
         if step is BuildStep.REFRESH:
             # A refresh in this process, as an edit's save of a few files runs, changed only what those files hold.
             self.changed_by(self.graph.scope.named or [], since)
+
+    def _read_names(self) -> None:
+        """Read into each open practice the names its first read holds (``PracticeReading.read_names``), each practice
+        after those it reads after, then place every tree."""
+        practices = self._in_reading_order()
+        for practice in practices:
+            practice.reading.in_graph.offer_node_types(practice.reading.node_types)
+            practice.reading.read_names()
+        for practice in practices:
+            practice.reading.in_graph.put_in_source_order()
+        self._offer_overlay_types()
+        self.graph.practices.rebuild_trees(None)
 
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh

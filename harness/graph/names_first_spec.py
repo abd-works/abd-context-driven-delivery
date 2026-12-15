@@ -1,0 +1,126 @@
+"""A graph opened by names first (``GraphReads.open_names``): the first read holds the names a person looks for, epics
+down to stories, modules, bounded contexts, aggregates and screens, from the few files that write them, and says of
+every other file that it is not read yet."""
+
+import json
+from pathlib import Path
+
+from expects import be_empty, be_false, be_true, contain, equal, expect
+from mamba import after, before, context, description, it
+
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.graph.graph import Graph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+FILES = {
+    ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book To Cart\n### (S) Shopper --> Empty Cart\n",
+    ".context/bounded-context-map.md": "# Bookshop\n\n## Ordering\n\nTakes orders.\n\n### Cart\n\nKeeps what a shopper buys.\n",
+    "story_tests/sell-books/fill-cart/add_book_to_cart_story.test.md": (
+        "# Add Book To Cart\n\n## Scenario: Add one book\n\n- Given a shopper\n- When the shopper adds a book\n- Then the cart holds one book\n"
+    ),
+    "shop/.context/module-context.md": "# Shop\n\n## Purpose\n\nSells books.\n",
+    "shop/cart.py": "class Cart:\n    def add(self, title: str) -> None:\n        self.title = title\n",
+    "shop/cart_spec.py": "from mamba import description, it\n\nwith description('a cart'):\n    with it('holds one book'):\n        pass\n",
+    ".context/ux/ux.json": json.dumps({"name": "Bookshop", "screens": [{"name": "Cart Page"}]}),
+}
+BOOK_STORY = "story_tests/sell-books/fill-cart/add_book_to_cart_story.test.md"
+
+
+class OpenedBookshop:
+    """A bookshop of one file of each kind in a folder of its own, and a graph of every practice opened on it by names."""
+
+    def __init__(self) -> None:
+        self._folder = SPEC_FOLDERS.temporary()
+        self.root = Path(self._folder.name).resolve()
+        for path, text in FILES.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text, encoding="utf-8")
+        self.graph = Graph(PRACTICE_CATALOGUE.create_all())
+        self.graph.reads.open_names(self.root)
+
+    def names(self, practice: str, *types: str) -> list[str]:
+        """The name of each node of types the graph holds of practice, sorted."""
+        nodes = self.graph.practices.named(practice).reading.in_graph
+        return sorted(node.name for kind in types for node in nodes.nodes(kind))
+
+    def _node(self, practice: str, node_type: str, name: str):
+        return next(node for node in self.graph.practices.named(practice).reading.in_graph.nodes(node_type) if node.name == name)
+
+    def opened(self, practice: str, node_type: str, name: str) -> None:
+        """Open the node of node_type called name, as a view showing what it holds does."""
+        self.graph.reads.open_node(practice, self._node(practice, node_type, name))
+
+    def not_read_yet(self, practice: str, node_type: str, name: str) -> bool:
+        return self.graph.practices.named(practice).reading.not_read_yet(self._node(practice, node_type, name))
+
+    def removed(self) -> None:
+        self._folder.cleanup()
+
+
+with description("a graph opened by names first") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should hold each epic, sub-epic and story of the story map"):
+        expect(self.shop.names("stories", "Epic", "SubEpic", "Story")).to(equal(["Add Book To Cart", "Empty Cart", "Fill Cart", "Sell Books"]))
+
+    with it("should hold each module"):
+        expect(self.shop.names("clean_engineering", "Module")).to(contain("shop"))
+
+    with it("should hold each bounded context and aggregate"):
+        expect(self.shop.names("ddd", "BoundedContext", "Aggregate")).to(equal(["Cart", "Ordering"]))
+
+    with it("should hold each screen"):
+        expect(self.shop.names("ux", "Screen")).to(equal(["Cart Page"]))
+
+    with it("should hold no scenario, class or spec"):
+        held = [*self.shop.names("stories", "Scenario", "Step"), *self.shop.names("clean_engineering", "OoadClass", "Operation"), *self.shop.names("bdd", "Observation")]
+        expect(held).to(be_empty)
+
+    with it("should say a file that only opening a node reads is not read yet"):
+        expect(self.shop.graph.reads.has_read(BOOK_STORY)).to(be_false)
+
+    with it("should say the story whose scenarios it has not read is not read yet"):
+        expect(self.shop.not_read_yet("stories", "Story", "Add Book To Cart")).to(be_true)
+
+    with it("should say the story map is read"):
+        expect(self.shop.graph.reads.has_read(".context/story-map.md")).to(be_true)
+
+
+with description("a node opened on a graph opened by names") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+
+    with after.all:
+        self.shop.removed()
+
+    with context("that is a story") as self:
+        with before.all:
+            self.shop.opened("stories", "Story", "Add Book To Cart")
+
+        with it("should hold the story's scenarios"):
+            expect(self.shop.names("stories", "Scenario")).to(equal(["Add one book"]))
+
+        with it("should be read"):
+            expect(self.shop.not_read_yet("stories", "Story", "Add Book To Cart")).to(be_false)
+
+        with it("should leave the code not read yet"):
+            expect(self.shop.graph.reads.has_read("shop/cart.py")).to(be_false)
+
+    with context("that is a module") as self:
+        with before.all:
+            self.shop.opened("clean_engineering", "Module", "shop")
+
+        with it("should hold the module's classes"):
+            expect(self.shop.names("clean_engineering", "OoadClass")).to(contain("Cart"))
+
+        with it("should hold the members of its classes"):
+            expect(self.shop.names("clean_engineering", "Operation")).to(contain("add"))
+
+        with it("should hold what its specs observe"):
+            expect(self.shop.names("bdd", "Observation")).to(equal(["holds one book"]))

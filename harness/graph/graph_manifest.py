@@ -131,6 +131,10 @@ class FileKey:
         """What the key keeps of the file at path, from the project; none for a file it does not keep."""
         return self._states.get(path)
 
+    def keeps(self, path: Path) -> bool:
+        """Whether the key keeps the file at path, whatever it holds now."""
+        return self._name_of(path) in self._states
+
     def keeps_as_is(self, path: Path) -> bool:
         """Whether the key keeps the file at path with the content it holds now."""
         kept = self._states.get(self._name_of(path))
