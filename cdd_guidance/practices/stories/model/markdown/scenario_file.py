@@ -323,7 +323,7 @@ class ScenarioFileReading:
         owner = self.scenario if self.scenario is not None else self.backgrounds.example_owner()
         shared = owner is self.backgrounds.shared
         name = self.examples.label(fields, len(owner.examples) + 1, shared=shared)
-        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links))
+        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links, self.number))
         example.sequential_order = len(owner.examples) + 1
         owner.examples[name] = example
         return example

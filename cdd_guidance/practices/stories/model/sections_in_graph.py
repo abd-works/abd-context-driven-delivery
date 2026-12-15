@@ -65,7 +65,7 @@ class SectionsInGraph(StoryMovedInGraph):
         self._describe(node, found.description_text)
         given = self._backgrounds_taken(node, found.own_backgrounds(), recording, f"{found.parent.name}/{found.name}")
         steps = self._steps_taken(node, found, recording)
-        return [*given, *steps, *self._examples_taken(node, list(found.examples.values()), recording, recording.span_of(found, self._file))]
+        return [*given, *steps, *self._examples_taken(node, list(found.examples.values()), recording, recording.span_of(found, self._file), found.parent)]
 
     def _story_taken(self, node: Node, found: Story, recording: StoryRecording) -> list[Node]:
         """Take found, the story as its section now reads, on node and on each other node at its path."""
@@ -76,7 +76,7 @@ class SectionsInGraph(StoryMovedInGraph):
         given = self._backgrounds_taken(node, [background for background in backgrounds if background.steps], recording, node.name)
         examples = [example for background in backgrounds for example in background.examples.values()]
         lines = recording.background_span(backgrounds[0], held_in) if backgrounds else None
-        taken = self._examples_taken(node, examples, recording, lines)
+        taken = self._examples_taken(node, examples, recording, lines, found)
         for scenario in found.scenarios:
             self._uses_examples(scenario, recording, lines)
         return [*given, *taken]
@@ -90,7 +90,7 @@ class SectionsInGraph(StoryMovedInGraph):
         for background in scenario.backgrounds:
             for example in background.examples.values():
                 if example.name not in used:
-                    example.record_used_by(recording, node, lines)
+                    example.record_used_by(recording, node, lines, scenario.parent)
 
     def _backgrounds_taken(self, node: Node, backgrounds: list[Background], recording: StoryRecording, owned: str) -> list[Node]:
         """Record backgrounds, those the file now writes under node, in place of those the graph holds read from it, each
@@ -132,7 +132,7 @@ class SectionsInGraph(StoryMovedInGraph):
         self.steps_read_in_order(node.path, [top.path for top in tops], recording.practice)
         return [each for edge in self._nodes.edge_index.from_parent("steps", node) for each in (edge.child, *self._chained_onto(edge.child))]
 
-    def _examples_taken(self, node: Node, examples: list[Example], recording: StoryRecording, lines) -> list[Node]:
+    def _examples_taken(self, node: Node, examples: list[Example], recording: StoryRecording, lines, story: Story) -> list[Node]:
         """Give each example the graph holds under node the row at its place among examples, those the file now writes,
         record each past them, and drop each the file writes no more; the nodes of those it writes."""
         index = self._nodes.edge_index
@@ -142,7 +142,7 @@ class SectionsInGraph(StoryMovedInGraph):
             if example is None:
                 left.append(each)
             elif each is None:
-                example.record(recording, node, lines)
+                example.record(recording, node, lines, story)
                 taken.append(recording.node_of(example))
             else:
                 self._example_given(each, example)

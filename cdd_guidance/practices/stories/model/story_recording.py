@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from harness.graph.model_node import ModelChildren
     from harness.guidance.guidance import PracticeGuidance
 
-    from cdd_guidance.practices.stories.model.story_map import Background, Epic, Scenario, Step, Story, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import Background, Epic, Example, Scenario, Step, Story, StoryMap, StoryNode
 
 _EPIC_TYPES = ("Epic", "SubEpic")
 # The fact a node keeps of each heading it is written under (``story_map.HEADED_IN_FACT``, which imports this module).
@@ -316,6 +316,8 @@ class StoryRecording:
         self._kept: dict[int, Node] = {}
         # The names of the scenarios more than one story of a file holds, by the file, worked out once (``scenario_owner``).
         self._names_shared: Optional[dict[str, set[str]]] = None
+        # The file and name of each example more than one table of it names, worked out once (``example_owner``).
+        self._examples_shared: Optional[set[tuple[str, str]]] = None
 
     @property
     def nodes_kept(self) -> list[Node]:
@@ -511,6 +513,33 @@ class StoryRecording:
             return scenario.name
         return f"{story.name}/{scenario.name}"
 
+    def example_owner(self, example: "Example", story: "Story", scenario: "Scenario | None", file: str) -> str:
+        """What the id of example, a row of a table of file, names before its own name: the outline whose own row it is,
+        always; the story, or the scenario, whose table it stands in when another table of file names a row as it does,
+        so each is a node of its own with its own cells (card 2944b1d6112c); else nothing, so every other example keeps
+        the id it always had, as do the states a UX map keeps by it. scenario is the one whose own table holds it, none
+        for an example story's scenarios share."""
+        shared = (file, example.name) in self._example_names_shared()
+        if scenario is not None and (scenario.is_outline or (shared and not example.is_fixture)):
+            return f"{self.scenario_owner(scenario, story)}:"
+        return f"{story.name}/" if shared and scenario is None else ""
+
+    def _example_names_shared(self) -> set[tuple[str, str]]:
+        """The file and name of each example that more than one table names: stories' own tables, and those of their
+        scenarios that are no outline, whose rows are always named by it. A fixture a code story test takes from its
+        examples module, or an example a scenario holds only by its name, is no row of a table."""
+        if self._examples_shared is None:
+            tables: dict[tuple[str, str], set[str]] = {}
+            for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
+                backgrounds, held_in = story.backgrounds_recorded()
+                for name in (name for background in backgrounds for name in background.examples):
+                    tables.setdefault((held_in, name), set()).add(story.name)
+                for scenario in (each for each in story.scenarios if not each.is_outline):
+                    for example in (each for each in scenario.examples.values() if each.outline_row and not each.is_fixture):
+                        tables.setdefault((file_of(scenario) or file_of(story), example.name), set()).add(f"{story.name}/{scenario.name}")
+            self._examples_shared = {row for row, held_by in tables.items() if len(held_by) > 1}
+        return self._examples_shared
+
     def _scenario_names_shared(self) -> dict[str, set[str]]:
         """The names of the scenarios that stories of more than one name hold in one file, by the file."""
         if self._names_shared is None:
@@ -584,7 +613,9 @@ class StoryRecording:
             if node.type == "Scenario" and PurePosixPath(node.source.file or "").suffix.lower() == ".md":
                 self._widen_to_examples(node)
         elif node.type == "Example" and PurePosixPath(node.source.file or "").suffix.lower() == ".md":
-            node.source.align_to_table_row(node.name)
+            # Two tables of a file may name a row alike, so a row is found by its name only when its reader kept no line.
+            if not story_object.read_at:
+                node.source.align_to_table_row(node.name)
         elif node.type == "Example" and story_object.declaration is not None:
             node.source.align_to_declaration(*story_object.declaration)
         elif node.type == "Example":

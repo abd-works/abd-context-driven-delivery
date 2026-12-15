@@ -923,30 +923,32 @@ class Example(StoryNode):
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
-    def record(self, recording: StoryRecording, holder: "Node", lines: "Source", owner: str = "") -> None:
+    def record(self, recording: StoryRecording, holder: "Node", lines: "Source", story: "Story") -> None:
         """Add this example to the graph under holder, at holder's lines, by a direct ``examples`` edge: under the scenario
         or story whose own Examples table holds its row (``examples``), as the Stories schema places an example, so its
         path is holder's path and its own name: a story's examples belong to the story, whether or not a Background
         names them. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
-        one file that each name a row `example-1` keep a node each, with its own cells: its id names the outline as the
-        outline's own id does, owner (``StoryRecording.scenario_owner``), so two outlines of one name under two stories
-        of one file keep theirs apart too (card 260305b8af37)."""
+        one file that each name a row `example-1` keep a node each, with its own cells (card 260305b8af37); so is a row
+        two tables of the file name alike, such as two stories' own (card 2944b1d6112c). story is the one it is
+        recorded for, which its id then names (``StoryRecording.example_owner``)."""
         # The node the scope was recorded as, which is the scope itself unless the graph already held a node of its id.
-        own_row = self.scope is not None and recording.node_of(self.scope) is holder and bool(holder.get_fact("is_outline"))
-        held_by = f"{owner or holder.name}:" if own_row else ""
-        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
+        own_row = isinstance(self.scope, Scenario) and recording.node_of(self.scope) is holder
+        owner = recording.example_owner(self, story, self.scope if own_row else None, lines.file)
+        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
         recording.graph.edges.link("examples", holder, node)
 
-    def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
-        """Relate scenario to this example, which its story holds and scenario uses (``examples``), without hanging the
-        example under it: the story it is placed under names its path."""
-        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{self.name}", lines)
+    def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source", story: "Story") -> None:
+        """Relate scenario to this example, which story, its own, holds and scenario uses (``examples``), without
+        hanging the example under it: the story it is placed under names its path."""
+        owner = recording.example_owner(self, story, None, lines.file)
+        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{owner}{self.name}", lines)
         recording.graph.edges.relate("examples", scenario, node)
 
     def _recorded_node(self, recording: StoryRecording, key: str, lines: "Source") -> "Node":
-        """This example's node at key, with the facts its story file gives it."""
-        node = recording.add(self, key, lines)
+        """This example's node at key, on its own row when its reader says which line that is (``read_at``), with the
+        facts its story file gives it."""
+        node = recording.add(self, key, source_at(lines.file, self.read_at) if self.read_at else lines)
         for fact, held in self.recorded_facts(recording, lines.file).items():
             node.set_fact(fact, held)
         return node
@@ -963,6 +965,11 @@ class Example(StoryNode):
             story = story.parent
         headed = [heading for heading, _line in story.headings.facts.get(HEADED_IN_FACT, [])] if story is not None else []
         return recording.example_facts(list(dict.fromkeys([code_file or file, *headed])), self.name)
+
+    @property
+    def read_at(self) -> int:
+        """The line of its scenarios file its row was read from; 0 for an example no table holds."""
+        return 0
 
     @property
     def declaration(self) -> Optional[tuple]:
@@ -1020,7 +1027,7 @@ class Example(StoryNode):
         if not isinstance(self.value, dict):
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} keeps its fields in a {type(self.value).__name__}, not a table row")
         self.value[field] = text
-        return self.story_map.opened.save_example_written(self)
+        return self.story_map.opened.save_example_written(self, field)
 
     @mcp
     @agent_tool
@@ -1029,12 +1036,13 @@ class Example(StoryNode):
         """Rename this example, and the cell of its row that names it; save its story map and return it. A row its table
         names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
         StoryMapEditRefused."""
+        column = self._column_naming_it() if isinstance(self.value, dict) else self.naming_columns[0]
         if isinstance(self.value, str):
             self.value = name
         if isinstance(self.value, dict):
-            self.value[self._column_naming_it()] = name
+            self.value[column] = name
         self.scope.examples.rename(self, name)
-        return self.story_map.opened.save_example_written(self)
+        return self.story_map.opened.save_example_written(self, column)
 
     def edit_description(self, description: str) -> "StoryMap":
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers
@@ -2372,9 +2380,9 @@ class Scenario(Grounded):
         for step in self.steps:
             step.record(recording, file, node, owner)
         for example in self.examples.values():
-            example.record(recording, node, lines, owner)
+            example.record(recording, node, lines, story)
         for example in self._examples_used(story):
-            example.record_used_by(recording, node, lines)
+            example.record_used_by(recording, node, lines, story)
 
     def _take_facts_of_files(self, recording: StoryRecording, node: "Node", story: "Story") -> None:
         """Give node the facts of the file that writes this scenario when it is not story's, and of its story test's
@@ -2701,7 +2709,7 @@ class Story(Grounded):
             # The story's own Examples table, whether or not a Background names them: its examples belong to the story.
             lines = recording.background_span(background, held_in)
             for example in background.examples.values():
-                example.record(recording, node, lines)
+                example.record(recording, node, lines, self)
 
     def backgrounds_recorded(self) -> tuple[List["Background"], str]:
         """The Backgrounds recorded under this story, and the file they are read from: its own that have steps, else

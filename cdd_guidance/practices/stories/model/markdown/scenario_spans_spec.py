@@ -77,6 +77,10 @@ def _with_line(text: str, old: str, new: str) -> str:
 
 
 with description("the lines a scenarios file writes a node on, rendered through the markdown adapter"):
+    with before.all:
+        # The first graph of a process makes what every later one reuses, so no example is timed with it.
+        Graph().load_files(str(SPEC_FOLDERS.made()), ["stories"], [])
+
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / _SCENARIOS_FILE).parent.mkdir(parents=True)

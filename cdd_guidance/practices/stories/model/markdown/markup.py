@@ -68,12 +68,14 @@ def table_line(cells: Iterable[Any]) -> str:
 
 
 class ExampleRowLine(NamedTuple):
-    """The line an example row was read from, as written, the headers of the table it sits in, and the links to a
-    model's headings its group heading and header row write, by the heading's words."""
+    """The line an example row was read from, as written, the headers of the table it sits in, the links to a model's
+    headings its group heading and header row write, by the heading's words, and the line's number in its file; 0 for a
+    row no file holds yet."""
 
     line: str
     headers: List[str]
     links: Dict[str, List[str]] = {}
+    number: int = 0
 
     def written(self, cells: Dict[str, str], read: Dict[str, str]) -> str:
         """The line with each cell whose value differs from read written as cells says it, every other cell, the
@@ -106,6 +108,10 @@ class MarkdownExample(Example):
         """The links to a model's heading the heading that names its table's class writes, by the heading's words: its
         group heading, else its first column's header (*ExamplesTable.heading_links*)."""
         return self.read.links
+
+    @property
+    def read_at(self) -> int:
+        return self.read.number
 
     @property
     def example_links(self) -> List[str]:
@@ -142,10 +148,13 @@ class MarkdownExample(Example):
         return [*read.table_above, read.row_line().rstrip("\r\n")]
 
     def span_edited(self, read: "MarkdownExample", operation: str, arguments: Dict[str, Any]) -> None:
-        """Write the row it says now (``row``), a field edited or its rename, in each column its table names."""
-        if operation != "example_written":
+        """Write each cell the edit gives (``row``, by column) as it gives it, in the column whose header says those
+        words, however the header marks them up; every other cell stays as the file writes it, its backticks and links
+        with it, which the words the graph holds of it do not say. A column the table does not have is refused."""
+        columns = {strip_markup(column): column for column in read.value}
+        if operation != "example_written" or not arguments["row"].keys() <= columns.keys():
             raise OwnLinesNotWritten(self, operation)
-        read.value = {column: arguments["row"].get(column, value) for column, value in read.value.items()}
+        read.value = {**read.value, **{columns[column]: text for column, text in arguments["row"].items()}}
 
     def line(self) -> str:
         """Its row as it stands now: the line it was read from while no cell under its headers changed, the line with the

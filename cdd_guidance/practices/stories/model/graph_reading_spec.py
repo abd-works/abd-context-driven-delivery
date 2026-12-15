@@ -444,6 +444,16 @@ _ONE_OUTLINE_NAME_TWICE = (
     "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
 )
 
+_ONE_EXAMPLE_NAME_TWICE = (
+    "# Sub-epic: Take Orders\n\n"
+    f"{_story_heading('Place Order')}\n\n"
+    "### Examples\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
+    "#### Scenario: Order one book\n\n*When* the Customer orders it\n*Then* it is sold\n\n"
+    f"{_story_heading('Cancel Order')}\n\n"
+    "### Examples\n\n| book | reason |\n| --- | --- |\n| Tiny Tales | torn |\n\n"
+    "#### Scenario: On its shelf\n\n*When* the Customer cancels it\n*Then* it is back\n"
+)
+
 # The story test in code of the Take Orders sub-epic, writing Place Order's On its shelf again.
 _STORY_TEST_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.py"
 _PLACE_ORDER_ON_ITS_SHELF = '''\
@@ -529,3 +539,14 @@ with description("a scenarios file whose two stories each have a scenario of one
 
         with it("should name each scenario's story in the ids of its steps"):
             expect(_step_owners(self.read)).to(equal(_STEPS_OWNED_BY_THEIR_STORIES))
+
+    # Card 74c5be121f19 (was 2944b1d6112c): the same of the examples two stories share with their own scenarios.
+    with context("with an example of one name in the own table of each story"):
+        with before.all:
+            self.read = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: _ONE_EXAMPLE_NAME_TWICE}).practice.reading.in_graph
+
+        with it("should give each story its own example, with its own row"):
+            expect(sorted((node.path, node.get_fact("row"), node.source.start_line) for node in self.read.nodes("Example"))).to(equal([
+                ("sell-books/take-orders/cancel-order/tiny-tales", {"example": "Tiny Tales", "book": "Tiny Tales", "reason": "torn"}, 22),
+                ("sell-books/take-orders/place-order/tiny-tales", {"example": "Tiny Tales", "book": "Tiny Tales", "price": "5"}, 9),
+            ]))

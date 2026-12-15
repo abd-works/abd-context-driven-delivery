@@ -1088,10 +1088,10 @@ class OpenedStoryMap(OpenedSections):
         local = f"{folder.field('path')}/{Name(added.name).kebab}" if folder is not None else Name(added.name).kebab
         return "/".join(level for level in (parent, local) if level)
 
-    def save_example_written(self, example: StoryNode) -> StoryMap:
-        """Save a field of example edited, or its rename, made on the map last shown, by writing its row over its own in
-        its scenarios file, the example rendered through the markdown adapter (*StoryNode* ``rendered_on``), every other
-        line left as it was, and having the
+    def save_example_written(self, example: StoryNode, column: str) -> StoryMap:
+        """Save the cell of example under column, a field edited or its rename, made on the map last shown, by writing
+        that cell over its own in its scenarios file, the example rendered through the markdown adapter (*StoryNode*
+        ``rendered_on``), every other cell of its row and every other line left as it was, and having the
         knowledge graph take the example as its row now reads (*MovedInGraph* ``example_written``). Refused
         (``_refused_off_own_lines``) when this file is not a scenarios document or the graph holds no node of the example read from
         it."""
@@ -1100,7 +1100,7 @@ class OpenedStoryMap(OpenedSections):
         nodes = self._nodes_read_here(example) if not is_story_map_file(self._path) else []
         if len(nodes) != 1:
             self._refused_off_own_lines()
-        written = {"row": example.row}
+        written = {"row": {column: example.row[column]}}
         return self._save_on_own_lines(LinesEdit(example, nodes, lambda lines, node: example.rendered_on(node, None, "example_written", written), lambda in_graph: in_graph.example_written(example.read_path)))
 
     def save_made_outline(self, scenario: StoryNode) -> StoryMap:
@@ -1670,7 +1670,7 @@ class UnopenedStoryMap:
     def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
-    def save_example_written(self, example: StoryNode) -> StoryMap:
+    def save_example_written(self, example: StoryNode, column: str) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_made_outline(self, scenario: StoryNode) -> StoryMap:

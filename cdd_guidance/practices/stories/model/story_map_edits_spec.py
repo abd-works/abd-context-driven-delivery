@@ -619,6 +619,13 @@ SHELF_OUTLINES = (
     "*When* the Customer cancels the order for them\n*Then* the books are back on sale\n\n#### Examples\n\n"
     "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
 )
+# The same two stories, the first given a scenario called as the second story's is once its story names it too.
+SHELF_THREE_SCENARIOS = SHELF_SCENARIOS.replace("## Story: Cancel Order", "#### Scenario: Cancel Order/On its shelf\n\n*When* a book is put back\n*Then* it is on its shelf\n\n## Story: Cancel Order")
+# The same two outlines, the rows of the first naming files in backticks, under a header that is a link.
+SHELF_NAMING_FILES = SHELF_OUTLINES.replace("| scenario | count |\n| --- | --- |\n| one book | 1 |\n", (
+    "| scenario | [cart](#cart) | named | said |\n| --- | --- | --- | --- |\n"
+    "| one book | [its cart](#cart) | `.context/a.md` | the `@x` |\n| *two books* | empty | shelf.md | `gone` |\n"
+), 1)
 # The same two stories, the first keeping an Examples table its scenarios share, each with a story test in Python of
 # its own, the first carrying the table's rows on its examples line (card d929f8c5fa3a).
 SHELF_EXAMPLES_TABLE = "### Examples\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
@@ -703,11 +710,12 @@ def _lines_starting(text: str, start: str) -> int:
 
 
 def _scenario_and_step_ids(in_graph, file: str) -> list[tuple[str, str]]:
-    """The path and graph id of each scenario, step and example in_graph holds whose id names file, in path order."""
+    """The path and graph id of each scenario, background, step and example in_graph holds whose id names file, in path
+    order."""
     named = []
     for node in in_graph.nodes():
         step = StepId.parse(node.node_id)
-        if node.node_id.startswith((f"stories:Scenario:{file}:", f"stories:Example:{file}:")) or (step is not None and step.file == file):
+        if node.node_id.startswith(tuple(f"stories:{kind}:{file}:" for kind in ("Scenario", "Background", "Example"))) or (step is not None and step.file == file):
             named.append((node.path, node.node_id))
     return sorted(named)
 
@@ -721,6 +729,29 @@ def _fresh_ids(project: "StoryMapProject", file: str) -> list[tuple[str, str]]:
     """The scenarios and steps of file as a fresh read of the project's story map and file gives them."""
     fixture = RuleFixture(Stories, {"story-map.md": project.text(MAP_FILE), file: project.text(file)})
     return _scenario_and_step_ids(fixture.practice.reading.in_graph, file)
+
+
+def _ids_once_renamed(scenarios: str, path: str, *edits: str) -> tuple[list, list]:
+    """The ids of the shelf's scenarios file, saying scenarios, as the session's graph holds them and as a fresh read
+    gives them, once each of edits is made of the node at path and it is renamed."""
+    project = _shelf_project_without_story_tests(scenarios)
+    for tool in edits:
+        project.call(tool, file=SHELF_SCENARIOS_FILE, read_path=path)
+    is_story = path.endswith("place-order")
+    project.call("story.rename" if is_story else "scenario.rename", file=MAP_FILE if is_story else SHELF_SCENARIOS_FILE, read_path=path, name="Set aside")
+    return _held_ids(project, SHELF_SCENARIOS_FILE), _fresh_ids(project, SHELF_SCENARIOS_FILE)
+
+
+def _example_rows(project: "StoryMapProject", file: str) -> list[tuple[str, str, str]]:
+    """The path, the last cell and the line of file of each example the project's session graph holds in it."""
+    lines = project.text(file).splitlines()
+    in_graph = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return sorted((node.path, list(node.get_fact("row").values())[-1], lines[node.source.start_line - 1]) for node in in_graph.nodes("Example") if node.source.file == file)
+
+
+def _lines_after(text: str, line: str) -> list[str]:
+    """The lines of text after line."""
+    return text.split(f"{line}\n", 1)[1].splitlines()
 
 
 def _orders_project() -> StoryMapProject:
@@ -4083,3 +4114,134 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep none of the graph, so a collection frees it"):
             expect(self.let_go()).to(equal(None))
+
+    # Card 74c5be121f19 (was 2944b1d6112c): an example a story shares was called by its file and its name alone, so the second
+    # story's took the node of the first, its row and its story test with it.
+    with context("holding two stories of one scenarios file, the second given an example named as one of the first is"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order", cells={"book": "Tiny Tales", "reason": "torn"})
+            self.examples = _example_rows(self.project, SHELF_SCENARIOS_FILE)
+            self.ids = [(_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))]
+            self.tests = (self.project.text(PLACE_ORDER_TEST_FILE), self.project.text(CANCEL_ORDER_TEST_FILE))
+            self.project.call("story.rename", file=MAP_FILE, read_path="sell-books/take-orders/cancel-order", name="Withdraw Order")
+            self.ids.append((_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+        with it("should hold an example under each story, with its own row on its own line"):
+            expect(self.examples).to(equal([
+                ("sell-books/take-orders/cancel-order/tiny-tales", "torn", "| Tiny Tales | torn |"),
+                ("sell-books/take-orders/place-order/tiny-tales", "5", "| Tiny Tales | 5 |"),
+            ]))
+
+        with it("should give each example the id a fresh read gives"):
+            expect(self.ids[0][0]).to(equal(self.ids[0][1]))
+
+        with it("should give each example the id a fresh read gives once one of the two stories is renamed"):
+            expect(self.ids[1][0]).to(equal(self.ids[1][1]))
+
+        with it("should write the example in the story test of the second story alone"):
+            line = '# background-examples: {"Tiny Tales": {"book": "Tiny Tales", "reason": "torn"}}\n'
+            expect(self.tests).to(equal((PLACE_ORDER_TEST, CANCEL_ORDER_TEST.replace('with story("Cancel Order")', line + 'with story("Cancel Order")', 1))))
+
+    # Card 74c5be121f19: the graph placed every row on the first line of the file that named one alike, so an edit of the
+    # second outline's row wrote over the first's.
+    with context("holding two stories whose outlines each have a row of one name, the row of the second edited"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_OUTLINES)
+            self.project.call("example.edit_field", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order/on-its-shelf/one-book", field="count", text="4")
+
+        with it("should change that row and no other line"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_OUTLINES.replace("| one book | 3 |", "| one book | 4 |")))
+
+        with it("should hold each row as a fresh read gives it"):
+            expect(_example_rows(self.project, SHELF_SCENARIOS_FILE)).to(equal([
+                ("sell-books/take-orders/cancel-order/on-its-shelf/one-book", "4", "| one book | 4 |"),
+                ("sell-books/take-orders/place-order/kept/one-book", "1", "| one book | 1 |"),
+            ]))
+
+    # Card 74c5be121f19 (was c303ed9298bd): the renamed nodes were let go of and held again without asking whether another
+    # node holds their new id, and the second held pushed the first out of the graph.
+    with context("holding a scenario renamed to a name that gives two nodes of its file one id"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_THREE_SCENARIOS)
+            kept = {"file": SHELF_SCENARIOS_FILE, "read_path": "sell-books/take-orders/place-order/kept"}
+            self.refusals = [_failure(lambda name=name: self.project.call("scenario.rename", **kept, name=name)) for name in ("Cancel Order/On its shelf", "On its shelf")]
+            self.ids = (_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))
+
+        with it("should refuse the rename to the name of another scenario of its story"):
+            expect(lambda: _again(self.refusals[0])).to(raise_error(StoryMapEditRefused))
+
+        with it("should refuse the rename that gives another scenario the id a third one holds"):
+            expect(lambda: _again(self.refusals[1])).to(raise_error(StoryMapEditRefused))
+
+        with it("should leave the scenarios file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_THREE_SCENARIOS))
+
+        with it("should hold every scenario and step a fresh read gives"):
+            expect(self.ids[0]).to(equal(self.ids[1]))
+
+    # Card 74c5be121f19 (was 8e4cc202707f): each kind of node whose id names a scenario or a story, beside a fresh read. A
+    # story's own background, a row whose name holds a colon and the rows of a scenario made an outline kept another id.
+    with context("holding a scenarios file each kind of whose nodes is named by a scenario or story renamed"):
+        with before.all:
+            kept, place_order = "sell-books/take-orders/place-order/kept", "sell-books/take-orders/place-order"
+            given = "*Given* a quiet morning  \n  *And* an open till\n\n"
+            # Far enough above the first story's heading that the file's title names the story it stands under.
+            alone = "#### Scenario: Alone\n\n" + "*When* a book is sold\n*Then* it is gone\n\n" * 7
+            naming_no_row = SHELF_OUTLINES.replace("| scenario | count |\n| --- | --- |\n| one book | ", "| count |\n| --- |\n| ")
+            self.ids = {of: _ids_once_renamed(scenarios, path, *edits) for of, (scenarios, path, *edits) in {
+                "own background": (SHELF_SCENARIOS.replace("#### Scenario: Kept\n\n", f"#### Scenario: Kept\n\n##### Background\n\n{given}"), kept),
+                "shared background": (SHELF_SCENARIOS.replace("## Story: Place Order\n\n", f"## Story: Place Order\n\n### Background\n\n{given}"), place_order),
+                "rows by place": (naming_no_row, kept),
+                "row with a colon": (SHELF_OUTLINES.replace("one book", "at 9:30"), kept),
+                "shared examples": (SHELF_EXAMPLES, place_order),
+                "no story": (SHELF_SCENARIOS.replace("## Story: Place Order", f"{alone}## Story: Place Order"), "sub-epic-take-orders/alone"),
+                "made an outline": (SHELF_OUTLINES.replace("Scenario Outline", "Scenario"), kept, "scenario.make_outline"),
+            }.items()}
+
+        with it("should give a scenario with a background of its own the ids a fresh read gives"):
+            held, fresh = self.ids["own background"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a story whose scenarios share a background the ids a fresh read gives"):
+            held, fresh = self.ids["shared background"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the rows of an outline that names none of them the ids a fresh read gives"):
+            held, fresh = self.ids["rows by place"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a row whose name holds a colon the id a fresh read gives"):
+            held, fresh = self.ids["row with a colon"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the examples a story shares the ids a fresh read gives"):
+            held, fresh = self.ids["shared examples"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a scenario under no story the ids a fresh read gives"):
+            held, fresh = self.ids["no story"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the rows of a scenario made an outline the ids a fresh read gives"):
+            held, fresh = self.ids["made an outline"]
+            expect(held).to(equal(fresh))
+
+    # Card 74c5be121f19 (was 18f0eefae679): an edit of one cell wrote the whole row as the graph holds it, whose words say no
+    # backticks and no links, and a cell under a header that is a link was written nowhere.
+    with context("holding an outline whose rows write names in backticks and links, its cells edited one by one"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_NAMING_FILES)
+            self.rows = []
+            for row, field, text in (("one-book", "said", "kept"), ("two-books", "named", "`shelf.md`"), ("two-books", "cart", "full")):
+                self.project.call("example.edit_field", file=SHELF_SCENARIOS_FILE, read_path=f"sell-books/take-orders/place-order/kept/{row}", field=field, text=text)
+                self.rows.append(_lines_after(self.project.text(SHELF_SCENARIOS_FILE), "| --- | --- | --- | --- |")[:2])
+
+        with it("should keep every other cell of the row as it was written"):
+            expect(self.rows[0][0]).to(equal("| one book | [its cart](#cart) | `.context/a.md` | kept |"))
+
+        with it("should keep the backticks a cell is given"):
+            expect(self.rows[1][1]).to(equal("| *two books* | empty | `shelf.md` | `gone` |"))
+
+        with it("should write a cell whose column header is a link"):
+            expect(self.rows[2][1]).to(equal("| *two books* | full | `shelf.md` | `gone` |"))
