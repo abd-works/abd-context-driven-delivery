@@ -1588,8 +1588,11 @@ class GraphReads:
         """Read the files at paths again with no rule run, then run their rules a step at a time (``_rules_left_run``),
         as an after-edit check's refresh does: an edit waits out the read of the files, not the rules too, which took
         about 24 s on the cdd server's graph while every edit arriving meanwhile waited (card 9eb5fa46b8a1). Files the
-        graph holds as they are, checked, are neither read nor checked again (*RefreshedFiles*)."""
+        graph holds as they are, checked, are neither read nor checked again (*RefreshedFiles*). A batch's writes held in
+        memory are written first, since whether the files are as the graph holds them is read from disk: a batch's edit
+        was otherwise answered checked with its rules never run (the review of 003d555dc)."""
         graph = self._graph
+        graph.file_texts.write_held()
         if self._holds_checked_as_they_are(paths):
             return
         with graph.build.rules_left_kept() as left:
@@ -1609,18 +1612,35 @@ class GraphReads:
         """Run the rules the read of the files at paths left not run (*RulesLeft*), a build of the rules step at a time,
         each stopping before its next step while a call waits for the graph's reads, which are given way to before each
         build (``give_way``), as this thread runs its reads in the background (``refreshed``). Each build names the
-        files again, since a call given way to may have refreshed others."""
+        files again, since a call given way to may have refreshed others, and puts the graph's scope back once it ends,
+        as the read for the link step does (``_owed_links_made``). What the steps ran is kept to be saved however the
+        stage ends: a call given way to that leaves the files out of the graph's folder ends it, and so does a step that
+        fails (``_rules_step_run``)."""
         graph = self._graph
-        while not left.finished:
-            self.give_way()
-            scope = graph.scope.refreshing(paths)
-            if not scope.named or not graph.practices.chosen:
-                return
-            graph.scope = scope.also_naming(self._read_with(scope.named))
-            since = graph.build.revision
+        try:
+            while not left.finished:
+                self.give_way()
+                scope = graph.scope.refreshing(paths)
+                if not scope.named or not graph.practices.chosen:
+                    return
+                self._rules_step_run(scope.also_naming(self._read_with(scope.named)), left, apart)
+        finally:
+            self.changed_unsaved()
+
+    def _rules_step_run(self, scope: LoadScope, left: RulesLeft, apart: bool) -> None:
+        """Build the next steps of the rules stage over scope until a call waits for the graph's reads (*RulesLeft*),
+        with the graph's scope put back once the build ends. A step that fails leaves the files as read and the graph
+        not stale, since the read before it held them whole; the rules it did not run stay not run for the next check
+        or the catch-up (``PracticeRuleRun.check``), and the failure is passed on to the check."""
+        graph = self._graph
+        before = graph.scope
+        graph.scope = scope
+        since = graph.build.revision
+        try:
             self._build_or_mark_stale(BuildTask(BuildStep.RULES, apart=apart, rules_left=left))
-            self._refreshed.ruled(since, graph.build.revision, left.finished)
-        self.changed_unsaved()
+        finally:
+            graph.scope = before
+        self._refreshed.ruled(since, graph.build.revision, left.finished)
 
     def apply_overlays(self, overlays: list[str], apart: bool) -> Graph:
         """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the
@@ -1745,7 +1765,9 @@ class GraphReads:
         stale then, and can be saved as far as it read (card 4f01d4c31b2c); a read of the whole working copy is, since
         it opened every practice empty before its worker read. A build whose order the disk refused, as a full disk does,
         ran no worker, so it is the same (card 239bd14224e3), and so is one whose worker had no space to write its
-        answer, which the graph never took (card 7e9689727958). A build from state starts from that graph, not the one held."""
+        answer, which the graph never took (card 7e9689727958). A build from state starts from that graph, not the one held.
+        A step of an after-edit check's rules stage (``BuildStep.RULES``) that fails leaves the graph not stale either:
+        the read before it held the files whole, and the rules it did not run stay not run (*RulesLeft*)."""
         try:
             self._graph.build.run(task, state)
         except (WorkerStopped, BuildOrderNotWritten, WorkerAnswerNotWritten) as stopped:
@@ -1753,7 +1775,8 @@ class GraphReads:
                 self._stale_because = GraphRebuilt.from_failure(stopped)
             raise
         except Exception as failure:
-            self._stale_because = GraphRebuilt.from_failure(failure)
+            if task.step is not BuildStep.RULES:
+                self._stale_because = GraphRebuilt.from_failure(failure)
             raise
 
     def _rebuild_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:

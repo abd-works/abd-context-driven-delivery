@@ -2105,13 +2105,14 @@ class PracticeRuleRun:
             kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
             self._forget_found(reached, {check.slug for check in run}, kept)
             self._keep_found(reach, kept)
-        not_run.run_for(set(not_run_nodes), not_run_checks)
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
         both = {check.slug for check in run if check.checks_each_node}
         self._check_each_node(context, reached, both)
+        # Marked run only once they ran: a rule that fails leaves them not yet run for the next check to run.
+        not_run.run_for(set(not_run_nodes), not_run_checks)
 
     def run_rules_not_yet_run(self, rules_batch: RulesBatchNotYetRun) -> None:
         """Leave not yet run what a check run elsewhere, as in the graph's worker, left not yet run (``check``): what runs run of it."""

@@ -7,17 +7,21 @@ import os
 import shutil
 import threading
 import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import Callable, Iterator
 from unittest.mock import PropertyMock, patch
 
-from expects import contain, equal, expect, raise_error
+from expects import be, be_a, be_empty, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask
+from harness.graph.graph import Graph, PracticeRuleRun
+from harness.graph.graph_build import BuildStep, BuildTask, GraphBuild
+from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
 from harness.graph.render_stamps import RenderedBy
+from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
@@ -1464,6 +1468,172 @@ with description("a drawing written after an edit's answer, holding the change l
 
     with it("should be written once the reads are let go"):
         expect(self.drawing.written.is_set()).to(equal(True))
+
+
+# The cart with an operation a batch's edit added.
+CART_PAID = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def paid(self) -> int:\n        return 2\n"
+
+
+def read_from(graph: Graph, path: str) -> list:
+    """The nodes the graph's Clean Engineering holds read from the file at path."""
+    in_graph = graph.practices.named("clean_engineering").reading.in_graph
+    return [node for node in in_graph.nodes() if node.source_file is not None and Path(node.source_file).name == Path(path).name]
+
+
+def ruled_operations(graph: Graph, path: str) -> set[str]:
+    """The names of the operations read from the file at path whose node rules have run (*RulesNotRun*)."""
+    owed = RulesNotRun(graph.practices.named("clean_engineering").reading.in_graph.root).nodes
+    return {node.name for node in read_from(graph, path) if node.type == "Operation" and node.node_id not in owed}
+
+
+def owed_operations(graph: Graph, path: str) -> set[str]:
+    """The names of the operations read from the file at path whose node rules are not yet run (*RulesNotRun*)."""
+    owed = RulesNotRun(graph.practices.named("clean_engineering").reading.in_graph.root).nodes
+    return {node.name for node in read_from(graph, path) if node.type == "Operation" and node.node_id in owed}
+
+
+@contextmanager
+def a_step_a_build(given_way: Callable[[GraphReads], None] = lambda reads: None) -> Iterator[None]:
+    """Each build of an after-edit check's rules stage takes one step, as when a call waits for the graph's reads before
+    every step; given_way is told each time the check gives way, as the call it gave way to would act then."""
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(GraphReads, "must_give_way", new_callable=PropertyMock, return_value=True))
+        stack.enter_context(patch.object(GraphReads, "give_way", side_effect=given_way, autospec=True))
+        yield
+
+
+class RuleFailed(Exception):
+    """A rule that fails as it runs, as one meeting a node it cannot read does."""
+
+
+def scope_of_read(graph: Graph, kept: list) -> ExitStack:
+    """Keep in kept the graph's scope each refresh build reads with; the builds carried out as the graph's own."""
+    run = GraphBuild.run
+
+    def kept_scope(build, task, state=None) -> None:
+        if task.step is BuildStep.REFRESH:
+            kept.append(build.graph.scope)
+        run(build, task, state)
+
+    stack = ExitStack()
+    stack.enter_context(patch.object(GraphBuild, "run", side_effect=kept_scope, autospec=True))
+    return stack
+
+
+def happened_in_check(graph: Graph, happened: list[str]) -> ExitStack:
+    """Note in happened each build of the rules stage ("rules") and each time the graph is marked changed and unsaved
+    ("saved"), each carried out as the graph's own."""
+    run, changed_unsaved = GraphBuild.run, GraphReads.changed_unsaved
+
+    def noted_run(build, task, state=None) -> None:
+        run(build, task, state)
+        if task.step is BuildStep.RULES:
+            happened.append("rules")
+
+    def noted_save(reads) -> None:
+        happened.append("saved")
+        changed_unsaved(reads)
+
+    stack = ExitStack()
+    stack.enter_context(patch.object(GraphBuild, "run", side_effect=noted_run, autospec=True))
+    stack.enter_context(patch.object(GraphReads, "changed_unsaved", side_effect=noted_save, autospec=True))
+    return stack
+
+
+def checked_after_held_write(graph: Graph, folder: Path, checked: Path) -> None:
+    """Check FIRST after an edit, then, holding a batch's writes, write FIRST with an operation added and check it again,
+    as a batch's after-edit check does on the thread holding the writes."""
+    graph.reads.refreshed([FIRST], checked / "held-first.json", joins=True)
+    texts = graph.file_texts
+    with texts.held():
+        texts.write(folder / FIRST, CART_PAID.splitlines(keepends=True))
+        graph.reads.refreshed([FIRST], checked / "held-again.json", joins=True)
+
+
+def failure_of_check_with_rule_failing(graph: Graph, checked: Path, scopes: list) -> Exception | None:
+    """Check FIRST after an edit, a step a build, while Clean Engineering's node rules fail as they run, after the
+    supplements' steps ran; keep in scopes the scope each refresh build read with; answer the failure the check passed on."""
+    with a_step_a_build(), scope_of_read(graph, scopes), patch.object(PracticeRuleRun, "_check_each_node", side_effect=RuleFailed(), autospec=True):
+        try:
+            graph.reads.refreshed([FIRST], checked, joins=True)
+        except RuleFailed as failure:
+            return failure
+    return None
+
+
+def happened_with_folder_closed_between_steps(graph: Graph, checked: Path) -> list[str]:
+    """Check FIRST after an edit, a step a build, while the call the check gives way to after its first step of rules
+    opens no folder; what happened, in order (``happened_in_check``)."""
+    happened: list[str] = []
+    given: list[int] = []
+
+    def given_way(reads: GraphReads) -> None:
+        given.append(1)
+        # Once the check has read its file and run a step of its rules, a call opens no folder.
+        if len(given) == 3:
+            graph.scope = LoadScope(None)
+
+    with a_step_a_build(given_way), happened_in_check(graph, happened):
+        graph.reads.refreshed([FIRST], checked, joins=True)
+    return happened
+
+
+# The review of 003d555dc (card 628b5964ad27): the check stepping its rules tested whether its files were held checked
+# before a batch's held writes were written, gave up without keeping what its steps ran when its files left the graph's
+# folder, and marked the graph stale, and every rule of a failed step run, when one rule failed.
+with description("a graph's after-edit check, which reads its file and then runs its rules a step at a time") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="stepped-check-"))
+        self.checked = Path(SPEC_FOLDERS.made(prefix="stepped-checked-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.checked, ignore_errors=True)
+
+    with context("that checks a file a batch's held write changed, after a check of the same file"):
+        with before.all:
+            folder = self.folder / "held"
+            self.graph = graph = shop(folder)
+            checked_after_held_write(graph, folder, self.checked)
+
+        with it("should read the held write into the graph"):
+            expect({node.name for node in read_from(self.graph, FIRST)}).to(contain("paid"))
+
+        with it("should run the rules of the nodes read from the file"):
+            expect(ruled_operations(self.graph, FIRST)).to(contain("paid"))
+
+    with context("whose rules fail in a step after the steps before it ran"):
+        with before.all:
+            folder = self.folder / "failing"
+            self.graph = graph = shop(folder)
+            (folder / FIRST).write_text(CART_PAID, encoding="utf-8")
+            self.scopes: list = []
+            self.failure = failure_of_check_with_rule_failing(graph, self.checked / "failing.json", self.scopes)
+
+        with it("should pass the failure on to the check"):
+            expect(self.failure).to(be_a(RuleFailed))
+
+        with it("should hold the file as read"):
+            expect({node.name for node in read_from(self.graph, FIRST)}).to(contain("paid"))
+
+        with it("should leave the graph not stale"):
+            expect(self.graph.reads.stale_because).to(be_none)
+
+        with it("should keep the rules of the failed step owed"):
+            expect(owed_operations(self.graph, FIRST)).to(contain("paid"))
+
+        with it("should put the graph's scope back as the read left it"):
+            expect(self.graph.scope).to(be(self.scopes[-1]))
+
+    with context("whose files a call given way to between its steps takes out of the graph's folder"):
+        with before.all:
+            folder = self.folder / "taken-out"
+            graph = shop(folder)
+            (folder / FIRST).write_text(CART_PAID, encoding="utf-8")
+            self.happened = happened_with_folder_closed_between_steps(graph, self.checked / "taken-out.json")
+
+        with it("should save what the steps before it ran"):
+            expect(self.happened[self.happened.index("rules"):]).to(contain("saved"))
 
 
 class KeptWorkerAnswering:
