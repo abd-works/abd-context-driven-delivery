@@ -236,9 +236,12 @@ class StoryTestLines:
 
     def span_written(self, lines: "StoryTestBlock", read: "StoryTestLines", before: List[str]) -> bool:
         """Write its block as the edit leaves it, once it is sure the story test keeps every scenario and every line of a
-        person's the edit does not take out, and still reads as code (*StoryTestKept*)."""
+        person's the edit does not take out, and still reads as code (*StoryTestKept*). An edit that leaves every other
+        line as read is written over the lines as read: taken over them as rendered, whose opening line is in the quotes
+        of the format, a line put in above a call in others was written as that line changed into two, and the node was
+        then looked for a line too high."""
         span = read.span_as_read
-        return lines.rendered_keeping(before, self.span_render(read), span.lines_given_up)
+        return lines.rendered_keeping(before if span.rewritten is None else span.lines, self.span_render(read), span.lines_given_up)
 
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its block at place calls once operation is written there (*DeclaredNames*)."""

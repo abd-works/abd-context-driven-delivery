@@ -44,7 +44,7 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
     opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
     can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for. Once the edit
-    is over, or failed, each file changed outside that it was made in is joined with what was written there, and read as
+    is over, or failed, each file of it that waits is said on the call, for its answer, and each file changed outside that it was made in is joined with what was written there, and read as
     it is then; the chat is told each file that waits since this edit, and each edit a file saved outside took out
     (*EditsTakenOut*). Each markdown and code format that has not written
     a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
@@ -68,6 +68,8 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
         raise
     _read_again(graph, list(dict.fromkeys([*waiting.joined_since(edit), *waiting.edit_over()])))
     waiting.tell_those_of(edit)
+    if call is not None:
+        call.files_not_written += waiting.not_written_of(edit)
     graph.edits_taken_out.told()
 
 

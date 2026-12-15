@@ -669,6 +669,16 @@ class OpenedStoryMap(OpenedSections):
         self.code_left = "\n".join(code)
         return self._told_by_this_answer_alone() if named or code or lacking else self._model
 
+    def column_told(self, said: str, named: list[ColumnsNamed], code: list[str]) -> StoryMap:
+        """The map a column of an examples table was just renamed or taken out on, its answer saying what is left to do:
+        named, the lines of the scenarios file that still name it (``text_left``), after said, what became of it, and
+        code, the lines of its story tests that say it (``code_left``)."""
+        if named:
+            lines = "; ".join(f"line {each.number}, `{each.line}`" for each in named)
+            self.text_left = f"{self.file} still names the column {said}: {lines}: change each by hand"
+        self.code_left = "\n".join(code)
+        return self._told_by_this_answer_alone() if named or code else self._model
+
     def givens_not_run_told(self, not_run: GivensNotRun) -> StoryMap:
         """The map an edit of a background just saved, ``givens_not_run`` saying what not_run finds once the story tests
         are written."""

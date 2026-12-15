@@ -1476,9 +1476,11 @@ class PersistentNode(ModelNode):
         """What a chat's call that answered this node is sent in its place (``McpHost.answer_for_chat``): the node the
         call edited (``ToolCall.edited``), as an edit tool answers its whole model, such as a story's
         ``edit_description`` its story map, which reached nearly a million characters for one changed line; this node
-        when the call edited none. A view's call is sent the whole model, which it reads back."""
+        when the call edited none. Each file of the edit that is not written yet is said with it, by `files_waiting`
+        (``ToolCall.files_not_written``). A view's call is sent the whole model, which it reads back."""
         edited = call.edited if call.edited is not None else self
-        return edited.as_answered() if isinstance(edited, PersistentNode) else edited
+        answered = edited.as_answered() if isinstance(edited, PersistentNode) else edited
+        return {**data_of(answered), "files_waiting": call.files_not_written} if call.files_not_written else answered
 
     # The path the graph held the node at once its edit was made (``persist``); none until an edit answers a call.
     _path_answered: str | None = None

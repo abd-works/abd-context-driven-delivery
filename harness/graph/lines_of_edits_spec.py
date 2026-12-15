@@ -36,6 +36,14 @@ with description("a file somebody saves after tools edited it") as self:
         self.map.edit("add", "## (E) Pay\n", "### (S) Shopper --> Count Books\n\nSays how many.\n\n## (E) Pay\n")
         self.map.edit("remove", "\n### (S) Shopper --> Pay By Card\n\nPays the order.\n", "")
 
+    with context("that an edit took away, empty or not, and a later one made again"):
+        with it("should have taken out none"):
+            for text in ("", "x = 1\n"):
+                edits = LinesOfEdits()
+                edits.wrote("away", "a/__init__.py", "away", "main", text, None)
+                edits.wrote("back", "a/__init__.py", "back", "main", None, text)
+                expect(edits.taken_out("a/__init__.py", text, "main")).to(be_empty)
+
     with context("as the tools left it, with lines of its own"):
         with it("should have taken out none"):
             expect(self.map.taken_out_by(self.map.text)).to(be_empty)

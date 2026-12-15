@@ -311,6 +311,9 @@ Such a change was never written there: its format was off, or failed. Its file m
 + changes_since(position: int): ChangesSince
 + path_since(path: str, position: int): str | None
 + turn_let_go(): Iterator[None]
++ taken_out_of(file: str, now: str, branch: str): list[LinesOfEdit]
+	// what somebody saved as file, read while branch is checked out
++ told_taken_out(edits: list[LinesOfEdit]): None
 
 ## FilesOfEdit
 
@@ -405,7 +408,7 @@ What a write of such a file does follows from the text on disk:
 
 **A Written Edit Taken Out.** An editor that was open before tools wrote the file can save its old copy over their edits. For a day the log keeps the lines each edit changed in each markdown and code file: those only the text after has, those only the text before had, and the same of two lines that follow each other, by which a line put in or moved is told too (*LinesOfEdits*). As the graph reads a file again, each edit made there on the branch checked out is looked at (*EditsTakenOut*). It is taken out when the file has nothing of what it brought and something of what it took away again. So is each later edit the file has nothing of, since a copy older than the one is older than the other too; but not one whose lines a later edit wrote over, while that one is still there. An edit that a tool or `graph.discard` undid leaves the log's lines with it. Nobody can tell an old copy from a person who undid the edit on purpose, so the file is left as it was saved, the graph reads it, and the chat is told once, in one message for all the files saved together, naming every edit taken out with the arguments of its call. Making one again is the same tool call. A file saved while no server ran is looked at as the next one opens the graph. What it does not see: an edit whose line the person also changed in the copy, when that line is all the edit wrote and no other edit was taken out with it.
 
-A file is tried when its text is worked out, each time it changes on disk, when the server starts and at `graph.synch`; one the system refuses to write is told once as a *FileWaits*, a *FailedWrite* that names the change it waits with, why, and what ends the wait, and the format's badge shows it (`Graph.format_state`). A batch names such a file in `files_waiting`, not in `files_written`. An edit that names a node of a waiting file by a name only the disk holds is refused saying the same: that the file waits, and the name its node has there. A conflict so ends when the person puts the words back, writes the tool's version, or the change is discarded.
+A file is tried when its text is worked out, each time it changes on disk, when the server starts and at `graph.synch`; one the system refuses to write is told once as a *FileWaits*, a *FailedWrite* that names the change it waits with, why, and what ends the wait, and the format's badge shows it (`Graph.format_state`). The chat is told once for each file, but the answer of every edit that changed a file not written yet says so in `files_waiting`, with why and what ends the wait (`ToolCall.files_not_written`), since a caller who then runs the code must know the edit is not in it. A batch names such a file in `files_waiting`, not in `files_written`. An edit that names a node of a waiting file by a name only the disk holds is refused saying the same: that the file waits, and the name its node has there. A conflict so ends when the person puts the words back, writes the tool's version, or the change is discarded.
 
 While a file waits its whole text is the one the graph goes by, so what the person changes elsewhere in a file in conflict shows once the conflict ends. A validate that checks such a file says so in its answer: the line numbers are those of the text with the tool's edits, not of the file on disk. The graph of the whole checks (*WholeCheck*) goes by the same texts, so a validate judges what the screens show.
 
@@ -443,6 +446,12 @@ This takes the place of two things: making a tool's edit again on the file as a 
 + joined_since(edit: EditInLog): list[Path]
 	// writes each file the edit changed that was changed outside too, where the two texts join
 	-> tried(files)
++ held_for_edit(path: Path): bool
+	// a code file's new text is in the log alone until the edit is over
++ written_together(noted: FilesNoted | None = None): None
+	// all of the edit's code files are written, or all wait; with noted, an edit that cannot wait fails (*CodeFilesInConflict*)
++ not_written_of(edit: EditInLog): list[str]
+	// what the edit's own answer says, each time
 
 ## HandEdit
 
@@ -477,6 +486,39 @@ A *JoinChecked* is a joined text checked as far as its own format tells, before 
 ------
 + why_not: str
 	// why the text is not to be written; empty when it is
+
+## LinesOfEdits
+
+*LinesOfEdits* are the lines each edit of the last day changed, by file, the first made first (`lines_of_edits.py`). The change log keeps them, so an old copy saved over the edits is known for what it is.
+
+------
+----
++ wrote(edit: str, file: str, said: str, branch: str, before: str | None, after: str | None): str | None
+	// answers the log's line; an edit this one undid leaves with it
++ taken_out(file: str, now: str, branch: str): list[LinesOfEdit]
+	// one that is undone in now, and each later one now has nothing of
++ let_go(file: str, edits: list[LinesOfEdit]): str
+
+## LinesOfEdit
+
+A *LinesOfEdit* is what one edit changed in one file: the lines only the text after has, those only the text before had, and the same of two lines that follow each other, by which a line put in or moved is told too.
+
+------
+----
++ is_in(text: TextLines): bool
++ is_undone_in(text: TextLines): bool
+	// text has none of what the edit brought and something of what it took away
+
+## EditsTakenOut
+
+*EditsTakenOut* looks at each file the graph reads again for edits that somebody's save took out of it, and tells the chat of all of them in one message (`edits_taken_out.py`). The file stays as it was saved.
+
+------
+----
++ were_read(files: Iterable[Path]): None
++ every_file_told(): None
+	// as the graph opens: files saved while no server ran
++ told(): None
 
 ## WriteFailuresTold <<Interface>>
 

@@ -358,6 +358,11 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + clone(): Scenario
 + new_step(step_type: str, text: str): StoryMap
 	// tool: a step of that type and text added (add_step)
++ new_column(name: str, cells: dict[str, str], before: str, table: str): StoryMap
++ rename_column(column: str, name: str, table: str): StoryMap
++ move_column(column: str, before: str, table: str): StoryMap
++ remove_column(column: str, table: str): StoryMap
+	// tools of Grounded, so of a story too: a column of its own Examples table, in the scenarios file and each story test
 + add_step(step: Step): None
 	// after the last step of its type, so a Given never follows a When
 	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)

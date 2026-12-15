@@ -96,8 +96,8 @@ def checked_out_in(shop: Shop, branch: str) -> None:
     (shop.project.root / ".git" / "HEAD").write_text(f"ref: refs/heads/{branch}\n", encoding="utf-8")
 
 
-def held_open(shop: Shop, file: str) -> object:
-    return shop.project.held_open(file)
+def held_open(shop: Shop, *files: str) -> object:
+    return shop.project.held_open(*files)
 
 
 def refusing(shop: Shop, file: str) -> object:
