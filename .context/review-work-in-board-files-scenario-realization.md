@@ -35,7 +35,7 @@ filesPanel.showChangedOnly(true)  the page filters the entries it already holds 
 
 ## Open Session Files From Details
 
-### Scenario: [Open the session folder from the session button](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#scenario-open-the-session-folder-from-the-session-button)
+### Scenario: [Open the session folder from the session button](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#scenario-open-the-session-folder-from-the-session-button)
 
 ```realization
 sessionButton.open(ticket)  only for a ticket's own session, not main and not expanded
@@ -52,7 +52,7 @@ page.files.openFolder(ticket, 'session', ticket.session.handoff)
   <- FileText{path, text}
 ```
 
-### Scenario: [Open the workpath folder from the details](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#scenario-open-the-workpath-folder-from-the-details)
+### Scenario: [Open the workpath folder from the details](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#scenario-open-the-workpath-folder-from-the-details)
 
 ```realization
 page.files.openWorkpathFolder(ticket)
