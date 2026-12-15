@@ -28,12 +28,20 @@ const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer'];
 const PRACTICES: [string, string][] = [['stories', 'Stories'], ['clean_engineering', 'Clean Eng'], ['ux', 'UX'], ['ddd', 'DDD'], ['bdd', 'BDD']];
 
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
-const selection = (version: number, on: string[]): GuidanceSelectionData => ({
+// The fidelities of each practice, each with its stage; those of the practices it leaves out are empty.
+const FIDELITIES: Record<string, [string, string][]> = { stories: [['Story map', 'discovery'], ['Scenarios', 'specification']], ddd: [['Bounded context', 'discovery']] };
+const selection = (version: number, on: string[], selected: string[] = [], stages: string[] = ['Specification']): GuidanceSelectionData => ({
   version,
   is_stage_chosen: true,
-  stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: title === 'Specification' })),
-  covered_stages: [],
-  practices: PRACTICES.map(([key, short_name]) => ({ key, short_name, colour: '#888', is_selected: on.includes(key) })),
+  stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
+  covered_stages: stages,
+  practices: PRACTICES.map(([key, short_name]) => ({
+    key,
+    short_name,
+    colour: '#888',
+    is_selected: on.includes(key),
+    fidelity_outputs: (FIDELITIES[key] ?? []).map(([title, stage]) => ({ session_file: '.sessions/graph-fixes/session.json', practice_name: key, name: title.toLowerCase().replace(' ', '_'), title, stage, is_selected: selected.includes(title), offered_formats: [], chosen_formats: [] })),
+  })),
   formats: [],
   fidelities: [],
   commands: {},
@@ -51,9 +59,13 @@ class GuidancePageServer {
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind) }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null }[] = [];
+  readonly selects: { path: string; isSelected: unknown }[] = [];
   // What a test holds back until it lets it answer, by path, and what it makes fail.
   readonly held = new Map<string, Promise<void>>();
   readonly failing = new Map<string, string>();
+  // The selection a fidelity's press leaves, which the waiting read of it then answers.
+  afterSelect: GuidanceSelectionData | null = null;
+  private tellSelection: (changed: GuidanceSelectionData) => void = () => undefined;
 
   readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
     const path = url.replace('/api', '');
@@ -75,8 +87,13 @@ class GuidancePageServer {
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
     if (name?.[2] === 'toggle-guidance') return { ...selection(99, ['stories', 'clean_engineering', 'ux']) };
-    // The waiting read of the selection answers only once something changes it, which no test here does.
-    if (name?.[2] === 'guidance-selection-after') return new Promise(() => undefined);
+    // The waiting read of the selection answers only once a fidelity's press changes it.
+    if (name?.[2] === 'guidance-selection-after') return new Promise<GuidanceSelectionData>((resolve) => (this.tellSelection = resolve));
+    if (path.startsWith('/fidelity-session-output/')) {
+      this.selects.push({ path: decodeURIComponent(path), isSelected: body.is_selected });
+      if (this.afterSelect) this.tellSelection(this.afterSelect);
+      return {};
+    }
     if (path.startsWith('/windows/')) return path.endsWith('/since') ? [] : { is_on: true, parent: '', version: 1, windows: [] };
     if (name?.[2] === 'show') return this.sessions[name[1]];
     if (name?.[2] === 'all-files') return FILES[name[1]];
@@ -163,6 +180,53 @@ describe('the guidance page opened on the session graph-fixes', () => {
     await openPage();
     await screen.findByTestId('graph');
     expect([paneSwitch('CDD Kanban').disabled, paneSwitch('CDD Kanban').title]).toEqual([true, 'CDD Kanban: not in this application yet']);
+  });
+});
+
+describe('the fidelities in the guidance panel, at the Specification stage with Stories on', () => {
+  const ON = ['stories'];
+  const offered = () => within(screen.getByRole('group', { name: 'Fidelities' })).getAllByRole('button').map((button) => button.textContent);
+  beforeEach(() => {
+    server.selections['graph-fixes'] = selection(41, ON);
+  });
+
+  it('should show those of the practice on alone, none selected', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Fidelities' });
+    expect([offered(), pressed('Fidelities')]).toEqual([['Story map', 'Scenarios'], []]);
+  });
+
+  it('should select one in its session, and show it selected', async () => {
+    server.afterSelect = selection(42, ON, ['Scenarios']);
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Stories Scenarios' }));
+    await waitFor(() => expect(pressed('Fidelities')).toEqual(['Scenarios']));
+    expect(server.selects).toEqual([{ path: '/fidelity-session-output/.sessions/graph-fixes/session.json/stories/scenarios/select', isSelected: true }]);
+  });
+
+  it('should take a selected one out', async () => {
+    server.selections['graph-fixes'] = selection(41, ON, ['Scenarios']);
+    server.afterSelect = selection(42, ON);
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Stories Scenarios' }));
+    await waitFor(() => expect(pressed('Fidelities')).toEqual([]));
+    expect(server.selects.map(({ isSelected }) => isSelected)).toEqual([false]);
+  });
+
+  it('should offer one of a stage not chosen, saying its stage is selected with it', async () => {
+    server.afterSelect = selection(42, ON, ['Story map'], ['Discovery', 'Specification']);
+    await openPage();
+    const storyMap = await screen.findByRole('button', { name: 'Stories Story map' });
+    expect(storyMap.title).toBe('Stories Story map: press to select it and its stage');
+    await userEvent.click(storyMap);
+    await waitFor(() => expect([pressed('Stages'), pressed('Fidelities')]).toEqual([['⌕Discovery', '▤Specification'], ['Story map']]));
+  });
+
+  it('should say why when one is not selected', async () => {
+    server.failing.set('/fidelity-session-output/.sessions%2Fgraph-fixes%2Fsession.json/stories/scenarios/select', 'session.json cannot be written');
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Stories Scenarios' }));
+    expect((await within(panel()).findByRole('alert')).textContent).toBe('Selecting the fidelity Scenarios failed: session.json cannot be written');
   });
 });
 

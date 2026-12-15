@@ -1,6 +1,7 @@
 import { reasonOf } from '@cdd/cdd-page-failures';
 import type { SessionData } from '@cdd/space/session/session';
 import { SessionClientGenerated, type GuidanceSelectionData } from '@cdd/space/session/session';
+import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output';
 import { SessionsClientGenerated } from '@cdd/space/session/sessions';
 import { PaneClientGenerated, type PaneData } from '@cdd/harness/panes/pane';
 import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
@@ -88,6 +89,12 @@ export class GuidancePanel {
   async toggleGuidance(part: SelectionPart, name: string): Promise<void> {
     const generation = this.generation;
     await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
+  }
+
+  // Selects fidelity beside those selected, or no longer. The selection it leaves draws from the panel's waiting read,
+  // which the change wakes.
+  async selectFidelity(fidelity: FidelitySessionOutputData, isSelected: boolean): Promise<void> {
+    await this.attempt(`Selecting the fidelity ${fidelity.title}`, async () => void (await new FidelitySessionOutputClientGenerated(this.api, fidelity).select(isSelected)));
   }
 
   // Turns the pane of kind on or off, for every checkout of the repository.
