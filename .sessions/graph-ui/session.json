@@ -657,9 +657,10 @@
   },
   "guidance": {
     "stages": [
-      "discovery"
+      "discovery",
+      "specification"
     ],
-    "version": 8
+    "version": 9
   },
   "practices": {
     "stories": {
