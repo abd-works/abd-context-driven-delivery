@@ -2,14 +2,19 @@
 run no rule, so a call that asks whether anything is broken is answered from a graph of the whole working copy, beside it."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.measures.code_measures import PATHS_THROUGH
+from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
+from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
 from harness.graph.file_lines import FileNotUtf8
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
+from harness.graph.rules_code import RulesCode
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -321,3 +326,81 @@ with description("a validate of many files on a graph opened by names") as self:
 
     with it("should have the graph opened by names read the first ten alone, so a validate of a folder never reads it all"):
         expect(sum(self.shop.names.reads.has_read(self.shop.root / file) for file in self.files)).to(equal(10))
+
+def rules_made_by(code: str) -> object:
+    """The rules' code standing in for the process's own, as another server would load it."""
+    return patch.object(RulesCode, "with_choices_of", lambda _code, _project: code)
+
+
+class FilesParsed:
+    """The code files parsed while it stands."""
+
+    def __init__(self) -> None:
+        self.names: list[str] = []
+        self._patch = patch.object(CodeRead, "_parsed", lambda read, file, resolved, parsed=CodeRead._parsed: (self.names.append(file.name), parsed(read, file, resolved))[1])
+
+    def __enter__(self) -> "FilesParsed":
+        self._patch.start()
+        return self
+
+    def __exit__(self, *_failed: object) -> None:
+        self._patch.stop()
+
+
+class RuleMadeStricter:
+    """A shop checked whole once, then again as a server started on the rules as they are now would: its operation takes no
+    more parameters than the rule as it was allowed, and one more than the rule allows now."""
+
+    def __init__(self) -> None:
+        self.shop = NamedShop()
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+        self.found_before = self._broken_by("as before")
+        self._operation.set_fact(PATHS_THROUGH.name, 99)
+        self.shop.names.reads.whole_check.let_go()
+        self.stricter = patch.object(LimitOperationParameters, "measure", lambda _rule, _operation: ["takes one too many"])
+        with self.stricter, FilesParsed() as parsed:
+            self.found_now = self._broken_by("now")
+        self.parsed = parsed.names
+        self.paths_kept = self._operation.has_fact(PATHS_THROUGH.name)
+
+    def again_as_before(self) -> list[str]:
+        """What the rule as it was finds, in the graph that holds what the stricter one found."""
+        return self._broken_by("as before")
+
+    def again_by_the_code_that_ran(self) -> list[str]:
+        """What a rule changed under a server finds, when the server says its rules are made by the code that ran."""
+        with patch.object(LimitOperationParameters, "measure", lambda _rule, _operation: []):
+            return self._broken_by("now")
+
+    def _broken_by(self, code: str) -> list[str]:
+        with rules_made_by(code):
+            self._whole = self.shop.whole()
+        return broken_rules(self._whole)
+
+    @property
+    def _operation(self) -> Node:
+        return next(iter(self._whole.practices.named("clean_engineering").reading.in_graph.nodes("Operation")))
+
+
+# The judge of 300fb6bcbc31: after a rule's code changed, each file that did not change kept what the rule found before.
+with description("a whole check whose rules are made by other code than the saved graph's") as self:
+    with before.all:
+        self.run = RuleMadeStricter()
+
+    with after.all:
+        self.run.shop.removed()
+
+    with it("should find what the rule finds now in a file that did not change"):
+        expect((TOO_MANY_PARAMETERS in self.run.found_before, TOO_MANY_PARAMETERS in self.run.found_now)).to(equal((False, True)))
+
+    with it("should read no file again"):
+        expect(self.run.parsed).to(be_empty)
+
+    with it("should keep no figure a measuring tool gave before, as another version may give another"):
+        expect(self.run.paths_kept).to(be_false)
+
+    with it("should run no rule again whose results that code made"):
+        expect(self.run.again_by_the_code_that_ran()).to(contain(TOO_MANY_PARAMETERS))
+
+    with it("should no longer find what only the rule as it was found"):
+        expect(self.run.again_as_before()).not_to(contain(TOO_MANY_PARAMETERS))

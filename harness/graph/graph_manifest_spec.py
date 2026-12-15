@@ -352,7 +352,7 @@ with description("a graph key"):
             expect(_graph_key().differences_from(_graph_key(shape=7))).to(equal(["the saved graph is in shape 7, not 8"]))
 
     with context("compared with the key of a graph saved before a repin onto other code"):
-        with it("should give no reason to make the graph again, since the code that saved it has no bearing on it"):
+        with it("should give no reason to make the graph again, since what was read stands whatever code read it"):
             expect(_graph_key().differences_from(GraphKey.from_record(_record_saved_before_a_repin(_graph_key())))).to(be_empty)
 
     with context("compared with a key that read a practice from another folder"):

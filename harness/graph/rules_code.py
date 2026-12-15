@@ -1,0 +1,77 @@
+"""RulesCode. What the results of a graph's rules were made by: the code the rules run and what the project chose for
+them. A result another code made is no answer, so a whole check runs the rules again over a saved graph that keeps another
+(*WholeCheck*), while the graph as it was read stands."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import time
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Iterator
+
+from harness.installation.project_guidelines import PROJECT_GUIDELINES
+
+_REPOSITORY = Path(__file__).resolve().parents[2]
+# Every rule reads helpers and measures across the whole framework: what one practice's rules import is nine tenths of it.
+_CODE_FOLDERS = tuple(_REPOSITORY / name for name in ("harness", "cdd_guidance", "space"))
+# A schema says which rules run on which nodes, so it is code here too.
+_CODE_SUFFIXES = (".py", ".yaml")
+_TEST_SUFFIXES = ("_spec.py", ".test.py")
+_FOLDERS_LEFT_OUT = frozenset({"fixtures", "templates", "_examples", "node_modules", "__pycache__"})
+# The packages whose answers the measures keep.
+_MEASURING_PACKAGES = ("lizard", "radon")
+# A file written this shortly before the code was loaded may have been loaded as it was before.
+_LOADING_NS = 10_000_000_000
+
+
+class RulesCode:
+    """The code of the rules as this process loaded it, at loaded_ns, from folders. The helpers, measures and schemas a rule
+    reads are in it, since a rule's result changes with each of them; specs are not."""
+
+    def __init__(self, folders: tuple[Path, ...], loaded_ns: int) -> None:
+        self._folders = folders
+        self._loaded_ns = loaded_ns
+        # The digest of each folder's code, worked out once: a process runs the code it loaded, whatever the disk says later.
+        self._digests: dict[Path, str] = {}
+
+    def with_choices_of(self, project: Path) -> str:
+        """What the rules run over project are made by: this code and that of the project's own guidelines, the measuring
+        packages' versions, and the limits, tools and guidelines its ``.context/config.json`` chooses, as it reads now."""
+        guidelines = PROJECT_GUIDELINES.of(project)
+        own = guidelines.folder
+        made_by = hashlib.blake2b(guidelines.config.path.read_bytes() if guidelines.config.exists() else b"", digest_size=16)
+        for package in _MEASURING_PACKAGES:
+            made_by.update(f"{package} {self._version_of(package)}\n".encode())
+        for folder in (*self._folders, *([] if own is None else [own.folder])):
+            if folder not in self._digests:
+                self._digests[folder] = self._digest_of(folder)
+            made_by.update(self._digests[folder].encode())
+        return made_by.hexdigest()
+
+    def _digest_of(self, folder: Path) -> str:
+        """The digest of the code in folder. Code changed on disk since this process loaded it is not what the process
+        runs, and what it runs is nowhere to read any more, so its digest is one no other process gives: the next one
+        runs the rules again."""
+        digest = hashlib.blake2b(digest_size=16)
+        for file in self._files_in(folder):
+            if file.stat().st_mtime_ns > self._loaded_ns - _LOADING_NS:
+                return f"loaded at {self._loaded_ns}"
+            digest.update(file.as_posix().encode())
+            digest.update(file.read_bytes())
+        return digest.hexdigest()
+
+    def _version_of(self, package: str) -> str:
+        try:
+            return version(package)
+        except PackageNotFoundError:
+            return "not installed"
+
+    def _files_in(self, top: Path) -> Iterator[Path]:
+        for folder, inner, files in os.walk(top):
+            inner[:] = sorted(name for name in inner if name not in _FOLDERS_LEFT_OUT and not name.startswith("."))
+            yield from (Path(folder, name) for name in sorted(files) if name.endswith(_CODE_SUFFIXES) and not name.endswith(_TEST_SUFFIXES))
+
+
+RULES_CODE = RulesCode(_CODE_FOLDERS, time.time_ns())
