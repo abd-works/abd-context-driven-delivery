@@ -11,11 +11,11 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_a, be_below, equal, expect
+from expects import be_a, be_below, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.process import file_swap
-from harness.process.file_swap import STAGED_SUFFIX, FileSwap
+from harness.process.file_swap import STAGED_SUFFIX, FileSwap, take_away
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A process id no process has, as the id a staged file left by an ended cdd server names.
@@ -248,3 +248,36 @@ with description("a file written whole by staging its text beside it") as self:
 
         with it("should refuse the reader at once, naming the file"):
             expect((self.refused.filename, self.seconds < _AT_ONCE_SECONDS)).to(equal((str(self.file), True)))
+
+
+with description("a file taken away") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="file-swap-"))
+        self.file = self.folder / "order.py"
+        self.file.write_text("class Order:\n", encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should be gone from its folder"):
+        take_away(self.file)
+        expect(self.file.exists()).to(equal(False))
+
+    with it("should be nothing to do when it is not there"):
+        take_away(self.folder / "gone.py")
+        expect([path.name for path in self.folder.iterdir()]).to(equal(["order.py"]))
+
+    # Windows refuses to delete a file another program has open, as a virus scanner has for a moment after a write.
+    with it("should be gone once a program that held it for a moment lets go"):
+        _MappedFile(self.file, _MAPPED_SECONDS)
+        take_away(self.file)
+        expect(self.file.exists()).to(equal(False))
+
+    with it("should be refused, and left there, when a program never lets go"):
+        held = _MappedFile(self.file, None)
+        try:
+            if os.name == "nt":
+                expect(lambda: take_away(self.file, seconds=0)).to(raise_error(PermissionError))
+                expect(self.file.exists()).to(equal(True))
+        finally:
+            held.let_go()

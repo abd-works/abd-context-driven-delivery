@@ -13,6 +13,7 @@ import stat
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
+from harness.process.file_swap import take_away
 
 
 # A markdown link's target written relative to the file: not an anchor in the file, an address, or a path from the root.
@@ -141,12 +142,12 @@ class StoryFolderMoved:
     def _move(self, file: Path, there: Path, text: bytes) -> None:
         long_path(there.parent).mkdir(parents=True, exist_ok=True)
         if long_path(there).is_file():
-            long_path(file).unlink()
+            take_away(long_path(file))
         elif text == long_path(file).read_bytes():
             os.replace(long_path(file), long_path(there))
         else:
             long_path(there).write_bytes(text)
-            long_path(file).unlink()
+            take_away(long_path(file))
 
     def _emptied_folders_taken_away(self) -> None:
         """Take away each folder under the old one that holds nothing now, the deepest first, then the old folder and

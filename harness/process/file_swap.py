@@ -147,6 +147,28 @@ class FileSwap:
         return self._target.exists() and not self._target.stat().st_mode & stat.S_IWRITE
 
 
+def take_away(file: Path, seconds: float = SWAP_SECONDS, retry_seconds: float = SWAP_RETRY_SECONDS) -> None:
+    """Delete file, nothing when it is not there, and answer once its name is gone from its folder. Windows refuses the
+    delete while a program that shares no deleting has file open, as a virus scanner does for a moment after a write,
+    and keeps the name there, though nobody can open it, until every program lets go of a file deleted under it; so both
+    are waited out until seconds pass, then raised. An aggregate's rename was refused, or told as a failed write of a
+    file it had itself moved, one time in six while several ran at once (card d8a4494eed73)."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            file.unlink(missing_ok=True)
+            file.lstat()
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline or (os.path.exists(file) and not os.access(file, os.W_OK)):
+                raise
+        else:
+            if time.monotonic() >= deadline:
+                raise PermissionError(f"{file} was deleted and its name is still held by another program")
+        time.sleep(retry_seconds)
+
+
 def _replace(staged: Path, target: Path) -> None:
     """Rename staged over target. On Windows the rename replaces target with POSIX semantics, so a reader that shares
     deleting, as ``FileSwap.opened_to_read`` does, keeps the file it opened and does not refuse the rename, where

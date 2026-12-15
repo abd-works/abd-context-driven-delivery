@@ -18,6 +18,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.stories.model.story_folder_moved import RELATIVE_LINK, SCRIPT_SUFFIXES, links_to_moved_files, relative_imports_moved, relative_links_moved
 from harness.annotations.name import Name
 from harness.markdown.format import Format
+from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -208,7 +209,7 @@ class AggregateFolderMove:
             texts.write(self._root / now, lines)
         texts.write_held()
         for file in leaving:
-            (self._root / file).unlink()
+            take_away(self._root / file)
         _taken_away_when_empty(self._root / self._left)
         self._links_led_there()
         return [*leaving, *written, *self._linking]

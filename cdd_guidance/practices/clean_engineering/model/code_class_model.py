@@ -198,12 +198,15 @@ class CodeClass(OoadClass):
         """Write name as the class's name on its declaration line, the first of its own lines that declares a class of
         its name, its decorators, bases, bodies, comments and every other line as they were. Only that line is written:
         a render of the whole class by its language's adapter writes a field its constructor declares apart and leaves
-        out comments, so it lines up with the file's lines nowhere near the declaration. A class whose lines declare no
-        class of its name is not renamed (*OwnLinesNotWritten*)."""
+        out comments, so it lines up with the file's lines nowhere near the declaration. A class whose lines declare name
+        already, as once a person renamed it there by hand, has nothing to write; one whose lines declare neither its
+        name nor name is not renamed (*OwnLinesNotWritten*)."""
         declared = re.compile(rf"\bclass\s+{re.escape(self.name)}\b")
         text = lines.text
         at = next((index for index, line in enumerate(text) if declared.search(line)), None)
         if at is None:
+            if any(re.search(rf"\bclass\s+{re.escape(name)}\b", line) for line in text):
+                return
             raise OwnLinesNotWritten(self, "rename")
         renamed = declared.sub(f"class {name}", text[at], count=1)
         lines.rendered_over(text, [*text[:at], renamed, *text[at + 1:]])

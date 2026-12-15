@@ -293,6 +293,40 @@ class ChangesSince:
         return now
 
 
+class FormerPaths:
+    """The paths the nodes of one practice held before the renames and moves a change log keeps (``ChangeLog.former_paths``).
+    A folder keeps the name its node had until the edit that renames it is written there, so a node's files are looked for
+    under each path it held, whichever edit gave it another: a class renamed on its card, whose aggregate was then
+    renamed, was looked for under the aggregate's new name alone, where no folder was yet, and its rename passed as
+    written with its code as it was (card d8a4494eed73)."""
+
+    def __init__(self, changes: list[NodeChange], practice: str) -> None:
+        # Each path a change gave a node, with the place of the change among changes and the path it took the node from.
+        self._taken_from: dict[str, list[tuple[int, str]]] = {}
+        for at, change in enumerate(changes):
+            after = change.path_after(change.node_path) if change.practice == practice else None
+            if after is not None and after != change.node_path:
+                self._taken_from.setdefault(after, []).append((at, change.node_path))
+
+    def of(self, path: str) -> list[str]:
+        """Each path the node at path now held before, the latest first; none when nothing renamed or moved it, or a
+        node above it."""
+        found: list[str] = []
+        before = None
+        while (step := self._step_to(path, before)) is not None:
+            before, path = step
+            found.append(path)
+        return found
+
+    def _step_to(self, path: str, before: int | None) -> tuple[int, str] | None:
+        """The place of the last change, among those before the place before when given, that gave path or a path above it,
+        and the path the node held until then; none when no change gave any."""
+        parts = path.split("/")
+        heads = ["/".join(parts[:end]) for end in range(1, len(parts) + 1)]
+        steps = [(at, source + path[len(head):]) for head in heads for at, source in self._taken_from.get(head, []) if before is None or at < before]
+        return max(steps, default=None)
+
+
 class EditTurn:
     """The turn the edits of one change log take (``ChangeLog.taking_turns``): a lock one thread holds at a time, as
     many times as it takes it, that knows which thread holds it, so a caller asks whether it holds the turn
@@ -348,6 +382,8 @@ class ChangeLog:
         # an edit is being made.
         self._turns = EditTurn()
         self._changes: list[NodeChange] | None = None
+        # The former paths of each practice's nodes, with how many changes the log held and its last position as made.
+        self._former: dict[str, tuple[tuple[int, int], FormerPaths]] = {}
         # The last position each fidelity's format has written, by its key; a format alone, as a log written before
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
         # stands.
@@ -470,6 +506,16 @@ class ChangeLog:
     def path_since(self, path: str, position: int) -> str | None:
         """The path the node at path held when the log stood at position holds now (*ChangesSince* ``path_of``)."""
         return self.changes_since(position).path_of(path)
+
+    def former_paths(self, practice: str, path: str) -> list[str]:
+        """Each path the node of practice at path now held before a rename or a move the log keeps, of it or of a node
+        above it, the latest first (*FormerPaths*, read from the log once until it changes)."""
+        with self._lock:
+            self._read()
+            kept = (len(self._changes), self._last)
+            if self._former.get(practice, (None, None))[0] != kept:
+                self._former[practice] = (kept, FormerPaths(self._changes, practice))
+            return self._former[practice][1].of(path)
 
     def changes_since(self, position: int) -> ChangesSince:
         """The changes kept after position, read once, that bring each of many paths to where it stands: a drawing's

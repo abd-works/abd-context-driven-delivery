@@ -452,8 +452,14 @@ class StoryNode(PersistentNode, ABC):
 
     @classmethod
     def replayed_at(cls, change: NodeChange, call: ToolCall) -> "StoryNode":
-        """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now."""
-        return StoryMap.load(change.file, call=call).part_with(change.node_path)
+        """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now;
+        refused, when no map holds it, naming each scenarios file left in the folder of the story's old path, as ``load``
+        does."""
+        shown = StoryMap.load(change.file, call=call)
+        try:
+            return shown.part_with(change.node_path)
+        except StoryNodeNotFound as gone:
+            raise StoryNodeNotFound(change.node_path, cls, astray=shown.opened.scenarios_files_astray(change.node_path)) from gone
 
     @classmethod
     def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> Optional[Tuple[str, str]]:

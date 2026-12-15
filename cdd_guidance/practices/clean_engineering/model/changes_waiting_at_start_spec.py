@@ -24,7 +24,9 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: 
 _TOOLSETS = tuple(f"cdd_guidance.practices.{each}" for each in (
     "clean_engineering.model.base_class_model:OoadClass",
     "ddd.model.building_blocks:DomainClass",
+    "clean_engineering.model.base_class_model:Module",
     "ddd.model.nodes:Aggregate",
+    "ddd.model.nodes:BoundedContext",
     "bdd.model.bdd_model:BddModel",
     "bdd.model.nodes:Description",
 ))
@@ -54,6 +56,26 @@ def _renamed(file: str, path: str = "shop/ledger", name: str = "Journal") -> tup
 
 def _moved(file: str, path: str, to: str) -> tuple:
     return "ooad-class.move_to", {"file": file, "read_path": path, "to": to}
+
+
+def _block_renamed(path: str, name: str) -> tuple:
+    return "domain-class.rename", {"file": DOCUMENT, "read_path": path, "name": name}
+
+
+def _aggregate_renamed(path: str, name: str) -> tuple:
+    return "aggregate.rename", {"file": DOCUMENT, "read_path": path, "name": name}
+
+
+def _ledger_called(root: Path, before: str, name: str) -> None:
+    """Give the class the shop's ledger file calls before the name name, as a person does by hand."""
+    file = root / _LEDGER_PY
+    file.write_text(file.read_text(encoding="utf-8").replace(f"class {before}:", f"class {name}:"), encoding="utf-8")
+
+
+def _ledger_started_again_with(name: str) -> BoardsProject:
+    """The shop as the next server starts on it, Ledger renamed Journal on its card and called name in its code by hand
+    while the rename waited."""
+    return BoardsProject(_SHOP, shown_first=MAP_FILE, toolsets=_TOOLSETS).started_again_after([_renamed(_CARDS)], lambda root: _ledger_called(root, "Ledger", name))
 
 
 def _drawings_switched_on(project: BoardsProject) -> None:
@@ -211,6 +233,79 @@ with description("an edit of a class left to be written by the next cdd server t
 
         with it("should write its new name in its code"):
             expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    # The folder of an aggregate's code moves with it at once, and keeps its old name until then; a class in it renamed
+    # before was looked for under the aggregate's new name alone, so its rename was lost with nobody told.
+    with context("with the root of an aggregate renamed, then the aggregate"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [_block_renamed("ordering/basket/basket", "Trolley"), _aggregate_renamed("ordering/basket", "Trolley")])
+
+        with it("should write the root's new name in the code that moved"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with the root of an aggregate renamed, then the aggregate moved to another bounded context"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [_block_renamed("ordering/basket/basket", "Trolley"), ("aggregate.move_under", {"file": DOCUMENT, "read_path": "ordering/basket", "parent": "catalogue"})])
+
+        with it("should write the root's new name in the code that moved"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with an entity renamed, then its aggregate renamed and moved to another bounded context"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [_block_renamed("ordering/order/order-line", "Row"), _aggregate_renamed("ordering/order", "Purchase"), ("aggregate.move_under", {"file": DOCUMENT, "read_path": "ordering/purchase", "parent": "catalogue"})])
+
+        with it("should write the entity's new name in the code that moved"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with an aggregate renamed, then the entity in it"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [_aggregate_renamed("ordering/order", "Purchase"), _block_renamed("ordering/purchase/order-line", "Row")])
+
+        with it("should write the entity's new name in the code that moved"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with an entity removed, then its aggregate renamed"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [("domain-class.remove", {"file": DOCUMENT, "read_path": "ordering/order/order-line"}), _aggregate_renamed("ordering/order", "Purchase")])
+
+        with it("should take the entity out of the code that moved"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with a class renamed, then the bounded context it lies in"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_BOOKSHOP, [_block_renamed("ordering/basket/basket", "Trolley"), ("bounded-context.rename", {"file": "ordering/.context/bounded-context.md", "read_path": "ordering", "name": "Buying"})])
+
+        with it("should write the class's new name in its code"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    with context("with a class renamed, then its module"):
+        with before.all:
+            self.both = _AtOnceAndWaited(_SHOP, [_renamed(_CARDS), ("module.rename", {"file": "shop/.context/module-context.md", "read_path": "shop", "name": "Store"})])
+
+        with it("should write the class's new name in its code"):
+            expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    # The person gave the class another name in its code while its card's rename waited: the rename was passed as written,
+    # the card saying Journal and the code Account.
+    with context("with the class renamed on its card, then given another name in its code by hand"):
+        with before.all:
+            self.project = _ledger_started_again_with("Account")
+            self.told = self.project.failure_of("python")
+            _ledger_called(self.project.root, "Account", "Ledger")
+            self.left_once_put_back = self.project.synch()
+
+        with it("should tell that the code no longer holds the class"):
+            expect(self.told).to(contain(f"{_LEDGER_PY} was changed by hand and no longer holds Ledger"))
+
+        with it("should write the rename once the class is put back"):
+            expect([self.left_once_put_back, self.project.text_of(_LEDGER_PY)]).to(equal([[], _SHOP[_LEDGER_PY].replace("Ledger", "Journal")]))
+
+    with context("with the class renamed on its card, then given the same name in its code by hand"):
+        with before.all:
+            self.project = _ledger_started_again_with("Journal")
+
+        with it("should have nothing left to write, and tell of no failure"):
+            expect([self.project.failure_of("python"), self.project.synch()]).to(equal(["", []]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

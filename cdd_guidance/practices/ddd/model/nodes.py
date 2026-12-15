@@ -59,6 +59,7 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from harness.guidance.practice_formats import FormatAdapter
+from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
@@ -1313,7 +1314,7 @@ class BoundedContext(SectionNode, Module):
             self.document_edited("remove", edit)
         reading.graph.file_texts.write_held()
         own = Path(reading.root) / node.source.file
-        own.unlink()
+        take_away(own)
         if not any(own.parent.iterdir()):
             own.parent.rmdir()
         reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)

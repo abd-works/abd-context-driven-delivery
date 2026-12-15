@@ -143,11 +143,17 @@ class StoryNamesInCode:
 
     def scenario_left_at(self, scenario: Scenario, old: str) -> str:
         """The path the story tests hold scenario at while they still call it as before its rename: the one its name then, in
-        kebab case, old, gives it under its story. Empty when none does, or when a scenarios file holds another scenario there."""
-        path = f"{scenario.read_path.rpartition('/')[0]}/{old}"
+        kebab case, old, gives it under its story, or under a path the story held before a rename or a move that its
+        files have not followed yet (``ChangeLog.former_paths``). Empty when none does, or when a scenarios file holds
+        another scenario there."""
+        story = scenario.read_path.rpartition("/")[0]
+        paths = [f"{each}/{old}" for each in (story, *self._graph.changes.former_paths(self._practice.key, story))]
+        return next((path for path in paths if self._only_in_code(path)), "")
+
+    def _only_in_code(self, path: str) -> bool:
+        """Whether a story test of the format holds a scenario at path and no scenarios file does."""
         held = [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.type == "Scenario"]
-        in_code = any(self._format in node.places and node.places[self._format].line for node in held)
-        return path if in_code and not any("markdown" in node.places for node in held) else ""
+        return any(self._format in node.places and node.places[self._format].line for node in held) and not any("markdown" in node.places for node in held)
 
     def _left_over(self, node: StoryNode) -> list[LeftStoryName]:
         """The story node is, or lies under, under each name it had before a rename that a story test still gives it."""

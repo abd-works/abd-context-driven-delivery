@@ -567,7 +567,7 @@ class PersistentNode(ModelNode):
         (``names_before_edit``), and for a rename with the path the graph gives the node under its new name
         (``NodeChange.new_path``), which the log's paths follow. Every change keeps the file of each other format that
         writes the node's own lines (``NodeChange.held_in``)."""
-        change = replace(change, held_in={format: at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file})
+        change = replace(change, held_in={format: at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and (at.line or not Format(format).is_code) and at.file != self.change_file})
         named = self.names_before_edit(change.operation, change.arguments)
         if named:
             change = replace(change, named_before=named)
@@ -1066,13 +1066,16 @@ class PersistentNode(ModelNode):
 
     @classmethod
     def _declaration_taken_out(cls, graph: Any, change: NodeChange, file: str) -> bool:
-        """Take the declaration of the node change removed out of file, a code file, as ``removed_from_code`` does;
-        whether file still declared it."""
-        root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
+        """Take the declaration of the node change removed out of file, a code file, as ``removed_from_code`` does, or out
+        of the file that holds it now when file is gone, moved with its folder by a later edit of a node above it
+        (``Graph.left_in``); whether that file still declared it."""
+        root, path = Path(graph.practices.named(change.practice).reading.in_graph.source_root), change.node_path
+        if not (root / file).is_file() and (left := graph.left_in(change, Format.from_extension(Path(file).suffix).name)) is not None:
+            file, path = left.source_file, left.path
         graph.reads.refresh([str(root / file)], apart=False, checks=False)
         practice = graph.practices.named(change.practice)
         in_graph = practice.reading.in_graph
-        found = next((node for node in in_graph.nodes_at_path(change.node_path) if cls.loads_type(node.type) and node.source_file == file), None)
+        found = next((node for node in in_graph.nodes_at_path(path) if cls.loads_type(node.type) and node.source_file == file), None)
         lines = cls.from_graph_node(found, practice, file).span_lines_edited(graph.file_texts, None, "remove") if found is not None else None
         if lines is None:
             return False

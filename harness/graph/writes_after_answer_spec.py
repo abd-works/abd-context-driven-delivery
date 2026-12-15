@@ -13,12 +13,15 @@ from expects import be_false, be_true, contain, equal, expect, have_len, raise_e
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, WaitedLock
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.change_log import ChangeLog
 from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import DrawingsAwaitedInsideATurn, WritesAfterAnswer
 
 # How long an example waits for a thread it started before it fails, rather than hang.
 _WAIT_SECONDS = 5.0
+# Long enough for a thread started at once to have made its write.
+_STARTED_AT_ONCE_SECONDS = 0.03
 
 
 @contextmanager
@@ -133,6 +136,18 @@ with description("the writes of node edits made after each edit's answer") as se
 
         with it("should write each edit's drawing in the order the edits were made"):
             expect([done for done in self.edits.done if done.endswith("drawn")]).to(equal(["first drawn", "second drawn"]))
+
+    # An aggregate's rename moves the folder of its code once its edit is logged: a write started meanwhile wrote that
+    # code halfway through the move.
+    with context("with the call that made the edit still at work"):
+        with before.each:
+            self.written = threading.Event()
+            with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                self.edits.writes.add(self.written.set)
+                self.written_meanwhile = self.written.wait(_STARTED_AT_ONCE_SECONDS)
+
+        with it("should wait for the call to be answered, then make the write"):
+            expect([self.written_meanwhile, self.written.wait(_WAIT_SECONDS)]).to(equal([False, True]))
 
     with context("with no drawing rendering"):
         with it("should make every write still waiting, the drawings' too, when asked for every write"):

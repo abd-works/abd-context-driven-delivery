@@ -66,6 +66,25 @@ with description("the change log a graph keeps its edits in"):
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
 
+    with context("with a node renamed, then the node above it moved, and renamed there"):
+        with before.each:
+            for path, operation, arguments in (("orders/pay", "rename", {"name": "Settle"}), ("orders", "move_under", {"parent": "sales"}), ("sales/orders", "rename", {"name": "Purchases"})):
+                self.log.append(NodeChange("stories.Epic", path, ".context/story-map.md", operation, arguments, practice="stories"))
+
+        with it("should give each path the node held before, the latest first"):
+            expect(self.log.former_paths("stories", "sales/purchases/settle")).to(equal(["sales/orders/settle", "orders/settle", "orders/pay"]))
+
+        with it("should give a node beside it the paths the node above them held alone"):
+            expect(self.log.former_paths("stories", "sales/purchases/ship")).to(equal(["sales/orders/ship", "orders/ship"]))
+
+        with it("should give none for a node of another practice, or one nothing renamed or moved"):
+            expect([self.log.former_paths("ddd", "sales/purchases"), self.log.former_paths("stories", "sales/returns")]).to(equal([[], []]))
+
+        with it("should follow a rename made since it was asked last"):
+            self.log.former_paths("stories", "sales/purchases")
+            self.log.append(NodeChange("stories.Epic", "sales/purchases", ".context/story-map.md", "rename", {"name": "Buying"}, practice="stories"))
+            expect(self.log.former_paths("stories", "sales/buying")).to(equal(["sales/purchases", "sales/orders", "orders"]))
+
     with it("should hold no change before an edit"):
         expect(self.log.last_position).to(equal(0))
 

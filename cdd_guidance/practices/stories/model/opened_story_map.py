@@ -18,6 +18,7 @@ from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
+from harness.process.file_swap import take_away
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
@@ -649,7 +650,7 @@ class OpenedStoryMap(OpenedSections):
         # A write of one still held would put it back once the writes held are made.
         texts.write_held()
         for file in files:
-            long_path(self._root_of_files / file).unlink(missing_ok=True)
+            take_away(long_path(self._root_of_files / file))
         self.story_tests_read_again(files)
         return True
 
@@ -708,8 +709,8 @@ class OpenedStoryMap(OpenedSections):
         for old, new in renames:
             text = "".join(texts.of(old))
             long_path(new).write_text(joined.text_renamed(text, renames), encoding="utf-8", newline="")
-            long_path(old).unlink()
-        long_path(left).unlink()
+            take_away(long_path(old))
+        take_away(long_path(left))
         self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
         return ""
 
@@ -813,7 +814,7 @@ class OpenedStoryMap(OpenedSections):
             if text:
                 texts.write(file, text.splitlines(keepends=True))
             else:
-                long_path(file).unlink()
+                take_away(long_path(file))
         texts.write_held()
         self._session.session_graph.read_again(list(parted))
 

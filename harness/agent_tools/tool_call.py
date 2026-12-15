@@ -125,6 +125,8 @@ class CallsBeingAnswered:
         # When the last outermost call ended (``time.monotonic``), so a run in the background waits for a quiet moment
         # before it holds the interpreter in one piece (``BackgroundRuns.may_walk_heap``, #219).
         self._last_ended = float("-inf")
+        # What each thread does once its outermost call is answered (``once_answered``), by the thread.
+        self._following: dict[int, list[Callable[[], None]]] = {}
         self._guard = threading.Lock()
 
     @property
@@ -143,6 +145,16 @@ class CallsBeingAnswered:
         """When the last call answered on any thread ended (``time.monotonic``); minus infinity before any has."""
         with self._guard:
             return self._last_ended
+
+    def once_answered(self, follow: Callable[[], None]) -> None:
+        """Do follow once the outermost call this thread is answering has been, or at once when it answers none, so what
+        follows an edit never starts while the edit's tool is still at work."""
+        thread = threading.get_ident()
+        with self._guard:
+            if thread in self._began:
+                self._following.setdefault(thread, []).append(follow)
+                return
+        follow()
 
     @contextmanager
     def answering(self, call: ToolCall) -> Iterator[ToolCall]:
@@ -165,6 +177,9 @@ class CallsBeingAnswered:
                 with self._guard:
                     self._began.pop(thread, None)
                     self._last_ended = time.monotonic()
+                    following = self._following.pop(thread, [])
+                for follow in following:
+                    follow()
 
 
 CALLS_BEING_ANSWERED = CallsBeingAnswered()

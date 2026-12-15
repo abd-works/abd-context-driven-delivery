@@ -465,12 +465,15 @@ class StoriesReading(PracticeReading):
         return [nearest, *(path for name in THIN_SLICING_FILES if (path := nearest.parent / name).is_file())]
 
     def files_behind(self, node: Node) -> list[Path]:
-        """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``); any
-        other node's are the file it was read from."""
+        """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``), or
+        still in that of the paths the story held before a rename or a move the change log keeps, which leaves its files
+        where they are (``ChangeLog.former_paths``); any other node's are the file it was read from."""
         if node.type != "Story":
             return super().files_behind(node)
         story_files = self._story_files()
-        return [path for path in StoryFolder(self._map_folder(node), node.path).files() if self._reads_as_a_story_file(path, story_files)]
+        held = (node.path, *self.graph.changes.former_paths(self.practice.key, node.path))
+        found = dict.fromkeys(path for each in held for path in StoryFolder(self._map_folder(node), each).files())
+        return [path for path in found if self._reads_as_a_story_file(path, story_files)]
 
     def _map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a

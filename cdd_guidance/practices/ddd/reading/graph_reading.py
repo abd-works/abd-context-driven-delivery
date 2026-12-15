@@ -566,12 +566,14 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
 
     def _code_folder(self, aggregate: Node) -> Path | None:
         """The folder of aggregate's code: the one it was read from, else the one at its path, or of its name in its
-        context's folder, which may be called otherwise than the context; none when there is none."""
-        name = Name(aggregate.name)
+        context's folder, which may be called otherwise than the context, else the one at a path or of a name it had
+        before, until its rename or its move is written there (``ChangeLog.former_paths``); none when there is none."""
+        former = [path for path in self.graph.changes.former_paths(self.practice.key, aggregate.path) if not self.in_graph.nodes_at_path(path)]
+        names = [Name(aggregate.name), *(Name(path.rpartition("/")[2]) for path in former)]
         context = self.in_graph.edge_index.direct_parent(aggregate)
         beside = self.context_folder(context) if context is not None and context.type == "BoundedContext" else None
-        named = [f"{beside}/{part}" for part in dict.fromkeys([name.kebab, name.snake])] if beside is not None else []
-        folders = ((self.root / place).resolve() for place in (aggregate.source.file, aggregate.path, *named))
+        named = [f"{beside}/{part}" for part in dict.fromkeys(part for name in names for part in (name.kebab, name.snake))] if beside is not None else []
+        folders = ((self.root / place).resolve() for place in (aggregate.source.file, aggregate.path, *named, *former))
         return next((folder for folder in folders if folder.is_dir()), None)
 
     def read_with(self, files: list[Path]) -> list[Path]:

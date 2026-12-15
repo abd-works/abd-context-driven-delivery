@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from harness.annotations.name import Name
 from harness.graph.location import Location
 from harness.markdown.format import Format
+from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -204,7 +205,7 @@ class ClassMove:
     def _removed_if_empty(self, source: str) -> None:
         """Remove the file the class left when it declares nothing more, only its doc comment and imports."""
         if self._written.file_imports(self._held(source), source).declares_nothing:
-            (self._root / source).unlink()
+            take_away(self._root / source)
 
     ## its card
 

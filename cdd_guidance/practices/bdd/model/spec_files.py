@@ -15,6 +15,7 @@ from harness.graph.file_lines import long_path
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
 from harness.markdown.format import Format
+from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.bdd.model.bdd_model import BddModel
@@ -87,7 +88,7 @@ class SpecFiles:
         """Take the file at relative off the disk, any write a batch holds of it made first, and keep it as gone, so a spec
         added there later is not refused as written over a person's own removal of the file."""
         self._texts.write_held()
-        long_path(self._root / relative).unlink(missing_ok=True)
+        take_away(long_path(self._root / relative))
         self._texts.of(self._root / relative)
 
     def _named_by_file(self, was: str, now: str) -> None:

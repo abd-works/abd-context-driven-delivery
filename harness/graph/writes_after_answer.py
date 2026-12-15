@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.graph.graph_reads import GraphLetGo
 
 if TYPE_CHECKING:
@@ -70,12 +71,15 @@ class WritesAfterAnswer:
         self._drawing = threading.Lock()
 
     def add(self, write: Callable[[], None], drawn: Callable[[], None] | None = None) -> None:
-        """Make write, then drawn, the edit's drawings, after the edit being answered, once the change log's turn is
-        free."""
+        """Make write, then drawn, the edit's drawings, once the call that made the edit is answered
+        (``CallsBeingAnswered.once_answered``) and the change log's turn is free. An edit may work on after it is logged
+        and its turn is over: an aggregate's rename moves the folder of its code then, and a thread started at once
+        wrote that code halfway through the move, in the file the rename was taking away, so the write was told as
+        failed one time in fifteen (card d8a4494eed73)."""
         self._waiting.append(write)
         if drawn is not None:
             self._drawings.append(drawn)
-        threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start()
+        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start)
 
     def add_drawings_behind(self, drawn: list[Callable[[], bool]]) -> None:
         """Make each of drawn after the call being answered, again for as long as it says another drawing waits: the
@@ -84,7 +88,7 @@ class WritesAfterAnswer:
         if not drawn:
             return
         self._drawings_behind.extend(drawn)
-        threading.Thread(target=self._written_then_drawn, name="drawings written after a graph's load", daemon=True).start()
+        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._written_then_drawn, name="drawings written after a graph's load", daemon=True).start)
 
     def write_waiting_before_an_edit(self) -> None:
         """Make every write still waiting but the drawings', in the order they were added, while holding the change

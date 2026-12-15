@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
+    "cdd_guidance.practices.stories.model.story_map:Epic",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
@@ -105,10 +107,10 @@ class BoardsProject:
         self.server.invoke("sessions.switch", {"name": "boards", "create": create})
         self.server.invoke("story-map.show", {"file": shown_first})
 
-    def started_again_after(self, edits: list[tuple[str, dict]]) -> BoardsProject:
+    def started_again_after(self, edits: list[tuple[str, dict]], by_hand: Callable[[Path], None] = lambda root: None) -> BoardsProject:
         """The project as a server that starts finds it, its first call showing the story map alone: the files and the
         Change Log as another server left them, stopped once it answered each of edits, a tool and its arguments, and
-        before it wrote any of them in another format."""
+        before it wrote any of them in another format, and as by_hand, given the project's folder, then changed them."""
         add, WritesAfterAnswer.add = WritesAfterAnswer.add, lambda self, write, drawn=None: None
         try:
             for tool, arguments in edits:
@@ -118,6 +120,7 @@ class BoardsProject:
         again = object.__new__(BoardsProject)
         again.root, again._toolsets = ThrowawayProject().root, self._toolsets
         shutil.copytree(self.root, again.root, dirs_exist_ok=True)
+        by_hand(again.root)
         again._started(MAP_FILE)
         return again
 
