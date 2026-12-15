@@ -103,13 +103,28 @@ class GraphRule:
     def status(self) -> str:
         """``violating`` when it found a violation here, ``candidate`` when everything it listed here is for a judge to
         read, ``prompt`` when no check runs it, ``unchecked`` when its check has not run on a graph opened by names
-        (``Node.rules_have_run``), else ``passing``."""
+        (``Node.rules_have_run``) or read a file that changed since (``may_be_outdated``), else ``passing``."""
         if self._violations:
             judged = self._requires_judge or all(violation.is_candidate for violation in self._violations)
             return "candidate" if judged else "violating"
         if not self.executable:
             return "prompt"
-        return "passing" if self.node.rules_have_run else "unchecked"
+        return "passing" if self.node.rules_have_run and not self._is_behind else "unchecked"
+
+    @property
+    @data_field
+    def may_be_outdated(self) -> bool:
+        """Whether what it found here may no longer be so: it looks at more than its node's own file, such as whether
+        any test proves an operation, and a file it reads changed since the whole check that found it
+        (``WholeCheck.is_behind``). A check of the node's own file finds it anew. Never for a rule that found nothing
+        here, which is then ``unchecked``, nor on a graph read whole."""
+        return bool(self._violations) and self._is_behind
+
+    @property
+    def _is_behind(self) -> bool:
+        practice = self.node.practice
+        graph = practice.reading.graph if practice is not None else None
+        return graph is not None and graph.reads.opened_by_names and graph.reads.whole_check.is_behind(self)
 
     @property
     @data_field

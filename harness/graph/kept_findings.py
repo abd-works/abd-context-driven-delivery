@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path
-from harness.graph.graph_manifest import FileState, content_hash
+from harness.graph.graph_manifest import FileKey, FileState, content_hash
 from harness.graph.violation import Violation
 from harness.installation.data_class import data_of
 from harness.process.file_swap import FileSwap
@@ -23,24 +23,27 @@ _LOG = logging.getLogger(__name__)
 
 FINDINGS_FILE_NAME = "found.jsonl"
 # The shape of the file; one of another shape is left unread.
-_VERSION = 1
+_VERSION = 2
 
 
 class FileFindings(NamedTuple):
     """What the rules of one practice found in one file, or in a folder a node stands for, such as a module's: the file as
     it was read then, whether the practice read any node from it, whether a rule is broken in one, and, as JSON, the ids
-    of the nodes that passed and every violation of the others. The JSON is read only for a file that is opened."""
+    of the nodes that passed and every violation of the others. The JSON is read only for a file that is opened. An
+    older one is of a check before the last, kept since the last left a rule of the file to run again, and read while
+    other files held something else."""
 
     state: FileState
     has_nodes: bool
     is_broken: bool
     found: str
+    is_older: bool = False
 
     @classmethod
-    def of(cls, state: FileState, nodes: list[Node]) -> FileFindings:
+    def of(cls, state: FileState, nodes: list[Node], has_nodes: bool = True) -> FileFindings:
         broken = [node for node in nodes if node.violations]
         found = {"passed": [node.node_id for node in nodes if not node.violations], "violations": [data_of(violation) for node in broken for violation in node.violations]}
-        return cls(state, bool(nodes), bool(broken), json.dumps(found))
+        return cls(state, has_nodes, bool(broken), json.dumps(found))
 
     @property
     def by_node(self) -> dict[str, list[Violation]]:
@@ -82,9 +85,12 @@ class KeptFindings:
     cut short keeps none, or those before where it was cut, and says why in the log: the files it says nothing of are
     then not checked, as before any check."""
 
-    def __init__(self, path: Path, made_by: Callable[[], dict[str, str]]) -> None:
+    def __init__(self, path: Path, project: Path, made_by: Callable[[], dict[str, str]]) -> None:
         self._path = path
+        self._project = project
         self._made_by = made_by
+        # Every file the last check read, as it read it; none when nothing is kept.
+        self.files: FileKey | None = None
         self._held = self._read()
 
     def of(self, practice: str, file: str) -> FileFindings | None:
@@ -104,13 +110,16 @@ class KeptFindings:
         for file in files:
             held.pop(file, None)
 
-    def write(self, judged: dict[str, dict[str, FileFindings]]) -> None:
-        """Keep judged, by practice and file, with what is held of every other file, for the next server."""
+    def write(self, judged: dict[str, dict[str, FileFindings]], files: FileKey) -> None:
+        """Keep judged, by practice and file, and files, every one the check read, with what is held of every other file,
+        for the next server."""
         made_by = self._made_by()
-        lines = [json.dumps({"version": _VERSION, "rules": made_by})]
+        is_same = self.files is not None and files.holds_same_as(self.files)
+        lines = [json.dumps({"version": _VERSION, "rules": made_by, "files": files.record})]
         for practice in made_by:
-            for file, each in {**self._held.get(practice, {}), **judged.get(practice, {})}.items():
-                lines.append(json.dumps([practice, file, each.state.record, each.has_nodes, each.is_broken]) + "\t" + each.found)
+            held = {file: each._replace(is_older=each.is_older or not is_same) for file, each in self._held.get(practice, {}).items()}
+            for file, each in {**held, **judged.get(practice, {})}.items():
+                lines.append(json.dumps([practice, file, each.state.record, each.has_nodes, each.is_broken, each.is_older]) + "\t" + each.found)
         try:
             FileSwap(self._path).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
         except OSError as refused:
@@ -123,12 +132,15 @@ class KeptFindings:
                 written = json.loads(next(kept, "{}"))
                 if written.get("version") != _VERSION:
                     return held
+                self.files = FileKey.from_record(self._project, written["files"])
                 stands = {practice for practice, rules in self._made_by().items() if written["rules"].get(practice) == rules}
                 for line in kept:
                     said, _, found = line.rstrip("\n").partition("\t")
-                    practice, file, state, has_nodes, is_broken = json.loads(said)
-                    if practice in stands and found.endswith("}"):
-                        held.setdefault(practice, {})[file] = FileFindings(FileState.from_record(state), has_nodes, is_broken, found)
+                    practice, file, state, has_nodes, is_broken, is_older = json.loads(said)
+                    if not found.endswith("}"):
+                        raise ValueError(f"it is cut short at what was found in {file}")
+                    if practice in stands:
+                        held.setdefault(practice, {})[file] = FileFindings(FileState.from_record(state), has_nodes, is_broken, found, is_older)
         except FileNotFoundError:
             return held
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as unreadable:

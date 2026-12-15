@@ -196,6 +196,13 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def outdated_rules(self) -> list[str]:
+        """The slug of each of its ``rules`` whose violations here may no longer be so, as a file the rule reads beside the
+        node's own changed since the whole check that found them (``GraphRule.may_be_outdated``)."""
+        return [rule.slug for rule in self._rules if rule.may_be_outdated]
+
+    @property
+    @data_field
     def rule_texts(self) -> dict[str, str]:
         """Each rule this answer names, on its own entry or an entry below it, by its slug, with what the rule asks for;
         only the entry a tool answers with holds them, so each text is sent once whatever the number of nodes."""
@@ -233,6 +240,16 @@ class ExplorerEntry(NodeAnswer):
         uses it (``PracticeReading.has_unread_links``): the links an answer shows may then not be all of them. Never on a
         graph read whole, nor for a story, a scenario or a step."""
         return self._node.practice is not None and self._node.practice.reading.has_unread_links(self._node)
+
+    @property
+    @data_field
+    def files_changed_since_check(self) -> int:
+        """At the top of a practice's tree, how many files its rules over the whole working copy read changed since the
+        last whole check, so what those rules found may be out of date; 0 anywhere else, and on a graph read whole."""
+        node = self._node
+        if node.type != "Practice" or node.practice is None:
+            return 0
+        return len(node.practice.reading.graph.reads.whole_check.files_changed_since(node.practice))
 
     @property
     @data_field
@@ -402,7 +419,7 @@ class ExplorerLevel:
 
     def label_at(self, node: Node, via: Node | None = None) -> str:
         """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
-        of the files the filter reaches are not checked when it asks for broken rules, or not read when it asks for a name,
+        of the files the filter reaches are not checked, and how many changed since the whole check, when it asks for broken rules, or not read when it asks for a name,
         a relationship or a metric (*UncheckedFiles*)."""
         place = via if via is not None else node.parent
         if place is not None:

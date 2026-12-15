@@ -1,0 +1,141 @@
+"""What a whole check found, once a file another than the node's own changed (*FilesSinceCheck*): a rule that looks at the
+whole working copy, such as whether anything calls an operation, is never shown passing on what it read before."""
+
+from pathlib import Path
+from typing import Callable, NamedTuple
+
+from expects import be_empty, contain, equal, expect
+from mamba import before, context, description, it
+
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.graph.graph import Graph
+from harness.graph.two_module_shop_spec_support import CART, CART_CODE, ShopOfTwoModules
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+UNUSED = "delete-unused-operations"
+CART_OF_TWO = "class Cart:\n    def add(self, title: str) -> str:\n        return title\n\n    def clear(self) -> None:\n        return None\n"
+
+
+def caller_of(name: str, operation: str) -> str:
+    """A class called name that calls operation of the cart."""
+    return f"from shop.cart import Cart\n\n\nclass {name}:\n    def run(self, cart: Cart) -> None:\n        cart.{operation}\n"
+
+
+def rules_of_cart(names: Graph) -> set[str]:
+    """Each status a rule has on the cart of *ShopOfTwoModules*, its code opened."""
+    in_graph = names.practices.named("clean_engineering").reading.in_graph
+    names.reads.open_path("clean_engineering", CART)
+    declared = next(node for node in in_graph.nodes("OoadClass") if node.name == "Cart" and node.source_file.endswith(".py"))
+    return {rule.status for rule in names.explorer_branch(declared.node_id).rules}
+
+
+class Said(NamedTuple):
+    """What one rule says of an operation of the cart, and whether that may be out of date."""
+
+    status: str
+    may_be_outdated: bool
+
+
+class CheckedShop:
+    """A shop checked whole, whose till calls the cart's ``add`` and nothing its ``clear``, opened by names; with restarted,
+    the server started again after each change made to it."""
+
+    def __init__(self, change: Callable[[Path], object], restarted: bool = False, then: Callable[[Graph], object] = lambda _names: None) -> None:
+        self._folder = SPEC_FOLDERS.temporary()
+        self.root = Path(self._folder.name).resolve()
+        (self.root / "shop").mkdir()
+        (self.root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
+        (self.root / "shop/till.py").write_text(caller_of("Till", "add('a')"), encoding="utf-8")
+        self._opened()
+        self.names.reads.whole_check.held(apart=False)
+        self.said()
+        if restarted:
+            self.names.reads.let_go()
+        change(self.root)
+        if restarted:
+            self._opened()
+        then(self.names)
+        self.found = self.said()
+        root = self.names.explorer_trees({"violations": True})[0]
+        self.root_says = root.files_changed_since_check, root.label
+        self.names.reads.let_go()
+        self._folder.cleanup()
+
+    def _opened(self) -> None:
+        self.names = Graph([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key == "clean_engineering"])
+        self.names.kept_in = self.root / ".sessions/main"
+        self.names.kept_in.mkdir(parents=True, exist_ok=True)
+        self.names.reads.open_names(self.root)
+
+    def said(self) -> dict[str, Said]:
+        """What the rule for operations nothing calls says of each operation of the cart once it is opened."""
+        return said_of(self.names, "Cart", UNUSED)
+
+
+def said_of(names: Graph, class_name: str, slug: str) -> dict[str, Said]:
+    in_graph = names.practices.named("clean_engineering").reading.in_graph
+    names.reads.open_path("clean_engineering", next(node.path for node in in_graph.nodes() if node.path.split("/")[-1] in ("shop", "cart")))
+    declaring = next(node for node in in_graph.nodes("OoadClass") if node.name == class_name and node.source_file.endswith(".py"))
+    return {child.node.name: Said(rule.status, slug in child.outdated_rules) for child in names.explorer_branch(declaring.node_id).children for rule in child.rules if rule.slug == slug}
+
+
+def sell_nothing(root: Path) -> None:
+    (root / "shop/till.py").unlink()
+
+
+def clear_from_a_drawer(root: Path) -> None:
+    (root / "shop/drawer.py").write_text(caller_of("Drawer", "clear()"), encoding="utf-8")
+
+
+def check_cart(names: Graph) -> None:
+    names.reads.refreshed(["shop/cart.py"], Path(names.folder) / "checked.json")
+
+
+# The judge of 7b16f601a: with validation_reports_spec.py deleted, ValidationReport.remove still passed the rule that asks
+# for a proving test, and a new spec that called HeldForAnswer.drop left the finding there as current.
+with description("what a whole check found on an operation, once another file changed") as self:
+    with before.all:
+        self.same = CheckedShop(lambda _root: None)
+        self.gone, self.gone_restarted = CheckedShop(sell_nothing), CheckedShop(sell_nothing, restarted=True)
+        self.added, self.added_restarted = CheckedShop(clear_from_a_drawer), CheckedShop(clear_from_a_drawer, restarted=True)
+        self.checked_again = CheckedShop(clear_from_a_drawer, then=check_cart)
+
+    with it("should be shown as found while no file changed"):
+        expect(self.same.found).to(equal({"add": Said("passing", False), "clear": Said("violating", False)}))
+        expect(self.same.root_says).to(equal((0, "clean_engineering")))
+
+    with context("whose only caller is gone"):
+        with it("should say it is not checked, never that it passes"):
+            expect([shop.found["add"] for shop in (self.gone, self.gone_restarted)]).to(equal([Said("unchecked", False)] * 2))
+
+    with context("that a new file calls"):
+        with it("should show what was found, and say it may be out of date"):
+            expect([shop.found["clear"] for shop in (self.added, self.added_restarted)]).to(equal([Said("violating", True)] * 2))
+
+        with it("should say how many files changed on the practice's root"):
+            said = 1, "clean_engineering (1 file not checked, 1 file changed since the whole check)"
+            expect([self.added.root_says, self.added_restarted.root_says]).to(equal([said, said]))
+
+    with context("whose own file was checked again"):
+        with it("should be as the check found it"):
+            expect(self.checked_again.found).to(equal({"add": Said("passing", False), "clear": Said("passing", False)}))
+
+
+# The judge of 7b16f601a: 45 ooad-class.new_member on one class changed no rule of it, where a change by hand shows them
+# as not checked.
+with description("a class a node tool edits after a whole check") as self:
+    with before.all:
+        shop = ShopOfTwoModules()
+        names = shop.graph
+        names.reads.whole_check.held(apart=False)
+        self.before = rules_of_cart(names)
+        shop.new_member(CART_CODE, CART, "late(): None")
+        self.after = rules_of_cart(names)
+
+    with it("should hold what the check found before the edit"):
+        expect(self.before).not_to(contain("unchecked"))
+
+    with it("should have no rule passing on what the check read"):
+        expect(self.after & {"passing", "violating", "candidate"}).to(be_empty)

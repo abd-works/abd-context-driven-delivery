@@ -1448,6 +1448,7 @@ class GraphExplorer:
         """
         wanted = Filter(self, filter)
         self.reads.list_every_name()
+        self.reads.whole_check.look_again()
         opened = self.practices.opened.values()
         unchecked = UncheckedFiles(wanted)
         roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
@@ -1460,6 +1461,7 @@ class GraphExplorer:
         wanted = Filter(self, self.practices.narrowed(filter))
         if wanted.name:
             self.reads.list_every_name()
+        self.reads.whole_check.look_again()
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
@@ -1475,6 +1477,7 @@ class GraphExplorer:
         if node is None:
             return None
         self.reads.open_viewed(node)
+        self.reads.whole_check.look_again()
         node = self.node(node_id) or node
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
@@ -2684,6 +2687,7 @@ class Graph(GraphExplorer):
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
+            self.reads.whole_check.file_written(path)
 
     def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it
