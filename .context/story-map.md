@@ -2976,7 +2976,7 @@ Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in 
 
 ## (E) Reuse Production Assets On The Canvas
 
-Intended (sync-design-canvas-with-production.md): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
+Intended ([sync-design-canvas-with-production.md](../.sessions/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
 
 ### (E) Trace Canvas Files To Production
 
