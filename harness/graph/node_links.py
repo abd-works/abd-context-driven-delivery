@@ -59,6 +59,16 @@ class LinkNotHeld(ValueError):
         self.link = link
 
 
+class SeveralLinksHeld(ValueError):
+    """An edit names by its target alone one of several links the node writes to it, told apart by what they say
+    (``WrittenLinks.are_told_by_words``); the refusal names each, as the call is to name the one it means."""
+
+    def __init__(self, node: PersistentNode, relation: str, link: str, held: list[str]) -> None:
+        super().__init__(f"{type(node).__name__} {node.name!r} writes {len(held)} {relation} links to {link!r}: {', '.join(held)}; name the one you mean as it is written here")
+        self.relation = relation
+        self.link = link
+
+
 class LinkNotWritable(ValueError):
     """A node is linked to a target its relation cannot lead to: a path no node is at, a node of a type its practice's
     schema does not name, a second node where the schema allows one, or one its kind refuses; the refusal says which."""
@@ -93,6 +103,15 @@ class WrittenLinks:
     def held_by(self, node: PersistentNode) -> list[str]:
         """Each link of the relation node's source writes, as the knowledge graph holds it."""
         return self.written_in(node._graph_node)
+
+    # Whether a node may write several links to one node, told apart by what they say, such as the arrows `asks` and
+    # `tells` from one class to another; else it is linked to each node once.
+    are_told_by_words = False
+
+    def held_named(self, node: PersistentNode, written: str) -> list[str]:
+        """The links node writes that written, a caller's link, names: each to the node it leads to."""
+        path = self.named_by(node, written)
+        return [link for link in self.held_by(node) if LinkText(link).path == path]
 
     def written_in(self, read: Any) -> list[str]:
         """Each link of the relation read writes, a node of the graph or one a format's adapter read."""
@@ -244,7 +263,8 @@ def links_relinked(links: list[str], path: str, put_in: str) -> list[str]:
 class LinkEdit:
     """*LinkEdit* is one edit of the links node's source writes of relation: the link taken_out names taken out, and the
     one put_in names written, in its place when the edit takes one out, else last. A link is named by its node's path or
-    written whole (*LinkText*). Each path is linked once."""
+    written whole (*LinkText*). Each path is linked once, unless its links are told apart by their words
+    (``WrittenLinks.are_told_by_words``)."""
 
     def __init__(self, node: PersistentNode, relation: str, taken_out: str = "", put_in: str = "") -> None:
         self._node = node
@@ -261,14 +281,17 @@ class LinkEdit:
     def checked(self) -> LinkEdit:
         """This edit, refused when its kind does not write the relation as links (*RelationNotEditable*), the schema gives
         the node's type no link of it (*LinkNotWritable*), it writes no
-        link the edit takes out (*LinkNotHeld*), it leaves the node with none of a relation the schema requires
+        link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
         if self._relation not in self._node.editable_links:
             raise RelationNotEditable(self._node, self._relation)
         if why := self._refused_of_type():
             raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
-        if self._taken_out and self._path_out not in self._paths(self._links.held_by(self._node)):
+        named = self._links.held_named(self._node, self._taken_out) if self._taken_out else []
+        if self._taken_out and not named:
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
+        if len(named) > 1 and self._links.are_told_by_words:
+            raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
         path = self._put_in.path
         if self._taken_out and not path and (why := self._links.refused_as_last(self._node, self._path_out)):
             raise LinkRequired(self._node, self._relation, self._taken_out, why)
@@ -290,14 +313,30 @@ class LinkEdit:
 
     def made_on(self, links: list[str]) -> list[str]:
         """links, those a source writes, as the edit leaves them."""
+        if self._links.are_told_by_words:
+            return self._made_by_words(links)
         if not self._taken_out:
             return links if self._put_in.path in self._paths(links) else [*links, self._text_in]
         if not self._put_in.path:
             return [link for link in links if LinkText(link).path != self._path_out]
         return links_relinked(links, self._path_out, self._text_in)
 
+    def _made_by_words(self, links: list[str]) -> list[str]:
+        """links as the edit leaves them where links to one node are told apart by what they say: the one link it names
+        whole taken out, or written as the one put in, and every other link to that node left."""
+        put_in = self._text_in if self._put_in.path else ""
+        left = []
+        for link in links:
+            if link != self._taken_out:
+                left.append(link)
+            elif put_in and (put_in == link or put_in not in links):
+                left.append(put_in)
+        return left if not put_in or put_in in left else [*left, put_in]
+
     def is_made_on(self, links: list[str]) -> bool:
         """Whether links, those a source writes, are already as the edit leaves them."""
+        if self._links.are_told_by_words:
+            return self._made_by_words(links) == links
         paths = self._paths(links)
         gone = not self._taken_out or self._path_out == self._put_in.path or self._path_out not in paths
         return gone and (not self._put_in.path or self._put_in.path in paths)

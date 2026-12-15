@@ -98,3 +98,41 @@ with description("a class card whose notes stand at the start of the line, direc
 
     with it("should keep each note on the operation above it"):
         expect(_member(self.payment, "authorise").invariant_lines()).to(equal(["an amount of zero is refused"]))
+
+
+PLACED_CARD = """# order
+
+## Order
+
+What a buyer asks for.
+
+**Invariants**
+- an order placed is never changed
+- an order belongs to one buyer
+
++ Order(buyer: Buyer)
+------
++ buyer: Buyer
+
+// Placing the Order
++ place(): None
+	---<<raises>>--> EmptyOrder
+// Paying
++ pay(): None
+	// once
+---<<runs>>--> Till
+"""
+
+
+with description("a class card whose lines stand in another order than CDD writes them") as self:
+    with before.each:
+        self.order = MarkdownCleanEngineeringModel().parse(PLACED_CARD).modules[0].classes[0]
+
+    with it("should hold every member, those below its invariants and those below an arrow under an operation"):
+        expect([member.name for member in [*self.order.properties, *self.order.operations]]).to(equal(["buyer", "Order", "place", "pay"]))
+
+    with it("should hold each concept, with or without a blank line above it"):
+        expect([(concept.name, [member.name for member in concept.members]) for concept in self.order.concepts]).to(equal([("Placing the Order", ["place"]), ("Paying", ["pay"])]))
+
+    with it("should hold its invariants and each class it depends on"):
+        expect((self.order.invariants, [each.target for each in self.order.dependencies])).to(equal((["an order placed is never changed", "an order belongs to one buyer"], ["EmptyOrder", "Till"])))

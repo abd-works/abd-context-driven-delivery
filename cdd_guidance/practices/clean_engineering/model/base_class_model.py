@@ -958,6 +958,8 @@ class OoadClass(OoadNode):
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
         class, which name the concept of every member (``new_concept`` with rest), are written there."""
+        if operation in LINK_EDITS:
+            return super().span_holds_edit(read, operation, self.linked_by_name(arguments))
         if operation in INVARIANT_EDITS:
             return ClassParts(read).holds_invariant_edit(operation, arguments)
         if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
