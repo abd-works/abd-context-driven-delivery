@@ -5,14 +5,11 @@ wrote only the domain model, aggregate.move_before only one of the two)."""
 from expects import be_a, contain, equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.ddd.model.both_documents_spec_support import BothDocuments
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext
-from harness.graph.declared_kinds_spec_support import FileOnGraph
-from harness.graph.graph import Graph
 from harness.graph.node_rename import NodeNotRenamable
 from harness.graph.persistent_node import OwnLinesNotWritten
 
-_MODEL = ".context/domain-model.md"
-_MAP = ".context/bounded-context-map.md"
 _DOMAIN_MODEL = """# Domain Model
 
 ## Ordering | custom
@@ -69,40 +66,12 @@ _WIDER_MODEL = _DOMAIN_MODEL.replace("## Catalogue", "### Payment\n\n#### Paymen
 _WIDER_MAP = _CONTEXT_MAP.replace("## Catalogue", "### Refund\n\nRefund - money given back\n\n## Catalogue") + "\n## Shipping | custom\n\n### Parcel\n\nParcel - sent to a customer\n"
 
 
-class _BothDocuments(FileOnGraph):
+def _shop(model: str = _DOMAIN_MODEL, context_map: str = _CONTEXT_MAP) -> BothDocuments:
     """The bookshop's domain model and its bounded-context map, read into a graph of their own."""
-
-    def __init__(self, model: str = _DOMAIN_MODEL, context_map: str = _CONTEXT_MAP) -> None:
-        self._map_text = context_map
-        super().__init__("ddd", _MODEL, model)
-
-    def _read(self):
-        held = self.root / _MAP
-        if not held.is_file():
-            held.write_text(self._map_text, encoding="utf-8", newline="\n")
-        graph = Graph()
-        graph.load_files(str(self.root), ["ddd"], [_MODEL, _MAP])
-        return graph.practices.named("ddd")
-
-    @property
-    def context_map(self) -> str:
-        return (self.root / _MAP).read_text(encoding="utf-8")
-
-    def section(self, kind: type, path: str):
-        return kind.from_graph_node(self.node(path), self.practice)
-
-    def refused(self, edit) -> Exception | None:
-        """What edit, a call of a node tool, was refused with, the graph as it held both documents before kept in
-        ``held_before``; none when it was made."""
-        self.held_before = self.held
-        try:
-            edit()
-        except (OwnLinesNotWritten, NodeNotRenamable) as refusal:
-            return refusal
-        return None
+    return BothDocuments(model, context_map)
 
 
-def _moved(shop: _BothDocuments, path: str, before: str):
+def _moved(shop: BothDocuments, path: str, before: str):
     """A call moving the aggregate at path before the one at before."""
     return lambda: shop.section(Aggregate, path).move_before(shop.section(Aggregate, before))
 
@@ -110,7 +79,7 @@ def _moved(shop: _BothDocuments, path: str, before: str):
 with description("a bounded context and an aggregate headed in both the domain model and the bounded-context map"):
     with context("with the bounded context renamed"):
         with before.all:
-            self.shop = _BothDocuments()
+            self.shop = _shop()
             self.shop.section(BoundedContext, "ordering").rename("Sales")
 
         with after.all:
@@ -127,7 +96,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with an aggregate moved before another"):
         with before.all:
-            self.shop = _BothDocuments()
+            self.shop = _shop()
             self.shop.section(Aggregate, "ordering/basket").move_before(self.shop.section(Aggregate, "ordering/order"))
 
         with after.all:
@@ -144,7 +113,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with an aggregate moved before another the bounded-context map heads under a second section of their context"):
         with before.all:
-            self.shop = _BothDocuments(context_map=_SPLIT_MAP)
+            self.shop = _shop(context_map=_SPLIT_MAP)
             self.refusal = self.shop.refused(_moved(self.shop, "ordering/basket", "ordering/order"))
 
         with after.all:
@@ -164,7 +133,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with a bounded context headed in the bounded-context map only renamed"):
         with before.all:
-            self.shop = _BothDocuments(_WIDER_MODEL, _WIDER_MAP)
+            self.shop = _shop(_WIDER_MODEL, _WIDER_MAP)
             self.shop.section(BoundedContext, "shipping").rename("Delivery")
 
         with after.all:
@@ -181,7 +150,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with an aggregate headed in the domain model only moved before another"):
         with before.all:
-            self.shop = _BothDocuments(_WIDER_MODEL, _WIDER_MAP)
+            self.shop = _shop(_WIDER_MODEL, _WIDER_MAP)
             _moved(self.shop, "ordering/payment", "ordering/order")()
 
         with after.all:
@@ -198,7 +167,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with an aggregate moved before one no document heads with it"):
         with before.all:
-            self.shop = _BothDocuments(_WIDER_MODEL, _WIDER_MAP)
+            self.shop = _shop(_WIDER_MODEL, _WIDER_MAP)
             self.refusal = self.shop.refused(_moved(self.shop, "ordering/payment", "ordering/refund"))
 
         with after.all:
@@ -215,7 +184,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with an aggregate moved before one of another context"):
         with before.all:
-            self.shop = _BothDocuments()
+            self.shop = _shop()
             self.refusal = self.shop.refused(_moved(self.shop, "ordering/basket", "catalogue/book"))
 
         with after.all:
@@ -232,7 +201,7 @@ with description("a bounded context and an aggregate headed in both the domain m
 
     with context("with a bounded context renamed to a name the bounded-context map already has"):
         with before.all:
-            self.shop = _BothDocuments(_WIDER_MODEL, _WIDER_MAP)
+            self.shop = _shop(_WIDER_MODEL, _WIDER_MAP)
             self.refusal = self.shop.refused(lambda: self.shop.section(BoundedContext, "ordering").rename("Shipping"))
 
         with after.all:
