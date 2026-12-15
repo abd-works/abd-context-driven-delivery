@@ -17,6 +17,14 @@ MODEL_FILE_FORMAT = "markdown"
 _ADDS = "new_"
 
 
+def published_tool(node_class: type, tool: str) -> str:
+    """The name MCP publishes tool of node_class under, ``{toolset}.{tool}``, as ``AgentToolSet.published_name`` names
+    it: the toolset is node_class when it is annotated one, else the nearest class it extends that is, as
+    ``JsonTransition`` is called by the tools of ``Transition``."""
+    toolset = next((each for each in node_class.__mro__ if AgentToolSetAnnotation.flag in vars(each)), node_class)
+    return f"{Name(getattr(toolset, 'domain_slug', None) or toolset.__name__).kebab}.{tool}"
+
+
 class PracticeNodeTools:
     """The ``@agent_tool`` operations of the ``@agent_toolset`` node classes whose ``practice_class`` is one practice, as
     ``StoryNode.practice_class = Stories`` ties the Stories node toolsets to Stories. They are read from the annotations,
@@ -93,11 +101,9 @@ class PracticeNodeTools:
         return [name for name, _ in self._published(node_class)]
 
     def _published(self, node_class: type) -> list[tuple[str, str]]:
-        """Each of node_class's tools, by its name and the name MCP publishes it under, ``{toolset}.{tool}``, as
-        ``AgentToolSet.published_name`` names it."""
-        toolset = Name(getattr(node_class, "domain_slug", None) or node_class.__name__).kebab
+        """Each of node_class's tools, by its name and the name MCP publishes it under (``published_tool``)."""
         members = ToolsetMembers.of(node_class)
-        return [(name, f"{toolset}.{name}") for name, _ in members.annotated if name in members.tool_names]
+        return [(name, published_tool(node_class, name)) for name, _ in members.annotated if name in members.tool_names]
 
 
 class NodeToolsSection:

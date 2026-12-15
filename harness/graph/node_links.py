@@ -4,11 +4,13 @@ operations edits every relation of every kind of node a format writes as links."
 
 from __future__ import annotations
 
+import json
 import re
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.field_text import NotEditable
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
+from harness.guidance.node_tools import published_tool
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -195,12 +197,22 @@ class LinkEdit:
 
     def _refused_as_second(self) -> str:
         """Why the link put in cannot be written beside those the node writes: its schema lets the relation lead to one
-        node, and it leads to another. Empty when it can, and for one put in another's place."""
+        node, and it leads to another; it gives the call that puts the new one in its place. Empty when it can, and for
+        one put in another's place."""
         node = self._node._graph_node
         held = self._links.held_by(self._node)
         if self._taken_out or not held or self._put_in.path in self._paths(held) or not self._links.leads_to_one(node):
             return ""
-        return f"its {self._relation} leads to {', '.join(held)} already, and the {node.practice.key} schema lets it lead to one node; relink it"
+        return (
+            f"its {self._relation} leads to {', '.join(held)} already, and the {node.practice.key} schema lets it lead to one node; "
+            f"to put this one in its place, relink it: {self._relink_of(LinkText(held[0]).path)}"
+        )
+
+    def _relink_of(self, held: str) -> str:
+        """The call of the node's tool that puts the link put in, in the place of the one to the node at held."""
+        node = self._node
+        arguments = {"file": node.file, "read_path": node.read_path, "relation": self._relation, "old": held, "new": self._put_in.path}
+        return f"{published_tool(type(node), 'relink')} {json.dumps(arguments, ensure_ascii=False)}"
 
     def made_on(self, links: list[str]) -> list[str]:
         """links, those a source writes, as the edit leaves them."""

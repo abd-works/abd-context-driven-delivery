@@ -887,5 +887,9 @@ with description("a UX map kept in its JSON document, edited through the tools o
                 self.refusal = str(refused)
 
         with it("should refuse it, naming the screen it leaves from, with the map as it was"):
-            said = [each in self.refusal for each in ("shop/book-list", "relink it")]
-            expect((*said, self.shop.text == self.before)).to(equal((True, True, True)))
+            expect((self.refusal, self.shop.text == self.before)).to(equal((
+                "cannot link JsonTransition 'Open Details' to 'shop/book-details' by from: its from leads to [Book List](#shop/book-list) already, "
+                "and the ux schema lets it lead to one node; to put this one in its place, relink it: transition.relink "
+                '{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "from", "old": "shop/book-list", "new": "shop/book-details"}',
+                True,
+            )))

@@ -45,6 +45,14 @@ class JudgedRelationship:
     targets: tuple[str, ...]
     source: str
 
+    def findings(self, context: RuleCheckContext) -> list[Finding]:
+        """Each node of the owner type that breaks it (``fault_of``), with what it breaks; none when the graph cannot
+        judge it."""
+        if not self.judged_in(context):
+            return []
+        faults = ((node, self.fault_of(node, context)) for node in self.owners(context))
+        return [Finding(node, fault) for node, fault in faults if fault]
+
     def judged_in(self, context: RuleCheckContext) -> bool:
         """Whether the graph can judge it: some practice open in the graph names one of its target types. A link into a
         practice the graph does not read, such as a step's invokes while the session has Clean Engineering off, has no
@@ -64,12 +72,16 @@ class JudgedRelationship:
         linked = context.held_by(node) if NODE_TYPE_TABLES.is_child_list(self.field) else context.targets(node, self.field)
         return [target for target in linked if target.type in self.targets]
 
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
+        """What node breaks of this relationship, as a finding says it; empty when it breaks nothing."""
+        raise NotImplementedError
+
 
 @dataclass(frozen=True)
 class SingleRelationship(JudgedRelationship):
     """One relationship a schema lets lead a node to one node at most."""
 
-    def excess_on(self, node: Node, context: RuleCheckContext) -> str:
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
         """The nodes node leads to by this relationship when they are more than one; none otherwise."""
         names = [target.name for target in {target.node_id: target for target in self.led_to(node, context)}.values()]
         if len(names) < 2:
@@ -98,7 +110,7 @@ class RequiredRelationship(JudgedRelationship):
             return self.target_stage == self.owner_stage
         return self.target_stage <= current_stage
 
-    def gap_on(self, node: Node, context: RuleCheckContext) -> str:
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
         """What node lacks of this relationship: none when it leads to a node of a target type (``led_to``)."""
         if self.field in (node.get_fact(EXEMPT_FACT) or []) or self.led_to(node, context):
             return ""
@@ -153,13 +165,8 @@ class ConformsToSchema(PracticeGraphRule):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
         stage = schema.current_stage
-        due = [requirement for requirement in schema.requirements if requirement.required_at(stage) and requirement.judged_in(context)]
-        limits = [limit for limit in schema.limits if limit.judged_in(context)]
-        found = [
-            *((node, requirement.gap_on(node, context)) for requirement in due for node in requirement.owners(context)),
-            *((node, limit.excess_on(node, context)) for limit in limits for node in limit.owners(context)),
-        ]
-        return [Finding(node, gap) for node, gap in found if gap]
+        due = [requirement for requirement in schema.requirements if requirement.required_at(stage)]
+        return [finding for relationship in (*due, *schema.limits) for finding in relationship.findings(context)]
 
     def _checked_against(self, practice: PracticeGuidance) -> tuple:
         """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which
