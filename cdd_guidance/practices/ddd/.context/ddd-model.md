@@ -38,4 +38,7 @@ DDD's nodes, read after Clean Engineering's classes, and its graph checks with C
 + read_working_copy(): None
 + documents_heading(node: Node, paths: list[str]): list[str]
 + documents_take(node: Node, files: list[str], edit: Callable): bool
++ sections_of(file: str): DescribedSections
++ leaving_document(aggregates: list[Node], file: str): list[str]
++ in_the_way(node: Node, file: str, edit: Callable): str
 ---<<reads classes of>>--> CleanEngineeringModel

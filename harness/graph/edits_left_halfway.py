@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from harness.process.file_swap import FileSwap
 
 if TYPE_CHECKING:
     from harness.graph.edit_in_log import EditInLog
@@ -43,6 +44,9 @@ class EditsLeftHalfway:
         left = {}
         for file, writes in edit.files:
             path, made = self._on_disk(file), next((each.folder_made for each in writes if each.folder_made), "")
+            # Killed as it swapped the file in, the server left the text staged beside it, which would keep a folder the
+            # edit made.
+            FileSwap(path).clear_left_behind()
             texts = [text for write in writes for text in (write.before, write.after)]
             if holds := holds_still(self._graph.file_texts, path, writes[0].before, texts, self._on_disk(made) if made else None):
                 left[path] = holds
