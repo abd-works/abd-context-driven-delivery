@@ -366,10 +366,10 @@ class StoryNode(PersistentNode, ABC):
 
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
-        """What the edit left out for the person to act on, which its map says (``StoryMap`` ``text_left``,
-        ``scenarios_left``): told for each edit of a batch, which answers the last edit's node alone."""
+        """What the edit left out, or took out, for the person to act on, which its map says (``StoryMap`` ``text_left``,
+        ``scenarios_left``, ``code_taken``): told for each edit of a batch, which answers the last edit's node alone."""
         opened = self.story_map.opened
-        return {name: [left] for name, left in (("text_left", opened.text_left), ("scenarios_left", opened.scenarios_left)) if left}
+        return {name: [left] for name, left in (("text_left", opened.text_left), ("scenarios_left", opened.scenarios_left), ("code_taken", opened.code_taken)) if left}
 
     @property
     def story_map(self) -> "StoryMap":
@@ -614,7 +614,7 @@ class StoryNode(PersistentNode, ABC):
         written, then each name those lines call declared in a story test that does not declare it
         (``names_declared``); whether it could."""
         format_name = Format.from_extension(Path((place or node.source).file).suffix).name
-        written = type(self).kind_written_by(node.practice.formats.adapter_class(format_name)).named(self.name).standing_on(node)
+        written = self._as_written_by(node.practice.formats.adapter_class(format_name), node)
         try:
             rendered = written._span_rendered(format_name, place, operation, arguments)
         except GivenWordsNotWritten as refused:
@@ -623,6 +623,20 @@ class StoryNode(PersistentNode, ABC):
             return False
         written.names_declared(place, operation)
         return True
+
+    def _as_written_by(self, adapter: Any, node: Node) -> "StoryNode":
+        """This node as adapter's format writes it (``kind_written_by``), standing on node."""
+        return type(self).kind_written_by(adapter).named(self.name).standing_on(node)
+
+    def code_taken_from(self, node: Node, place: Location, given: Dict[str, Any]) -> List[Tuple[int, str]]:
+        """The code people wrote that taking given, a given of a background its block in the story test at place writes,
+        out of it would lose (*SectionInCode* ``code_taken``), each line with its number in the story test."""
+        adapter = node.practice.formats.adapter_class(Format.from_extension(Path(place.file).suffix).name)
+        written = self._as_written_by(adapter, node)
+        lines = written.span_lines(self.persisted_on.file_texts, place)
+        read = written.span_read(lines.text, adapter)
+        first = lines.location_of(0, 0).line
+        return [(first + at, line) for at, line in read.code_taken(given)] if read is not None else []
 
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
@@ -2066,8 +2080,18 @@ class Background(CodeHeld):
         lines, taken = _step_lines(self.steps), _step_lines([given])
         if len(taken) == len(lines):
             raise StoryMapEditRefused(given, "remove", "a background says at least one given, and this is its only one: background.remove takes the background out")
-        followed = self.story_map.opened.links_followed()
-        return followed.saved_with(lambda: self._save_in_its_section(lambda written: written.givens_taken(lines.index(given), len(taken))))
+        opened, code = self.story_map.opened, self._code_of(given)
+        followed = opened.links_followed()
+        saved = followed.saved_with(lambda: self._save_in_its_section(lambda written: written.givens_taken(lines.index(given), len(taken))))
+        return saved.opened.code_taken_told(code) if code else saved
+
+    def _code_of(self, given: "Step") -> List[str]:
+        """The code people wrote in given, and in what is chained onto it, in each story test its removal is written in:
+        each story test with the lines it loses, by their numbers there."""
+        taken = _step_lines([given])
+        said = {"name": self.recorded_name, "place": self.place_of(given), "kept": [step.words_in_code for step in _step_lines(self.steps) if step not in taken]}
+        losing = [(place.file, self.parent.code_taken_from(node, place, said)) for node, place in self.story_map.opened.code_places_written(self.parent)]
+        return ["\n".join([file, *(f"{number}: {line.strip()}" for number, line in lines)]) for file, lines in losing if lines]
 
     def place_of(self, given: "Step") -> Tuple[int, int]:
         """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
@@ -3663,11 +3687,18 @@ class StoryMap(StoryNode, FormatAdapter):
         tests, with the test in another language its ``Test:`` line names; empty on every other answer."""
         return self.opened.scenarios_left
 
+    @property
+    @data_field
+    def code_taken(self) -> str:
+        """Each line of code a person wrote in a given of a background that the given's removal (``Step.remove``) took out
+        with it, under its story test and its line there; empty on every other answer."""
+        return self.opened.code_taken
+
     def for_chat(self, call: ToolCall) -> object:
-        """The node the call edited, as every edit sends a chat, with what the edit left out for the person to act on
-        (``text_left``, ``scenarios_left``), which only the map says: a chat sent the story alone was never told of it."""
+        """The node the call edited, as every edit sends a chat, with what the edit left out, or took out, for the
+        person to act on (``text_left``, ``scenarios_left``, ``code_taken``), which only the map says: a chat sent the story alone was never told of it."""
         edited = super().for_chat(call)
-        left = {name: text for name, text in (("text_left", self.text_left), ("scenarios_left", self.scenarios_left)) if text}
+        left = {name: text for name, text in (("text_left", self.text_left), ("scenarios_left", self.scenarios_left), ("code_taken", self.code_taken)) if text}
         return {**data_of(edited), **left} if left and edited is not self else edited
 
     @mcp

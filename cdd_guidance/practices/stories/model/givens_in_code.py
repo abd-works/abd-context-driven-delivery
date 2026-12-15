@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
+from cdd_guidance.practices.stories.model.story_test_blocks import inside_long_texts
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 if TYPE_CHECKING:
@@ -138,13 +139,17 @@ class GivensInCode:
         """The line just after the last one of the given that opens at opening, the blank lines after it left out, and
         what a person wrote between it and the next one, such as the comment above that one."""
         end = next((at for at in self._openings if at > opening), self._end)
-        while end > opening + 1 and (not self._lines[end - 1].strip() or self._is_beside(opening, self._lines[end - 1])):
+        end = next((at for at in range(opening + 1, end) if self._is_beside(opening, at)), end)
+        while end > opening + 1 and not self._lines[end - 1].strip():
             end -= 1
         return end
 
-    def _is_beside(self, opening: int, line: str) -> bool:
-        """Whether line stands beside the given that opens at opening, not in it: as far in as it, or as the given it is
-        chained onto, and neither a line that closes it nor the end of a text over several lines."""
+    def _is_beside(self, opening: int, at: int) -> bool:
+        """Whether the line at at stands beside the given that opens at opening, not in it: as far in as it, or as the
+        given it is chained onto, and neither a line that closes it nor one of a text over several lines."""
+        line = self._lines[at]
+        if not line.strip() or list(inside_long_texts(self._lines[opening:at + 1], self._writing.language.line_comment))[-1]:
+            return False
         given = next(chain[0] for chain in self._chains if opening in chain)
         return _indent(line) in (_indent(self._lines[opening]), _indent(self._lines[given])) and line.lstrip()[0] not in "})]'\"`"
 

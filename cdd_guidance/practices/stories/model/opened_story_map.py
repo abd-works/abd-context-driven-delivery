@@ -124,6 +124,9 @@ class OpenedStoryMap(OpenedSections):
         self.text_left = ""
         # Each scenario a write of a story's missing scenarios left out, as its answer says it (``missing_scenarios_told``).
         self.scenarios_left = ""
+        # The code people wrote in a given of a background its removal took out of its story tests, as its answer says it
+        # (``code_taken_told``).
+        self.code_taken = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -629,6 +632,15 @@ class OpenedStoryMap(OpenedSections):
         # What is left is said by the answer of this write alone, so the map is not kept for the next call.
         return self._made_from_graph() if left else self._shown_as_held()
 
+    def code_taken_told(self, taken: list[str]) -> StoryMap:
+        """The map an edit just saved, ``code_taken`` saying each of taken, a story test with the lines of code the edit
+        takes out of it."""
+        self.code_taken = "\n".join(taken)
+        # What was taken is said by the answer of this edit alone, so the map the save kept is not the next call's.
+        MAPS_KEPT_AFTER_EDITS.taken(self._path, self._session)
+        self._kept_after_save = False
+        return self._model
+
     def story_test_told(self, story: StoryNode, language: str) -> StoryMap:
         """The map as the graph holds it, before language, a code format, writes story's own story test
         (``story_test_made``). Refused (*StoryMapEditRefused*) when the map shows none of story's scenarios, Stories
@@ -1028,6 +1040,10 @@ class OpenedStoryMap(OpenedSections):
         """Each node the knowledge graph holds at path that it places in a story test of format, a code format; none
         when it holds it in no story test of format."""
         return [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
+
+    def code_places_written(self, owner: StoryNode) -> list[tuple[Node, Location]]:
+        """Each place a story test writes owner at (``code_places_of``), in each code format an edit is written in now."""
+        return [placed for format in self._code_formats() if format in owner.formats_active for placed in self.code_places_of(owner.read_path, format)]
 
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
@@ -1781,6 +1797,7 @@ class UnopenedStoryMap:
     refusal = "it was opened from no file"
     text_left = ""
     scenarios_left = ""
+    code_taken = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:
