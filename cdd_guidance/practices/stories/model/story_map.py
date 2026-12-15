@@ -2927,7 +2927,7 @@ class Scenario(Grounded):
         added = Example(named, row)
         added.sequential_order = len(self.examples) + 1
         self.examples[named] = added
-        return self.story_map.opened.save_example_added(self, added)
+        return _told_left_alone(self.story_map.opened.save_example_added(self, added), self.browser_loops_lacking(added))
 
     @mcp
     @agent_tool
@@ -3312,6 +3312,18 @@ class Scenario(Grounded):
             for format in opened.code_formats_written(self)
             for holder, at in opened.code_places_of(self.read_path, format)
             if self._left_by_browser_test(holder, at, step)
+        ]
+
+    def browser_loops_lacking(self, example: "Example") -> List[str]:
+        """Each browser story test that runs this outline in a loop over rows its own code holds, with example for the
+        person to add to them, under which an edit's answer says so: CDD writes no row there, and the loop's test is
+        left as it is, holding back no later edit."""
+        opened, cells = self.story_map.opened, ", ".join(f"{column}={cell}" for column, cell in example.cells().items()) or example.name
+        return [
+            f"{at.file}\n{at.line}: runs {self.name} in a loop over rows its own code holds, so add this example to them yourself: {cells}"
+            for format in opened.code_formats_written(self)
+            for _, at in opened.code_places_of(self.read_path, format)
+            if SCREEN_SPEC_STEM in at.file
         ]
 
     def steps_not_continued(self, step: Step) -> List[str]:

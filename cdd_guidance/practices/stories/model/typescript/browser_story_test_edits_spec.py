@@ -199,6 +199,27 @@ with description("a browser story test of a story") as self:
         with it("should say the new name before the values the loop ends it with"):
             expect(self.caught_up).to(equal(["test(`Open each kind | ${row.kind}`, async ({ page }) => {"]))
 
+    # Judged on 2026-12-15: the example waited with "typescript cannot write one Scenario's own lines yet", the person was not
+    # told what to write, and a scenario rename made after it never reached the test, even after graph.synch.
+    with context("whose outline a loop runs is given an example, then another scenario is renamed"):
+        with before.all:
+            project = boards_project(LOOPED_BESIDE_PLAIN)
+            project.call_from_chat("scenario.new_example", file=SCENARIOS, read_path=f"{STORY}/open-by-kind", cells={"kind": "chart"})
+            self.left, self.waits = project.sent.get("code_left", ""), project.failure_of("typescript")
+            project.call_from_chat("scenario.rename", file=SCENARIOS, read_path=f"{STORY}/open-a-board", name="Open one")
+            project.synch()
+            self.lines, self.waits_at_synch = lines_written(project.text_of(TEST), LOOPED_BESIDE_PLAIN), project.failure_of("typescript")
+
+        with it("should hold back no edit"):
+            expect([self.waits, self.waits_at_synch]).to(equal(["", ""]))
+
+        with it("should name the test, with the example the person adds to the rows its loop runs"):
+            expect(self.left).to(contain(TEST))
+            expect(self.left).to(contain("chart"))
+
+        with it("should write the later rename in the test"):
+            expect(self.lines).to(equal(["test('Open one', async ({ page }) => {"]))
+
     with context("whose example's cell is changed"):
         with before.all:
             self.edit = BrowserTestEdit(NAMED, "example.edit_field", "open-by-kind/example-1", field="kind", text="sketch")
