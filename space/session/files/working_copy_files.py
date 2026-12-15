@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
@@ -91,8 +92,12 @@ class WorkingCopyFiles:
         """Every file git tracks or would track in the working copy at top, but a tracked file deleted from the disk: git
         says which those are, so no file listed is looked for on the disk."""
         git = Git(top)
-        deleted = set(git.listed("ls-files", "--deleted"))
-        return [path for path in dict.fromkeys(git.listed("ls-files", "--cached", "--others", "--exclude-standard")) if path not in deleted]
+        # Each look walks the working copy, a third of a second on some 8,000 files, so git makes the two at once.
+        with ThreadPoolExecutor(max_workers=1) as beside:
+            deleted = beside.submit(git.listed, "ls-files", "--deleted")
+            listed = git.listed("ls-files", "--cached", "--others", "--exclude-standard")
+            gone = set(deleted.result())
+        return [path for path in dict.fromkeys(listed) if path not in gone]
 
     def _walked(self, folder: Path) -> list[str]:
         """Every file under folder that holds someone's work, its folders walked and those that hold none skipped; plain

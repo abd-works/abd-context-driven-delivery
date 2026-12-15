@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import os
+import stat
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
-from itertools import takewhile
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path, walk
 from space.session.files.file_deletion import FileDeletion
@@ -66,6 +67,14 @@ class PathOutsideAreasError(PermissionError):
         self.path = path
 
 
+class FilesLookedAt(NamedTuple):
+    """The files one look at the disk found under a folder, and those of them that are links themselves, whose real path
+    is another file's."""
+
+    files: list[Path]
+    links: frozenset[Path]
+
+
 class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
@@ -85,7 +94,7 @@ class SessionFiles:
         self.branch_changes = BranchChanges(session)
         # Each folder's files as last looked at on the disk, with the listing they were looked at for: looking at some
         # 7,000 files takes seconds, so the look is kept for as long as the working copy's listing is.
-        self._looked: dict[Path, tuple[list[str], list[Path]]] = {}
+        self._looked: dict[Path, tuple[list[str], FilesLookedAt]] = {}
         # under_root's answer, with the files and the branch's changes it was made from.
         self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
 
@@ -161,16 +170,35 @@ class SessionFiles:
         and whether the session's branch changed it: in a repository the files git tracks or would track there, so what
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
-        changed = self.branch_changes.files()
-        files = self.files_at(self._session.work_root)
+        root = self._session.work_root
+        # Git says which files there are and which the branch changed in about the same time, so both are asked at once.
+        with ThreadPoolExecutor(max_workers=1) as beside:
+            changes = beside.submit(self.branch_changes.files)
+            looked = self._look_at(root)
+            changed = changes.result()
         held = self._under_root
-        if held is not None and held[0] is files and held[1] is changed:
+        if held is not None and held[0] is looked.files and held[1] is changed:
             return held[2]
-        repo = self._session.repo
-        # A file's real path asks the disk, so it is found only while the branch changed something to look for.
-        entries = [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(files)]
-        self._under_root = (files, changed, entries)
+        entries = self._entries_of(root, looked, changed)
+        self._under_root = (looked.files, changed, entries)
         return entries
+
+    def _entries_of(self, root: Path, looked: FilesLookedAt, changed: set[Path]) -> list[FileEntry]:
+        """Each file looked found under root, in path order, with its path from the project and whether it is in changed,
+        the real paths of the files the branch changed."""
+        from_top = self._session.repo.path_from_top
+        marked = self._changed_under(root, looked, changed)
+        return [FileEntry(from_top(path), True, path in marked) for path in sorted(looked.files)]
+
+    def _changed_under(self, root: Path, looked: FilesLookedAt, changed: set[Path]) -> set[Path]:
+        """The files looked found under root that are in changed, as looked names them. A file is listed under no linked
+        folder, so its real path is root's with its own name below it, and only root's and a link's own are asked of the
+        disk: asked for each of some 8,000 files, it was most of the seconds a page waited for its list."""
+        if not changed:
+            return set()
+        real = root.resolve()
+        named = {root / path.relative_to(real) for path in changed if path.is_relative_to(real)}
+        return (named - looked.links) | {link for link in looked.links if link.resolve() in changed}
 
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
@@ -178,11 +206,12 @@ class SessionFiles:
         changed it."""
         work_root = self._session.work_root.resolve()
         outside = [root for root in self._roots if root != work_root and work_root not in root.parents]
-        files = {Path(entry.path): entry for entry in self.under_root()}
+        listed = self.under_root()
+        if not outside:
+            return listed
         changed = self.branch_changes.files()
-        repo = self._session.repo
-        for path in (file for root in outside for file in self.files_at(root)):
-            entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
+        files = {Path(entry.path): entry for entry in listed}
+        for entry in (entry for root in outside for entry in self._entries_of(root, self._look_at(root), changed)):
             files.setdefault(Path(entry.path), entry)
         return [files[path] for path in sorted(files)]
 
@@ -223,27 +252,44 @@ class SessionFiles:
         under its own path, so a file reached through a link under root is left out, listed under its own path when that
         is in a root and not at all when it lies outside every root; what a change to a session.json leaves beside it is
         no one's work and is left out; and a root inside a .git folder lists nothing, as git lists nothing there."""
+        return self._look_at(root).files
+
+    def _look_at(self, root: Path) -> FilesLookedAt:
+        """The files ``files_at`` lists for root, with those of them that are links."""
         if inside_version_control(root.parts):
-            return []
+            return FilesLookedAt([], frozenset())
         if root.is_file():
-            return [root]
+            return FilesLookedAt([root], frozenset([root] if is_link(root) else []))
         if not root.is_dir():
-            return []
+            return FilesLookedAt([], frozenset())
         if not self._session.repo.is_clone:
             return self._on_disk(root, self._walked_under(root))
         names = self._listing.tracked_under(root)
         held = self._looked.get(root)
         if held is not None and held[0] is names:
             return held[1]
-        files = self._on_disk(root, [root / name for name in names])
-        self._looked[root] = (names, files)
-        return files
+        looked = self._on_disk(root, [root / name for name in names])
+        self._looked[root] = (names, looked)
+        return looked
 
-    def _on_disk(self, root: Path, listed: list[Path]) -> list[Path]:
+    def _on_disk(self, root: Path, listed: list[Path]) -> FilesLookedAt:
         """The files among listed, files under root, that are on the disk under their own path and someone's work."""
         record = self._session.record
-        linked = cache(is_link)
-        return [path for path in listed if long_path(path).is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
+
+        @cache
+        def is_under_a_link(folder: Path) -> bool:
+            # A linked folder between root and a file would lead the listing to the file twice, or to one outside root.
+            return folder != root and (is_link(folder) or is_under_a_link(folder.parent))
+
+        files, links = [], set()
+        for path in listed:
+            kind = _kind_at(path)
+            if kind is None or record.is_left_beside(path) or is_under_a_link(path.parent):
+                continue
+            files.append(path)
+            if stat.S_ISLNK(kind):
+                links.add(path)
+        return FilesLookedAt(files, frozenset(links))
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
@@ -346,10 +392,15 @@ def _files_below(folder: Path) -> list[Path]:
     return [Path(found, name) for found, _folders, names in walk(folder) for name in names]
 
 
-def _folders_between(root: Path, path: Path) -> Iterable[Path]:
-    """The folders path lies in below root, root left out: a link among them would lead the listing to a file twice, or
-    to a file outside root."""
-    return takewhile(lambda folder: folder != root, path.parents)
+def _kind_at(path: Path) -> int | None:
+    """What the disk holds at path, a file or a link to one, as its own mode says it, read in one look; none when it
+    holds neither."""
+    try:
+        kind = os.lstat(long_path(path)).st_mode
+    except OSError:
+        return None
+    is_there = long_path(path).is_file() if stat.S_ISLNK(kind) else stat.S_ISREG(kind)
+    return kind if is_there else None
 
 
 # The folders a root outside a repository never lists files from: version control, dependencies, builds, caches.

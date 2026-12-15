@@ -323,6 +323,23 @@ with description("the files under a session's root, as the Files app lists them 
         with it("should answer them from the same look at the disk"):
             expect([entry.path for entry in self.files.in_roots()]).to(equal(self.first))
 
+    # Card 0bcd3fe6578c: the real path of every one of 8,093 files was asked of the disk to see which the branch
+    # changed, over a second of each list the File Explorer waited for.
+    with context("whose branch changed one of them"):
+        with before.each:
+            changed = {(self.project / "src" / "cart.py").resolve()}
+            self.files.branch_changes.files = lambda: changed
+            self.resolved = []
+            resolve = Path.resolve
+            with patch.object(Path, "resolve", lambda path, *args: self.resolved.append(path.name) or resolve(path, *args)):
+                self.entries = self.files.under_root()
+
+        with it("should say the branch changed that file alone"):
+            expect([(entry.path, entry.is_changed) for entry in self.entries]).to(equal([("src/cart.py", True), ("src/till.py", False)]))
+
+        with it("should ask the disk for the real path of none of its files"):
+            expect([name for name in self.resolved if name in ("cart.py", "till.py")]).to(equal([]))
+
 
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the
 # hooks git runs on the next commit, so no file call reads or writes inside it.

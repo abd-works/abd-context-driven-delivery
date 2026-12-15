@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from functools import cached_property
 from pathlib import Path
@@ -160,6 +161,10 @@ class Repo:
         return self._from_top[given]
 
     def _written_from_top(self, given: Path) -> str:
+        # Read off the text first: pathlib builds a path for each folder above, half a second over a page's 8,000 files.
+        text, above = str(given), f"{self.root}{os.sep}"
+        if text.startswith(above):
+            return text[len(above):].replace(os.sep, "/")
         if not given.is_relative_to(self.root):
             return given.as_posix()
         relative = given.relative_to(self.root).as_posix()
