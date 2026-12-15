@@ -806,6 +806,10 @@ class CodeIndex:
         operation before its property."""
         return self._members.named(self._reading.in_graph, name)
 
+    def is_operation_of_a_class(self, name: str) -> bool:
+        """Whether some class of the code declares an operation called name; a module's function is none."""
+        return any(member.type == "Operation" and member.get_fact("owner") not in (None, "", MODULE_FUNCTION_HOLDER) for member in self.members_named(name))
+
     def functions_named(self, name: str) -> list[Node]:
         """The module functions called name, in the order ``members_named`` answers them."""
         return self._members.made_of(self._reading.in_graph, name, "functions", lambda members: [member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER])

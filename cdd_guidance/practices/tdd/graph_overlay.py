@@ -13,7 +13,6 @@ from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDE
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, text_digest
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
@@ -576,4 +575,4 @@ class TestFileCalls:
         declared = read.declarations
         if declared is None:
             return False
-        return read.links_past_its_read(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)
+        return read.links_past_its_read(file) or declared.are_named_in(file, text) or declared.changes_reach(kept.unreached, kept.members)

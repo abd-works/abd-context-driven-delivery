@@ -260,3 +260,48 @@ with description("the code a refresh of a spec links"):
 
     with it("should leave each member invokedBy the blocks a whole read links"):
         expect(_invoked_by(self.graph)).to(equal(self.whole_invoked_by))
+
+
+# Seed: test support whose class and operation are declared only later, as when a folder is opened after the specs: a
+# spec builds its object, another is handed one by support read before, and a third only writes its operation's name.
+_HELD_CART = {
+    "src/shop/cart.py": _CART,
+    "src/shop/shelf.py": _SHELF,
+    "src/checks/held_cart_examples.py": "SIZES = 3\n",
+    "src/checks/cart_examples.py": "from src.checks.held_cart_examples import HeldCart\n\n\ndef held() -> HeldCart:\n    return HeldCart()\n",
+    "src/shop/built_spec.py": (
+        "from mamba import description, it\n\nfrom src.checks.held_cart_examples import HeldCart\n\n"
+        "with description('a held cart'):\n    with it('should check out'):\n        HeldCart().checked()\n"
+    ),
+    "src/shop/handed_spec.py": (
+        "from mamba import description, it\n\nfrom src.checks.cart_examples import held\n\n"
+        "with description('a cart handed over'):\n    with it('should check out'):\n        held().checked()\n"
+    ),
+    "src/shop/shelf_spec.py": (
+        "from mamba import description, it\n\nfrom src.shop.shelf import Shelf\n\n"
+        "with description('a shelf'):\n    with it('should be checked'):\n        checked = Shelf().count()\n"
+    ),
+}
+_HELD_CART_DECLARED = "from src.shop.cart import Cart\n\n\nclass HeldCart:\n    def checked(self) -> int:\n        return Cart().total()\n"
+
+
+# Card 300fb6bcbc31: opening a folder that holds one mock linked 68 specs of other folders again, for a word such as write.
+with description("the specs a read of test support beside them links"):
+    with before.all:
+        fixture = RuleFixture(Bdd, _HELD_CART, beside=(CleanEngineering,))
+        self.graph = fixture.practice.reading.graph
+        (fixture.root / "src/checks/held_cart_examples.py").write_text(_HELD_CART_DECLARED, encoding="utf-8")
+        self.counted = _CountedLinks()
+        self.counted.start()
+        self.graph.refresh([str(fixture.root / "src/checks/held_cart_examples.py")])
+        self.counted.stop()
+        self.fresh = _whole({**_HELD_CART, "src/checks/held_cart_examples.py": _HELD_CART_DECLARED})
+
+    with after.all:
+        self.counted.stop()
+
+    with it("should be those that build its object or are handed one, none that only writes its operation's name"):
+        expect(sorted(file for file in set(self.counted.files) if file.endswith("_spec.py"))).to(equal(["src/shop/built_spec.py", "src/shop/handed_spec.py"]))
+
+    with it("should leave the links a fresh build of the files links"):
+        expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))

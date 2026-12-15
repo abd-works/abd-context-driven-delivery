@@ -695,15 +695,15 @@ with description("Clean Engineering reading code into its graph"):
         with before.all:
             model = "# pos\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
             till = (
-                "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+                "from shop.cart import Line\nfrom shop.basket import Basket, Purse\n\n\nclass Till:\n"
                 "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
             )
             self.fixture = practice_from_files({
                 "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
                 "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n", "pos/.context/pos-model.md": model,
             })
-            # The basket now declares a member named line, a word the till's code holds, so the till's file links again.
-            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    def line(self) -> int:\n        return 0\n", encoding="utf-8")
+            # The basket's file now declares the purse the till's file imports, so the till's file links again.
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass\n\n\nclass Purse:\n    pass\n", encoding="utf-8")
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
 
         with it("should link the till's file again"):
