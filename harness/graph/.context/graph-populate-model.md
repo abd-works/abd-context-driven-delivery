@@ -926,8 +926,10 @@ is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that rea
 over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
 3eef3c04272b).
 
-A drawing changed by hand is refused until it is rendered again (`stamp`), as the refusal tells the chat; `graph.synch`
-leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
+What a person changed on a drawing by hand stays on it: it is read for a write as a tool last drew it (`read`), and what
+they changed is put onto what is written (`write`), as *DrawingMerge* says, the text it was last drawn with kept by
+*DrawingsLastDrawn* (card 8821c7a75dd6). Where that text is not kept, a drawing changed by hand is refused until it is
+rendered again (`stamp`), as the refusal tells the chat; `graph.synch` leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
 is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
 does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
 tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
@@ -936,13 +938,14 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 ------
 ----
 + read(file: Path): str
-	// the file's text from disk for one write, kept nowhere; refused (FileChangedOutside) when changed by hand
+	// the file's text for one write, kept nowhere: a drawing changed by hand as a tool last drew it, each cell where the person put it; refused (FileChangedOutside) when that is not known
 + as_it_is(file: Path): str
 	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
 + revision: int
 	// counted up when whose render wrote a stamped file changes, or a stamp is let go: when rendered_by is worth asking again
-+ write(file: Path, written: str, by: RenderedBy | None): RenderStamp
-	// staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when changed by hand
++ write(file: Path, written: str, by: RenderedBy | None, over: str | None, ids: Mapping[str, str]): RenderStamp
+	// what a person changed on a drawing is put onto written first; staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when what they changed is not known, or the file changed since over was read
+	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).onto(written, ids)
 + stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp
 	// by none keeps whose render the file's stamp already says
 + rendered_by(practice: str): dict[Path, str]
@@ -959,6 +962,8 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
 + opened_on(in_git: DrawingsInGit)
 + let_go_of_deleted(): list[Path]
++ holds_changes_by_hand(file: Path): bool
+	// changed by hand since the last write, or before and still beside what it wrote
 ---<<keeps>>--> RenderStamp
 
 ## DrawingsInGit

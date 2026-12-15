@@ -134,8 +134,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	// the log keeps each file's text before and after it is swapped in, and the format passes the change, whatever file still waits
 	-> [ChangeLog](change-log-persistence-model.md#changelog).write_kept(write)
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).refused(path, why)
-	// a drawing changed by hand is joined with its render element by element
-	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).DrawingMerge(last_drawn, on_disk, rendered)
+	// a drawing changed by hand is joined with its render element by element, as RenderStamps writes it
+	-> [RenderStamps](graph-populate-model.md#renderstamps).write(drawing, rendered, by, over, ids)
 	-> _tell_failed(format, change, error)
 
 // Telling the Chat
@@ -543,28 +543,31 @@ A *LinesOfEdit* is what one edit changed in one file: the lines only the text af
 
 ## DrawingMerge
 
-This is a change of its own, built after the rest. Until then a drawing changed by hand is refused and told, as it is today.
+A *DrawingMerge* keeps what a person changed on a drawing by hand through the next draw of it, element by element, by comparing three things: the drawing as a tool last drew it, the file as it is now, and the new draw (`drawing_merge.py`, card 8821c7a75dd6). The draw is made over the file with each element as the tool last drew it, at the place the person gave it, so it changes only what the model changed; then what the person changed is put onto it. An element is compared field by field: its words, each part of its style or colour, its link and what an arrow joins. So a story a tool renames shows its new name in the colour a person gave its box.
 
-A *DrawingMerge* joins a drawing a person changed with a render of the model, element by element, by comparing three things: the drawing as a tool last wrote it, the file as it is now, and the new render. Today only moved and added elements are kept: words, a colour or a box the person changed or took off in a draw.io or whiteboard file are drawn over at the next draw, and `graph.synch` says so in its answer.
+Where the person changed a field and the model did not, the person's stays. Where they took an element off, it stays off, with whatever cannot be drawn without it. The words of a box are joined line by line, as a class's box says each member on a line of its own. Where both changed the same thing the person's stays and is told once, naming the element, what the person wrote and what the model says now; the model's is in the text kept as last drawn, so a later draw tells it only when the model changes it again. Where an element stands, and an element only the file holds, are the person's in every draw (*KeptDocument*). A drawing that cannot be read, such as one whose pages an editor packed, is refused, since an element not read would count as one taken off. A drawing git brought, as after another branch is checked out, is joined the same way.
 
-The drawing as last written is one packed copy for each drawing a tool writes, in the session's folder, replaced at each write and never committed. It is read only when the drawing was changed by hand, and only when its hash is the one the drawing's *RenderStamp* keeps; nothing is kept for each element, and a drawing the graph wrote is still drawn by its changed part alone. Without the copy one ordinary case fails: the person colours the box of Browse Books, and a tool renames the story. The box then shows a colour and a name the new render does not, and nothing says that the name is merely old while the colour is the person's, so either the colour is drawn over or a conflict is told that is none.
+Markdown and code need no text kept for this, since the graph keeps the text of each file it reads.
 
-- The file shows what the last render drew: the new render is taken.
-- The person changed the element and the model did not: the person's stays.
-- The person took the element off and the model did not change it: it stays off.
-- Both changed it: the person's stays, and it is told, naming the element, the model's words and the person's.
-- Where an element stands is always the person's, and an element only the file holds stays.
-
-Every other element is drawn and the edit passes, so one box in conflict never holds the drawing back. The copy kept afterwards is this render, except that an element in conflict stays in it as it was: each `graph.synch` then tells it again, and it clears when the model says what the person wrote, the person puts it back, or the person renders the drawing again.
-
-A drawing with no copy, as each one is until a tool next writes it and after another branch is checked out, works as today: drawn over while it is as the graph wrote it or as git holds it, refused and told when changed by hand. Markdown and code need no copy, since the graph keeps the text of each file it reads.
-
-+ DrawingMerge(last_drawn: str, on_disk: str, rendered: str)
++ DrawingMerge(format: Format, last_drawn: str, on_disk: str)
 ------
-+ text: str
-+ in_conflict: list[str]
-+ drawn_now: str
-	// this render, but with each element in conflict as it was last drawn, so the next synch tells it again
++ is_by_hand: bool
+	// whether the person changed more than where elements stand and what they drew themselves
++ as_last_drawn: str
+	// the file with what the person changed as the tool last drew it: what the next draw is made over
+----
++ onto(drawn: str, ids: Mapping[str, str]): Merged
+	// drawn with what the person changed put onto it, and what both changed, in words; ids gives each renamed element its new id
+
+## DrawingsLastDrawn
+
+*DrawingsLastDrawn* keep the text of each drawing as a tool last drew it, so what a person changed on it since is told from what a tool drew (`drawings_last_drawn.py`). Each is one packed file in `last-drawn`, in the session's folder, out of git, replaced at each write or render of the drawing. It is read only for a draw of a drawing that holds a person's changes, and only while its hash is the one the drawing's *RenderStamp* keeps. A server opening a checkout keeps the text git holds of each drawing it stamps. Where none is kept, as for a drawing with changes git does not hold, a drawing changed by hand is refused until it is rendered again.
+
+------
+----
++ keep(drawing: Path, text: bytes): None
++ text_of(drawing: Path): bytes | None
++ let_go(drawing: Path): None
 
 ## SavedGraph
 
