@@ -1,5 +1,6 @@
-"""MovedDrawings. The drawings a module's move draws again: the project's modules drawing, which shows the module, the
-modules in it and those that depend on it, and the drawing beside each model document of its folder (card 92a30153e17a)."""
+"""ModuleDrawings. The drawings a module added or moved draws again: the project's modules drawing, which shows the module,
+the modules in it and those that depend on it, and, for a move, the drawing beside each model document of its folder
+(card 92a30153e17a)."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.file_lines import walk
 from harness.graph.persistent_node import DRAWN_FORMATS
 from harness.graph.practice_drawings import PracticeDrawings
@@ -23,7 +25,7 @@ if TYPE_CHECKING:
 _MODEL_DOCUMENT = "-model.md"
 
 
-class MovedDrawings:
+class ModuleDrawings:
     """The drawings that show the module node reads from its folder: what each drew before the move, kept with the
     change, and each drawn again after it, every cell a person placed where it was."""
 
@@ -67,27 +69,45 @@ class MovedDrawings:
                 is_drawn = self._again(drawing, format).renamed(self._kept_by.formats_of(drawing), self._graph, [self._root / self._there(document, left)], before, self._node.path) and is_drawn
         return is_drawn
 
+    def added(self, drawing: Path, format: str, folder: str) -> bool:
+        """Draw the module just added in folder on drawing, the modules drawing in format, with the modules it shows."""
+        self._graph.reads.open_files(self._cards_on_disk)
+        modules = self._reading.in_graph.nodes("Module")
+        again, formats = self._again(drawing, format), self._kept_by.formats_of(drawing)
+        stood, keys = self._graph.render_stamps.as_it_is(drawing), again.ids(formats, self._graph, self._cards(modules))
+        new = next(node for node in modules if node.source.file == folder)
+        shown = [node for node in modules if node is new or node.path in _shown_on(stood, keys)]
+        if not again.drawn_from_graph(formats, self._graph, self._cards(shown)):
+            return False
+        self._boxes_placed(drawing, stood, keys, again.ids(formats, self._graph, self._cards(shown)), new.path)
+        return True
+
     def _modules_drawn(self, format: str, before: DrawnBefore, left: str) -> bool:
         """Draw the modules drawing again with the modules it drew, each where it is now, and the module moved."""
+        drawing = self._root / self._there(before.drawing, left)
+        now = before.drawn_now(self._graph.changes, self._node.path)
+        shown = _shown_on(drawing.read_text(encoding="utf-8"), now)
+        self._graph.reads.open_files(self._cards_on_disk)
+        modules = [node for node in self._reading.in_graph.nodes("Module") if node is self._node or node.path in shown]
+        again, formats = self._again(drawing, format), self._kept_by.formats_of(drawing)
+        stood = self._graph.render_stamps.as_it_is(drawing)
+        if not again.renamed(formats, self._graph, self._cards(modules), before, self._node.path):
+            return False
+        self._boxes_placed(drawing, stood, now, again.ids(formats, self._graph, self._cards(modules)), self._node.path)
+        return True
+
+    def _boxes_placed(self, drawing: Path, stood: str, was: DrawnKeys, now: DrawnKeys, path: str) -> None:
+        """Stand the box of the module at path inside its parent's on drawing (*ModuleBoxes*), which was stood before it
+        was drawn again; was and now are the modules its cells draw, before and after."""
         # The diagram classes the boxes are placed by are made from this model's, so they are not there as it is made.
         from cdd_guidance.practices.clean_engineering.model.module_boxes import BoxesOnDrawing, ModuleBoxes
 
-        drawing = self._root / self._there(before.drawing, left)
-        now = before.drawn_now(self._graph.changes, self._node.path)
-        shown = {path for cell, key in now.keys.items() if f'"{cell}"' in drawing.read_text(encoding="utf-8") for path in key}
-        self._graph.reads.open_files(self._cards_on_disk)
-        modules = [node for node in self._reading.in_graph.nodes("Module") if node is self._node or node.path in shown]
-        again, formats, stamps = self._again(drawing, format), self._kept_by.formats_of(drawing), self._graph.render_stamps
-        stood = stamps.as_it_is(drawing)
-        if not again.renamed(formats, self._graph, self._cards(modules), before, self._node.path):
-            return False
+        stamps = self._graph.render_stamps
         held = stamps.read(drawing)
-        boxes = ModuleBoxes(BoxesOnDrawing.of(stood), now, BoxesOnDrawing.of(held), again.ids(formats, self._graph, self._cards(modules)))
-        placed = boxes.placed(self._node.path)
+        placed = ModuleBoxes(BoxesOnDrawing.of(stood), was, BoxesOnDrawing.of(held), now).placed(path)
         if placed != held:
             stamps.write(drawing, placed)
             stamps.redrawn(drawing, held, placed, None)
-        return True
 
     def _before(self, drawing: Path, format: str, files: list[Path]) -> DrawnBefore:
         keys = self._again(drawing, format).ids(self._kept_by.formats_of(drawing), self._graph, files)
@@ -111,3 +131,8 @@ class MovedDrawings:
         from harness.graph.skipped_folders import WALKS
 
         yield from (path for path in WALKS.files(self._root, {".md"}, True) if path.name == name)
+
+
+def _shown_on(text: str, keys: DrawnKeys) -> set[str]:
+    """The path of each node a cell of text, a drawing, draws, as keys names the cells."""
+    return {path for cell, key in keys.keys.items() if f'"{cell}"' in text for path in key}

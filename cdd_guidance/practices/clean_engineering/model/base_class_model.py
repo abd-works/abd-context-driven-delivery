@@ -44,7 +44,7 @@ from cdd_guidance.practices.clean_engineering.model.field_types import Relations
 from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.module_move import ModuleMove, ModuleNotMovable
-from cdd_guidance.practices.clean_engineering.model.moved_drawings import MovedDrawings
+from cdd_guidance.practices.clean_engineering.model.module_drawings import ModuleDrawings
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
 from cdd_guidance.practices.clean_engineering.model.names_left import ImportsLeft, NamesLeft
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
@@ -76,7 +76,7 @@ _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 # A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
 _MOVE_TO = "move_to"
-_MOVE_UNDER = "move_under"
+_MOVE_UNDER, _NEW_MODULE = "move_under", "new_module"
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -1875,23 +1875,31 @@ class Module(OoadNode):
         return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
 
     @property
-    def _moved_drawings(self) -> MovedDrawings:
-        return MovedDrawings(self._graph_node)
+    def _module_drawings(self) -> ModuleDrawings:
+        return ModuleDrawings(self._graph_node)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing beside this module's card draws; before a move, of every module it shows."""
         drawn = self._drawn_in(format) if self._moves_folder(operation) else None
-        return self._moved_drawings.modules_before(drawn[0], format) if drawn is not None else super()._drawn_before(format, root, operation)
+        return self._module_drawings.modules_before(drawn[0], format) if drawn is not None else super()._drawn_before(format, root, operation)
 
     def other_drawings_before(self, operation: str) -> dict[str, dict[str, DrawnBefore]]:
         """Before a move, what the drawing beside each model document of the module's folder draws."""
-        return self._moved_drawings.classes_before() if self._moves_folder(operation) else super().other_drawings_before(operation)
+        return self._module_drawings.classes_before() if self._moves_folder(operation) else super().other_drawings_before(operation)
 
     def _drawn_moved_under(self, format: str, change: NodeChange) -> bool:
         """Draw a move of this module in the modules drawing, and in the drawing beside each model document that moved."""
         if not self._moves_folder(change.operation):
             return super()._drawn_moved_under(format, change)
-        return self._moved_drawings.drawn(format, change, change.file.removesuffix(f"/.context/{CARD_NAME}"))
+        return self._module_drawings.drawn(format, change, change.file.removesuffix(f"/.context/{CARD_NAME}"))
+
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        """Write change as every node does; a module added is drawn in the modules drawing, which is drawn from its own
+        card, not this one's."""
+        if change.operation != _NEW_MODULE or format not in DRAWN_FORMATS:
+            return super().lines_written_in(format, change)
+        drawn = self._drawn_in(format)
+        return drawn is None or self._module_drawings.added(drawn[0], format, f"{self._folder}/{change.arguments['name']}")
 
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does. A move is kept with the folder it names its parent by, so a change

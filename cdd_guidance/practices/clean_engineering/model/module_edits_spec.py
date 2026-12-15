@@ -203,36 +203,37 @@ class _DrawnProject(EditedProject):
     first_formats = ("markdown", *DRAWN_FORMATS)
 
 
-def _drawn_move(drawing: str) -> tuple[dict[str, Box], dict[str, Any]]:
-    """Where drawing has each module's box once shop/ledger is moved under desk, by the module's words, and the answer."""
-    project = _DrawnProject(_SHOP, ("markdown", "python", Format.from_extension(drawing[drawing.rindex("."):]).name))
-    project.draw(drawing, *(file for file in _SHOP if file.endswith(_CARD)))
-    answer = project.call("module.move_under", file="shop/ledger", read_path="shop/ledger", parent="desk")
+def _drawn_after(drawing: str, tool: str, module: str, **arguments: str) -> dict[str, Box]:
+    """Where drawing, which showed every module, has each module's box once tool is called on module, by its path."""
+    project = _DrawnProject({**_SHOP, **({f"{module}/{_CARD}": f"# {module}\n\n- **Purpose:** Count.\n"} if tool == "module.remove" else {})}, ("markdown", "python", Format.from_extension(drawing[drawing.rindex("."):]).name))
+    project.draw(drawing, *(file for file in project.texts if file.endswith(_CARD)))
+    project.call(tool, file=module, read_path=module, **arguments)
     text = project.root.joinpath(drawing).read_text(encoding="utf-8")
     boxes = BoxesOnDrawing.of(text)
     if drawing.endswith(".drawio"):
-        cells = {path: path.replace("/", "-") for path in _MOVED_MODULES}
+        cells = {each.replace("&gt;", ""): cell for each, cell in re.findall(r'label="[^"]*?(&gt;[\w/]+)&lt;/b&gt;[^"]*"[^>]* id="([^"]+)"', text)}
     else:
         cells = {re.findall(r"[\w/]+", element["text"])[0]: cell for cell, element in json.loads(text)["elements"].items() if cell.startswith("module.")}
-    return {path: boxes.box(cell) for path, cell in cells.items()}, answer
+    return {path: boxes.box(cell) for path, cell in cells.items()}
 
 
 def _inside(inner: Box, outer: Box) -> bool:
     return outer.x < inner.x and outer.y < inner.y and inner.x + inner.w < outer.x + outer.w and inner.y + inner.h < outer.y + outer.h
 
 
-_MOVED_MODULES = ("desk", "desk/ledger", "desk/ledger/audit", "shop", "shop/till")
+_DRAWINGS = (".context/modules.drawio", ".context/modules.whiteboard")
+_MODULES = {"desk", "shop", "shop/ledger", "shop/ledger/audit", "shop/till"}
 
 
 with description("a modules drawing that shows a module moved"):
     with before.all:
-        self.drawn = {drawing: _drawn_move(drawing)[0] for drawing in (".context/modules.drawio", ".context/modules.whiteboard")}
+        self.drawn = {drawing: _drawn_after(drawing, "module.move_under", "shop/ledger", parent="desk") for drawing in _DRAWINGS}
 
     with after.all:
         projects_closed()
 
     with it("shows it at its new path, with the modules in it"):
-        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([{*_MOVED_MODULES}] * 2))
+        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([{"desk", "desk/ledger", "desk/ledger/audit", "shop", "shop/till"}] * 2))
 
     with it("has its box inside the box of the module it went under"):
         expect([_inside(boxes["desk/ledger"], boxes["desk"]) for boxes in self.drawn.values()]).to(equal([True, True]))
@@ -242,6 +243,32 @@ with description("a modules drawing that shows a module moved"):
 
     with it("stands that module, grown to hold it, clear of the one below"):
         expect([boxes["desk"].overlaps(boxes["shop"]) for boxes in self.drawn.values()]).to(equal([False, False]))
+
+
+with description("a modules drawing once a module is added"):
+    with before.all:
+        self.drawn = {drawing: _drawn_after(drawing, "module.new_module", "desk", name="bell", description="Ring.") for drawing in _DRAWINGS}
+
+    with after.all:
+        projects_closed()
+
+    with it("shows it inside the module it is in"):
+        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([{*_MODULES, "desk/bell"}] * 2))
+        expect([_inside(boxes["desk/bell"], boxes["desk"]) for boxes in self.drawn.values()]).to(equal([True, True]))
+
+    with it("stands that module, grown to hold it, clear of the one below"):
+        expect([boxes["desk"].overlaps(boxes["shop"]) for boxes in self.drawn.values()]).to(equal([False, False]))
+
+
+with description("a modules drawing once a module is taken away"):
+    with before.all:
+        self.drawn = {drawing: _drawn_after(drawing, "module.remove", "shop/stock") for drawing in _DRAWINGS}
+
+    with after.all:
+        projects_closed()
+
+    with it("shows it no more, and every other module"):
+        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([_MODULES] * 2))
 
 
 with description("a module that cannot be moved"):
