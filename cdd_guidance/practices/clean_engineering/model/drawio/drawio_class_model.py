@@ -552,11 +552,13 @@ class ClassDiagramPageWriter(ClassViewPage):
         """Copy each arrow the drawing drawn over holds between two classes the model still relates, its route as it
         was, joining the two cards by the ids they have now, which a renamed class's card does not have on the drawing,
         and saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the cells of a drawing before
-        an edit are found by drawing the model over it, and a rename pairs each arrow by those nodes (card 6c328cb97f39)."""
+        an edit are found by drawing the model over it, and a rename pairs each arrow by those nodes (card 6c328cb97f39).
+        Each arrow is copied once, though the model relates its two classes more than once, as a class that holds
+        another and creates it (card 19075971dc24)."""
         kept_pairs: set[Tuple[str, str]] = set()
         for source, target, kind in self._writer.relationships:
             existing = previous_edges.get((source, target))
-            if existing is None:
+            if existing is None or (source, target) in kept_pairs:
                 continue
             kept = copy.deepcopy(existing)
             kept.set('source', source)

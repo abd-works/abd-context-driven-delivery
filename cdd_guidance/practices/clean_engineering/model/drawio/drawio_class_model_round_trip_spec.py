@@ -320,6 +320,29 @@ with description("a class diagram drawn from the knowledge graph again over itse
         expect({arrow: self.said.get(arrow) for arrow in self.first_arrows}).to(equal({arrow: self.first_said[arrow] for arrow in self.first_arrows}))
 
 
+# Card 19075971dc24: render.render of space/session/practices/.context/practices-model.md over its drawing wrote the
+# arrows of PracticeSessionOutput, which holds its fidelity outputs and creates them, twice under one id.
+_SHOP_HOLDING_AND_CREATING_LINES = _SHOP_MODEL.replace("+ number: str\n", "+ number: str\n+ << composition >> lines: list[OrderLine]\n---<<creates>>--> OrderLine\n")
+
+
+with description("a class diagram drawn from the knowledge graph again over itself, where one class relates to another twice") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.rule_fixture import RuleFixture
+
+        fixture = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_HOLDING_AND_CREATING_LINES})
+        drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / ".context/shop-model.md"])
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        first = channel.render(drawn, Written(folder=fixture.root / ".context"))
+        self.first_arrows = _arrow_ids(first)
+        self.again = channel.render(drawn, Written(previous=first, folder=fixture.root / ".context"))
+
+    with it("should keep the arrow between the two once, under its id"):
+        expect(_arrow_ids(self.again)).to(equal(self.first_arrows))
+
+
 def _card_place(text: str, name: str) -> tuple:
     """Where the card of the class called name stands on the drawing text, and its id."""
     from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import class_name_in
