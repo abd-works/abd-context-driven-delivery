@@ -107,6 +107,8 @@ class OutsideImports:
         # The source root, asked when a file's names are worked out: an index is made before its graph is read.
         self._root = root
         self._kept: KeptByFile[_Imported] = KeptByFile(self._imported)
+        # Whether each module an import names is one of the code read, by the module.
+        self._in_code: dict[str, bool] = {}
 
     def names_of(self, relative: str, text: str, is_script: bool) -> frozenset[str]:
         """The names the file at relative, from the source root, whose text is text, imports from outside the code."""
@@ -117,11 +119,14 @@ class OutsideImports:
         hold; those of every file when paths is none, as a read of the whole working copy names none."""
         if paths is None:
             self._kept.forget_where(lambda imported: True)
+            self._in_code.clear()
             return
         root = self._root()
         named = {module for module in (_module_at(Path(path), root) for path in paths) if module}
         if named:
             self._kept.forget_where(lambda imported: any(_reaches(module, each) for module in imported.modules for each in named))
+            for module in [module for module in self._in_code if any(_reaches(module, each) for each in named)]:
+                del self._in_code[module]
 
     def _imported(self, text: str, _relative: str, is_script: bool) -> _Imported:
         if is_script:
@@ -135,14 +140,23 @@ class OutsideImports:
         modules: set[str] = set()
         names: set[str] = set()
         for imported in _PYTHON_IMPORT.finditer(text):
-            if not _in_the_code(imported.group(1), root):
+            if not self._is_in_the_code(imported.group(1), root):
                 modules.add(imported.group(1))
                 names.add(imported.group(2) or imported.group(1).split(".")[0])
         for imported in _PYTHON_FROM.finditer(text):
-            if not _in_the_code(imported.group(1), root):
+            if not self._is_in_the_code(imported.group(1), root):
                 modules.add(imported.group(1))
                 names.update(part.split(" as ")[-1].strip() for part in imported.group(2).split(",") if part.strip())
         return _Imported(frozenset(names), frozenset(modules))
+
+    def _is_in_the_code(self, module: str, root: Path) -> bool:
+        """Whether module is one of the code read, asked of the file system once, whichever files import it: the
+        first after-edit check after a start asked it for each of about 20,000 imports of 2,800 files, though they
+        name about 1,000 modules, and passed its limit (card 0d3dae796fa1)."""
+        found = self._in_code.get(module)
+        if found is None:
+            found = self._in_code[module] = _in_the_code(module, root)
+        return found
 
 
 def _in_the_code(module: str, root: Path) -> bool:
