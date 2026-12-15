@@ -55,7 +55,7 @@ from cdd_guidance.practices.clean_engineering.reading.folder_files import Folder
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
-from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ScriptImports
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ImportRoots, ScriptImports
 from cdd_guidance.practices.source_code.script_paths import path_aliases
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -495,6 +495,7 @@ class CodeIndex:
         # The classes each production file imports, by its path, as its folder kept them.
         self._imports: dict[str, list[ClassReference]] | None = None
         self._files: dict[str, CodeFile] = {}
+        self._import_roots: ImportRoots | None = None
         # The classes that extend or satisfy each class, by its id, read once the inheritance edges are linked.
         self._extended_by: dict[int, list[Node]] | None = None
         # The classes each class extends, as the file it is written in names them, by the class's id with the class:
@@ -510,7 +511,7 @@ class CodeIndex:
         # read to the next while its text stays the same: each after-edit check worked them out again for every test
         # file it walked (card e18e6bae477d).
         self.declarations: KeptByFile[ModuleDeclarations] = KeptByFile(lambda text, _relative, is_script: ModuleDeclarations(text, is_script))
-        self.outside_imports = OutsideImports(lambda: Path(self.source_root))
+        self.outside_imports = OutsideImports(lambda: self.import_roots)
 
     @property
     def kept_files(self) -> KeptCodeFiles:
@@ -526,6 +527,7 @@ class CodeIndex:
         self._members.renew()
         self._imports = None
         self._files = {}
+        self._import_roots = None
         self._extended_by = None
         self._bases = {}
         self.answers = MemberAnswers(self)
@@ -534,6 +536,13 @@ class CodeIndex:
     def source_root(self) -> str:
         """The folder the code read is read from, which each node's file is named from."""
         return str(self._reading.in_graph.source_root)
+
+    @property
+    def import_roots(self) -> ImportRoots:
+        """The folders the code's imports are read from, `src/` among them, as the project's folders are for this read."""
+        if self._import_roots is None:
+            self._import_roots = ImportRoots(Path(self.source_root))
+        return self._import_roots
 
     def class_declaring(self, member: Node) -> Node | None:
         """The class that declares member; none for a module's function."""
@@ -595,6 +604,18 @@ class CodeIndex:
     def _imports_read(self, text: str, relative: str, source_root: str, _aliases: tuple) -> list[ClassReference]:
         root = Path(source_root)
         return ScriptImports(text).class_references(root / relative, root)
+
+    def imports_written(self, relative: str, text: str) -> None:
+        """Keep what the file at relative imports as an edit just left its text, text, so the next rename or move of a class
+        it now imports finds it; nothing for a file whose imports the read does not keep."""
+        for folder in folders_of(self._reading.in_graph):
+            kept = folder.get_fact("imported_classes_by_file") if folder.has_fact("imported_classes_by_file") else {}
+            if relative in kept:
+                root = Path(self.source_root)
+                references = ScriptImports(text).class_references(root / relative, root)
+                folder.set_fact("imported_classes_by_file", {**kept, relative: sorted(references)})
+                self._imports = None
+                self._files.pop(relative, None)
 
     def has_imports(self, relative: str) -> bool:
         """Whether the read keeps the imports of the file at relative, as it does for each production file it read."""

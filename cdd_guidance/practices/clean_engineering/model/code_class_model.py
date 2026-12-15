@@ -435,12 +435,12 @@ class CodeClass(OoadClass):
         language whose code writes no import yet."""
         return None
 
-    def import_module_of(self, file: str) -> str:
-        """The module a file of the project, by its path from the project, is imported as in its language; empty in a
-        language whose code writes no import yet."""
+    def import_module_of(self, file: str, read_from: str = "") -> str:
+        """The module a file of the project, by its path from the project, is imported as in its language, its package
+        read from the folder read_from (*ImportRoots*); empty in a language whose code writes no import yet."""
         return ""
 
-    def file_imports(self, lines: list[str], file: str) -> PythonImports | None:
+    def file_imports(self, lines: list[str], file: str, read_from: str = "") -> PythonImports | None:
         """The imports of file, of its language, by its path from the project, whose lines are lines, which a class moved out
         of it takes with it and moves (*ClassMove*); none in a language whose code writes no import yet, which refuses
         the move."""

@@ -19,6 +19,7 @@ from cdd_guidance.practices.source_code.code_body import (
     WrittenBlock,
     WrittenKey,
 )
+from cdd_guidance.practices.source_code.import_roots import ImportRoots, module_name
 from cdd_guidance.practices.source_code.script_imports import SCRIPT_SUFFIXES, STAR, ClassReference, ScriptImports, files_importing, imported_files, relative_imports_moved
 from cdd_guidance.practices.source_code.script_paths import aliased, configs_not_read, path_aliases
 from cdd_guidance.practices.source_code.source_text import MeasuredBody, SourceText, SpanCollaborators, SpanFailures
@@ -38,6 +39,7 @@ __all__ = [
     "CodeLanguage",
     "CodeSpelling",
     "HoldsProjectTestCode",
+    "ImportRoots",
     "InsideLines",
     "JAVASCRIPT",
     "MeasuredBody",
@@ -58,6 +60,7 @@ __all__ = [
     "configs_not_read",
     "files_importing",
     "imported_files",
+    "module_name",
     "parse_arrow_line",
     "path_aliases",
     "quotes_filled",

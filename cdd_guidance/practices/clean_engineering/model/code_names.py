@@ -10,7 +10,7 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
-from cdd_guidance.practices.source_code import ScriptImports
+from cdd_guidance.practices.source_code import ImportRoots, ScriptImports
 
 # What of a brace language is no code: a comment, or a string, whose `${...}` parts are code in a template string.
 _PROSE = re.compile(r"""(?s)/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
@@ -74,8 +74,10 @@ class ValueRead(NamedTuple):
 class CodeNames:
     """The names the code file at file, from the source root, writes in lines, each with its line ending."""
 
-    def __init__(self, lines: list[str], file: str, root: Path) -> None:
+    def __init__(self, lines: list[str], file: str, root: Path, roots: ImportRoots | None = None) -> None:
         self._lines = list(lines)
+        # The folders the project's imports are read from, looked at once for all the files one edit asks.
+        self._roots = roots or ImportRoots(Path(root))
         self._file = Path(root) / file
         self._root = Path(root)
 
@@ -204,7 +206,8 @@ class CodeNames:
     def _reads(self, statement: str, files: set[str]) -> bool:
         """Whether statement, an import of one name, reads it from one of files."""
         found = ScriptImports(statement).class_references(self._file, self._root)
-        return any(files.intersection(reference.files()) for reference in found)
+        importer = self._file.relative_to(self._root).as_posix()
+        return any(files.intersection(self._roots.files_of(reference, importer)) for reference in found)
 
     ## how a brace language writes them
 

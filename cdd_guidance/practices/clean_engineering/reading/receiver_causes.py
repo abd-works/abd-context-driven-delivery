@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile
+from cdd_guidance.practices.source_code.import_roots import ImportRoots
 from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
 
 # The causes of a call the read cannot join, each kept on the class as its own fact (``UNRESOLVED_CALLS_FACTS``).
@@ -104,17 +105,16 @@ class OutsideImports:
     of the code, or no longer, so each file importing a module that file may be or hold works its names out again
     (``forget_reaching``)."""
 
-    def __init__(self, root: Callable[[], Path]) -> None:
-        # The source root, asked when a file's names are worked out: an index is made before its graph is read.
-        self._root = root
+    def __init__(self, roots: Callable[[], ImportRoots]) -> None:
+        # The folders imports are read from, asked when a file's names are worked out: an index is made before its graph
+        # is read.
+        self._roots = roots
         self._kept: KeptByFile[_Imported] = KeptByFile(self._imported)
-        # Whether each module an import names is one of the code read, by the module.
-        self._in_code: dict[str, bool] = {}
 
     def names_of(self, relative: str, text: str, is_script: bool) -> frozenset[str]:
         """The names the file at relative, from the source root, whose text is text, imports from outside the code. A module
         a script imports by a path alias of its project's config is one of the code."""
-        aliases = tuple(path_aliases(self._root() / relative, self._root()).items()) if is_script else ()
+        aliases = tuple(path_aliases(self._roots().root / relative, self._roots().root).items()) if is_script else ()
         return self._kept(relative, text, is_script, aliases).names
 
     def forget_reaching(self, paths: Iterable[Path] | None) -> None:
@@ -123,16 +123,15 @@ class OutsideImports:
         copied before it is walked, since a read on another thread may add to it meanwhile."""
         if paths is None:
             self._kept.forget_where(lambda imported: True)
-            self._in_code.clear()
             return
-        root = self._root()
-        named = {module for module in (_module_at(Path(path), root) for path in paths) if module}
+        root = self._roots().root
+        # A file of `src/` is imported by its path from there, so each ending of its path may name it.
+        modules = [module.split(".") for module in (_module_at(Path(path), root) for path in paths) if module]
+        named = {".".join(parts[at:]) for parts in modules for at in range(len(parts))}
         if named:
             self._kept.forget_where(lambda imported: any(_reaches(module, each) for module in imported.modules for each in named))
-            for module in [module for module in list(self._in_code) if any(_reaches(module, each) for each in named)]:
-                self._in_code.pop(module, None)
 
-    def _imported(self, text: str, _relative: str, is_script: bool, aliases: tuple[tuple[str, str], ...]) -> _Imported:
+    def _imported(self, text: str, relative: str, is_script: bool, aliases: tuple[tuple[str, str], ...]) -> _Imported:
         if is_script:
             names = frozenset(
                 found.group(1)
@@ -140,36 +139,24 @@ class OutsideImports:
                 for found in _SCRIPT_NAME.finditer(imported.group(1).replace("{", ",").replace("*", ","))
             )
             return _Imported(names, frozenset())
-        root = self._root()
         modules: set[str] = set()
         names: set[str] = set()
         for imported in _PYTHON_IMPORT.finditer(text):
-            if not self._is_in_the_code(imported.group(1), root):
+            if not self._is_in_the_code(imported.group(1), relative):
                 modules.add(imported.group(1))
                 names.add(imported.group(2) or imported.group(1).split(".")[0])
         for imported in _PYTHON_FROM.finditer(text):
-            if not self._is_in_the_code(imported.group(1), root):
+            if not self._is_in_the_code(imported.group(1), relative):
                 modules.add(imported.group(1))
                 names.update(part.split(" as ")[-1].strip() for part in imported.group(2).split(",") if part.strip())
         return _Imported(frozenset(names), frozenset(modules))
 
-    def _is_in_the_code(self, module: str, root: Path) -> bool:
-        """Whether module is one of the code read, asked of the file system once, whichever files import it: the
-        first after-edit check after a start asked it for each of about 20,000 imports of 2,800 files, though they
-        name about 1,000 modules, and passed its limit (card 0d3dae796fa1)."""
-        found = self._in_code.get(module)
-        if found is None:
-            found = self._in_code[module] = _in_the_code(module, root)
-        return found
-
-
-def _in_the_code(module: str, root: Path) -> bool:
-    """Whether a Python module an import names is one of the code read: a relative import, or a module or package
-    under the source root."""
-    if module.startswith("."):
-        return True
-    path = root.joinpath(*module.split("."))
-    return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file() or path.is_dir()
+    def _is_in_the_code(self, module: str, relative: str) -> bool:
+        """Whether module, as the file at relative imports it, is one of the code read (*ImportRoots*), which looks at
+        each folder of the project once, whichever files import it: the first after-edit check after a start asked the
+        file system for each of about 20,000 imports of 2,800 files, though they name about 1,000 modules, and passed
+        its limit (card 0d3dae796fa1)."""
+        return module.startswith(".") or self._roots().is_of_project(module.replace(".", "/"), relative)
 
 
 def _module_at(path: Path, root: Path) -> str:

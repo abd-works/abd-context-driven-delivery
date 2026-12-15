@@ -55,8 +55,13 @@ class BaseImports:
                 raise BaseNotImportable(self._class, name, files, f"the project declares a class of that name in each of {', '.join(files)}, so no one import names it")
             if files:
                 self._loads_nothing_back(name, files[0])
-                modules[name] = self._written.import_module_of(files[0])
+                modules[name] = self._imported_as(files[0])
         return modules
+
+    def _imported_as(self, file: str) -> str:
+        """The module this code imports file, another of the project, as: `shop.ledger` for `src/shop/ledger.py` where
+        the project reads its modules from `src/` (*ImportRoots*)."""
+        return self._written.import_module_of(file, self._references.import_roots.own_root_of(file, self._file))
 
     def _loads_nothing_back(self, base: str, file: str) -> None:
         """Refuse base when file, which declares it, loads this code as it is imported (*BaseNotImportable*)."""
@@ -79,6 +84,7 @@ class BaseImports:
             texts = self._class.persisted_on.file_texts
             ending = texts.new_line(self._path)
             CodeLines(self._class._graph_node, texts, Location(self._file, 1, 1), self._written).rewrite_file("".join(f"{line}{ending}" for line in lines))
+            self._references.imports_written(self._file)
 
     def _held(self) -> list[str]:
         """The code's lines as the graph keeps its text, without their line endings."""
