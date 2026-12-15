@@ -12577,7 +12577,7 @@
    "text": "*Person*\nConvert Clean Engineering Practice Guideline To New Architecture",
    "kind": "rounded",
    "size": "small",
-   "x": 1500.0,
+   "x": 1500,
    "y": 1335,
    "w": 152,
    "h": 152
@@ -12588,7 +12588,7 @@
    "text": "*Person*\nConvert BDD Practice Guideline To New Architecture",
    "kind": "rounded",
    "size": "small",
-   "x": 1676.0,
+   "x": 1676,
    "y": 1335,
    "w": 152,
    "h": 152
