@@ -25,7 +25,7 @@ _STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*)Story:")
 # What each comment line that describes a story opens with after its comment mark.
 _DESCRIBED = re.compile(rf"^(?:Actor:|Kind:|{re.escape(FRONT_MATTER_MARK)}(?:\s|$)|{re.escape(NOTES_MARK)}(?:\s|$))")
 _SHARED_EXAMPLES = "background-examples:"
-# A background a story test writes as comments, as Python writes a scenario's own.
+# A background a story test writes as comments, as Python story tests wrote a scenario's own before its givens ran.
 _BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
 
 
@@ -122,7 +122,9 @@ class SectionInCode:
     def _given_put(self, name: str, background: "Background", onto: Optional[SaidGiven], others: List[str]) -> List[str]:
         """The last given of background put in the background called name, whose others say others (*GivensInCode*
         ``put``)."""
-        return self._edited(self._givens(name, others).put(self._background_written(background), onto))
+        found = self._background(name, others)
+        written = _said_in_comments(background, self._span.writing.language) if found.is_comment else self._background_written(background)
+        return self._edited(self._givens_of(found).put(written, onto))
 
     def code_taken(self, operation: str, arguments: Dict[str, Any]) -> List[Tuple[int, str]]:
         """Each line operation, which takes a background or a given of one out, would take with it beside its calls and
@@ -176,7 +178,7 @@ class SectionInCode:
     @property
     def _backgrounds(self) -> List["StoryCall | _CommentBackground"]:
         """The backgrounds its block writes itself: in a story's, none a scenario in it starts from; in a scenario's,
-        those its comments say too, as Python writes a scenario's own."""
+        those its comments say too, as Python story tests wrote a scenario's own."""
         calls = self._calls
         opened = next((call for call in every_call(calls) if call.verb == ("scenario" if self._is_scenario else "story")), None)
         found = list(_backgrounds_in(opened)) if opened is not None else []
@@ -312,6 +314,11 @@ def _every_given(background: "Background") -> Iterator["Step"]:
     for step in background.steps:
         yield step
         yield from step.ands
+
+
+def _said_in_comments(background: "Background", language: Any) -> List[str]:
+    """background as the comment lines of a story test that writes it so say it."""
+    return [language.comment(f"background: {background.name}"), *(language.comment(f"background-step: {step.keyword} | {step.text}") for step in _every_given(background))]
 
 
 def _outdented(lines: List[str]) -> List[str]:

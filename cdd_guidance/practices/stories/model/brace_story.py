@@ -305,20 +305,19 @@ class BraceStoryWriting(StoryWriting):
         return lines + background_examples_line(story, "// ") + [f"story({self.quoted(story.name)}, () => {{"]
 
     def story_background_lines(self, background: "Background") -> List[str]:
-        scope = background.name if re.fullmatch(r"\w+", background.name or "") else "each"
-        lines = [f"  background({self.quoted(scope)}, ({{ given }}) => {{"]
-        for step in background.steps:
-            if step.keyword.lower() == "given":
-                lines.extend(self._step_lines(StepClause(step, "given"), "    "))
-        return lines + [f"  }}){self.statement_end}"]
+        return self._background_lines(background, self.language.indent, "each")
 
     def scenario_background_lines(self, background: "Background", indent: str) -> List[str]:
-        scope = background.name if re.fullmatch(r"\w+", background.name or "") else "background"
+        return self._background_lines(background, indent, "background")
+
+    def _background_lines(self, background: "Background", indent: str, unnamed: str) -> List[str]:
+        """background as a call, its scope unnamed when its name is none a story test can give, each given a statement of
+        its own with the steps that go on from it chained onto it."""
+        scope = background.name if re.fullmatch(r"\w+", background.name or "") else unnamed
         lines = [f"{indent}background({self.quoted(scope)}, ({{ given }}) => {{"]
-        for clause in self._clauses(background.steps):
-            clause.verb = clause.step.keyword.lower() if clause.step.keyword in ("And", "But") else "given"
-            lines.extend(self._step_lines(clause, indent + self.language.indent))
-        return lines + [f"{indent}}});"]
+        for step in background.steps:
+            lines.extend(self._step_lines(StepClause(step, "given"), indent + self.language.indent))
+        return lines + [f"{indent}}}){self.statement_end}"]
 
 
 class BraceStoryMap(CodeStoryMap):

@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import ast
 import re
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.declared_names import PythonDeclaredNames
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, actors_in
-from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through
+from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through, depth_of, inside_long_texts
 from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID, SpanAsRead, StoryTestLines
 from cdd_guidance.practices.stories.model.story_writing import actor_lines, scenario_examples_lines
 
@@ -37,16 +37,31 @@ class PythonSyntax(StorySyntax):
     suffix = ".py"
     story_name_pattern = re.compile(r'with story\((?P<q>["\'])(?P<name>(?:(?!(?P=q)).)+)(?P=q)\)')
 
+    _BACKGROUND = re.compile(r"with background\.(?P<scope>\w+)\s*:")
+
     def backgrounds_in(self, content: str) -> List[Background]:
-        match = re.search(r"with background\.(\w+)\s*:", content)
-        if match is None:
-            return []
-        start = match.end()
-        scenario = self.scenario_pattern.search(content, start)
-        body = content[start:scenario.start()] if scenario else content[start:]
-        background = Background(match.group(1), 1)
-        background.steps = self.steps_in(body)
-        return [background]
+        """Each background content writes itself, none of a scenario in it, with its givens, those of a scenario in its
+        block left out."""
+        lines = content.splitlines()
+        scenarios = [*_blocks(lines, self.scenario_pattern)]
+        found: List[Background] = []
+        for opened, start, end in _blocks(lines, self._BACKGROUND):
+            if any(first < start < last for _, first, last in scenarios):
+                continue
+            background = Background(opened.group("scope"), len(found) + 1)
+            background.steps = self.steps_in("\n".join(line for at, line in enumerate(lines[start:end], start) if not any(first <= at < last for _, first, last in scenarios)))
+            found.append(background)
+        return found
+
+    def of_scenario(self, body: str) -> Tuple[str, str]:
+        """The backgrounds body, the text after a scenario's name up to the next scenario's, writes among its steps, and
+        body without them and without what follows its block, such as a background of its story."""
+        lines = body.splitlines()
+        first = next((at for at, line in enumerate(lines) if _is_code(line)), len(lines))
+        inner = depth_of(lines[first]) if first < len(lines) else 0
+        own_end = next((at for at, goes_on in enumerate(inside_long_texts(lines, "#")) if at > first and not goes_on and _is_code(lines[at]) and depth_of(lines[at]) < inner), len(lines))
+        taken = {at for _, start, end in _blocks(lines[:own_end], self._BACKGROUND) for at in range(start, end)}
+        return tuple("\n".join(line for at, line in enumerate(lines[:own_end]) if (at in taken) is wanted) for wanted in (True, False))
 
     def _calls_in(self, body: str) -> List[tuple]:
         calls = []
@@ -54,6 +69,20 @@ class PythonSyntax(StorySyntax):
             keyword = {"and_": "and", "but_": "but"}.get(match.group("kw"), match.group("kw"))
             calls.append((keyword, unescaped(match.group("text"))))
         return calls
+
+
+def _is_code(line: str) -> bool:
+    return bool(line.strip()) and not line.lstrip().startswith("#")
+
+
+def _blocks(lines: List[str], opening: re.Pattern) -> Iterator[Tuple[re.Match, int, int]]:
+    """Each block of lines a line opening matches opens: what it matched, its first line, and the one after its last."""
+    goes_on = list(inside_long_texts(lines, "#"))
+    for start, line in enumerate(lines):
+        opened = None if goes_on[start] or not _is_code(line) else opening.search(line)
+        if opened is not None:
+            after = next((at for at in range(start + 1, len(lines)) if not goes_on[at] and _is_code(lines[at]) and depth_of(lines[at]) <= depth_of(line)), len(lines))
+            yield opened, start, after
 
 
 def _opened(line: str) -> Optional[tuple]:
@@ -177,6 +206,11 @@ class PythonScenario(PythonCodeLines, CodeScenario):
     # The decorator a shared story file opens a scenario's function with, written as it was read, its scenario's name
     # written again; none for a scenario written as a `with scenario(...)` block.
     decorated: Optional["FunctionDecorator"] = None
+
+    def read(self, body: str, example_names: List[str] | None = None) -> None:
+        shared, own = self.syntax.of_scenario(body)
+        self.backgrounds = self.syntax.backgrounds_in(shared)
+        super().read(own, example_names)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonScenario"]:
         """The scenario its block opens, called as its call or, in a shared story file, its function's decorator says,

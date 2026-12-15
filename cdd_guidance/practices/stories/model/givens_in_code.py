@@ -14,7 +14,7 @@ from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_writing import StoryWriting
 
-# A given a story test writes as a comment, as Python writes those of a scenario's own background.
+# A given a story test writes as a comment, as Python story tests wrote those of a scenario's own background.
 GIVEN_COMMENT = re.compile(r"^(?P<lead>\s*(?:#|//)\s*background-step:\s*(?P<verb>Given|And|But)\s*\|\s*)(?P<text>.*)$")
 _THEN_SYNCH = "then call graph.synch"
 
