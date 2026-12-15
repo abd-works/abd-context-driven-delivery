@@ -3192,8 +3192,9 @@ class Story(Grounded):
     def remove_story_test(self, language: str = "python", with_code: bool = False) -> "StoryMap":
         """Remove this story's own story test in language from the disk; its scenarios file is left as it is. Returns the
         story map. Refused with StoryMapEditRefused when no story test in language writes the story, when the file
-        writes another story too, and, unless with_code is true, when a step in it holds code, which would be lost where
-        no commit holds it."""
+        writes another story too, and, unless with_code is true, when it holds anything a person wrote, which would be
+        lost where no commit holds it: the code of a step, a helper, an import, a set-up outside the steps, a comment or a
+        test of their own. The refusal names the first such line."""
         return self.story_map.opened.story_test_removal_told(self, language, with_code)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:

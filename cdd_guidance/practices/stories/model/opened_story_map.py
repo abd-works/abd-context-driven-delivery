@@ -27,6 +27,7 @@ from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdi
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
 from cdd_guidance.practices.stories.model.opened_sections import OpenedSections
 from cdd_guidance.practices.stories.model.own_story_test import OwnStoryTest
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
@@ -669,7 +670,7 @@ class OpenedStoryMap(OpenedSections):
     def story_test_removal_told(self, story: StoryNode, language: str, with_code: bool) -> StoryMap:
         """The map as the graph holds it, before language, a code format, takes story's own story test away
         (``story_test_taken_away``). Refused (*StoryMapEditRefused*) when no story test in language writes story, one
-        writes another story too, or, without with_code, a step of it holds code."""
+        writes another story too, or, without with_code, it holds code or any other line a person wrote."""
         format = self._story_test_format(story, "remove_story_test", language)
         files = sorted(self._story_tests_naming(story, format))
         if not files:
@@ -684,6 +685,12 @@ class OpenedStoryMap(OpenedSections):
                 raise StoryMapEditRefused(story, "remove_story_test", f"{file} writes {', '.join(others)} too: remove each scenario of {story.name} instead (scenario.remove)")
             if not with_code and (coded := own.steps_with_code(path, text)):
                 raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds the code of {len(coded)} steps, the first '{coded[0]}', which would be lost: ask again with with_code true to remove it too")
+            if not with_code:
+                try:
+                    own.refuse_lines_lost(path, text)
+                except StoryTestLeft as held:
+                    where = f"line {held.line}, `{held.call}`, which no tool wrote and the removal would lose" if held.line else held.reason
+                    raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds {where}: move what you keep to another file, or ask again with with_code true to remove it too") from held
         return self._shown_as_held()
 
     def story_test_taken_away(self, story: StoryNode, format: str) -> bool:
