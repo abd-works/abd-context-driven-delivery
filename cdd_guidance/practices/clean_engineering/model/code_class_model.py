@@ -14,10 +14,13 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
     OoadClass,
+    UnreadableSource,
     is_interface_name,
 )
 from cdd_guidance.practices.clean_engineering.model.c_family_parse import CFamilyParse
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment
+from cdd_guidance.practices.clean_engineering.model.code_lines import ClassDeclarationLines, CodeLines
+from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.source_code import BodyTranslation, CodeBody, CodeLanguage, TranslatedBody
 from cdd_guidance.practices.clean_engineering.model.member_head import BraceMemberHead, MemberHead
@@ -31,7 +34,6 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
 )
 from cdd_guidance.practices.source_code import MeasuredBody
 from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.practice_formats import Written
 
@@ -164,18 +166,6 @@ class CodeOperation(Operation):
         return self.name == operation_name or (operation_name in CONSTRUCTOR_NAMES and self.is_constructor_of(oclass))
 
 
-class ClassDeclarationLines(NodeLines):
-    """*ClassDeclarationLines* are the lines a class is declared on in its code file, as its language spans them, which
-    a class added just after it is put in after."""
-
-    def put_after(self, lines: List[str]) -> int:
-        """Put lines, a new class's declaration, in just after these lines, every line after them moved down; answer
-        the line the first of them that is not blank is on, where the new class begins."""
-        end = self._span[1]
-        self._replace(end + 1, end, lines)
-        return end + 1 + next((index for index, line in enumerate(lines) if line.strip()), 0)
-
-
 class CodeClass(OoadClass):
     """A class as one language writes it: its doc comment, its declaration, its constructor, and its close. Only a
     class read from code is one, so only it declares the measures of its code, which its source facts fill when they
@@ -204,7 +194,7 @@ class CodeClass(OoadClass):
         "unshared_method_groups",
     )
 
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+    def renamed_on_own_lines(self, lines: CodeLines, name: str) -> None:
         """Write name as the class's name on its declaration line, the first of its own lines that declares a class of
         its name, its decorators, bases, bodies, comments and every other line as they were. Only that line is written:
         a render of the whole class by its language's adapter writes a field its constructor declares apart and leaves
@@ -218,7 +208,7 @@ class CodeClass(OoadClass):
         renamed = declared.sub(f"class {name}", text[at], count=1)
         lines.rendered_over(text, [*text[:at], renamed, *text[at + 1:]])
 
-    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> CodeLines:
         """Its declaration in the code file, at place, else where it is read from: its class's lines with the
         decorator lines just above them, which write its stereotypes, and a script's doc comment above those, which
         writes its description."""
@@ -228,13 +218,21 @@ class CodeClass(OoadClass):
         start = at.line
         while start > 1 and held[start - 2].strip().startswith("@"):
             start -= 1
-        return NodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line))
+        return CodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line), self)
+
+    def refused_if_unreadable(self, file: str, before: List[str], after: List[str]) -> None:
+        """Refuse after, the lines an edit would leave file with, when its language could not read them
+        (*UnreadableSource*), naming file and the line: for a brace language, a bracket with no other, when before, the
+        lines file has, left none so."""
+        line = unclosed_bracket(after)
+        if line and not unclosed_bracket(before):
+            raise UnreadableSource(f"{file} is left as it was: the edit would leave a bracket with no other at line {line}")
 
     def declaration_lines(self, texts: FileTexts, place: Optional[Location]) -> "ClassDeclarationLines":
         """Its declaration in the code file, as ``span_lines`` spans it, as the lines a class added just after it is
         put in after; a class at no line refuses the add (*OwnLinesNotWritten*, at line 0)."""
         spanned = self.span_lines_edited(texts, place, "add")
-        return ClassDeclarationLines(self._graph_node, texts, spanned.place)
+        return ClassDeclarationLines(self._graph_node, texts, spanned.place, self)
 
     def declared_beside(self, name: str, description: str, adapter: type) -> List[str]:
         """The declaration of a new class of its language called name, description its doc comment, as adapter, its

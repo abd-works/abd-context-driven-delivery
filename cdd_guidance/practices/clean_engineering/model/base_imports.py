@@ -8,8 +8,8 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Optional
 
+from cdd_guidance.practices.clean_engineering.model.code_lines import CodeLines
 from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -73,12 +73,12 @@ class BaseImports:
         return True
 
     def _rewritten(self, lines: list[str]) -> None:
-        """Write lines as the whole code, the graph's nodes of the file moved with it (*NodeLines* ``rewrite_file``);
+        """Write lines as the whole code, the graph's nodes of the file moved with it (*CodeLines* ``rewrite_file``);
         nothing when they are its lines already."""
         if lines != self._held():
             texts = self._class.persisted_on.file_texts
             ending = texts.new_line(self._path)
-            NodeLines(self._class._graph_node, texts, Location(self._file, 1, 1)).rewrite_file("".join(f"{line}{ending}" for line in lines))
+            CodeLines(self._class._graph_node, texts, Location(self._file, 1, 1), self._written).rewrite_file("".join(f"{line}{ending}" for line in lines))
 
     def _held(self) -> list[str]:
         """The code's lines as the graph keeps its text, without their line endings."""

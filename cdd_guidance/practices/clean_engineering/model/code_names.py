@@ -15,6 +15,8 @@ from cdd_guidance.practices.source_code import ScriptImports
 _PROSE = re.compile(r"""(?s)/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
 # A script's `import … from '…'` or `export … from '…'`: its keyword, its clause, and the module it names.
 _FROM = re.compile(r"""\b(import|export)\s+((?:(?!\b(?:import|export)\b)[^;'"])*?)\s*\bfrom\s*['"]([^'"]+)['"]""")
+_BRACKETS = re.compile(r"[()\[\]{}]")
+_CLOSED_BY = {"(": ")", "[": "]", "{": "}"}
 _BRACED = re.compile(r"\{([^}]*)\}")
 _IMPORTED = re.compile(r"(?:\btype\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?")
 _DEFAULT = re.compile(r"(?:type\s+)?(?!type\b)([\w$]+)")
@@ -186,6 +188,20 @@ def placed_in(held: list[str], first: int, code: str, at: int) -> CodePlace:
     written = code[start: end if end >= 0 else len(code)]
     moved = held[line - 1].find(written.strip()) - (len(written) - len(written.lstrip()))
     return CodePlace(line, at - start + moved)
+
+
+def unclosed_bracket(lines: list[str]) -> int:
+    """The line, counted from 1, of the first bracket of a brace language's lines that none opens or none closes; 0 when
+    there is none. A bracket in a comment or a string is none."""
+    code = _PROSE.sub(_blanked, "\n".join(lines))
+    opened: list[tuple[str, int]] = []
+    for found in _BRACKETS.finditer(code):
+        bracket, line = found.group(0), code.count("\n", 0, found.start()) + 1
+        if bracket in _CLOSED_BY:
+            opened.append((_CLOSED_BY[bracket], line))
+        elif not opened or opened.pop()[0] != bracket:
+            return line
+    return opened[-1][1] if opened else 0
 
 
 def _blanked(prose: re.Match) -> str:

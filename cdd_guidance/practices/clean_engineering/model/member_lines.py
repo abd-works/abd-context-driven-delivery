@@ -136,6 +136,10 @@ class MemberLines:
         was, now = (self.read.language.assignment(each) for each in (name, renamed))
         return [line.replace(was, now) if line.strip() == was else line for line in lines]
 
+    def moved_before(self, name: str, other: str) -> List[str]:
+        """The class's lines with the member called name just before the one called other."""
+        return self._again(self.taken_out(name)).put_before(self.block(name), other)
+
     def put_before(self, block: List[str], other: str) -> List[str]:
         """The class's lines with block, the lines of a member taken out of them, just before the member called other, a
         blank line between the two unless both are fields."""

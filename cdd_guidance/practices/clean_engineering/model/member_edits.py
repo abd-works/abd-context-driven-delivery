@@ -176,7 +176,7 @@ class MemberEdits:
             declared = MemberDeclaration.read(arguments["declaration"], arguments.get("description", ""))
             written = members.redeclared(self._held_as(members, arguments, declared.name), declared)
         else:
-            return self._moved_before_in_code(format, place, members, lines, arguments)
+            return self._moved_before_in_code(members, lines, arguments)
         return self._types_written(format, place, lines, written, logged)
 
     def _types_written(self, format: str, place: Optional["Location"], lines: Any, written: List[str], logged: bool, given: ReadImports = ReadImports([], [])) -> bool:
@@ -195,17 +195,14 @@ class MemberEdits:
             return members.assignment_taken_out(named)
         return members.removed(self._held_as(members, arguments))
 
-    def _moved_before_in_code(self, format: str, place: Optional["Location"], members: MemberLines, lines: Any, arguments: dict[str, Any]) -> bool:
-        """Write the member just before the other: taken out first, then put in, each written by itself, so the place
-        of every node below either follows it."""
+    def _moved_before_in_code(self, members: MemberLines, lines: Any, arguments: dict[str, Any]) -> bool:
+        """Write the member just before the other, taken out and put in as one write, so no failure between the two
+        loses it (card c482c64b2805)."""
         name, other = self._held_as(members, arguments), self._held_as(members, arguments, argument="other")
         if members.stands_before(name, other):
             return True
-        block = members.block(name)
-        if not lines.rendered_over(lines.text, members.taken_out(name)):
-            return False
-        lines, members = self._lines_in(format, place, "move_member_before")
-        return lines.rendered_over(lines.text, members.put_before(block, other))
+        lines.written_in_turn(members.taken_out(name), members.moved_before(name, other))
+        return True
 
     def _lines_in(self, format: str, place: Optional["Location"], operation: str) -> Optional[tuple]:
         """The lines of the class's declaration in format, and each member's among them; none where none declares it."""
@@ -251,6 +248,7 @@ class MemberEdits:
         name = self._held_as(held[1], arguments)
         block = held[1].block(name)
         given = TypeImports(self._class, format, place).read_by(block, TypeImports(target, format, target._own_place))
+        held[0].refused_if_unreadable(held[1].taken_out(name))
         if not target.member_edits._types_written(format, target._own_place, taking[0], taking[1].put_in(block, held[1].member(name)), logged, given):
             return False
         lines, members = self._lines_in(format, self._place_again(format, place), "move_member_to")

@@ -81,6 +81,8 @@ class ClassMove:
         if self._is_there(target) and self._written.file_imports(self._held(target), target).needs_as_it_loads(name):
             raise ClassNotMovable(self._class, self._to, f"{target} reads it as it loads, before the end of the file, where its declaration goes")
         after = self._files_after()
+        for file, lines in after.items():
+            self._written.refused_if_unreadable(file, self._held(file), lines)
         before, then = self._written.loads(self._root), self._written.loads(self._root, after)
         for file in after:
             ring = then.way(target, file) if file != target else []
@@ -92,16 +94,18 @@ class ClassMove:
         return f"{self._written.import_module_of(self.target)}.{self._class.name}" in self._written.file_imports(lines, file).modules_loaded()
 
     def _files_after(self) -> dict[str, list[str]]:
-        """The lines the move leaves in each code file it writes, before any is written."""
+        """The lines the move leaves in each code file it changes, before any is written: the file the class goes to
+        first and the one it leaves last, so a write that fails never leaves it in neither."""
         source, target = self._place.file, self.target
         old, new = self._written.import_module_of(source), self._written.import_module_of(target)
-        held, block = self._held(source), list(self._written.span_lines_read(self._texts, self._place).text)
-        at = next((at for at in range(len(held)) if held[at: at + len(block)] == block), 0)
+        held, lines = self._held(source), self._written.span_lines_edited(self._texts, self._place, "move_to")
+        block = list(lines.text)
         needed = self._written.file_imports(held, source).lines_read_by(block, old, self._class.name)
+        moved = {file: self._written.file_imports(self._held(file), file).with_name_moved(self._class.name, old, new) for file in self._importers(source, target)}
         return {
-            source: self._source_lines([*held[:at], *held[at + len(block):]], source, new),
             target: self._target_lines(target, old, block, needed),
-            **{file: self._written.file_imports(self._held(file), file).with_name_moved(self._class.name, old, new) for file in self._importers(source, target)},
+            **{file: after for file, after in moved.items() if after != self._held(file)},
+            source: self._source_lines(lines.file_without(), source, new),
         }
 
     @property
@@ -131,19 +135,10 @@ class ClassMove:
         reads it, and is removed when it declares nothing more; each other file that imports it from the old module,
         which the graph's edges to the class and its members find, imports it from the new one. Its card goes to the
         end of the model document nearest above the new file when its own document does not describe that folder."""
-        source, target = self._place.file, self.target
-        old, new = self._written.import_module_of(source), self._written.import_module_of(target)
-        importers = self._importers(source, target)
-        lines = self._written.span_lines_edited(self._texts, self._place, "move_to")
-        block = list(lines.text)
-        held = self._held(source)
-        needed = self._written.file_imports(held, source).lines_read_by(block, old, self._class.name)
-        lines.taken_out_apart()
-        left = self._held(source)
-        if (kept := self._source_lines(left, source, new)) != left:
-            self._write(source, kept)
-        self._write(target, self._target_lines(target, old, block, needed))
-        written = [source, target, *(file for file in importers if self._import_moved(file, old, new)), *self._card_moved(target)]
+        source, target, after = self._place.file, self.target, self._files_after()
+        for file, lines in after.items():
+            self._write(file, lines)
+        written = [*after, *self._card_moved(target)]
         self._texts.write_held()
         self._removed_if_empty(source)
         self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], apart=False, checks=False)
@@ -208,15 +203,6 @@ class ClassMove:
                     files.add(parent.source.file)
         return sorted(files - {source, target})
 
-    def _import_moved(self, file: str, old: str, new: str) -> bool:
-        """Have file import the class from new where it imported it from old; whether it did."""
-        held = self._held(file)
-        moved = self._written.file_imports(held, file).with_name_moved(self._class.name, old, new)
-        if moved == held:
-            return False
-        self._write(file, moved)
-        return True
-
     def _removed_if_empty(self, source: str) -> None:
         """Remove the file the class left when it declares nothing more, only its doc comment and imports."""
         if self._written.file_imports(self._held(source), source).declares_nothing:
@@ -256,11 +242,12 @@ class ClassMove:
         card = list(lines.text)
         while card and not card[-1].strip():
             card.pop()
-        lines.taken_out_with_under()
         held = self._held(document)
         while held and not held[-1].strip():
             held.pop()
+        # Written where it goes first, so a write that fails never leaves it in neither document.
         self._write(document, [*held, "", *card])
+        lines.taken_out_with_under()
         return [self._card.file, document]
 
     @property

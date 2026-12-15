@@ -236,6 +236,13 @@ class PythonClass(CodeClass):
         receiver = f"self, {parameters}" if parameters else "self"
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
+    def refused_if_unreadable(self, file: str, before: list[str], after: list[str]) -> None:
+        """Refuse after, the lines an edit would leave file with, when Python does not parse them (*UnreadableSource*)."""
+        try:
+            ast.parse("\n".join(after))
+        except SyntaxError as error:
+            raise UnreadableSource(f"{file} is left as it was: Python would not parse the edit at line {error.lineno}: {error.msg}") from error
+
     def needs_import(self, lines: list[str], name: str, file: str) -> bool:
         """Whether file, of lines, reads name only once it imports it: no builtin, and nothing the file imports, declares
         or assigns at its top level (*PythonImports*)."""
