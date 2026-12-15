@@ -2,6 +2,7 @@
 their findings at its end, so a server killed before it stops keeps them, and the file is written again with the last of
 each file before it grows past about twice as many lines as files, or once other rules made what it keeps."""
 
+import logging
 from pathlib import Path
 
 from expects import equal, expect
@@ -28,6 +29,21 @@ def key(size: int) -> FileKey:
     return FileKey.from_record(Path("."), {"checked_ns": size, "files": {file: state(size).record for file in FILES}})
 
 
+class WarningsSaid(logging.Handler):
+    """The warnings the kept findings log while it is held."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.said: list[str] = []
+        logging.getLogger("harness.graph.kept_findings").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.said.append(record.getMessage())
+
+    def removed(self) -> None:
+        logging.getLogger("harness.graph.kept_findings").removeHandler(self)
+
+
 class KeptShop:
     """The findings kept for a shop of two files, checked checks times, each check finding the files one byte longer,
     with rules made by made_by from then on."""
@@ -49,12 +65,19 @@ class KeptShop:
 
 with description("the findings kept of the checks of a working copy") as self:
     with before.all:
+        self.warnings = WarningsSaid()
+        self.checked_once = KeptShop(0)
+        self.warnings.removed()
         self.checked_often = KeptShop(9)
         self.rules_changed = KeptShop(1, {"clean_engineering": "rules of tomorrow"})
 
     with after.all:
+        self.checked_once.removed()
         self.checked_often.removed()
         self.rules_changed.removed()
+
+    with it("should say nothing is wrong when the first check writes the file"):
+        expect(self.warnings.said).to(equal([]))
 
     with it("should hold no more than about twice as many lines as files, after many checks"):
         expect(len(self.checked_often.lines) - 1 <= 2 * len(FILES)).to(equal(True))

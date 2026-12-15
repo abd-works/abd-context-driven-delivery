@@ -162,6 +162,8 @@ class KeptFindings:
                         break
                     practice, file = json.loads(said)[:2]
                     found[practice, file] = line.rstrip("\n")
+        except FileNotFoundError:
+            return found
         except (OSError, ValueError) as unreadable:
             _LOG.warning("%s cannot be read whole, so it is written again with what it holds before: %s", self._path, unreadable)
         return found
