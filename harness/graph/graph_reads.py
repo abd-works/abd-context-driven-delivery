@@ -221,8 +221,6 @@ class GraphReads:
         self.opened_by_names = False
         # The graph holding the whole working copy with its rules run, which a whole check of a graph opened by names reads.
         self.whole_check = WholeCheck(graph)
-        # The reads of the graph this one is the whole check of, whose calls its reads in the background give way to too.
-        self.gives_way_to: GraphReads | None = None
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
@@ -1498,21 +1496,9 @@ class GraphReads:
     def must_give_way(self) -> bool:
         """Whether this thread runs its reads in the background and a call waits now for the graph's reads or its
         worker: a thread that is not run in the background, other runs in the background left out, since two of them
-        giving way to each other would take turns for ever. The reads of a whole check give way to a call of the graph
-        it checks too, such as an edit (``gives_way_to``)."""
+        giving way to each other would take turns for ever."""
         background = self._in_background
-        if threading.get_ident() not in background:
-            return False
-        if (self.changing.waiters | self._graph.build.worker_waiters) - background:
-            return True
-        return self.gives_way_to is not None and self.gives_way_to.is_called_for
-
-    @property
-    def is_called_for(self) -> bool:
-        """Whether a call holds this graph's reads or waits for them, or for its worker, its runs in the background left
-        out."""
-        background = self._in_background
-        return bool((self.changing.waiters | self._graph.build.worker_waiters) - background) or (self.changing.is_held_elsewhere and not background)
+        return threading.get_ident() in background and bool((self.changing.waiters | self._graph.build.worker_waiters) - background)
 
     @property
     def _in_background(self) -> set[int]:
@@ -1596,7 +1582,6 @@ class GraphReads:
         answered once the practices a view reads first are held (``_reads_views_first``). A result another code made is
         found again, with no file read again (*RulesCode*)."""
         with self.taken():
-            self.put_off.drop(self.put_off.waiting)
             read_again = self._made_current(apart, None, None) is not None
             made_by = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
             if not read_again:
@@ -1610,10 +1595,11 @@ class GraphReads:
         paths, with every broken rule of practices, by their keys, or of every practice, found in them as they read now.
         The changed files that bear on them are read again first (*ChangedUses*), then each check those practices make
         over the whole of them runs where it has not yet run on what was read, and their node rules on the nodes written.
-        Every other changed file, and every rule left, waits until the call is answered (``put_off``), giving way to each
-        call that waits; how many files wait. None does when the whole is read (``made_whole``): for a call that answers no
-        chat, whose next read must find it read, for paths that hold more than ``FILES_READ_AROUND``, and for a graph that
-        cannot be held as it was saved."""
+        Answers how many other changed files were left as they were read before, for the check that needs them to read:
+        read after the answer, they kept the server's one interpreter at work for half an hour after each validate, and
+        an edit beside them took 22 s (card 33c0429ed024). None is left when the whole is read (``made_whole``): for a call
+        that answers no chat, whose next read must find it read, for paths that hold more than ``FILES_READ_AROUND``, and
+        for a graph that cannot be held as it was saved."""
         with self.taken():
             changed = None if not answers_a_chat() else self._changed_since_held()
             named = self.files_at(paths, changed or [])
@@ -1624,10 +1610,7 @@ class GraphReads:
                 now = ChangedUses(self._graph, named).bearing_on_named(changed)
                 self._read_around(now, paths, practices, apart)
             CheckedFiles(paths, checked).write(self._graph)
-            later = sorted(set(changed) - set(now))
-            if later or self._has_rules_not_run():
-                self.put_off.add([str(self._graph.manifest.project / name) for name in later], checks=False, saves=True)
-            return len(later)
+            return len(set(changed) - set(now))
 
     def _changed_since_held(self) -> list[str] | None:
         """The files changed, added or gone since this graph read them, each by its path from the project; none when the
@@ -1652,7 +1635,6 @@ class GraphReads:
         files = [str(self._graph.manifest.project / name) for name in names]
         self._forget_rules_run_by_other_than(RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder))
         if files:
-            self.put_off.drop(files)
             self._refresh(files, BuildTask(BuildStep.REFRESH, apart=apart, checks=False))
         kept = SavedFiles(paths)
         opened = {key: practice for key, practice in self._graph.practices.opened.items() if practices is None or key in practices}
@@ -1756,8 +1738,8 @@ class GraphReads:
 
         On a graph opened by names, a refresh that joins reads and checks its files in that graph, against what it has
         read; one that does not asks for a whole check, so its whole check's graph reads them, for the rules of practices
-        alone when the call judges no other (``WholeCheck.checked_at``). Answers how many files changed since are left to
-        be read after the call; none for any other refresh."""
+        alone when the call judges no other (``WholeCheck.checked_at``). Answers how many files changed since the last check
+        were left out of it; none for any other refresh."""
         if not joins and self.opened_by_names:
             left = self.whole_check.checked_at(paths, practices, checked, apart)
             self._take_checked(paths)

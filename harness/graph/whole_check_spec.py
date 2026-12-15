@@ -2,9 +2,7 @@
 run no rule, so a call that asks whether anything is broken is answered from a graph of the whole working copy, beside it."""
 
 import json
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Event
 from typing import Callable
 from unittest.mock import patch
 
@@ -346,39 +344,6 @@ with description("a file that does not parse") as self:
 
     with it("should be reported in the explorer tree, in the folder that holds it"):
         expect(self.labels).to(contain("broken.py"))
-
-def gave_way_around_an_edit() -> tuple[bool, bool, bool]:
-    """Whether the reads a whole check runs in the background give way before an edit of the graph opened by names, while
-    it holds that graph's reads, and once it ended."""
-    shop = NamedShop()
-    whole, names = shop.whole().reads, shop.names.reads
-    held, done = Event(), Event()
-
-    def edit() -> None:
-        with names.taken():
-            held.set()
-            done.wait(5)
-
-    with ThreadPoolExecutor(1) as others, whole.in_background():
-        before = whole.must_give_way
-        edited = others.submit(edit)
-        held.wait(5)
-        meanwhile = whole.must_give_way
-        done.set()
-        edited.result(5)
-        afterwards = whole.must_give_way
-    shop.removed()
-    return before, meanwhile, afterwards
-
-
-# The lead on 300fb6bcbc31: the files a check leaves to be read after its answer must not keep an edit waiting.
-with description("the reads a whole check runs in the background") as self:
-    with before.all:
-        self.gave_way = gave_way_around_an_edit()
-
-    with it("should give way while an edit of the graph opened by names runs, and go on once it ends"):
-        expect(self.gave_way).to(equal((False, True, False)))
-
 
 class CheckedCart:
     """What the filter for broken rules shows on a graph opened by names, after a validate that named shop/cart.py and then
