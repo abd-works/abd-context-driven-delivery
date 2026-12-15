@@ -27,6 +27,8 @@ _EDIT_TARGET_S = 5.0
 with description("an aggregate holding two roots, whose root is changed to one of them") as self:
     with before.all:
         self.shop = DomainOnGraph(text=_TWO_ROOTS)
+        self.linking = self.shop.root / "steps.md"
+        self.linking.write_text(f"The [Order]({DOCUMENT}#order-aggregate-root-entity) and its [Payment]({DOCUMENT}#payment-aggregate-root-entity).\n", encoding="utf-8")
         started = time.perf_counter()
         self.shop.edited("ordering/order", "change_root", "ordering/order/payment")
         self.took = time.perf_counter() - started
@@ -47,6 +49,9 @@ with description("an aggregate holding two roots, whose root is changed to one o
 
     with it("should have the repository keep the root it names"):
         expect(self.shop.text).to(contain("+ load(paymentId: PaymentId): Payment\n"))
+
+    with it("should have each link to a block whose heading it marks again lead to it"):
+        expect(self.linking.read_text(encoding="utf-8")).to(equal(f"The [Order]({DOCUMENT}#order-entity) and its [Payment]({DOCUMENT}#payment-aggregate-root-entity).\n"))
 
     with it("should call the repository after the root it names"):
         expect(self.shop.text).to(contain("#### PaymentRepository <<Repository>>\n"))

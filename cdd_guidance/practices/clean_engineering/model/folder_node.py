@@ -98,7 +98,7 @@ class FolderNode(OoadNode):
 
     def _moved(self, to: str) -> FolderNode:
         """The module or package once its folder is to, with each line that still names it where it was kept for the answer."""
-        move = ModuleMove(self.persisted_on, self._source_root_read, self._folder, to).checked()
+        move = ModuleMove(self._graph_node.practice.reading, self._folder, to).checked()
         move.made(self._read_toward(to))
         self._mentions_left = move.mentions_left
         return self._standing_in(to)

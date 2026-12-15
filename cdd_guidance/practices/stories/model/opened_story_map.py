@@ -766,13 +766,15 @@ class OpenedStoryMap(OpenedSections):
         tested_in = self._story_test_formats(story)
         if not tested_in:
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
-        return self._scenarios_left_told([scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)])
+        apart = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
+        self.code_left = "\n".join(story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart]))
+        return self._scenarios_left_told(apart)
 
     def _scenarios_left_told(self, left: list[StoryNode]) -> StoryMap:
         """The map as the graph holds it, ``scenarios_left`` naming each scenario of left and the test that covers it."""
         self.scenarios_left = "; ".join(f"{scenario.name}, tested by {', '.join(scenario.test_files)}" for scenario in left)
         # What is left is said by the answer of this write alone, so the map is not kept for the next call.
-        return self._made_from_graph() if left else self._shown_as_held()
+        return self._made_from_graph() if left or self.code_left else self._shown_as_held()
 
     def code_taken_told(self, taken: CodeTaken) -> StoryMap:
         """The map an edit just saved, ``code_taken`` saying what taken took out of each story test."""

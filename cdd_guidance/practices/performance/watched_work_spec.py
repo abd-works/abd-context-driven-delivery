@@ -1,4 +1,5 @@
 """What a call the cdd server answers does that one of CDD's own targets holds, by its size."""
+import re
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -11,9 +12,10 @@ if str(_REPO) not in sys.path:
 from expects import be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.performance.watched_work import CallsWork
+from cdd_guidance.practices.performance.watched_work import _BATCHES, _FILES, _ONE_EDIT, _STORY_MAP, _STORY_RENAMED, CHECKOUT, SCENARIOS_FILES, CallsWork
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.annotations.name import Name
 from harness.mcp.mcp_annotations import LongCall
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -30,7 +32,7 @@ class _Server:
         self.checkout_toolsets = SimpleNamespace(enrolled=tools.get)
 
 
-# The tools whose ordinary work can take more than 30 seconds, by the class that gives each: one opens a worktree, reads
+# The tools whose ordinary work can take more than 10 seconds, by the class that gives each: one opens a worktree, reads
 # many files, walks an application, or writes every drawing a change reached.
 _TAKES_MINUTES = {
     "cdd_guidance.actions.validate.validate:Validate": ("validate",),
@@ -50,6 +52,15 @@ with description("a tool of CDD whose ordinary work takes minutes"):
     with it("should say so, so it is told as slow only after minutes"):
         unsaid = [f"{name}.{operation}" for name, operations in _TAKES_MINUTES.items() for operation in operations if not LongCall.annotates(getattr(getattr(import_module(name.split(":")[0]), name.split(":")[1]), operation))]
         expect(unsaid).to(equal([]))
+
+
+with description("a scenario whose Then step writes a target the cdd server is held to"):
+    # One edit was held to no target of its own from the day its scenario was renamed.
+    with it("should be in its scenarios file under the name the work names"):
+        written = {Name(heading).kebab for file in SCENARIOS_FILES for heading in re.findall(r"^#### Scenario(?: Outline)?: (.+?)\s*$", (CHECKOUT / file).read_text(encoding="utf-8"), re.MULTILINE)}
+        named = {path.split("/")[-2] for path, _ in (_ONE_EDIT, *_BATCHES.values())}
+        named |= {scenario.format(done=done) for scenario, _ in (*_FILES.values(), _STORY_MAP, _STORY_RENAMED) for done in ("refreshed", "checked")}
+        expect(named - written).to(equal(set()))
 
 
 with description("the work of a call the cdd server answers") as self:
@@ -73,7 +84,7 @@ with description("the work of a call the cdd server answers") as self:
 
     with context("that edits nodes"):
         with it("should be held to the target of one edit for a node tool"):
-            expect(self.scenario("story.rename", read_path="sell-books/pay")).to(equal("a-single-node-edit-answers-the-person-before-the-formats-files-are-written"))
+            expect(self.scenario("story.rename", read_path="sell-books/pay")).to(equal("a-single-node-edit-answers-the-person-before-its-drawings-are-drawn"))
 
         with it("should name the tool, the node and the chat that asked"):
             named = self.work("story.rename", read_path="sell-books/pay")
@@ -125,9 +136,9 @@ with description("the work of a call the cdd server answers") as self:
         with it("should be held to the target of one file for the check after an edit"):
             expect(self.work("session.check_changed_artifact", path="cart.md").action).to(contain("1 file (cart.md)"))
 
-        # The person, 2026-12-15: a call that takes 30 seconds or more is a failure, whatever its tool may take over a
+        # The person, 2026-12-15: a call that takes 10 seconds or more is a failure, whatever its tool may take over a
         # whole repository.
-        with it("should be held to the 30 seconds of any call when it names files no scenario holds"):
+        with it("should be held to the 10 seconds of any call when it names files no scenario holds"):
             wider = ({"paths": ["cart.md"] * 6}, {"paths": ["cart.md"], "judge_all": True}, {"paths": ["cart.md"], "guidance": ["stories", "ddd"]})
             held = [self.work("validate.validate", **{"guidance": "stories-scenarios", **each}) for each in wider]
             held += [self.work("graph.refresh", paths=["cart.md"] * 6), self.work("graph.load_files", files=["cart.py"])]

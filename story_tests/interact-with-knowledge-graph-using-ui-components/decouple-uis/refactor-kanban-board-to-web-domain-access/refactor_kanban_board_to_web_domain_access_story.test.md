@@ -12,7 +12,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 - ++ticket++ — a card on the CDD Kanban with its own session; the active ticket is the one every view shows.
 - ++session++ — the ticket's folder of work, with the practices enabled for it and the stories it names: the ticket's scope.
 - ++practice++ — a lens enabled on a session: Stories, DDD, UX, Clean Engineering or BDD.
-- ++practice row++ — one fidelity's row in a ticket's practice grid ([FidelityProgress](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelityprogress-extended)).
+- ++practice row++ — one fidelity's row in a ticket's practice grid ([FidelityProgress](../../../../space/kanban/.context/kanban-model.md#fidelityprogress)).
 - ++editor widget++ — the small control on the Stories story-map row that opens the Story UI editor ([BoardFidelity.editor](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#boardfidelity-extended)).
 - ++graph widget++ — the control on a ticket, beside its folder and file icons, that opens the Graph app on the ticket ([Graph.load_practice_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended)).
 - ++story map++ — the session's epics, sub-epics and stories, shown by the Story UI editor ([StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).

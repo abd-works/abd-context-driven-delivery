@@ -607,11 +607,11 @@ class StoryRecording:
 
     def _align(self, node: Node, story_object: "StoryNode") -> None:
         """Move node, story_object's node, onto the lines that declare it, since the map read it by a nearby line: a
-        step sits on its label's line, unless its story test said the lines of its call (``_on_its_call``); a scenario, story, or background runs to the close of its call; an example sits
+        step its reader named no line of sits on its label's line (``_on_its_own_line``); a scenario, story, or background runs to the close of its call; an example sits
         on its export, or on its row of the table a markdown scenarios file declares it in. Where an example is declared is the story object's to say: the graph may answer with a node it
         already held, such as one added for its file, which knows nothing of the example."""
         if node.type in _STEP_TYPES:
-            if not _on_its_call(story_object):
+            if not _on_its_own_line(story_object):
                 node.source.align_to_label(node.name)
         elif node.type in {"Scenario", "Story", "Background"}:
             node.source.widen_to_call_close()
@@ -645,7 +645,7 @@ class StoryRecording:
         lines = self.span_of(again, file, fallback_text=getattr(again, "text", "") or again.name)
         placed = Source.from_root(self._in_graph.source_root, Location(lines.file, lines.start_line, lines.end_line or lines.start_line))
         if node.type in _STEP_TYPES:
-            if not _on_its_call(again):
+            if not _on_its_own_line(again):
                 placed.align_to_label(again.recorded_name)
         else:
             placed.widen_to_call_close()
@@ -751,10 +751,10 @@ def _story_id(story: "Story") -> str:
     return f"stories:Story:{file_of(story)}:{story.name}"
 
 
-def _on_its_call(step: "StoryNode") -> bool:
-    """Whether step was read from a story test in code with the lines its call is written on, which its words need not
-    be on the first of: a formatter wraps a long call, and two scenarios may say one step in the same words."""
-    return bool(step.source is not None and step.source.start_line) and PurePosixPath(file_of(step)).suffix.lower() not in ("", ".md")
+def _on_its_own_line(step: "StoryNode") -> bool:
+    """Whether step was read with the lines it is written on, which its words need not find: two scenarios may say one
+    step in the same words, one of them linking a term in it, and a formatter wraps a long call in a story test."""
+    return bool(step.source is not None and step.source.start_line) and bool(file_of(step))
 
 
 def file_of(node: "StoryNode") -> str:

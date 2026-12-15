@@ -35,7 +35,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, is_story_map_file, map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -719,6 +719,19 @@ class StoryNode(PersistentNode, ABC):
         read = written.span_read(lines.text, adapter)
         first = lines.location_of(0, 0).line
         return [(first + at, line) for at, line in read.code_taken(operation, arguments)] if read is not None else []
+
+    def put_taken_by(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any]) -> bool:
+        """Whether holder's block written at at, in a story test, takes operation's edit, which puts something in among
+        its parts (``put_in_code``); nothing is written."""
+        adapter = holder.practice.formats.adapter_class(Format.from_extension(Path(at.file).suffix).name)
+        written = self._as_written_by(adapter, holder)
+        read = written.span_read(written.span_lines(self.persisted_on.file_texts, at).text, adapter)
+        try:
+            if read is not None:
+                written.span_edited(read, operation, arguments)
+        except OwnLinesNotWritten:
+            return False
+        return read is not None
 
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
@@ -1932,6 +1945,7 @@ class Step(CodeHeld):
             return self._held_in.save_given_continued(self, keyword, text)
         followed, alone = self.story_map.opened.links_followed(), [*self.story_map.opened.lines_said_otherwise([self]), *self._held_in.steps_not_continued(self)]
         continued = self.continue_with(keyword, text)
+        alone.extend(self._held_in.browser_tests_not_taking(continued))
         return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited()), alone)
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
@@ -2814,7 +2828,8 @@ class Scenario(Grounded):
         followed = self.story_map.opened.links_followed()
         added = type(self).step_class(text, StepType(step_type), len(self.steps) + 1)
         self.steps.append(added)
-        return followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self])
+        left = self.browser_tests_not_taking(added)
+        return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self]), left)
 
     @mcp
     @agent_tool
@@ -3196,7 +3211,8 @@ class Scenario(Grounded):
         from the map as it now stands, puts no step twice and still puts each one it lacks. Where the story test leaves
         out other steps too, or says others, only the step an edit added, saying text, is put, and an And or a But only
         where the step it continues is written (``steps_not_continued``): the rest are left out on purpose. A scenario with no steps, such as one made
-        again from its change alone, has none to put."""
+        again from its change alone, has none to put. A browser story test with no step to write one like is left as it
+        is and holds back no later edit: the answer names it (``browser_tests_not_taking``)."""
         if not self.steps:
             return True
         opened = self.story_map.opened
@@ -3213,7 +3229,7 @@ class Scenario(Grounded):
                     before = None
                     continue
                 held = opened.lines_holding(part, format, at.file)
-                if not held and part in put:
+                if not held and part in put and not self._left_by_browser_test(holder, at, part):
                     after = None if before is None else before - at.line
                     if not self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part):
                         written = False
@@ -3221,6 +3237,22 @@ class Scenario(Grounded):
                     held = opened.lines_holding(part, format, at.file)
                 before = max(held) if held else before
         return written
+
+    def _left_by_browser_test(self, holder: Node, at: Location, step: Step) -> bool:
+        """Whether its block at at is of a browser story test that has no place CDD can write step in."""
+        return SCREEN_SPEC_STEM in at.file and not self.put_taken_by(holder, at, "step_put", {"step": step.said_in_code(), "after": None})
+
+    def browser_tests_not_taking(self, step: Step) -> List[str]:
+        """Each browser story test that holds this scenario and has no place CDD can write step in, with the step for
+        the person to write there, under which an edit's answer says so: one that calls no step of the scenario, or
+        says none of the values the step names."""
+        opened = self.story_map.opened
+        return [
+            f"{at.file}\n{at.line}: holds no step CDD can write one like, so write this one there yourself: {step.keyword} {step.words_in_code}"
+            for format in opened.code_formats_written(self)
+            for holder, at in opened.code_places_of(self.read_path, format)
+            if self._left_by_browser_test(holder, at, step)
+        ]
 
     def steps_not_continued(self, step: Step) -> List[str]:
         """Each story test that writes steps of this scenario but none for step, under which an edit's answer says that
@@ -3572,10 +3604,26 @@ class Story(Grounded):
     @persisted
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
-        name only a story test of the story writes is taken in with its steps and examples, the story test left as it is."""
+        name only a story test of the story writes is taken in with its steps and examples, the story test left as it is.
+        A browser story test of the story is not written, since only the person knows how a page shows the scenario:
+        ``code_left`` names it."""
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
         self.scenarios.append(added)
-        return self.story_map.opened.save_added(added, self)
+        left = self.browser_tests_lacking([added])
+        return _told_left_alone(self.story_map.opened.save_added(added, self), left)
+
+    def browser_tests_lacking(self, scenarios: List["Scenario"]) -> List[str]:
+        """Each browser story test of the story that holds no test of some of scenarios, nor one for each of their rows,
+        with those for the person to write there, under which an edit's answer says so: CDD writes no scenario in one."""
+        opened, told = self.story_map.opened, []
+        for format in opened.code_formats_written(self):
+            for file in opened.story_names_in(format).browser_tests_of(self.read_path):
+                runs = OutlineRuns(self.persisted_on, self._practice_key, format, self.read_path)
+                owed = [scenario for scenario in scenarios if not runs.of(scenario.name)]
+                lacking = [each.name for each in owed if not any(at.file == file for _, at in opened.code_places_of(f"{self.read_path}/{Name(each.name).kebab}", format))]
+                if lacking:
+                    told.append(f"{file}\nholds no test of {', '.join(lacking)}, and CDD writes no scenario in a browser story test: write it there yourself")
+        return told
 
     @mcp
     @agent_tool
@@ -3767,7 +3815,8 @@ class Story(Grounded):
         scenario goes after the story's last one, or, where a story test names the sub-epic's other stories and not
         this one, after those of the story before it; each step raises NotImplementedError until its code is written,
         and no line already there changes. The scenarios file is left as it is. A scenario whose ``Test:`` line names a
-        test in another language is left out, and ``scenarios_left`` names it; written once, asking again changes
+        test in another language is left out, and ``scenarios_left`` names it; a browser story test is left as it is,
+        and ``code_left`` names it with each scenario it lacks; written once, asking again changes
         nothing. Returns the story map. A story no story test of its sub-epic could hold is refused with
         StoryMapEditRefused."""
         return self.story_map.opened.missing_scenarios_told(self)
@@ -3888,7 +3937,8 @@ class Story(Grounded):
         each later edit of it finds it there, with none of its steps, then each step it has, each put at its own
         path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
         puts no scenario or step twice. A story no story test of format could hold has nothing to write there,
-        and passes; a story test that writes none of its scenarios has no place for a new one."""
+        and passes, as does one only a browser story test holds, which the answer names (``browser_tests_lacking``); a
+        story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
         names = opened.story_names_in(format)
         path = added.read_path
@@ -3897,7 +3947,7 @@ class Story(Grounded):
         places = opened.code_places_of(self.read_path, format)
         beside = [] if places else names.last_naming(self.read_path, path) or names.last_beside(self)
         if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
-            return not opened.files_under(self, frozenset({Format(format).extension}))
+            return all(SCREEN_SPEC_STEM in str(file) for file in opened.files_under(self, frozenset({Format(format).extension})))
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
         for block in beside:
@@ -4412,6 +4462,7 @@ class StoryMap(StoryNode, FormatAdapter):
         them is taken out (``Step.remove``), since it may set up that one; each line of a story test an edit of a step
         left as it is, since it says another step (*SaidOtherwise*); and, of a scenario made plain
         (``Scenario.make_plain``), each line that still runs it for each row or stands in a step that names a column;
+        and each browser story test that cannot take a step or a scenario the edit puts in, with what to write there;
         empty on every other answer."""
         return self.opened.code_left
 

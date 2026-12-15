@@ -3,8 +3,8 @@
 ### Domain terms
 
 - ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
-- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ — a change a node could not write in one format: the change, the format, the file and the error
-- ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ — a change someone made to a format's file outside the tools, found when the kept text of the file no longer matches it
+- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ — a change a node could not write in one format: the change, the format, the file and the error
+- ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ — a change someone made to a format's file outside the tools, found when the kept text of the file no longer matches it
 - ++[Write Failures Told](../../../../harness/graph/.context/change-log-persistence-model.md#writefailurestold-interface)++ — how a node reaches the chat; the session's sends each failed write and hand edit to its chat
 
 ### Evidence
@@ -48,7 +48,7 @@ story.persist(change)
 *Given* the markdown format is active for the story map  
   *And* someone renamed *Add Book* to *Add A Book* in `.context/story-map.md` by hand  
 *When* the **Person** renames *Add Book* to *Add One Book*  
-*Then* the chat is sent a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ of `.context/story-map.md` holding *Add A Book* as the difference  
+*Then* the chat is sent a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ of `.context/story-map.md` holding *Add A Book* as the difference  
   *And* `.context/story-map.md` still holds *Add A Book*  
   *And* the markdown format stays before the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
@@ -57,13 +57,13 @@ story.persist(change)
 *Given* the drawio format is active for the story map  
   *And* `.context/story-map.drawio` cannot be written  
 *When* the **Person** renames *Add Book* to *Add One Book*  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the drawio format, `.context/story-map.drawio` and the error  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ naming the rename, the drawio format, `.context/story-map.drawio` and the error  
   *And* the drawio format stays before the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++  
   *And* the markdown format holds *Add One Book*
 
 #### Scenario: The chat applies the hand edit and the file is written again
 
-*Given* the chat was sent a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ of `.context/story-map.md`  
+*Given* the chat was sent a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ of `.context/story-map.md`  
 *When* the **Agent** applies the edit through the story map's node tools  
 *Then* `.context/story-map.md` holds the edit and every change the log held for it  
   *And* the markdown format has passed every change in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++

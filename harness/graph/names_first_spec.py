@@ -184,6 +184,26 @@ with description("a node opened on a graph opened by names") as self:
 
 # The card asks for one graph, in the cdd server, with no helper process: a session's warm opens its graph by names
 # within a chat's call, which sent the names read to a kept worker the server then held (pid 45428, 108 MB, 2026-12-14).
+# Card 1a9077e4d971: the files a view lists were chosen before the graph was made current, and a graph just given other
+# overlays has no manifest, so each counted as read and the view held no class.
+with description("a graph opened by names given other overlays") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        self.shop.graph.overlays = ["lern_domain_driven"]
+        self.shop.graph.reads.current(apart=False, files=[self.shop.root / "shop/cart.py"])
+        self.listed = self.shop.names("clean_engineering", "OoadClass")
+        self.shop.graph.set_overlays([])
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should hold the class of a file a view lists next"):
+        expect(self.listed).to(equal(["Cart"]))
+
+    with it("should hold names alone again when the overlays are applied at once"):
+        expect((self.shop.names("stories", "Story"), self.shop.names("clean_engineering", "OoadClass"))).to(equal((["Add Book To Cart", "Empty Cart"], [])))
+
+
 with description("a graph opened by names for a chat's call") as self:
     with before.all:
         self.apart: list[object] = []

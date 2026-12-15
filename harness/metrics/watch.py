@@ -55,7 +55,7 @@ class Watch:
         return replaced
 
     def tells_from(self, told_from: Callable[[Target], float]) -> None:
-        """Tell a break only once its figure reaches told_from(its target), such as 30 seconds for a wait that stops
+        """Tell a break only once its figure reaches told_from(its target), such as 10 seconds for a wait that stops
         somebody's work, in place of its limit. One that never reaches it is kept among the ``breaks`` and logged with
         the figure it really came to. told_from is asked at each look, so it can answer by how things stand."""
         with self._lock:

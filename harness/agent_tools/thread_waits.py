@@ -320,6 +320,59 @@ running Python (#213). Runs that restore a saved graph take turns
 BACKGROUND_RUNS = BackgroundRuns()
 
 
+class FirstReads:
+    """The time the process spends making a graph current for the first time since it started, such as the read a chat's
+    first call on a repository makes, or the server's own as it starts. Whoever waits for one is told that it runs, and
+    it comes once, so the server watch leaves its seconds out of what it tells as slow (the person, 2026-12-15). Each
+    thread that makes one marks it (``reading``); two at once count once. The process keeps one (``FIRST_READS``); now
+    answers the time in seconds."""
+
+    def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
+        self._now = now
+        self._guard = threading.Lock()
+        # The tool whose call each thread making a first read answers; empty for the server's own.
+        self._tools: dict[int, str] = {}
+        self._ended_seconds = 0.0
+        self._began = 0.0
+
+    @contextmanager
+    def reading(self) -> Iterator[None]:
+        """Count what this thread does inside as a first read; one inside another is the outer one."""
+        thread = threading.get_ident()
+        with self._guard:
+            is_outer = thread not in self._tools
+            if not self._tools:
+                self._began = self._now()
+            if is_outer:
+                self._tools[thread] = _tool_of(CALLS_BEING_ANSWERED.current)
+        try:
+            yield
+        finally:
+            if is_outer:
+                self._ended(thread)
+
+    def _ended(self, thread: int) -> None:
+        with self._guard:
+            del self._tools[thread]
+            if not self._tools:
+                self._ended_seconds += self._now() - self._began
+
+    @property
+    def seconds(self) -> float:
+        """The seconds first reads have gone on since the process started, the one going on now included; compare two
+        readings to time those beside one call."""
+        with self._guard:
+            return self._ended_seconds + (self._now() - self._began if self._tools else 0.0)
+
+    def is_made_by(self, tool: str) -> bool:
+        """Whether a call of tool makes a first read now."""
+        with self._guard:
+            return tool in self._tools.values()
+
+
+FIRST_READS = FirstReads()
+
+
 class LockWaiters:
     """The threads waiting now to take one lock, so a run in the background, such as a graph's catch-up after a restart,
     lets them take it first (card 01e03b756548)."""

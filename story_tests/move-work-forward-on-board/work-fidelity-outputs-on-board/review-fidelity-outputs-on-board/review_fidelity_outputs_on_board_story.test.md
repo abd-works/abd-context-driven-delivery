@@ -45,7 +45,7 @@ Intended (the person, 2026-11-12: "this is a filter eg a checkbox on the file vi
 
 > From `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/list-ticket-files/list_ticket_files_story.test.py`, generated 2026-11-16 from the story test's code.
 
-*Given* the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits works on the whole [repository](../../../.context/kanban-model.md#repo) on its own branch pet-visits  
+*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) pet-visits works on the whole [repository](../../../../space/kanban/.context/kanban-model.md#repo) on its own branch pet-visits  
   *And* the repository holds src/theirs_spec.py and its branch added src/mine_spec.py  
 *When* the Person lists pet-visits' bdd behavior files  
 *Then* the Files app lists src/mine_spec.py  
@@ -175,6 +175,6 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 
 > From `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/browse-ticket-folder/browse_ticket_folder_story.test.py`, generated 2026-11-16 from the story test's code.
 
-*Given* checkout-flow's [session](../../../.context/kanban-model.md#session) folder holds its log and validation-reports/stories-story-map-20261101T100000.md  
+*Given* checkout-flow's [session](../../../../space/kanban/.context/kanban-model.md#session-1) folder holds its log and validation-reports/stories-story-map-20261101T100000.md  
 *When* the Person browses checkout-flow's session folder  
 *Then* the Files app lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder
