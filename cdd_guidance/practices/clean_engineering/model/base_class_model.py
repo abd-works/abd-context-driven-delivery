@@ -255,6 +255,26 @@ class OoadClass(OoadNode):
         declares it."""
         return self.span_is_card or Format(self.lines_format).is_code
 
+    @classmethod
+    @tool_subject
+    def load(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
+        """The class at read_path, as ``PersistentNode.load`` finds it. A path that names none in a model document is
+        refused once the graph has read the code that declares the classes the document cards: a class is held at the
+        path its code gives it, so the refusal names that path, never the card's own, which an edit would write on the
+        card alone."""
+        try:
+            return super().load(file, read_path, call=call)
+        except PersistentNodeNotFound as refused:
+            graph = call.session.session_graph.graph
+            if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
+                raise
+            carded = {path.rsplit("/", 1)[-1] for path in refused.held_at}
+            unread = graph.practices.of(cls.practice_class).reading.code_of_cards(call.session.paths.path_named(file).parent.parent, carded)
+            if not unread:
+                raise
+            graph.reads.open_files(unread)
+        return super().load(file, read_path, call=call)
+
     def member_of(self, declaration: str) -> "Property | Operation":
         """The member declaration writes, as this class's format writes a member; a format's class says how, and a
         class no format's class writes refuses the addition (*OwnLinesNotWritten*)."""

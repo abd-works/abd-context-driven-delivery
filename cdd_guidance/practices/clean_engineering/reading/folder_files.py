@@ -14,6 +14,9 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODE
 # A class, interface, enum or type alias a line of Python, TypeScript or JavaScript declares, by its name.
 _DECLARED_TYPE = re.compile(r"^[ \t]*(?:export[ \t]+)?(?:default[ \t]+)?(?:abstract[ \t]+)?(?:declare[ \t]+)?(?:class|interface|enum|type)[ \t]+([A-Za-z_$][\w$]*)", re.MULTILINE)
 
+# A heading of a model document, by the name it gives a class card.
+_CARD = re.compile(r"^#{1,6}[ \t]+\W*([A-Za-z_$][\w$]*)", re.MULTILINE)
+
 
 class FolderFiles:
     """The files of one folder of the code, read in the languages of suffixes."""
@@ -37,7 +40,16 @@ class FolderFiles:
         case of its name. Only the text is searched, never parsed, so a class is found among hundreds of files in a few
         hundredths of a second; reading them all to find it took 25 s on harness/graph. The read of each file found
         joins the class by its path, as every read does."""
-        return [path for path in self.own() if any(Name(name).kebab == part for name in _DECLARED_TYPE.findall(_text_of(path)))]
+        return declaring(self.own(), {part})
+
+    def cards(self, part: str) -> bool:
+        """Whether a model document of the folder cards a class at part, the last part of a class's path."""
+        return any(Name(name).kebab == part for path in self.described() for name in _CARD.findall(_text_of(path)))
+
+
+def declaring(files: list[Path], parts: set[str]) -> list[Path]:
+    """Those of files whose text declares a type at one of parts, each the last part of a class's path."""
+    return [path for path in files if not parts.isdisjoint(Name(name).kebab for name in _DECLARED_TYPE.findall(_text_of(path)))]
 
 
 def _text_of(path: Path) -> str:

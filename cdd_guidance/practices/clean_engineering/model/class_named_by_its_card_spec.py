@@ -192,6 +192,18 @@ with description("a class of a module's model markdown that code declares too, n
         with it("should refuse, naming the path of each class the card's file holds"):
             expect(str(self.refused)).to(contain(_QUEUE))
 
+        with context("the path of the folder its card is in"):
+            with before.all:
+                self.by_folder = _ToolsProject(("markdown", "python"))
+                try:
+                    self.by_folder.call("ooad-class.new_member", file=_MODEL, read_path="tools/queue", declaration="close(): None")
+                    self.refused_by_folder = ""
+                except PersistentNodeNotFound as refused:
+                    self.refused_by_folder = str(refused)
+
+            with it("should refuse, naming the path its code gives it, with the card and the code as they were"):
+                expect((_QUEUE in self.refused_by_folder, self.by_folder.text(_MODEL), self.by_folder.text(_CODE))).to(equal((True, _FILES[_MODEL], _FILES[_CODE])))
+
         # Issue 241: ooad-class.new_member at 'ddd-reading' in ddd-model.md waited over a minute for the graph's reads,
         # which other calls held, only to be refused; its caller heard "still running" five times and never the refusal.
         with context("while another call holds the graph's reads"):

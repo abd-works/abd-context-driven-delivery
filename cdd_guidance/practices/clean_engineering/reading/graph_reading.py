@@ -17,6 +17,7 @@ from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
 from harness.graph.graph import Node
+from harness.graph.graph_sources import GraphSources
 from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_reach import ChangeSoFar
 from harness.guidance.guidance import PracticeGuidance
@@ -49,7 +50,7 @@ from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFi
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
-from cdd_guidance.practices.clean_engineering.reading.folder_files import FolderFiles
+from cdd_guidance.practices.clean_engineering.reading.folder_files import FolderFiles, declaring
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
@@ -394,14 +395,25 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         the first part of below, or none when that part is a folder of its own; any other node's are its files behind.
         An edit of a class card names the class by the path its code gives it, so the read joins the card to that code
         without reading the module: reading every file of harness/graph made each edit of graph-populate-model.md take
-        25 to 78 s (card 9eb5fa46b8a1)."""
+        25 to 78 s (card 9eb5fa46b8a1). A class the folder cards and none of its own files declares is looked for in the
+        folders under it, whose code gives the class another path, so an edit at the card's own path is refused naming
+        that one rather than written on the card alone (card e8ba6f4fecb3)."""
         if node.type not in FOLDER_TYPES or not below:
             return self.files_behind(node)
         files = self._folder_files(node)
         part = below.split("/")[0]
         if any(each.type in FOLDER_TYPES for each in self.in_graph.nodes_at_path(f"{node.path}/{part}")):
             return sorted(files.described())
-        return sorted([*files.declaring(part), *files.described()])
+        own = files.declaring(part)
+        below_it = self.code_of_cards(Path(self.in_graph.source_root) / node.source.file, {part}) if not own and files.cards(part) else []
+        return sorted([*own, *files.described(), *below_it])
+
+    def code_of_cards(self, folder: Path, parts: set[str]) -> list[Path]:
+        """Each code file under folder the graph has not read yet that declares a class at one of parts, the last part
+        of the path of a class a model document of folder cards; only the text of each is searched."""
+        under, reads = folder.resolve(), self.graph.reads
+        files = [path for path in GraphSources(self.graph).files_of([self.practice.key]) if path.suffix in self.practice.formats.suffixes and path.is_relative_to(under)]
+        return declaring([path for path in files if not reads.has_read(path)], parts)
 
     def _folder_files(self, folder: Node) -> FolderFiles:
         return FolderFiles((Path(self.in_graph.source_root) / folder.source.file).resolve(), self.practice.formats.suffixes)
