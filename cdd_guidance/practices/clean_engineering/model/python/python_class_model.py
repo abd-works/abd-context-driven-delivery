@@ -199,7 +199,8 @@ class PythonClass(CodeClass):
         if doc:
             first, *rest = doc.splitlines()
             set_in = "".join(f"\n    {line}" if line.strip() else "\n" for line in rest)
-            lines.extend([f'    """{first}{set_in}"""', ""])
+            # One line for each line of the doc comment, so a line's place among the lines is its line in the file.
+            lines.extend([*f'    """{first}{set_in}"""'.split("\n"), ""])
         return lines
 
     def _doc_intent(self) -> str:

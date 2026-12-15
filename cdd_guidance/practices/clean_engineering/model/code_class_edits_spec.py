@@ -11,6 +11,7 @@ from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -32,6 +33,16 @@ TYPESCRIPT = [
     "    return change;",
     "  }",
     "}",
+]
+
+# A class whose doc comment runs over several lines, as DddReading's does.
+PYTHON_DOCUMENTED = [
+    "class ChangeLog(Journal):",
+    '    """The session\'s record of every edit, in the order the session made them, kept with',
+    "    the formats each edit is written in, so a format switched off writes it later.\"\"\"",
+    "",
+    "    def append(self, change: NodeChange) -> NodeChange:",
+    "        return change",
 ]
 
 # A class whose constructor sets each property it declares from the parameter of that name, as a rendered
@@ -66,6 +77,14 @@ def _edited(language: str, lines: list[str], operation: str, **arguments: str) -
     before = read.declared_in.render_class(read, [], read.declared_in)
     kind("ChangeLog", 1).span_edited(read, operation, arguments)
     return before, read.declared_in.render_class(read, [], read.declared_in)
+
+
+def _member_added(lines: list[str], declaration: str) -> list[str]:
+    """The declaration's own lines with the member declaration writes put in among them, as a node edit writes a member
+    added through the code (*MemberLines* ``added``)."""
+    adapter = CleanEngineering().formats.adapter_class("python")
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return MemberLines(read, lines).added(read.member_of(declaration))
 
 
 def _changed(before: list[str], after: list[str]) -> list[str]:
@@ -103,6 +122,17 @@ with description("a class's declaration rendered again for one edit of its class
         with description("that adds an operation"):
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "def undo(self, change: NodeChange) -> bool:", "raise NotImplementedError"]))
+
+        # Card 1d714c1b67d9: ooad-class.new_member on DddReading, whose doc comment runs over four lines, answered
+        # "IndexError: list index out of range": the render wrote the doc comment as one line holding line breaks, so the
+        # lines a member was read at stood past the end of the rendered lines.
+        with description("whose doc comment runs over several lines"):
+            with it("should render each line of the doc comment as a line of its own"):
+                rendered, _after = _edited("python", PYTHON_DOCUMENTED, "new_member", declaration="undo(): bool")
+                expect([line for line in rendered if "\n" in line]).to(equal([]))
+
+            with it("should declare an operation added through its own lines after its members"):
+                expect(_member_added(PYTHON_DOCUMENTED, "undo(): bool")[-2:]).to(equal(["    def undo(self) -> bool:", "        raise NotImplementedError"]))
 
         with description("that renames a member"):
             with it("should write the member's new name on its declaration"):
