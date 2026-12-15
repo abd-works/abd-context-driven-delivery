@@ -53,6 +53,15 @@ _LINES_COLUMN_TABLE = {_ADD_BOOK: (
     "| cart | example | [lines](../../../.context/domain-model.md#cartline-value-object) | total |",
 )}
 
+# The Order as a card of the class model beside its code, which declares it too, and the same table linked to that card.
+_ORDER_CARD = "src/bookshop/.context/class-model.md"
+_ORDER_CARD_TEXT = "# src/bookshop\n\n## Order\n\n------\n+ number: str\n----\n+ pack(): None\n"
+_ORDER_IN_CODE = "clean_engineering:OoadClass:src/bookshop/order.py:Order"
+_ORDER_CART_TABLE = {_ADD_BOOK: (
+    "#### cart\n\n| cart | example | lines | total |",
+    f"#### [cart](../../../{_ORDER_CARD}#order)\n\n| cart | example | lines | total |",
+)}
+
 
 def _named_by(project: BookshopProject, step) -> list[str]:
     """The ids of the nodes step has a ``names`` edge to."""
@@ -156,6 +165,16 @@ with description("an examples table whose headings link a domain term to its hea
 
         with it("should keep on the class's edge to the row the group heading that links it"):
             expect(_shown_under(self.project, _CART, self.row)).to(equal(["cart"]))
+
+    with context("with its group heading linked to the card of a class its code declares too"):
+        with before.all:
+            self.in_both = BookshopWorkingCopy(
+                ("stories", "clean_engineering"), rewritten=_ORDER_CART_TABLE, removed=("src/bookshop/order.ts",), written={_ORDER_CARD: _ORDER_CARD_TEXT}
+            )
+            self.row = self.in_both.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
+
+        with it("should have each row of the table demonstrate the class, read from its code"):
+            expect(_demonstrated_by(self.in_both, self.row)).to(equal([_ORDER_IN_CODE]))
 
     with context("with no group heading linked, its first column's header linked to the Cart and another to the Cart Line"):
         with before.all:
