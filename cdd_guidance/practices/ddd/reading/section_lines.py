@@ -28,10 +28,11 @@ class SectionLines:
         self._parts: dict[tuple[int, int], CardLines] = {}
 
     def of_context(self, context: BoundedContext) -> tuple[int, int]:
-        """The first and last line of context: its `## Name | owner` heading through the line before the next `## `
-        heading; the document's first line when no heading names it."""
+        """The first and last line of context: its `## Name | owner` heading, the one it was read from, so two contexts
+        of one name each have their own, through the line before the next `## ` heading; the document's first line when
+        no heading names it."""
         headings = [number for number, line in enumerate(self._lines, start=1) if line.startswith("## ")]
-        start = next((number for number in headings if self._lines[number - 1][3:].split("|", 1)[0].strip() == context.name), None)
+        start = context.heading_line if context.heading_line in headings else next((number for number in headings if self._lines[number - 1][3:].split("|", 1)[0].strip() == context.name), None)
         if start is None:
             return (1, 1)
         return (start, next((number - 1 for number in headings if number > start), len(self._lines)))

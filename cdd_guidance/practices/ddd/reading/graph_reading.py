@@ -49,7 +49,7 @@ from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, Bou
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
 from cdd_guidance.practices.ddd.reading.section_lines import SectionLines
-from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames
+from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames, name_of_context
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block
 
 if TYPE_CHECKING:
@@ -304,6 +304,27 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         links = ContextFileLinks(self, file)
         with FilesWrittenTogether(self.graph, [self.root / file, *links.files]).or_put_back(), links.kept():
             yield
+
+    def anchors_in(self, file: str) -> dict[int, str]:
+        """The anchor each context and aggregate file heads is linked by, by its node's identity."""
+        at_line = {section.start_line: section.anchor for section in MarkdownText(self._text_of(file)).sections()}
+        places = {id(node): self.document_place(node) for kind in _SECTION_TYPES for node in self.in_graph.nodes(kind)}
+        return {node: at_line[place.line] for node, place in places.items() if place is not None and _posix(place.file) == file and place.line in at_line}
+
+    def links_renumbered(self, file: str, anchors: dict[int, str]) -> None:
+        """Have each link file writes to one of its own headings open the heading it opened when anchors were its
+        anchors (``anchors_in``), once a heading taken out changed the number of another of its words."""
+        now = self.anchors_in(file)
+        changed = {f"(#{was})": f"(#{now[node]})" for node, was in anchors.items() if now.get(node, was) != was}
+        if not changed:
+            return
+        links = re.compile("|".join(re.escape(each) for each in changed))
+        lines = NodeLines(self.in_graph.root, self.graph.file_texts, Location(file, 1, 1))
+        lines.rewrite_file(links.sub(lambda found: changed[found.group()], self._text_of(file)))
+        self.sections_read_again(file)
+
+    def _text_of(self, file: str) -> str:
+        return "".join(self.graph.file_texts.of(self.root / file))
 
     def document_place(self, node: Node) -> Location | None:
         """Where node, a context, an aggregate or a building block, is written in a document that describes the domain;
@@ -1269,7 +1290,7 @@ class _DescribedDomain:
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
         location = Location(document.relative, *document.written.of_context(described))
-        node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
+        node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{name_of_context(described)}", location)
         parent = self._context_nodes.get(id(described.parent)) or self._marked_headings.get(id(described.parent))
         self._edges.link("owns", parent or self._in_graph.root, node)
         if parent is not None and parent is not self._in_graph.root:
@@ -1344,6 +1365,9 @@ class _DescribedDomain:
             if edge is None or edge.kind != "owns":
                 continue
             after = following.get(id(edge.parent))
+            if node.type == "BoundedContext" and (after is None or after.type == "Aggregate"):
+                # A read holds every nested context before the aggregates, those only code declares among them.
+                after = next((each.child for each in index.from_parent("owns", edge.parent) if each.child.type == "Aggregate"), after)
             if after is not None:
                 index.move_before(edge.kind, node, after)
             following[id(edge.parent)] = node
@@ -1434,11 +1458,13 @@ class _DescribedDomain:
     def _hold_sections(self, document: _DomainDocument) -> None:
         """Hold the node of each context, aggregate and building block document writes, at its lines there, and the
         members its cards type, with the edges a read of the cards gives them taken off."""
+        placed: set[int] = set()
         for described in document.map.every_context:
             node = self._held_at(heading_path(described), "BoundedContext")
             if node is not None:
                 self._context_nodes[id(described)] = node
-            if node is not None and _is_written_in(node, document.relative):
+            if node is not None and id(node) not in placed and _is_written_in(node, document.relative):
+                placed.add(id(node))
                 _placed_at(node, document.relative, document.written.of_context(described))
                 above = self._context_nodes.get(id(described.parent))
                 if above is not None and not self._edges.from_parent("belongsTo", node):

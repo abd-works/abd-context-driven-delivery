@@ -24,7 +24,6 @@ from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
 from harness.markdown.format import Format
-from harness.markdown.markdown import heading_anchor
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel, Module, OoadClass
@@ -1180,7 +1179,7 @@ def _card_of(callee: str, drawn_in: dict[str, str]) -> str:
 
 def _heading_link(aggregate: "Aggregate") -> str:
     """aggregate as a link to its heading in the map that writes it: `[Order](#order)`."""
-    return f"[{aggregate.name}](#{heading_anchor(aggregate.name)})"
+    return f"[{aggregate.name}](#{aggregate.anchor})"
 
 
 class Specification(DomainClass):

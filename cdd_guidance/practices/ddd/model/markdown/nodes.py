@@ -14,6 +14,7 @@ from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSect
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
+from harness.markdown.markdown import HeadingSection, MarkdownText, heading_anchor
 
 _EVENT_MAP = "event map"
 # The `##` sections a map holds that are no context: the event map, and the template's explanation of the map's format.
@@ -148,6 +149,7 @@ class ContextSection:
         context = self._context
         aggregate = context.aggregate_type(plain_name(lines[start].strip()[len(_AGGREGATE):]), len(context.aggregates) + 1)
         aggregate.group = group
+        aggregate.heading_line = context.heading_line + 1 + start if context.heading_line else 0
         after = self._aggregate_end(lines, start)
         context.append_aggregate(aggregate)
         AggregateSection(aggregate).read(lines[start + 1:after])
@@ -213,6 +215,7 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         heading = self._lines[start].strip()[len(_CONTEXT):]
         context = self.bounded_context_type(plain_name(heading), len(self.contexts) + 1)
         context.owner = owner_from(heading)
+        context.heading_line = start + 1
         end = self._next_heading_after(start)
         ContextSection(context).read(self._lines[start + 1:end])
         self._index = end
@@ -241,6 +244,17 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         self._index = 0
         self._read_title()
         self._read_contexts()
+        self._hold_links(text)
+        self.wire_events(self._event_map_entries())
+
+    def _hold_links(self, text: str) -> None:
+        """Know each context and aggregate by the anchor of its heading in text, numbered when another heading before it
+        has its words, and have each link hold the one whose heading it opens."""
+        at_line = {section.start_line: section.anchor for section in MarkdownText(text).sections()}
+        for each in [*self.every_context, *self.every_aggregate]:
+            anchor = at_line.get(each.heading_line, "")
+            each.numbered_anchor = _numbered(anchor, self._lines[each.heading_line - 1].strip().lstrip("#"))
+        self.links_held()
 
     def _read_title(self) -> None:
         """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
@@ -306,7 +320,13 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         return self._text(self)
 
     def _text(self, source: BoundedContextMap) -> str:
-        """source as markdown: what it writes round its title, each context's own lines, then the event map."""
+        """source as markdown, each of its links opening the heading of what it names, whose anchor is numbered when a
+        heading written before it has its words."""
+        text = self._written(source)
+        return self._written(source) if source.anchored(_numbered_in(text, source)) else text
+
+    def _written(self, source: BoundedContextMap) -> str:
+        """source as its anchors stand: what it writes round its title, each context's own lines, then the event map."""
         heading = source.title or ("Domain Model" if source.has_class_cards else "Bounded Context Map")
         lines = [*source.opening, ""] if source.opening else []
         lines.extend([f"{_TITLE}{heading}", ""])
@@ -353,21 +373,20 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         return len(self._lines)
 
     def _read_contexts(self) -> None:
-        """Read each context heading after the last one read, then wire the event map onto the aggregates."""
+        """Read each context heading after the last one read."""
         start = self._next_context_at()
         while start is not None:
             if self.contexts and self._ruled_above(start):
                 self.rules_between_contexts = True
             self.contexts.append(self._read_context_at(start))
             start = self._next_context_at()
-        self.wire_events(self._event_map_entries())
 
     def _nest_contexts(self) -> None:
         """Put each context that says it is part of another under the context whose heading its link opens, in the order
         the document heads them; one whose link opens no other context's heading, or a context nested in it, stays where
         it is."""
         for context in [each for each in self.contexts if each.part_of]:
-            holder = next((each for each in self.every_context if each.is_opened_by(context.part_of)), None)
+            holder = self.holder_of(context)
             if holder is None or holder in context.every_context:
                 continue
             self.contexts.remove(context)
@@ -388,3 +407,26 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             elif in_event_map and line.startswith("- ") and ":" in line:
                 entries.append(line[2:])
         return entries
+
+
+def _numbered(anchor: str, heading: str) -> str:
+    """anchor, the one a document gives heading, when it is numbered; else nothing."""
+    return anchor if anchor != heading_anchor(heading) else ""
+
+
+def _numbered_in(text: str, described: BoundedContextMap) -> dict[int, str]:
+    """The numbered anchor of each context and aggregate of described whose heading in text, its render, has one, by its
+    model object. A render heads them in the map's own order."""
+    lines, sections = text.splitlines(), MarkdownText(text).sections()
+    found: dict[int, str] = {}
+    for mark, headed in ((_CONTEXT, described.every_context), (_AGGREGATE, described.every_aggregate)):
+        for each, section in zip(headed, (section for section in sections if _heads(lines, section, mark))):
+            if anchor := _numbered(section.anchor, lines[section.start_line - 1].lstrip("#")):
+                found[id(each)] = anchor
+    return found
+
+
+def _heads(lines: list[str], section: HeadingSection, mark: str) -> bool:
+    """Whether section's heading is one of mark that heads a context or an aggregate."""
+    line = lines[section.start_line - 1]
+    return line.startswith(mark) and (mark != _CONTEXT or line[len(mark):].split("|", 1)[0].strip().lower() not in _NOT_CONTEXTS)

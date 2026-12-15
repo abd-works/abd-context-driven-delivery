@@ -125,7 +125,8 @@ class Integration:
         # The link to the heading of the aggregate the arc reaches, `#cart`: the only way a written arc says which
         # aggregate it reaches; empty when its target is written in plain words.
         self.link = ""
-        # The aggregate a drawing's arrow points at, which the arc was read from; none for an arc read from words.
+        # The aggregate the arc reaches, as a drawing's arrow points at it or a document's link opens its heading; none
+        # for an arc read from words.
         self.reached: Aggregate | None = None
         self.context = ""
         self.aggregate = ""
@@ -143,21 +144,21 @@ class Integration:
         """An arc to target, named by its context and its own name, and linked to target's heading."""
         integration = cls()
         integration.context, integration.aggregate = target.parent.name, target.name
-        integration.link, integration.reached = f"#{heading_anchor(target.name)}", target
+        integration.link, integration.reached = f"#{target.anchor}", target
         return integration
 
     def retargeted(self, target: "Aggregate") -> None:
         """Reach target in place of the aggregate it reached, its fields kept, and the identity it held that by let
         go."""
         self.context, self.aggregate, self.entity, self.held_by = target.parent.name, target.name, "", ""
-        self.link, self.reached = f"#{heading_anchor(target.name)}", target
+        self.link, self.reached = f"#{target.anchor}", target
 
-    def target_renamed(self, old: str, new: str) -> None:
-        """Open the heading of the aggregate the arc reaches, which was called old, under its name new; a class the arc
-        names keeps its own name."""
-        self.link = f"#{heading_anchor(new)}"
+    def target_renamed(self, old: str, target: "Aggregate") -> None:
+        """Open the heading of target, the aggregate the arc reaches, which was called old, under its name now; a class
+        the arc names keeps its own name."""
+        self.link, self.reached = f"#{target.anchor}", target
         if self.aggregate == old:
-            self.aggregate = new
+            self.aggregate = target.name
 
     def context_renamed(self, old: str, new: str) -> None:
         """Name the context of the aggregate the arc reaches, which was called old, new."""
@@ -238,11 +239,33 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
+def _refuse_owner_in_name(edit: str, name: str) -> None:
+    """Refuse name, a context's or an aggregate's, when it holds `|`: its heading writes the owner after one, so a read
+    would give it another name (*AggregateRuleBroken*)."""
+    if "|" in name:
+        raise AggregateRuleBroken(edit, f"{name!r} holds `|`, which parts a context's name from its owner in a heading; give the owner as owner, and the name alone as name")
+
+
 @hosted_only
 class SectionNode(DomainNode):
     """A bounded context or an aggregate: a node a DDD document writes as a section, its heading and every line under
     it, which an edit writes by rendering that one section through the document's adapter before and after the edit
     and writing only the lines it changed (``PersistentNode._span_rendered``), so a person's own words stay."""
+
+    # The line its heading was read on; none for one read from no document's lines.
+    heading_line = 0
+    # Its heading's anchor, numbered, when another heading before it in the document has its words: `basket-1`.
+    numbered_anchor = ""
+
+    @property
+    def anchor(self) -> str:
+        """The anchor a link in the same document opens its heading by."""
+        return self.numbered_anchor or heading_anchor(self.heading_words)
+
+    @property
+    def heading_words(self) -> str:
+        """What its heading says, as a link to it names it."""
+        return self.name
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -302,7 +325,9 @@ class SectionNode(DomainNode):
             reading = self._graph_node.practice.reading
             with reading.sections_edited(place.file):
                 self.document_edited("remove", lambda sections, line: sections.map.let_go([sections.aggregate(each) for each in lines]))
+                anchors = reading.anchors_in(place.file)
                 super().removed()
+                reading.links_renumbered(place.file, anchors)
             reading.ids_as_read(place.file)
             return self
         return super().removed()
@@ -387,6 +412,7 @@ class SectionNode(DomainNode):
         document that still heads it by its old name, such as the bounded-context map beside the domain model, which a
         read joins to the same node; answer it. A document whose changed line cannot be found refuses the rename before
         any document or the graph is changed (*OwnLinesNotWritten*)."""
+        _refuse_owner_in_name(f"renaming {self._graph_node.path}", name)
         node = self._graph_node
         reading, path = node.practice.reading, node.path
 
@@ -745,8 +771,9 @@ class Aggregate(SectionNode, Module):
         self.root.properties.append(event)
 
     def reaches(self, integration: Integration, other: Aggregate) -> bool:
-        """Whether integration, one of this aggregate's, opens other's heading."""
-        return integration.link.partition("#")[2] == heading_anchor(other.name)
+        """Whether integration, one of this aggregate's, reaches other: opens its heading, and not another's of its
+        name."""
+        return integration.reached is other if integration.reached is not None else integration.link.partition("#")[2] == other.anchor
 
     def integrate_no_more(self, other: Aggregate) -> None:
         """Take out this aggregate's integrations to other."""
@@ -1197,7 +1224,7 @@ class ContextFile:
         path as written from this file: every other line the file holds is kept, and an aggregate it named in plain
         words or by an earlier link is named once, by the new link. A file with no text is written new, with the
         context's title and what the domain model says the context is."""
-        links = [_AGGREGATES_LABEL, *(f"- [{aggregate.name}]({domain_model}#{heading_anchor(aggregate.name)})" for aggregate in context.aggregates)]
+        links = [_AGGREGATES_LABEL, *(f"- [{aggregate.name}]({domain_model}#{aggregate.anchor})" for aggregate in context.aggregates)]
         if not self.text.strip():
             opening = [f"# {context.name}", "", *([context.description, ""] if context.description else [])]
             return ContextFile("\n".join([*opening, *links]) + "\n")
@@ -1298,11 +1325,12 @@ class BoundedContext(SectionNode, Module):
         beside = self.persisted_on.edges.direct_children(parent)
         if any(each.local_name == Name(name).kebab for each in beside) or not Name(name).kebab:
             raise NodeNotAddable(self, "BoundedContext", name, "it needs a name no context beside it has")
+        _refuse_owner_in_name("new_context_after", name)
 
         def edit(sections: DescribedSections, line: int) -> None:
             described = sections.context(line)
             added = BoundedContext.called(name, owner, description)
-            added.part_of = described.part_of
+            added.part_of, added.holder = described.part_of, described.holder
             sections.map.put_context(added, sections.map.context_after_nested(described))
 
         self.document_edited("new_context_after", edit)
@@ -1321,7 +1349,7 @@ class BoundedContext(SectionNode, Module):
             return self
 
         def edit(sections: DescribedSections, line: int) -> None:
-            sections.context(line).part_of = ""
+            sections.context(line).nest_in(None)
 
         def taken() -> None:
             MovedInGraph(in_graph, node.source.file).made_under(node, in_graph.root)
@@ -1369,7 +1397,7 @@ class BoundedContext(SectionNode, Module):
 
     def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
         described, holder = sections.context(line), sections.context(self._line_of(move.parent))
-        described.part_of = holder.heading_link
+        described.nest_in(holder)
         sibling = move.sibling
         if sibling is not None and sibling.type == "BoundedContext":
             sections.map.contexts.remove(described)
@@ -1380,13 +1408,14 @@ class BoundedContext(SectionNode, Module):
         context, whichever file its tools named it by, and have the knowledge graph take it; answer the graph's new
         node."""
         sibling, kind = add.sibling, add.kind
+        _refuse_owner_in_name(f"new_{Name(kind).snake}", add.name)
         fields = {name: str(value).strip() for name, value in add.fields.items()}
 
         def edit(sections: DescribedSections, line: int) -> None:
             described = sections.context(line)
             if kind == "BoundedContext":
                 added = BoundedContext.called(add.name, fields.get("owner", ""), fields.get("description", ""))
-                added.part_of = described.heading_link
+                added.nest_in(described)
                 beside = sections.context(self._line_of(sibling)) if sibling is not None and sibling.type == kind else None
                 sections.map.put_context(added, beside or sections.map.context_after_nested(described))
                 return
@@ -1417,6 +1446,8 @@ class BoundedContext(SectionNode, Module):
         self.owner = ""
         # The link to the heading of the context this one is nested in, as a document writes it; empty for one in none.
         self.part_of = ""
+        # That context, in a map that holds each context where its document heads it.
+        self.holder: BoundedContext | None = None
         self.contexts = ModelChildren(self, "contexts")
         self.aggregates = ModelChildren(self, "aggregates")
         self.context_file_lines = 1
@@ -1439,12 +1470,20 @@ class BoundedContext(SectionNode, Module):
     @property
     def heading_link(self) -> str:
         """A link to this context's `## Name | owner` heading, as a context nested in it names it."""
-        return f"[{self.name}](#{heading_anchor(self.label)})"
+        return f"[{self.name}](#{self.anchor})"
+
+    @property
+    def heading_words(self) -> str:
+        return self.label
+
+    def nest_in(self, holder: BoundedContext | None) -> None:
+        """Be part of holder, as the line under this context's heading says; of no context with none."""
+        self.holder, self.part_of = holder, holder.heading_link if holder is not None else ""
 
     def is_opened_by(self, link: str) -> bool:
         """Whether link opens this context's heading, written with its owner or with its name alone."""
         found = _HEADING_LINK.match(link)
-        return found is not None and found.group("anchor") in (heading_anchor(self.label), heading_anchor(self.name))
+        return found is not None and found.group("anchor") in ((self.anchor,) if self.numbered_anchor else (self.anchor, heading_anchor(self.name)))
 
     def load_context_folder(self, folder: Path) -> None:
         """Read the folder that holds this context in code: its name is the title of `.context/bounded-context.md`,
@@ -1561,15 +1600,48 @@ class BoundedContextMap(FormatAdapter):
         under that name: an integration that reaches it or an aggregate of it, and the line of each context nested in
         it. An event names its consumers by the aggregates themselves."""
         arcs = [(each, self.aggregate_reached_by(each)) for aggregate in self.every_aggregate for each in aggregate.integrations]
-        nested = [each for each in self.contexts if isinstance(section, BoundedContext) and section.is_opened_by(each.part_of)]
+        nested = [each for each in self.contexts if isinstance(section, BoundedContext) and self.holder_of(each) is section]
         old, section.name = section.name, name
         for integration, reached in arcs:
             if reached is section:
-                integration.target_renamed(old, name)
+                integration.target_renamed(old, section)
             elif reached is not None and reached.parent is section:
                 integration.context_renamed(old, name)
         for context in nested:
-            context.part_of = section.heading_link
+            context.nest_in(section)
+
+    def holder_of(self, context: BoundedContext) -> BoundedContext | None:
+        """The context whose heading the line of context says it is part of opens; none for one that is part of none."""
+        if context.holder is not None and any(each is context.holder for each in self.every_context):
+            return context.holder
+        return next((each for each in self.every_context if each is not context and each.is_opened_by(context.part_of)), None) if context.part_of else None
+
+    def links_held(self) -> None:
+        """Have each integration hold the aggregate its link opens, and each context the one it is part of, so each
+        keeps it while an edit changes the headings."""
+        for aggregate in self.every_aggregate:
+            for integration in aggregate.integrations:
+                integration.reached = self.aggregate_reached_by(integration)
+        for context in self.every_context:
+            context.holder = self.holder_of(context)
+
+    def anchored(self, numbered: dict[int, str]) -> bool:
+        """Give each context and aggregate the anchor numbered holds for it, by its model object, and have every link of
+        the map open the heading it opened; whether an anchor changed. An event names its aggregates themselves."""
+        sections = [*self.every_context, *self.every_aggregate]
+        if all(each.numbered_anchor == numbered.get(id(each), "") for each in sections):
+            return False
+        self.links_held()
+        for each in sections:
+            each.numbered_anchor = numbered.get(id(each), "")
+        for aggregate in self.every_aggregate:
+            for integration in aggregate.integrations:
+                if integration.reached is not None:
+                    integration.link = f"#{integration.reached.anchor}"
+        for context in self.every_context:
+            if context.holder is not None:
+                context.nest_in(context.holder)
+        return True
 
     def let_go(self, aggregates: list[Aggregate]) -> None:
         """Take out what joins aggregates to the rest of the map: each integration to one of them, the events they emit
@@ -1594,7 +1666,7 @@ class BoundedContextMap(FormatAdapter):
         none when they are the map's last."""
         at = next(index for index, each in enumerate(self.contexts) if each is context) + 1
         held = [context]
-        while at < len(self.contexts) and any(each.is_opened_by(self.contexts[at].part_of) for each in held):
+        while at < len(self.contexts) and any(self.holder_of(self.contexts[at]) is each for each in held):
             held.append(self.contexts[at])
             at += 1
         return self.contexts[at] if at < len(self.contexts) else None
@@ -1616,13 +1688,13 @@ class BoundedContextMap(FormatAdapter):
         return True
 
     def aggregate_reached_by(self, integration: Integration) -> Aggregate | None:
-        """The aggregate an integration reaches: the one the drawing's arrow it was read from points at, else the one
-        whose heading its link opens; none for an integration that writes its target in plain words, since words name
-        no heading."""
-        if integration.reached is not None:
-            return integration.reached if any(item is integration.reached for item in self.every_aggregate) else None
+        """The aggregate an integration reaches: the one it holds, as the drawing's arrow it was read from points at it,
+        else the one whose heading its link opens; none for an integration that writes its target in plain words, since
+        words name no heading."""
+        if integration.reached is not None and any(item is integration.reached for item in self.every_aggregate):
+            return integration.reached
         anchor = integration.link.partition("#")[2]
-        return next((item for item in self.every_aggregate if anchor and heading_anchor(item.name) == anchor), None)
+        return next((item for item in self.every_aggregate if anchor and item.anchor == anchor), None)
 
     @property
     def holds_classes_only(self) -> bool:
@@ -1781,7 +1853,7 @@ class _EventWiring:
     made once per map."""
 
     def __init__(self, aggregates: list[Aggregate]) -> None:
-        self._aggregates = {heading_anchor(item.name): item for item in reversed(aggregates)}
+        self._aggregates = {item.anchor: item for item in reversed(aggregates)}
         self._services: dict[str, DomainService] = {}
 
     def wire(self, entry: str) -> None:

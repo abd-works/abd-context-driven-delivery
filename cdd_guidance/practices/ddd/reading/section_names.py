@@ -12,13 +12,13 @@ from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, T
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
 
-    from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContextMap
+    from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 
 _MEMBER_KINDS = ("Property", "Operation", "Concept")
 
 
 class HeadedAggregate(NamedTuple):
-    """An aggregate a document heads: the local name of its bounded context, its own name, and those of its cards."""
+    """An aggregate a document heads: the path of its bounded context, its own name, and those of its cards."""
 
     context: str
     name: str
@@ -60,8 +60,14 @@ class SectionNames:
         return self.card(self.of_aggregate(described), name)
 
 
+def name_of_context(described: BoundedContext) -> str:
+    """What the id of described, a bounded context a document heads, names it by: the path of the contexts it is nested
+    in, then its name, so a nested context is a node of its own beside one of its name elsewhere."""
+    return "/".join([*(Name(each.name).kebab for each in described.enclosing_contexts[:-1]), described.name])
+
+
 class SectionIds:
-    """*SectionIds* give each aggregate, card and member the graph reads from document the id a read of the document
+    """*SectionIds* give each nested bounded context, aggregate, card and member the graph reads from document the id a read of the document
     gives it (*SectionNames*), once an edit made a name shared or one aggregate's alone again."""
 
     def __init__(self, nodes: PracticeNodes, document: str) -> None:
@@ -75,11 +81,15 @@ class SectionIds:
         def called(node: Node) -> str:
             return name if node is renamed else node.name
 
+        def path_of(context: Node | None) -> str:
+            return "/".join(Name(called(each)).kebab for each in self._contexts_around(context))
+
         held = [(aggregate, self._cards_of(aggregate)) for aggregate in self._nodes.nodes("Aggregate") if self._is_written(aggregate)]
-        names = SectionNames(HeadedAggregate(self._context_of(aggregate), called(aggregate), tuple(called(card) for card in cards)) for aggregate, cards in held)
-        wanted: list[tuple[Node, str]] = []
+        names = SectionNames(HeadedAggregate(path_of(self._index.direct_parent(aggregate)), called(aggregate), tuple(called(card) for card in cards)) for aggregate, cards in held)
+        nested = [context for context in self._nodes.nodes("BoundedContext") if len(self._contexts_around(context)) > 1]
+        wanted: list[tuple[Node, str]] = [(context, f"ddd:BoundedContext:{self._document}:{path_of(self._index.direct_parent(context))}/{called(context)}") for context in nested]
         for aggregate, cards in held:
-            holder = names.aggregate(self._context_of(aggregate), called(aggregate))
+            holder = names.aggregate(path_of(self._index.direct_parent(aggregate)), called(aggregate))
             wanted.append((aggregate, f"ddd:Aggregate:{self._document}:{holder}"))
             for card in cards:
                 owner = names.card(holder, called(card))
@@ -97,16 +107,18 @@ class SectionIds:
         blocks = [child for child in self._index.direct_children(aggregate) if child.type in (*BUILDING_BLOCK_KINDS, "DomainEvent")]
         return [block for block in blocks if self._is_written(block) and (block.has_fact(DESCRIBED_FACT) or _posix(block.source.file) != self._document)]
 
-    def _context_of(self, aggregate: Node) -> str:
-        context = self._index.direct_parent(aggregate)
-        return context.local_name if context is not None else ""
+    def _contexts_around(self, context: Node | None) -> list[Node]:
+        """The contexts context is nested in, outermost first, ending with it; none for no context."""
+        if context is None or context.type != "BoundedContext":
+            return []
+        return [*self._contexts_around(self._index.direct_parent(context)), context]
 
     def _is_written(self, node: Node) -> bool:
         return any(_posix(place.file) == self._document for place in node.places.values())
 
 
 def _context_of(aggregate: Aggregate) -> str:
-    return Name(aggregate.parent.name).kebab if aggregate.parent is not None else ""
+    return "/".join(Name(each.name).kebab for each in aggregate.parent.enclosing_contexts) if aggregate.parent is not None else ""
 
 
 def _blocks_drawn(aggregate: Aggregate) -> list[str]:
