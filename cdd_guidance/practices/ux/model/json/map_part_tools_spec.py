@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, contain_exactly, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -855,3 +855,24 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should take every bullet out of the context file once the change log is synched"):
             expect(self.shop.context_file).to(equal(_CONTEXT_FILE_EMPTIED))
+
+    with context("the map's context's notes edited, with a context file a person shaped beside the map"):
+        with before.all:
+            self.shaped = ("# UX context\n\nThe shop sells to walk-in customers only.\n\n## Invariants\n- Tabs share chrome\n\n## Notes\n"
+                           "* Cart opens from\n  every screen\n\n### Printing\nThe receipt is one page.\n\n## Later\n- Gift cards\n")
+            self.shop = _Shop(self.shaped)
+            self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("notes", '["Cart opens from every page", "Search is on every page"]')
+
+        with it("should change the lines of the notes edited alone"):
+            expect(self.shop.context_file).to(equal(self.shaped.replace("  every screen\n", "  every page\n* Search is on every page\n")))
+
+    with context("the map's context's notes put in an order the notes a person nested in the context file beside it cannot have"):
+        with before.all:
+            self.nested = _CONTEXT_FILE_TEXT.replace("- Cart opens from every screen\n", "- Cart opens from every screen\n  - It shows a count\n")
+            self.shop = _Shop(self.nested, served=True)
+            with patch.object(self.shop.graph, "failures_told") as self.told:
+                self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("notes", '["It shows a count", "Cart opens from every screen"]')
+
+        with it("should leave the context file as it was, the failed write naming its lines"):
+            expect(self.shop.context_file).to(equal(self.nested))
+            expect([call.args[0].said for call in self.told.failed.call_args_list]).to(contain_exactly(contain("ux-context.md", "line 10")))

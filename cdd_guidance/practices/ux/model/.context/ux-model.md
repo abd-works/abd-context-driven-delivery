@@ -451,9 +451,7 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 ------
 ----
 + parse(content: str): UxMap
-	-> _read_context
-- _read_context(content: str): None
-	// any line outside the scope, or a bullet under any other heading, is a note
+	-> ContextFile
 + render(canonical: UxMap): str
 + context_written(text: str, invariants: list[str], notes: list[str]): str
 + context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]
@@ -461,6 +459,16 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 ## MarkdownUxContext : UxContext
 
 The context of a map kept in its context file alone, as a project whose information architecture is kept in markdown keeps it. An edit of it writes the file once, only the lines of the notes and invariants it changes; a rename is refused, since the file writes no name for it.
+
+## ContextFile
+
+A UX context file's lines as a person writes them: each list item is an invariant under the Invariants heading and a note under any other, with the indented lines it goes on to; a paragraph, a sub heading and a block of code are text, no note. A file of plain lines alone has a note on each line. Writing it changes only the lines of the items that differ, each in its own form, and is refused, naming the lines, when other text would change.
+
+------
+----
++ with_context(invariants: list[str], notes: list[str]): list[str]
++ with_context_under_headings(invariants: list[str], notes: list[str]): list[str]
++ with_bullets(heading: str, items: list[str]): list[str]
 
 ## ClaudeDesignUxMap : UxMap
 

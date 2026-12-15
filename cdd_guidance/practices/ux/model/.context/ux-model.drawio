@@ -1,6 +1,6 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="CleanEngineering Model" id="CleanEngineering-model">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4740" pageHeight="2364" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4740" pageHeight="2518" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -97,11 +97,14 @@
         <mxCell id="practices-ux-model--drawiouxmap" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;DrawioUxMap&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ cli_timeout_seconds: float&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ parse(content: str): UxMap&lt;br/&gt;- _read_pages(root_element: Element): None&lt;br/&gt;+ render(canonical: UxMap): str&lt;br/&gt;- _cli_state(target: str): dict&lt;br/&gt;+ save(): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
           <mxGeometry x="2780" y="1000" width="260" height="142" as="geometry" />
         </mxCell>
-        <mxCell id="practices-ux-model--markdownuxmap" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;MarkdownUxMap&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ parse(content: str): UxMap&lt;br/&gt;- _read_context(content: str): None&lt;br/&gt;+ render(canonical: UxMap): str&lt;br/&gt;+ context_written(text: str, invariants: list[str], notes: list[str]): str&lt;br/&gt;+ context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
+        <mxCell id="practices-ux-model--markdownuxmap" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;MarkdownUxMap&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ parse(content: str): UxMap&lt;br/&gt;+ render(canonical: UxMap): str&lt;br/&gt;+ context_written(text: str, invariants: list[str], notes: list[str]): str&lt;br/&gt;+ context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
           <mxGeometry x="3140" y="1000" width="520" height="126" as="geometry" />
         </mxCell>
         <mxCell id="practices-ux-model--markdownuxcontext" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;MarkdownUxContext&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
           <mxGeometry x="60" y="2084" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="practices-ux-model--contextfile" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ContextFile&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ with_context(invariants: list[str], notes: list[str]): list[str]&lt;br/&gt;+ with_context_under_headings(invariants: list[str], notes: list[str]): list[str]&lt;br/&gt;+ with_bullets(heading: str, items: list[str]): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
+          <mxGeometry x="60" y="2224" width="480" height="94" as="geometry" />
         </mxCell>
         <mxCell id="practices-ux-model--claudedesignuxmap" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClaudeDesignUxMap&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: str&lt;br/&gt;+ page: str&lt;br/&gt;+ width: int&lt;br/&gt;+ height: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ render(canonical: UxMap): CanvasFiles&lt;br/&gt;+ files(): CanvasFiles&lt;br/&gt;- _page_name(screen: Screen): str&lt;br/&gt;+ parse(content: CanvasFiles | str): UxMap&lt;br/&gt;+ content_beside(canvas_json: Path): CanvasFiles&lt;br/&gt;+ reads_file(file: Path, text: str): bool&lt;br/&gt;- _board_of(name: str, title: str, size: ScreenSize = None): CanvasBoard&lt;br/&gt;+ prototype_names(): list[str]&lt;br/&gt;+ names(files = ()): list[str]&lt;br/&gt;+ title(name: str): str&lt;br/&gt;+ page_of(name: str): str&lt;br/&gt;+ pages(files = ()): list[dict]&lt;br/&gt;+ boards(files = (), reserved = 0, sizes = None): dict[str, dict]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/ux/model;" vertex="1" parent="1">
           <mxGeometry x="3440" y="1000" width="420" height="318" as="geometry" />
@@ -278,6 +281,13 @@
             </Array>
           </mxGeometry>
         </mxCell>
+        <mxCell id="27" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practices-ux-model--markdownuxcontext" target="practices-ux-model--uxcontext" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3220" y="546" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
         <mxCell id="22" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practices-ux-model--claudedesignuxmap" target="practices-ux-model--uxmap" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -304,13 +314,6 @@
               <mxPoint x="3520" y="230" />
               <mxPoint x="3520" y="240" />
               <mxPoint x="4220" y="240" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="27" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practices-ux-model--markdownuxcontext" target="practices-ux-model--uxcontext" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3220" y="546" />
             </Array>
           </mxGeometry>
         </mxCell>

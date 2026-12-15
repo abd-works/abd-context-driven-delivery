@@ -91,12 +91,9 @@ class UxNode(PersistentNode):
         return True
 
     def _context_file_written(self, format: str, edited: Callable[[Any, str], str]) -> bool:
-        """Write the map's context file of format, where its fidelity places it beside the map's own file or else where
-        its adapter does (``context_beside``), as edited makes its text with that adapter; nothing when the project
-        keeps none there."""
-        adapter = self._formats_writing(format).adapter_class(format)()
-        own = Path(self._source_root) / self.change_file
-        file = self._drawing_beside(own, format) or adapter.context_beside(own)
+        """Write the map's context file of format (``_context_file_in``) as edited makes its text with format's adapter;
+        nothing when the project keeps none there."""
+        adapter, file = self._formats_writing(format).adapter_class(format)(), self._context_file_in(format)
         if not file.is_file():
             return True
         texts = self.persisted_on.file_texts
@@ -106,6 +103,12 @@ class UxNode(PersistentNode):
             ending = texts.new_line(file)
             texts.write(file, [line + ending for line in after.splitlines()])
         return True
+
+    def _context_file_in(self, format: str) -> Path:
+        """The map's context file of format, where its fidelity places it beside the map's own file or else where its
+        adapter does (``context_beside``)."""
+        own = Path(self._source_root) / self.change_file
+        return self._drawing_beside(own, format) or self._formats_writing(format).adapter_class(format)().context_beside(own)
 
     def _placed_nowhere_in(self, format: str) -> bool:
         """Whether format is a format besides its own file's, neither drawn again from the graph nor code, in which the

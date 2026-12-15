@@ -7,10 +7,11 @@ when a child is appended. Links from one screen to another hold the Screen itsel
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
@@ -1215,6 +1216,25 @@ class ContextNameNotWritten(OwnLinesNotWritten):
         self.args = (f"{self.file} writes no name for its map's context, so the context stays {context.name!r}: only a map kept in its JSON document or a mockup page keeps one",)
 
 
+class ContextLinesNotWritten(Exception):
+    """The notes or invariants a context file was to read as cannot be written without changing other text a person wrote
+    there; it carries the first and last line, from 1, of those that cannot."""
+
+    def __init__(self, first: int, last: int) -> None:
+        super().__init__(f"line {first}" if first == last else f"lines {first} to {last}")
+
+
+class ContextShapeNotKept(OwnLinesNotWritten):
+    """The notes or invariants of a map's context were edited so that its context file could hold them only with other text
+    changed, such as a note moved away from the one it is nested under; nothing is written there."""
+
+    def __init__(self, context: UxContext, file: str, lines: ContextLinesNotWritten) -> None:
+        super().__init__(context, "edit")
+        self.file = file
+        self.args = (f"{file} keeps the notes or invariants at {lines} as they are: the edit would change other text a person wrote there, "
+                     "such as a note nested under another; nothing was written there, so move or reshape those lines in the file first",)
+
+
 @agent_toolset
 class UxContext(UxNode):
     """The map's one context: the notes its screens are designed around and the invariants every screen keeps, drawn on
@@ -1294,4 +1314,13 @@ class UxContext(UxNode):
             return True
         node = self._graph_node
         invariants, notes = list(node.get_fact("invariants") or []), list(node.get_fact("notes") or [])
-        return self._context_file_written(format, lambda adapter, text: adapter.context_written(text, invariants, notes))
+        with self.shape_kept_of(self._context_file_in(format).as_posix()):
+            return self._context_file_written(format, lambda adapter, text: adapter.context_written(text, invariants, notes))
+
+    @contextmanager
+    def shape_kept_of(self, file: str) -> Iterator[None]:
+        """Refuse this context's edit, naming file and its lines, when file cannot hold it with its other text kept."""
+        try:
+            yield
+        except ContextLinesNotWritten as lines:
+            raise ContextShapeNotKept(self, file, lines) from lines
