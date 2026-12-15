@@ -1074,6 +1074,7 @@ A class as one language writes it. Only a class read from code is one, so only i
 	// the constructor's own parameters, else the class properties
 + declaration_lines(texts: FileTexts, place: Location | None): ClassDeclarationLines
 + declared_beside(name: str, description: str, adapter: type): List[str]
++ writes_properties_as_getters(): bool
 
 ## ClassDeclarationLines : NodeLines
 
