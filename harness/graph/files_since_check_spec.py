@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.graph import Graph
+from harness.graph.saved_graph import SavedGraph
 from harness.graph.two_module_shop_spec_support import CART, CART_CODE, ShopOfTwoModules
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
@@ -50,12 +51,13 @@ class CheckedShop:
     """A shop checked whole, whose till calls the cart's ``add`` and nothing its ``clear``, opened by names; with restarted,
     the server started again after each change made to it."""
 
-    def __init__(self, change: Callable[[Path], object], restarted: bool = False, then: Callable[[Graph], object] = lambda _names: None) -> None:
+    def __init__(self, change: Callable[[Path], object], restarted: bool = False, then: Callable[[Graph], object] = lambda _names: None, made_first: Callable[[Path], object] = lambda _root: None) -> None:
         self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         (self.root / "shop").mkdir()
         (self.root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
         (self.root / "shop/till.py").write_text(caller_of("Till", "add('a')"), encoding="utf-8")
+        made_first(self.root)
         self._opened()
         self.names.reads.whole_check.checked_at(["."], None, self.root / "whole.json", apart=False)
         self.said()
@@ -241,3 +243,70 @@ with description("what a whole check found on an operation, once a file holding 
 
     with it("should say nothing may be out of date while no file it links to changed"):
         expect(self.said["same"]["run"]).to(equal(Said("passing", False)))
+
+
+TOO_MANY_PARAMETERS = "limit-operation-parameters"
+TILL_OF_MANY_PARAMETERS = "class Till:\n    def ring(self, title, author, price, count, shelf, shop, day):\n        return title\n"
+
+
+def till_calls(operation: str) -> Callable[[Path], object]:
+    return lambda root: (root / "shop/till.py").write_text(caller_of("Till", operation), encoding="utf-8")
+
+
+def till_calls_nothing(root: Path) -> None:
+    (root / "shop/till.py").write_text("class Till:\n    def run(self) -> None:\n        return None\n", encoding="utf-8")
+
+
+def till_of_many_parameters(root: Path) -> None:
+    (root / "shop/till.py").write_text(TILL_OF_MANY_PARAMETERS, encoding="utf-8")
+
+
+class RepositoryCheckedAgain:
+    """What a check of the repository reports, made after change and a restart of the server, on a shop checked whole
+    before: change is made after before, which is made before that first check."""
+
+    def __init__(self, change: Callable[[Path], object], made_first: Callable[[Path], object] = lambda _root: None) -> None:
+        self.found: list[tuple[str, str]] = []
+        CheckedShop(change, restarted=True, then=self._checked, made_first=made_first)
+
+    def _checked(self, names: Graph) -> None:
+        at = Path(names.folder) / "again.json"
+        names.reads.refreshed(["."], at)
+        self.found = sorted((violation.rule, violation.node_id) for violation in SavedGraph.from_file(at).violations())
+
+    def unused(self, operation: str) -> bool:
+        return any(rule == UNUSED and node.endswith(f":{operation}:Cart") for rule, node in self.found)
+
+    def unused_class(self, name: str) -> bool:
+        return any(rule == "delete-unused-classes" and node.endswith(f":{name}") for rule, node in self.found)
+
+    def broken_in(self, file: str) -> list[str]:
+        return [rule for rule, node in self.found if file in node]
+
+
+# The review of 23b4b00b0916: a check of the repository reads a file whose kept findings stand only when a changed file
+# uses what it declares by name; one that changed so it no longer calls it at all changes what the rules find there too.
+with description("a check of the repository after a restart, a file beside one whose findings stand changed") as self:
+    with before.all:
+        self.calls_clear = RepositoryCheckedAgain(till_calls("clear()"))
+        self.calls_nothing = RepositoryCheckedAgain(till_calls_nothing)
+
+    with context("so that it still names the class but calls another of its operations"):
+        with it("should find the operation nothing calls now"):
+            expect(self.calls_clear.unused("add")).to(equal(True))
+
+        with it("should no longer find the operation it calls now"):
+            expect(self.calls_clear.unused("clear")).to(equal(False))
+
+    with context("so that it no longer names the class at all"):
+        with it("should find the class nothing uses now"):
+            expect(self.calls_nothing.unused_class("Cart")).to(equal(True))
+
+
+# The review of 23b4b00b0916: a file the last check found broken, deleted since.
+with description("a check of the repository after a restart, a file the last check found broken deleted since") as self:
+    with before.all:
+        self.checked = RepositoryCheckedAgain(sell_nothing, made_first=till_of_many_parameters)
+
+    with it("should report none of its old violations"):
+        expect(self.checked.broken_in("till")).to(be_empty)

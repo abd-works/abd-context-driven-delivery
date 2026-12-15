@@ -7,7 +7,7 @@ from __future__ import annotations
 import tempfile
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from harness.git.git import Git
 from harness.process.whole_path import whole_path
@@ -20,6 +20,26 @@ _CODE_SUFFIXES = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs"})
 _OF_NO_CLASS = "_module"
 # The edge that says an operation takes a parameter, whose name nothing outside the operation uses.
 _TAKES = "hasParameter"
+
+
+class FileUses(NamedTuple):
+    """What one file a check read bears on beside itself: the files, by their paths from the project, its nodes linked
+    with, either way, other than by placing one node under another, and the names it declares that another file may use
+    with nothing before them (``_NamedFile.named_alone``). A file whose findings stand is read again when one of those
+    files changed, or a changed file names one of those names, since the rules that compare files may then find
+    otherwise in it, whatever its own text."""
+
+    linked: frozenset[str] = frozenset()
+    declares: frozenset[str] = frozenset()
+
+    @property
+    def record(self) -> list[list[str]]:
+        return [sorted(self.linked), sorted(self.declares)]
+
+    @classmethod
+    def from_record(cls, record: list[list[str]]) -> FileUses:
+        linked, declares = record
+        return cls(frozenset(linked), frozenset(declares))
 
 
 class UsesAround:
@@ -44,19 +64,16 @@ class UsesAround:
             return []
         return [_NamedFile(self._graph, path) for path in sorted(self._named)]
 
+    def of_each(self) -> dict[Path, FileUses]:
+        """What each named file bears on beside itself, as the graph read it (*FileUses*)."""
+        key = self._graph.manifest.file_key if self._graph.manifest is not None else None
+        if key is None:
+            return {}
+        return {file.path: FileUses(frozenset(key.name_of(each) for each in file.linked if each != file.path), frozenset(file.named_alone)) for file in self._read}
+
     @property
     def _used(self) -> set[Path]:
-        indexes = [practice.reading.in_graph.edge_index for practice in self._graph.practices.opened.values()]
-        found = set()
-        for node in (node for file in self._read for node in file.nodes):
-            edges = [*node.practice.reading.in_graph.edge_index.leaving(node), *(edge for index in indexes for edge in index.reaching(node))]
-            found |= {self._file_of(edge.child if edge.parent is node else edge.parent) for edge in edges if edge.display != "direct"}
-        return found - {None}
-
-    def _file_of(self, node: Node) -> Path | None:
-        if node.source is None or not node.source.file:
-            return None
-        return whole_path(Path(node.practice.reading.in_graph.source_root_path or self._graph.folder, node.source.file))
+        return {each for file in self._read for each in file.linked}
 
     @property
     def _using(self) -> set[Path]:
@@ -77,7 +94,7 @@ class _NamedFile:
 
     def __init__(self, graph: Graph, path: Path) -> None:
         self._graph = graph
-        self._path = path
+        self.path = path
 
     @cached_property
     def nodes(self) -> list[Node]:
@@ -85,15 +102,30 @@ class _NamedFile:
         found = []
         for practice in self._graph.practices.opened.values():
             in_graph = practice.reading.in_graph
-            found += [node for file in in_graph.loading.from_root([self._path]) for node in in_graph.naming_lines_of(file)]
+            found += [node for file in in_graph.loading.from_root([self.path]) for node in in_graph.naming_lines_of(file)]
         return found
+
+    @cached_property
+    def linked(self) -> set[Path]:
+        """The files of each node its nodes link with, either way, other than by placing one under another."""
+        indexes = [practice.reading.in_graph.edge_index for practice in self._graph.practices.opened.values()]
+        found = set()
+        for node in self.nodes:
+            edges = [*node.practice.reading.in_graph.edge_index.leaving(node), *(edge for index in indexes for edge in index.reaching(node))]
+            found |= {self._file_of(edge.child if edge.parent is node else edge.parent) for edge in edges if edge.display != "direct"}
+        return found - {None}
+
+    def _file_of(self, node: Node) -> Path | None:
+        if node.source is None or not node.source.file:
+            return None
+        return whole_path(Path(node.practice.reading.in_graph.source_root_path or self._graph.folder, node.source.file))
 
     @property
     def named_alone(self) -> set[str]:
         """The names among them another file uses with nothing before them: a class, or an operation of no class; of a
         document, those that are not one lower-case word, which any text may hold."""
         names = {node.name.split("(")[0].strip() for node in self.nodes if not self._is_member(node)} - {_OF_NO_CLASS}
-        return names if self._path.suffix in _CODE_SUFFIXES else {name for name in names if not name.islower()}
+        return names if self.path.suffix in _CODE_SUFFIXES else {name for name in names if not name.islower()}
 
     @staticmethod
     def _is_member(node: Node) -> bool:

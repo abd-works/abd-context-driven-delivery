@@ -5,6 +5,7 @@ so it answers no violation wherever nothing looked for one."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, NamedTuple
@@ -19,7 +20,7 @@ from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import SavedFiles, SavedGraph
-from harness.graph.uses_around import UsesAround
+from harness.graph.uses_around import FileUses, UsesAround
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -36,12 +37,13 @@ WHOLE_CHECK_FOLDER = "whole-check"
 
 class FileJudged(NamedTuple):
     """What a check said of one file by the rules of one practice: the file's content then, whether the practice read any
-    node from it, or wrote one's place in it as a module's card, without which no rule ran on it, and whether a rule is
-    broken in a node read from it."""
+    node from it, or wrote one's place in it as a module's card, without which no rule ran on it, whether a rule is
+    broken in a node read from it, and what else that stands on (*FileUses*)."""
 
     content_hash: str
     has_nodes: bool
     is_broken: bool
+    uses: FileUses = FileUses()
 
 
 class FoundByCheck(NamedTuple):
@@ -153,28 +155,49 @@ class WholeCheck:
             files = graph.reads.files_at(paths)
             checked_keys = [key for key in graph.practices.opened if key in keys]
             named = {whole_path(Path(self._names.folder) / path) for path in paths}
+            uses = UsesAround(graph, files).of_each()
             for key in checked_keys:
-                self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files, named).items()})
+                self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files, named, uses).items()})
                 self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
-            self._keep_checked(graph, checked_keys, files, named)
+            self._keep_checked(graph, checked_keys, files, named, uses)
             if checked is not None:
                 self._write_kept(checked, [file for file in under if not graph.reads.has_read(file)], checked_keys)
         return left
 
     def _changed_around(self, standing: list[Path], practices: list[str]) -> list[Path]:
-        """Each file the rules of practices read that changed or came since the last check and uses what one of standing
-        declares, files whose findings stand on their own text: read with the files a check names, so what they use is
-        read again too, and a finding that stands on its own file but no longer on the file beside it, as an operation a
-        new file calls, is found again (*UsesAround*, on the graph opened by names, which holds every file's names)."""
+        """Each of standing, files whose findings stand on their own text, that a file the rules of practices read and
+        that changed, came or went since the last check bears on, with each such file still there: one the check found
+        it linked with, or one that names what it declares (*FileUses*, kept with what was found). Read with the files a
+        check names, so a finding that stands on its own file but no longer on the file beside it is found again, as an
+        operation whose only caller no longer calls it, or that a new file calls (review of card 23b4b00b0916)."""
         names = self._names
         if not standing or names.manifest is None or (self._found_earlier().files is None and not self._judged):
             return []
         self._look()
         held, folder = names.practices.held, Path(names.folder)
-        changed = {whole_path(folder / name) for key in practices for name, now in self._since.of(held[key]) if now}
+        changed = {name for key in practices for name, _now in self._since.of(held[key])}
         if not changed:
             return []
-        return sorted(changed & set(UsesAround(names, standing).files))
+        texts = _ChangedTexts(folder, changed)
+        found: set[Path] = set()
+        for file in standing:
+            uses = self._uses_of(practices, file)
+            bearing = (uses.linked & changed) | texts.naming(uses.declares)
+            if bearing:
+                found |= {file, *(whole_path(folder / name) for name in bearing if (folder / name).is_file())}
+        return sorted(found)
+
+    def _uses_of(self, practices: list[str], file: Path) -> FileUses:
+        """What file's findings stand on beside it, as the check that judged it last found, of any of practices."""
+        name = self._names.manifest.file_key.name_of(file)
+        for key in practices:
+            judged = self._judged.get((key, file))
+            if judged is not None:
+                return judged.uses
+            kept = self._found_earlier().of(key, name)
+            if kept is not None:
+                return kept.uses
+        return FileUses()
 
     def _files_under(self, paths: list[str], practices: list[str]) -> dict[Path, list[str]]:
         """Each file at paths, a file or a folder from the graph's folder, that one of practices reads, with the keys of
@@ -203,7 +226,7 @@ class WholeCheck:
         if any(kept.values()):
             SavedGraph.from_file(checked).with_violations(kept).written_at(checked)
 
-    def _keep_checked(self, graph: Graph, practices: list[str], files: list[Path], named: set[Path]) -> None:
+    def _keep_checked(self, graph: Graph, practices: list[str], files: list[Path], named: set[Path], uses: dict[Path, FileUses]) -> None:
         """Add what the rules of practices found in files, which a check just covered, to what is kept for the next server,
         so a server killed before it stops keeps it (``KeptFindings.add``). A file the practice read no node from is said
         to be without nodes only when the check named it, not a folder above it (``_judged_now``)."""
@@ -218,10 +241,10 @@ class WholeCheck:
                 nodes = [node for each in named for node in in_graph.naming_lines_of(each) if node.source_file in named]
                 state = key.state_of(key.name_of(file))
                 if state is not None and live.has_judged(file, nodes):
-                    found[practice][key.name_of(file)] = FileFindings.of(state, nodes, has_nodes=bool(nodes) or whole_path(file) not in named)
+                    found[practice][key.name_of(file)] = FileFindings.of(state, nodes, has_nodes=bool(nodes) or whole_path(file) not in named, uses=uses.get(file, FileUses()))
         self._found_earlier().add(found, graph.manifest.file_key)
 
-    def _judged_now(self, practice: str, files: list[Path], named: set[Path]) -> dict[Path, FileJudged]:
+    def _judged_now(self, practice: str, files: list[Path], named: set[Path], uses: dict[Path, FileUses]) -> dict[Path, FileJudged]:
         """What the rules of practice found in each of files, as the whole holds them. A file it read no node from is said
         to have none only when the check named it: one under a folder the check named, such as a story test whose steps
         stand in its scenarios file, is not one any check need name."""
@@ -230,7 +253,7 @@ class WholeCheck:
         for file in files:
             read = in_graph.loading.from_root([file])
             nodes = [node for each in read for node in in_graph.naming_lines_of(each)]
-            judged[file] = FileJudged(key.state_of(key.name_of(file)).content_hash, bool(nodes) or whole_path(file) not in named, any(node.violations for node in nodes if node.source_file in read))
+            judged[file] = FileJudged(key.state_of(key.name_of(file)).content_hash, bool(nodes) or whole_path(file) not in named, any(node.violations for node in nodes if node.source_file in read), uses.get(file, FileUses()))
         return judged
 
     def tell_names(self, paths: list[str] | None = None) -> None:
@@ -301,8 +324,10 @@ class WholeCheck:
                 self.tell_names()
 
     def _look(self) -> None:
+        """Find the files changed since the last check: as the graph of this server's checks read them once one judged a
+        file, else as the checks of an earlier server kept them, the graph of the checks then holding only names."""
         whole = self._graph
-        self._since.look(whole.manifest.file_key if whole is not None and whole.manifest is not None else self._found_earlier().files)
+        self._since.look(whole.manifest.file_key if whole is not None and whole.manifest is not None and self._judged else self._found_earlier().files)
 
     def files_changed_since(self, practice: PracticeGuidance) -> list[str]:
         """The files a rule of practice that looks at the whole working copy reads, by their paths from the graph's folder,
@@ -429,6 +454,32 @@ class WholeCheck:
     def _folder(self) -> Path:
         """The folder the graph of the whole checks, and what they found, are kept in."""
         return (self._names.kept_in or Path(self._names.folder) / ".context") / WHOLE_CHECK_FOLDER
+
+
+class _ChangedTexts:
+    """The text of each file changed since the last check, by its path from folder, read once and only when asked."""
+
+    def __init__(self, folder: Path, changed: set[str]) -> None:
+        self._folder = folder
+        self._changed = changed
+        self._texts: dict[str, str] | None = None
+
+    def naming(self, names: frozenset[str]) -> set[str]:
+        """Those changed files, still there, whose text holds one of names as a word of its own."""
+        if not names:
+            return set()
+        word = re.compile(r"(?<![\w])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![\w])")
+        return {name for name, text in self._read().items() if word.search(text)}
+
+    def _read(self) -> dict[str, str]:
+        if self._texts is None:
+            self._texts = {}
+            for name in self._changed:
+                try:
+                    self._texts[name] = (self._folder / name).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+        return self._texts
 
 
 class _LiveFindings:
