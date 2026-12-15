@@ -32,7 +32,7 @@ from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.clean_engineering.model import marks_in
-from cdd_guidance.practices.clean_engineering.model.class_parts import PART_EDITS
+from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, PART_EDITS
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
@@ -48,6 +48,7 @@ from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, Eve
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
+from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -201,13 +202,21 @@ class DomainNode(PersistentNode):
         if replaying or self._graph_node.practice is None:
             return super().persist(change, made, replaying)
         types = TypesToImport(self._graph_node, change)
+        left = self._left_in_code(change)
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if isinstance(edited, DomainNode):
+            if left:
+                edited._code_left_alone = [*left, *edited.__dict__.get("_code_left_alone", [])]
             # A read of the code the edit wrote may have let its node go, which then no longer knows the path it was at.
             path = change.path_after(change.node_path) if edited is self else edited._graph_node.path
             edited._imports_missing = types.unimported(path) if path else []
         return answer
+
+    def _left_in_code(self, change: "NodeChange") -> list[str]:
+        """Each class change, an edit of this node, leaves as it is in code, since nothing marks it (*UnmarkedClass*);
+        empty for a node code declares as no class of its own, or an edit that changes no code."""
+        return []
 
     @property
     def _edited(self) -> object:
@@ -243,8 +252,19 @@ class DomainNode(PersistentNode):
     def parent_at(self, path: str) -> PersistentNode:
         """The node at path this one is moved under, its code read first: a graph opened by names holds an
         aggregate no tool named yet without its code (``GraphReads.open_path``), and the class of a block or an event goes there."""
-        self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
+        self._opened_beside(path)
         return super().parent_at(path)
+
+    def _opened_beside(self, path: str) -> None:
+        """Have the graph read the code of the node at path, which an edit of this node writes or asks too. The read
+        makes each node of the document anew that no code declares, this one among them, so this is then the one the
+        graph holds at its path."""
+        node = self._graph_node
+        own, kind = node.path, node.type
+        self.persisted_on.reads.open_path(node.practice.key, path)
+        held = [each for each in node.practice.reading.in_graph.nodes_at_path(own) if each.type == kind]
+        if held and not any(each is node for each in held):
+            self.standing_on(held[0])
 
     @classmethod
     def moved_to_file(cls, change: "NodeChange", graph: "Graph", file: str) -> tuple[str, str] | None:
@@ -406,6 +426,16 @@ class DomainClass(DomainNode, OoadClass):
     # The edits a block's members take whole, on its card and in the code that declares it, each made on the block as its
     # format reads it: its links, which property is its identity, and what any class says of its members (*ClassParts*).
     _whole_edits = (*LINK_EDITS, *PART_EDITS, "set_identity")
+
+    def _left_in_code(self, change: "NodeChange") -> list[str]:
+        """The class that change leaves as it is, whatever it changes but what the card alone says
+        (``_EDITS_OF_CARD_ALONE``) and a move inside the block's aggregate."""
+        node = self._graph_node
+        if change.operation in _EDITS_OF_CARD_ALONE or node.type not in BUILDING_BLOCK_KINDS:
+            return []
+        unmarked = UnmarkedClass.of(node)
+        stays = unmarked is not None and change.operation == "move_under" and change.arguments.get("parent") == node.practice.reading.in_graph.edge_index.direct_parent(node).path
+        return unmarked.told if unmarked is not None and not stays else []
 
     def _link_edited(self, edit: str, **arguments: str) -> "DomainClass":
         """Make edit, one of the link tools', on the members whose types write the block's links of the relation, once
@@ -1304,7 +1334,7 @@ class DomainEvent(DomainNode, Property):
         links = self.editable_links[arguments["relation"]]
         for path in (LinkText(arguments[name]).path for name in LINK_EDITS[edit] if name):
             # A graph opened by names holds an aggregate no tool named yet without its code, which may still read the event.
-            self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
+            self._opened_beside(path)
         out, into = (links.target_of(self, LinkText(arguments[name]).path) if name else None for name in LINK_EDITS[edit])
         in_code = EventUnlinkedInCode(self._graph_node, out) if out is not None else None
         return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))), in_code=in_code)
@@ -1313,6 +1343,13 @@ class DomainEvent(DomainNode, Property):
     def _publisher(self) -> "Node":
         """The aggregate of the graph that publishes it."""
         return self._graph_node.practice.reading.in_graph.edge_index.direct_parent(self._graph_node)
+
+    def _left_in_code(self, change: "NodeChange") -> list[str]:
+        """The class that change leaves as it is, when it changes the event's own code: an event's links change none."""
+        unmarked = UnmarkedClass.of(self._graph_node) if change.operation not in LINK_EDITS else None
+        if unmarked is None:
+            return []
+        return unmarked.told or (UnmarkedClass.left_without(self._publisher, self.name) if change.arguments.get("payload") else [])
 
     def event_edited(self, operation: str, edit: "Callable[[PublishedEvent], None]", taken: "Callable[[], None] | None" = None, in_code: ClassInCode | None = None) -> "DomainEvent":
         """Make operation by edit, a change of this event in every place its document writes it (*PublishedEvent*), and
@@ -1376,6 +1413,8 @@ class DomainEvent(DomainNode, Property):
 
 # The blocks whose edits are written on the card and in the code together, as those of a domain event are.
 _WRITTEN_WHOLE = ("Factory", "Specification", "DomainService")
+# The edits of a building block that change what its card says and nothing its class declares.
+_EDITS_OF_CARD_ALONE = ("edit_description", "edit_field", "move_before", "new_class_after", *CONCEPT_EDITS)
 # The links from a member of one card to the class it names: its type, its return type, and the calls it makes on it.
 _REFERENCES = ("hasType", "returnType", "invokes")
 

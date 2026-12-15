@@ -59,6 +59,7 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
 )
 from harness.graph.files_of_edit import FilesOfEdit
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
+from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from harness.guidance.practice_formats import FormatAdapter
 
 if TYPE_CHECKING:
@@ -655,7 +656,8 @@ class Aggregate(SectionNode, Module):
                 beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
                 described.put_card(card, beside)
 
-        code = parts.code_file if add.kind in DECLARED_BESIDE_THE_AGGREGATE and card is not None else ""
+        is_coded = add.kind in DECLARED_BESIDE_THE_AGGREGATE and card is not None
+        code = parts.code_file if is_coded and not UnmarkedClass(self._graph_node, add.name, add.kind, parts.code_file).told else ""
         in_code = BlockInCode(self._graph_node, code).checked() if code else None
         with self.files_together([code] if code else []).or_taken_back():
             self.document_edited(f"new_{Name(add.kind).snake}", edit)
@@ -663,6 +665,18 @@ class Aggregate(SectionNode, Module):
                 in_code.declared(card, place)
         self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.local_name == Name(add.name).kebab)
         return self._added
+
+    def _left_in_code(self, change: NodeChange) -> list[str]:
+        """The class code declares already by the name of the block or the event change adds, which change leaves as it
+        is, in place of declaring a second; or the root of the aggregate, when nothing marks it, so the code has no place
+        to declare the added one in."""
+        kind = next((kind for kind in self.child_kinds if change.operation == f"new_{Name(kind).snake}" and kind in STEREOTYPES_OF_KIND), "")
+        if not kind:
+            return []
+        name = str(change.arguments.get("name", ""))
+        is_coded = kind in DECLARED_BESIDE_THE_AGGREGATE and (kind != "DomainEvent" or change.arguments.get("payload"))
+        told = UnmarkedClass(self._graph_node, name, kind, AggregateParts(self._graph_node).code_file).told
+        return told or (UnmarkedClass.left_without(self._graph_node, name) if is_coded else [])
 
     def _card_of(self, add: NodeAdd) -> DomainClass:
         """The card of the building block add names: its stereotypes, its description, and the members that state its
