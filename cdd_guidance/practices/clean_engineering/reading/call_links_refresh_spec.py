@@ -4,11 +4,14 @@ works out the reach of a handful of members, not of every member the graph holds
 whole read leaves. A file that calls or names a class read again under the same identity keeps its edges to it
 (card 2f5349326f11), so it is not linked again for that."""
 
-from expects import be_true, equal, expect
+from unittest.mock import patch
+
+from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.reading import call_links
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.graph.spec_support import graph_state, state_differences
 
@@ -22,6 +25,18 @@ def _invokes(practice) -> list:
     """Each invokes edge the practice holds, by its caller's and callee's names."""
     in_graph = practice.reading.in_graph
     return sorted((edge.parent.name, edge.child.name) for edge in in_graph.edge_index.of("invokes"))
+
+
+def _files_reached(refreshed) -> list[str]:
+    """Each file a member of which refreshed, a refresh, works out the reach of, sorted."""
+    with patch.object(CodeFile, "reach_of", autospec=True, side_effect=CodeFile.reach_of) as reached:
+        refreshed()
+    return sorted({call.args[0].relative for call in reached.call_args_list})
+
+
+def _calls_joined_to_nothing(practice) -> dict[str, int]:
+    """How many calls of each class that name an operation of the code the read joined to nothing, by the class's name."""
+    return {node.name: sum(node.get_fact(fact) or 0 for fact in UNRESOLVED_CALLS_FACTS.values()) for node in practice.reading.in_graph.nodes("OoadClass")}
 
 
 with description("the calls a refresh of one file links"):
@@ -420,3 +435,83 @@ with description("the classes a class extends and the protocols it satisfies, af
     with it("should join no class to a protocol whose member it lost, as a fresh read does"):
         fixture, fresh = self.member_lost
         expect(_class_links(fixture)).to(equal(_class_links(fresh)))
+
+
+# Seed: files of one folder that call set and copy on values of no known type, and use the names of another folder's
+# class and module function for things of their own.
+_FLAGS = {
+    f"shop/flags_{number}.py": f"class Flags{number}:\n    def raised(self, held):\n        written, Config = held.copy(), {number}\n        return held.set(written, Config)\n"
+    for number in range(4)
+}
+# Seed: another folder's class, the first to declare an operation set or copy, and its module function; a package that
+# passes both on, and files that import them from there and from the file itself.
+_STORE = {
+    "store/config.py": "def written() -> str:\n    return ''\n\n\nclass Config:\n    def set(self, key: str) -> None:\n        self.key = key\n\n    def copy(self) -> str:\n        return self.key\n",
+}
+_USERS = {
+    "store/__init__.py": "from store.config import Config, written\n",
+    "desk/till.py": "from store import Config, written\n\n\nclass Till:\n    def opened(self) -> str:\n        Config().set(written())\n",
+    "desk/safe.py": "from store.config import Config\n\n\nclass Safe:\n    def opened(self, config: Config) -> str:\n        return config.copy()\n",
+    "store/shelf.py": "class Shelf:\n    def filled(self, config: 'Config') -> str:\n        return config.copy()\n",
+}
+
+
+# Card 300fb6bcbc31: with harness/graph open, opening the 17 code files of space/repo linked 272 files again, 179 of them
+# for writing the word has, since its classes were the first to declare an operation called so.
+with description("the files a read of a folder links beside another folder the graph holds"):
+    with before.all:
+        self.fixture = practice_from_files({**_FLAGS, **_USERS})
+        for path, text in _STORE.items():
+            (self.fixture.root / path).write_text(text, encoding="utf-8")
+        self.linked = _files_reached(lambda: self.fixture.practice.reading.graph.refresh([str(self.fixture.root / path) for path in _STORE]))
+        self.fresh = practice_from_files({**_FLAGS, **_USERS, **_STORE})
+
+    with it("should be its own and those whose imports or folder lead to one of them, none that only writes a name it declares"):
+        expect(self.linked).to(equal(sorted([*_STORE, *(path for path in _USERS if not path.endswith("__init__.py"))])))
+
+    with it("should leave the calls, and the counts of those joined to nothing, a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+        expect(_calls_joined_to_nothing(self.fixture.practice)).to(equal(_calls_joined_to_nothing(self.fresh.practice)))
+        expect(_calls_joined_to_nothing(self.fresh.practice)["Flags0"]).to(equal(2))
+
+    with context("once that folder is gone again"):
+        with before.all:
+            for path in _STORE:
+                (self.fixture.root / path).unlink()
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / path) for path in _STORE])
+
+        with it("should count none of those calls, since no class declares an operation of their name"):
+            expect(_calls_joined_to_nothing(self.fixture.practice)["Flags0"]).to(equal(0))
+
+
+# Seed: calls on what another file's operation answers, holds, and holds many of, each a class its file declares only
+# later, as one no file read so far declares, whose operation it inherits from a class read before.
+_DESKS = {
+    "store/book.py": "PAGES = 3\n",
+    "shop/noted.py": "class Noted:\n    def enter(self) -> None:\n        self.entered = True\n",
+    "shop/desk.py": (
+        "from store.book import Book\n\n\nclass Desk:\n    def __init__(self, books: list[Book]) -> None:\n        self.books = books\n        self.open = Book()\n\n"
+        "    def handed(self) -> Book:\n        return self.open\n"
+    ),
+    "shop/clerk.py": (
+        "from shop.desk import Desk\n\n\nclass Clerk:\n    def handed(self, desk: Desk) -> None:\n        desk.handed().enter()\n\n"
+        "    def opened(self, desk: Desk) -> None:\n        desk.open.enter()\n\n    def each(self, desk: Desk) -> None:\n        for book in desk.books:\n            book.enter()\n"
+    ),
+}
+_BOOK = "from shop.noted import Noted\n\n\nclass Book(Noted):\n    pass\n"
+
+
+with description("the calls on an object of a class no file read so far declares"):
+    with before.all:
+        self.fixture = practice_from_files(_DESKS)
+        before_it = _invokes(self.fixture.practice)
+        (self.fixture.root / "store/book.py").write_text(_BOOK, encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "store/book.py")])
+        self.joined = [call for call in _invokes(self.fixture.practice) if call not in before_it]
+        self.fresh = practice_from_files({**_DESKS, "store/book.py": _BOOK})
+
+    with it("should be joined once one does, in a file that never names the class"):
+        expect(self.joined).to(contain(("handed", "enter"), ("opened", "enter"), ("each", "enter")))
+
+    with it("should be those a fresh build of the files joins"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
