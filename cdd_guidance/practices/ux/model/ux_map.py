@@ -60,6 +60,8 @@ class UxMap(UxNode, FormatAdapter):
                       "the stylesheet that holds that theme's design tokens, whose colours a screen draws with (``colours-from-the-theme``); "
                       "prototype_screen, the component of the story canvas that draws every screen; and production_views, each view's "
                       "production component by its path (``screen-files-from-production``).",
+        "new_transition": "A new transition joins no screens: transition.link then sets the screen it leaves from (relation from) "
+                          "and the one it goes to (relation to), and transition.relink puts another screen in the place of either.",
     }
 
     screen_type: type[Screen] = Screen

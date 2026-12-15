@@ -14,7 +14,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxContext, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import ContentType, InteractionNotFound, NavComponent, Transition
-from harness.graph.field_text import FieldTextUnreadable
+from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
 from harness.graph.node_move import NodeNotMovable
@@ -109,6 +109,10 @@ class _Shop:
         """The paths of the screens the nav component called name leads to, by its destinations edges."""
         nav = self.node("NavComponent", name)
         return [edge.child.path for edge in self.ux.edge_index.from_parent("destinations", nav)]
+
+    def held(self, kind: str) -> list[str]:
+        """The paths of the map's children by its edges of kind, in the order the graph holds them."""
+        return [edge.child.path for edge in self.ux.edge_index.from_parent(kind, self.node("UxMap", "Shop"))]
 
     def joined(self, name: str) -> list[tuple[str, str]]:
         """The paths of the screens the transition called name leaves from and goes to, by its from and to edges."""
@@ -419,6 +423,32 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should join it to those screens on the graph"):
             expect(self.shop.joined("Reopen List")).to(equal(self.shop.read_again().joined("Reopen List")))
 
+    with context("a transition unlinked from the screen it goes to"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "unlink", "to", "shop/book-details")
+
+        with it("should write it going to no screen in its record"):
+            written = self.shop.transitions[0]
+            expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-list"}, None)))
+
+        with it("should leave it joined on the graph only to the screen it leaves, as a read of the map again does"):
+            joined = [("from", "shop/book-list")]
+            expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
+
+    with context("a transition relinked to leave from another screen"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "relink", "from", "shop/book-list", "[Book Details](#shop/book-details)")
+
+        with it("should write the other screen in its record in the place of the one it left"):
+            written = self.shop.transitions[0]
+            expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-details"}, {"path": "book-details"})))
+
+        with it("should join it on the graph from the other screen alone, as a read of the map again does"):
+            joined = [("from", "shop/book-details"), ("to", "shop/book-details")]
+            expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
+
     with context("a transition renamed"):
         with before.all:
             self.shop = _Shop()
@@ -444,6 +474,25 @@ with description("a UX map kept in its JSON document, edited through the tools o
             node = self.shop.node("Transition", "Back To List")
             expect((node.get_fact("trigger"), node.get_fact("nav_type"))).to(equal(("close", "tab")))
 
+    with context("a transition's screens edited as fields"):
+        with before.all:
+            self.shop = _Shop()
+            self.transition = self.shop.tool(JsonTransition, "Transition", "Open Details")
+
+        with it("should refuse the screen it leaves, naming the transition's link and relink tools"):
+            expect(lambda: _call(self.transition, "edit_field", "from", "shop/book-details")).to(
+                raise_error(FieldNotEditable, contain("transition.link", "transition.relink")))
+
+        with it("should refuse the screen it goes to, naming the transition's link and relink tools"):
+            expect(lambda: _call(self.transition, "edit_field", "to", "shop/book-list")).to(
+                raise_error(FieldNotEditable, contain("transition.link", "transition.relink")))
+
+        with it("should say in its field tool's description that its link and relink tools set them"):
+            expect(inspect.getdoc(inspect.unwrap(Transition.edit_field))).to(contain("transition.link", "transition.relink"))
+
+        with it("should say in the map's new transition tool's description that its link and relink tools set them"):
+            expect(inspect.getdoc(inspect.unwrap(JsonUxMap.new_transition))).to(contain("transition.link", "transition.relink"))
+
     with context("a transition moved before another"):
         with before.all:
             self.shop = _Shop()
@@ -451,6 +500,10 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should write it just before that transition"):
             expect([each["name"] for each in self.shop.transitions]).to(equal(["Back To List", "Open Details"]))
+
+        with it("should hold the map's transitions in that order on the graph, as a read of the map again does"):
+            order = ["shop/back-to-list", "shop/open-details"]
+            expect((self.shop.held("transitions"), self.shop.read_again().held("transitions"))).to(equal((order, order)))
 
     with context("a transition removed"):
         with before.all:

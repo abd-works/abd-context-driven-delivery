@@ -1132,8 +1132,13 @@ class Transition(UxComponent):
     graph_facts = ("trigger", "nav_type")
     editable_fields = {"trigger": str, "nav_type": str}
     editable_links = {"from": ScreenLinks("from", "from_screen"), "to": ScreenLinks("to", "to_screen")}
+    # The screens it joins are links, not fields: a field edit of one is refused naming the tools that set it.
+    _SCREEN_TOOLS = "transition.link or transition.relink"
+    fact_tools = {"from": _SCREEN_TOOLS, "to": _SCREEN_TOOLS, "from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
     tool_details = {
-        "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav.",
+        "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
+                      "screens it leaves from and goes to are no fields: transition.link sets each, with relation from or to, and "
+                      "transition.relink puts another screen in the place of the one it has.",
         "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so linking another takes the "
                 "place of the one it had.",
     }
