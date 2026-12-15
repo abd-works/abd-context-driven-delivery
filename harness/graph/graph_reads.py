@@ -357,10 +357,28 @@ class GraphReads:
         is read, and a class card is joined to its class only once the code declaring it is read."""
         if not self.opened_by_names:
             return
+        self.open_files(self._files_toward(practice_key, read_path))
+
+    def _files_toward(self, practice_key: str, read_path: str) -> list[Path]:
+        """What ``open_path`` reads for read_path: of each node above it and at it, what holds the path below it."""
         reading = self._graph.practices.named(practice_key).reading
         parts = read_path.split("/")
-        files = [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
-        self.open_files(files)
+        return [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
+
+    def holds_path_as_read(self, practice_key: str, file: Path, read_path: str) -> bool:
+        """Whether what the graph holds now, without its reads, is what a node tool naming read_path in file would find
+        once it held them, so a tool that finds no node there may refuse at once: a refusal writes nothing, and another
+        call may hold the reads for minutes, as a refresh beside a check did while ooad-class.new_member waited over a
+        minute to be told 'ddd-reading' named no class (issue 241). So only when the graph holds the whole working copy
+        (``holds_whole_read``), has replayed its Change Log, owes the practice no links, and holds file, and each file
+        ``open_path`` would read for read_path, as it is now, a refresh under way keeping its files as before it
+        (``manifest_held``)."""
+        self.refused_once_let_go()
+        if not self._replayed or not self.holds_whole_read or self._owes_links_to([practice_key]):
+            return False
+        toward = self._files_toward(practice_key, read_path) if self.opened_by_names else []
+        manifest = self.manifest_held
+        return manifest is not None and all(manifest.file_key.keeps_as_is(Path(each).resolve()) for each in [file, *toward])
 
     def open_files(self, files: list[Path]) -> None:
         """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run.

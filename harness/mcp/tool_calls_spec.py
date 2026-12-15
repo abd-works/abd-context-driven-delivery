@@ -213,6 +213,45 @@ with description("tool calls on worker threads") as self:
 
             expect(lambda: anyio.run(outlive_then_ask_again)).to(raise_error(ValueError, "graph is corrupt"))
 
+    # Issue 241: on a busy server the event loop hears a run's end late, so a caller whose wait ran out just as the run
+    # failed on its thread was told it is still running, and its failure was logged as one nobody heard.
+    with context("with a call whose work ended on its thread as its caller's wait ran out"):
+        with before.each:
+            self.logged = LoggedFailures()
+            logging.getLogger("harness.mcp.tool_calls").addHandler(self.logged)
+            failing = HeldWork(value=None)
+
+            def fail_when_released(call: ToolCall, reporter) -> object:
+                failing(call, reporter)
+                raise ValueError("no OoadClass at 'ddd-reading'")
+
+            self.calls = _ToolCalls(fail_when_released)
+
+            async def end_as_the_wait_runs_out():
+                running = self.calls._start(_call(), None)
+                with anyio.fail_after(LONG_SECONDS):
+                    while not failing.starts:
+                        await anyio.sleep(0.001)
+                failing.released.set()
+                # The loop is held while the work ends on its thread, as a busy server's loop is, so it has not heard
+                # the end when the caller's wait runs out.
+                running._worked.wait(LONG_SECONDS)
+                try:
+                    self.outcome = await running.answer(0)
+                except ValueError as failure:
+                    self.outcome = failure
+
+            anyio.run(end_as_the_wait_runs_out)
+
+        with after.each:
+            logging.getLogger("harness.mcp.tool_calls").removeHandler(self.logged)
+
+        with it("should give the caller the failure, word for word"):
+            expect(str(self.outcome)).to(equal("no OoadClass at 'ddd-reading'"))
+
+        with it("should not log the failure as one nobody heard"):
+            expect(self.logged.messages).to(equal([]))
+
     # A second identical call within the first's time limit runs again; the first's caller, told its call is still
     # running, then asks for the run it was told about, never for a third.
     with context("with the caller of the first of two identical runs asking again once told it is still running"):

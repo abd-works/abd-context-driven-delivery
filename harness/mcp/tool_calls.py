@@ -112,6 +112,9 @@ class _RunningCall:
         self.thread: int | None = None
         self._ran_before = 0.0
         self._ran_for = 0.0
+        # Set on the worker thread once the work has returned or raised, before the event loop hears the run ended,
+        # which a busy loop hears seconds later.
+        self._worked = threading.Event()
 
     def report(self, message: str) -> None:
         """Pass a progress report to the caller who started the run, while that caller still waits for it."""
@@ -143,6 +146,7 @@ class _RunningCall:
         finally:
             self._ran_for = self.seconds_held
             self.thread = None
+            self._worked.set()
 
     @property
     def seconds_held(self) -> float:
@@ -185,10 +189,15 @@ class _RunningCall:
             logger.error("%s", failed_line(self.call.request.tool, self._failure, " after its caller stopped waiting"), exc_info=self._failure)
 
     async def answer(self, seconds: float) -> SentValue | _StillRunning:
-        """The outcome, when the run ends within seconds; otherwise ``_StillRunning``."""
+        """The outcome, when the run ends within seconds; otherwise ``_StillRunning``. A run whose work has ended on its
+        thread when the seconds run out is waited for until the event loop hears it ended, which comes on one of its next
+        turns: a busy loop hears it seconds late, and its caller was told it is still running and its failure logged as
+        one nobody heard (issue 241)."""
         self.callers_waiting += 1
         try:
             with anyio.move_on_after(seconds):
+                await self._ended.wait()
+            if self._worked.is_set():
                 await self._ended.wait()
         finally:
             self.callers_waiting -= 1

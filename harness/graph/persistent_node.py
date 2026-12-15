@@ -385,10 +385,28 @@ class PersistentNode(ModelNode):
         held = session.paths.path_named(file)
         graph = session.session_graph
         key = graph.graph.practices.of(cls.practice_class).key
+        cls._refused_before_waiting(held, file, read_path, graph.graph, key)
         graph.current_of(key, [held], call)
         graph.graph.reads.open_path(key, read_path)
         with graph.graph.reads.unchanging([key]):
             return cls._held_at(held, file, read_path, graph.graph)
+
+    @classmethod
+    def _refused_before_waiting(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> None:
+        """Refuse read_path at once (*PersistentNodeNotFound*) when the graph as it holds it now, taken without its
+        reads, holds no node of this kind there in held but holds others in it, and holds what a read would find
+        (``GraphReads.holds_path_as_read``): a refusal writes nothing, and the reads another call holds kept one waiting
+        over a minute (issue 241). Whatever this look cannot be sure of, the load decides holding the reads: a node found
+        here, a file holding none of this kind, as while a refresh has dropped the file's nodes and not read them again,
+        and any node held, dropped or moved while it looked (``HeldPaths.revision``)."""
+        revision = graph.paths.revision
+        if not graph.reads.holds_path_as_read(key, held, read_path):
+            return
+        try:
+            cls._held_at(held, file, read_path, graph)
+        except PersistentNodeNotFound as refused:
+            if refused.held_at and graph.paths.revision == revision:
+                raise
 
     @classmethod
     def _held_at(cls, held: Path, file: str, read_path: str, graph: Graph) -> PersistentNode:

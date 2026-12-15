@@ -10,7 +10,9 @@ Queue.accept_reviews to code that declared it, and drew a new page in front of t
 import re
 
 import json
+import threading
 import time
+from contextlib import contextmanager
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
@@ -70,6 +72,31 @@ _LONE_PATH = "tools/prompt-queue/lone"
 
 # A spec beside the code whose private helper class is at the path of the class Queue, since a path drops the underscore.
 _HELPER_SPEC = {"tools/prompt_queue/queue_page_spec.py": "class _Queue:\n    def show(self) -> None:\n        return None\n"}
+
+
+# How long another call holds the graph's reads at most: a call that waits for them takes at least this long.
+_HELD_SECONDS = 2.0
+
+
+@contextmanager
+def _held_by_another_call(reads):
+    """The graph's reads held by another call's thread while the block runs, as a refresh holds them; let go of when the
+    block ends, or after _HELD_SECONDS, whichever comes first."""
+    taken, done = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with reads.changing:
+            taken.set()
+            done.wait(_HELD_SECONDS)
+
+    holder = threading.Thread(target=hold, daemon=True)
+    holder.start()
+    taken.wait(_HELD_SECONDS)
+    try:
+        yield
+    finally:
+        done.set()
+        holder.join(_HELD_SECONDS)
 
 
 class _ToolsProject:
@@ -164,6 +191,26 @@ with description("a class of a module's model markdown that code declares too, n
 
         with it("should refuse, naming the path of each class the card's file holds"):
             expect(str(self.refused)).to(contain(_QUEUE))
+
+        # Issue 241: ooad-class.new_member at 'ddd-reading' in ddd-model.md waited over a minute for the graph's reads,
+        # which other calls held, only to be refused; its caller heard "still running" five times and never the refusal.
+        with context("while another call holds the graph's reads"):
+            with before.all:
+                reads = ToolCall({}, self.project.root).session.session_graph.graph.reads
+                with _held_by_another_call(reads):
+                    began = time.monotonic()
+                    try:
+                        self.project.call("ooad-class.new_member", file=_MODEL, read_path="Queue", declaration="accept_reviews(): dict")
+                        self.refused_at_once = None
+                    except PersistentNodeNotFound as refused:
+                        self.refused_at_once = refused
+                    self.seconds = time.monotonic() - began
+
+            with it("should refuse without waiting for that call"):
+                expect(self.seconds < _HELD_SECONDS).to(equal(True))
+
+            with it("should refuse word for word as a call that waits for the reads is refused"):
+                expect(str(self.refused_at_once)).to(equal(str(self.refused)))
 
     with description("at the path its code gives it"):
         with before.all:
