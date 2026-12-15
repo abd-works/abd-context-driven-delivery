@@ -308,6 +308,10 @@ render(): Rendered
 The content of a render in the format it is written in: format, content; written as those two fields. It says why
 a render that draws links drew none (`unlinked`), and a worker process writes it back with that reason too (`answer`).
 
+## PutBackPlaces
+
+The places a person gave in a drawing that a render written over it did not keep, as the format that drew it names each. The render tells each one, so a card or bar that went back to its laid-out place is never lost without a word; it stands beside the lines a render rewrote and the nodes it could not join.
+
 ## Reshaped (frozen)
 
 text, kept, added, changed, set_apart: int

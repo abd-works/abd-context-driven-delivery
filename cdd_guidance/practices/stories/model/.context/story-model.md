@@ -522,6 +522,10 @@ for each increment. Each format draws it on its own *ThinSliceSurface* (epic_hea
 + draw_on(surface: ThinSliceSurface): None
 	// each epic's header, then its sub-epics', column by column, then each lane
 
+## PlacesPutBack
+
+The cards and bars of a story map or thin slice drawing whose place or size a person gave and the render drawn over it did not keep, each in words with the place it had. A card counts only when it moved apart from what it stands with, both from the drawing as held and from the drawing as a layout alone draws it, so none that shifted for a new bar is named.
+
 ## DiagramStoryNode
 ------
 + first_x, epic_spacing, story_pitch: int
@@ -613,6 +617,10 @@ Where each story file a code story map loads puts its stories: on the epic or su
 ## StoryNamesInCode
 
 How the story tests of one code format name the stories of a story map where they write no block of a story: a shared story file names a story in the decorator of each of its scenarios. A story's rename writes the new name in each, a new scenario of a story no story test writes a block of goes after the story's last one there, and graph.synch first writes the new name in each file a rename passed over, found by the path the change log's renames give it. An edit under a story a file still names as before is refused (*StoryNamedAsBefore*), so it waits rather than pass unwritten.
+
+## GivensInCode
+
+The givens of one Background on the lines of a story test, in any language: one said anew, put in or taken out, with the code people wrote for every other given kept. A given is found by its place, the given it is or is chained onto and its place in that one's chain, though its call is written over several lines. One whose words the code names instead of writing is refused, not guessed.
 
 ## StoryWriting
 
