@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, text_digest
@@ -50,6 +51,10 @@ _SCRIPT_CONSTRUCTOR = "constructor"
 _CAPITALISED_WORD = re.compile(r"\b[A-Z]\w+")
 # The node types a test file's code calls or reads.
 _CALLED_TYPES = ("Operation", "Property")
+# Each word a test file's text writes, kept by the text: a test file whose words name nothing Clean Engineering holds
+# reaches none of it, so it is not walked (``TestFileCalls._names_held``).
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+_KEPT_WORDS = KeptReads(lambda text: frozenset(_WORD.findall(text)))
 # What the code under test writes on Clean Engineering's nodes, and the facts of them it reads, so a refresh that changed
 # none of those keeps what it wrote on each node read again (``TddOverlay._code_unchanged``).
 _CODE_UNDER_TEST_READS = FactReads(
@@ -458,11 +463,14 @@ class TestFileCalls:
         self._seen(clean_reading)
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
+        named = self._names_held(clean_reading)
         walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
             kept = self._calls.get(file)
+            if kept is None and _KEPT_WORDS(text).isdisjoint(named):
+                continue
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
                 members = list(dict.fromkeys(reach.members))
@@ -487,10 +495,13 @@ class TestFileCalls:
             self._calls = {file: walk.moved(moved) for file, walk in self._calls.items()}
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
+        named = self._names_held(clean_reading)
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
             kept = self._calls.get(file)
+            if kept is None and _KEPT_WORDS(text).isdisjoint(named):
+                continue
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 return False
         self._seen(clean_reading)
@@ -511,6 +522,28 @@ class TestFileCalls:
         elif reads is None:
             self._calls = {}
         return reads or []
+
+    def _names_held(self, clean_reading) -> set[str]:
+        """Each word a test file's code reaches Clean Engineering's nodes of production code by: the name of each class
+        and module function it holds, and the module and the folder of each file they are written in, which an import
+        names. Test and example code is left out, since what it reaches is followed from its own members whether a test
+        file is walked or not (``CodeUnderTest._reached``). A test file whose words name none of them reaches nothing
+        under test, so it is not walked until it does: a graph
+        read by names holds the code of the files opened since, 18 classes of this repository's, and walking every one
+        of its 1,207 test files on the first refresh with the rules took 16 s of an after-edit check and 10 s of a story
+        map's drawing (cards 602dc28cef6c, 8171655e763e)."""
+        named: set[str] = set()
+        test_code = clean_reading.test_code
+        for kind in ("OoadClass", "Operation"):
+            for node in clean_reading.in_graph.nodes(kind):
+                if test_code.is_test_code(node.source.file) or test_code.is_example_code(node.source.file):
+                    continue
+                if kind == "OoadClass" or node.get_fact("owner") == MODULE_FUNCTION_HOLDER:
+                    named.add(node.name)
+                path = Path(node.source.file or "")
+                named.update((path.stem, path.parent.name))
+        named.discard("")
+        return named
 
     def _seen(self, clean_reading) -> None:
         """Note Clean Engineering's last read as weighed."""

@@ -6,7 +6,7 @@ file writing its name (card 2f5349326f11)."""
 from unittest.mock import patch
 
 from expects import be, contain, equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from cdd_guidance.practices.tdd.graph_overlay import TestFileCalls
@@ -73,6 +73,48 @@ with description("the calls of test files kept with the saved graph, taken back 
 
     with it("should find what the test file it walked again calls now"):
         expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+
+# Cards 602dc28cef6c and 8171655e763e: a graph read by names holds the code of the files opened since, 18 classes of
+# this repository's, yet the first refresh with the rules walked the code of every one of its 1,207 test files, 16 s of
+# a 22 s after-edit check and 10 s of a story map's drawing. A test file whose words name nothing the graph holds of
+# the code reaches none of it, so it is walked only once something it names is read.
+_TOOL_SPEC = "from kit.tool import Tool\n\n\ndef check():\n    Tool().use()\n"
+_TOOL = "class Tool:\n    def use(self) -> int:\n        return 4\n"
+
+with description("the calls of test files, in a graph that holds only some of the code") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "tests/cart_spec.py": _CART_SPEC, "tests/tool_spec.py": _TOOL_SPEC})
+        self.reading = self.fixture.practice.reading
+        self.tests = {"tests/cart_spec.py": _CART_SPEC, "tests/tool_spec.py": _TOOL_SPEC}
+        self.calls = TestFileCalls()
+        self.walked: list[str] = []
+        walk = self.reading.code_index.file
+        self.walking = patch.object(self.reading.code_index, "file", lambda file: (self.walked.append(file), walk(file))[1])
+        with self.walking:
+            self.calls.called(self.reading, self.tests)
+
+    with it("should walk the test file that names a class the graph holds"):
+        expect(self.walked).to(contain("tests/cart_spec.py"))
+
+    with it("should not walk the test file that names nothing the graph holds"):
+        expect(self.walked).not_to(contain("tests/tool_spec.py"))
+
+    with context("that then reads the code the other test file names"):
+        with before.all:
+            (self.fixture.root / "kit").mkdir()
+            (self.fixture.root / "kit/tool.py").write_text(_TOOL, encoding="utf-8")
+            self.reading.graph.refresh([str(self.fixture.root / "kit/tool.py")])
+            self.walked.clear()
+            walk = self.reading.code_index.file
+            with patch.object(self.reading.code_index, "file", lambda file: (self.walked.append(file), walk(file))[1]):
+                self.called = self.calls.called(self.reading, self.tests)
+
+        with it("should walk the test file that names it"):
+            expect(self.walked).to(contain("tests/tool_spec.py"))
+
+        with it("should find the member that test file calls"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Tool", "use")))
 
 
 # Card 2f5349326f11: the TDD overlay walks test files only on a read that runs the rules, so a refresh that runs none, as a
