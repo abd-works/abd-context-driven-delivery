@@ -1,9 +1,11 @@
 """The watch that holds a running product to its targets: which break is told, when, and how often."""
 import logging
+from unittest.mock import patch
 
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
+import harness.metrics.watch as watch_module
 from harness.metrics.limit_break import FoundCause, WatchedWork
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
@@ -18,6 +20,12 @@ TARGETS = [Target(SEARCH, SPEED, 2, CATALOGUE), Target(SHOP, MEMORY, 500, DAY)]
 
 
 with description("a watch over a bookshop whose search may take 2 seconds and whose server may use 500 MB") as self:
+    with before.all:
+        logging.getLogger("harness.metrics.watch").disabled = True
+
+    with after.all:
+        logging.getLogger("harness.metrics.watch").disabled = False
+
     with before.each:
         self.clock = FakeWatchClock()
         self.watch = Watch(TARGETS, self.clock)
@@ -210,16 +218,11 @@ with description("a watch over a bookshop whose search may take 2 seconds and wh
 
     with context("a teller that fails"):
         with before.each:
-            logging.getLogger("harness.metrics.watch").disabled = True
-
             def fails(each) -> None:
                 self.told.append(each)
                 raise ConnectionError("no agent answers")
 
             self.watch.tell_with(fails)
-
-        with after.each:
-            logging.getLogger("harness.metrics.watch").disabled = False
 
         with it("should stop neither the action nor the next break"):
             self.searched(3, "the index is read whole")
@@ -243,3 +246,22 @@ with description("a watch over a bookshop whose search may take 2 seconds and wh
             self.watch.hold_to([Target(SEARCH, SPEED, 1, CATALOGUE)])
             self.searched(1.5)
             expect([each.target.limit for each in self.told]).to(equal([1]))
+
+    with context("that tells a search only from 30 seconds"):
+        with before.each:
+            self.watch.tells_from(lambda target: 30)
+
+        with it("should tell nobody of one that ends before that, and keep it among its breaks with the time it took"):
+            with patch.object(watch_module, "logger"):
+                self.searched(12)
+            expect([self.told, [(each.count, each.worst) for each in self.watch.breaks]]).to(equal([[], [(1, 12.0)]]))
+
+        with it("should log the time it really took"):
+            with patch.object(watch_module, "logger") as log:
+                self.searched(12)
+            expect([call.args[1] for call in log.warning.call_args_list]).to(equal(["catalogue search: 12 s, past its limit of 2 s on dataset fifty-thousand-books"]))
+
+        with it("should tell one that reaches it, with the cause found then"):
+            self.watch.action(WatchedWork(SEARCH, CATALOGUE, "catalogue search"), found=lambda seconds: FoundCause("the index is read whole", f"seen at {seconds:g} s"))
+            self.clock.pass_seconds(45)
+            expect([(each.figure, each.is_running, each.cause, each.detail) for each in self.told]).to(equal([(30.0, True, "the index is read whole", "seen at 30 s")]))

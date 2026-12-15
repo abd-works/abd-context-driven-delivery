@@ -1,8 +1,10 @@
-"""Who hears of a limit passed while the cdd server runs: the person, in the chat bar, with a card for the performance
-robot of that chat to find the cause, or the chat itself when its queue has no such robot."""
+"""Who hears of a wait that stops work, or of the server out of memory, while the cdd server runs: the
+person, in the chat bar, with a card for the performance robot of that chat to find the cause, or the chat itself when
+its queue has no such robot."""
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +13,8 @@ from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.cdd_home import CddHome
 from harness.metrics.limit_break import Break
 from harness.metrics.measure_types import MEMORY, SPEED
+from harness.metrics.target import Target
+from harness.process.process_memory import machine_free_megabytes
 
 _CHECKOUT = Path(__file__).resolve().parents[3]
 # The word a robot that diagnoses slow or large work has in its name or its theme.
@@ -18,9 +22,14 @@ _PERFORMANCE = "performance"
 
 
 # The causes already told, in the CDD home, so a server that starts again does not tell each of them again.
-_TOLD_FILE = "breaks-told.json"
+_TOLD_FILE = "stops-told.json"
 # A cause that stayed away this long and comes back is told again.
 _SECONDS_AWAY = 24 * 3600
+# A wait this long stops the work of whoever asked, whatever its limit. The person, 2026-12-15: a call or a memory just
+# over its limit gets no card and no message.
+_STOPS_WORK_SECONDS = 30
+# With less than this left to give, less than one more repository takes, the machine is out of memory.
+_OUT_OF_MEMORY_MEGABYTES = 500
 
 
 class BreaksToldUnreadable(JsonFileUnreadable):
@@ -29,16 +38,27 @@ class BreaksToldUnreadable(JsonFileUnreadable):
 
 
 class BreaksTold:
-    """Tells each break once to the chat whose call it was, or, once that chat is closed and for the server's own memory,
-    to another live chat, one working on CDD's checkout first. The chat bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a
-    card at the front of the performance robot's queue, or the chat's own fix when its queue has none; told again as it
-    gets worse, the break is shown, and no second diagnosis is asked. A cause told stays told when the server starts
-    again, until it is fixed or has stayed away a day, and the server's memory is told once however far it grows.
-    folder keeps what was told, the CDD home by default; clock reads the time of day."""
+    """Tells each break that stops work (``told_from``) once to the chat whose call it was, or, once that
+    chat is closed and for the server's own memory, to another live chat, one working on CDD's checkout first. The chat
+    bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a card at the bottom of the queue, for its performance robot, or the chat's own fix when its queue has none. A cause
+    told stays told, however much worse it gets and when the server starts again, until it is fixed or has stayed away
+    a day. folder keeps what was told, the CDD home by default; clock reads the time of day, and free_megabytes the
+    memory the machine can still give."""
 
-    def __init__(self, folder: Path | None = None, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, folder: Path | None = None, clock: Callable[[], float] = time.time,
+                 free_megabytes: Callable[[], float | None] = machine_free_megabytes) -> None:
         self._folder = folder
         self._clock = clock
+        self._free_megabytes = free_megabytes
+
+    def told_from(self, target: Target) -> float:
+        """The figure a break of target is told from: a wait once it has really lasted 30 seconds, or its limit when
+        that is longer; memory only while the machine has none left to give, whatever the figure. A smaller overrun is
+        no news: the watch keeps it and logs it."""
+        if target.type is not MEMORY:
+            return max(target.limit, _STOPS_WORK_SECONDS)
+        free = self._free_megabytes()
+        return target.limit if free is not None and free < _OUT_OF_MEMORY_MEGABYTES else math.inf
 
     def tell(self, told: Break) -> None:
         """Raises ChatNotConnectedError when no chat is live to hear it, so the watch tells the next break of its cause."""
@@ -54,16 +74,12 @@ class BreaksTold:
         robot = self._carded(chat, told, failure, context)
         if robot:
             self._report_fixing(failure, told, f"the robot {robot} has a card to find the cause")
-        elif told.count > 1:
-            self._report_fixing(failure, told, "it was sent to be fixed when it was first told")
         Chat.load(chat).send("failure", json.dumps({"failure": failure, "context": context}))
         self._keep_told(told, failure)
 
     def _was_told(self, chat: str, told: Break) -> bool:
-        """Whether the person has heard of this cause and nothing has changed since: it was told within a day, by this
-        server or one before it, and is not fixed. An action much slower than when this server last told it is news."""
-        if told.count > 1 and told.target.type is not MEMORY:
-            return False
+        """Whether the person has heard of this cause: it was told within a day, by this server or one before it, and is
+        not fixed."""
         title = self._title(told)
         kept = self._told_file.read().get(title)
         if kept is None or self._clock() - kept["at"] > _SECONDS_AWAY or self._is_fixed(chat, title, kept["failure"]):
@@ -122,7 +138,7 @@ class BreaksTold:
         ) if part)
 
     def _carded(self, chat: str, told: Break, failure: str, context: str) -> str:
-        """Put a card for this cause at the front of chat's queue, for the performance robot on it, unless one is there
+        """Put a card for this cause at the bottom of chat's queue, for the performance robot on it, unless one is there
         and not done. Answers the robot's name; empty when the queue is off or has no such robot."""
         from tools.prompt_queue.prompt_queue import Queue
 
@@ -138,8 +154,7 @@ class BreaksTold:
             {"text": "Find the cause from a profile, with the smallest example that shows it", "state": "pending"},
             {"text": "Fix it with a failing example first, and name the profile in the commit", "state": "pending"},
         ]
-        card = queue.new_bot(robot, "", [{"text": f"{failure}. {context}", "title": title, "steps": steps}])
-        queue.move_item(card["ids"][0], 0)
+        queue.new_bot(robot, "", [{"text": f"{failure}. {context}", "title": title, "steps": steps}])
         return robot
 
     @staticmethod

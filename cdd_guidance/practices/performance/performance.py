@@ -29,4 +29,6 @@ class Performance(PracticeSupplement):
 # CDD's own server holds its work to the targets CDD writes for it, and has their breaks told.
 SERVER_WATCH.names_work_with(CallsWork().of)
 SERVER_WATCH.reads_targets_with(written_targets)
-SERVER_WATCH.tell_with(BreaksTold().tell)
+BREAKS_TOLD = BreaksTold()
+SERVER_WATCH.tell_with(BREAKS_TOLD.tell)
+SERVER_WATCH.tells_from(BREAKS_TOLD.told_from)

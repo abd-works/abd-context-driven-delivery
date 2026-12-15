@@ -108,10 +108,12 @@ class Watched:
 
 
 class KeptBreaks:
-    """The breaks not yet fixed, one for each area, cause and measure type. A break is told the first time, and again
-    only at twice the figure told, against its limit; every other one adds to its count and its worst figure."""
+    """The breaks not yet fixed, one for each area, cause and measure type. A break is told once its figure reaches
+    told_from, the figure a target's breaks are told from, its limit unless a caller says more; and again only at twice
+    the figure told, against its limit. Every other one adds to its count and its worst figure."""
 
     def __init__(self) -> None:
+        self.told_from: Callable[[Target], float] = lambda target: target.limit
         self._kept: dict[tuple[str, str, str], Break] = {}
         self._told_at: dict[tuple[str, str, str], float] = {}
 
@@ -128,14 +130,18 @@ class KeptBreaks:
         noted = Break(watched.area, watched.cause, watched.target, figure, max(figure, kept.worst if kept else figure), count, is_running,
                       watched.action, watched.asked_by, watched.detail)
         self._kept[key] = noted
-        return noted if self._is_to_be_told(watched, figure / watched.target.limit) else None
+        return noted if self._is_to_be_told(watched, figure) else None
 
-    def told_again_at(self, watched: Watched) -> float | None:
+    def of(self, watched: Watched) -> Break | None:
+        """The break kept of watched's area and cause."""
+        return self._kept.get(watched.key)
+
+    def told_next_at(self, watched: Watched) -> float | None:
         """The figure at which watched, already counted, is told; none when it is not told however far it goes."""
-        told_at = self._told_at.get(watched.key)
-        if told_at is None or (watched.is_told and watched.is_told_only_once):
+        if watched.is_told and watched.is_told_only_once:
             return None
-        return told_at * _MUCH_WORSE * watched.target.limit
+        told_from, told_at = self.told_from(watched.target), self._told_at.get(watched.key)
+        return told_from if told_at is None else max(told_from, told_at * _MUCH_WORSE * watched.target.limit)
 
     def not_told(self, untold: Break) -> None:
         """Nobody took untold in, so the next one of its area and cause is told."""
@@ -147,8 +153,10 @@ class KeptBreaks:
             del self._kept[key]
             self._told_at.pop(key, None)
 
-    def _is_to_be_told(self, watched: Watched, times_the_limit: float) -> bool:
-        key = watched.key
+    def _is_to_be_told(self, watched: Watched, figure: float) -> bool:
+        if not reaches(figure, self.told_from(watched.target)):
+            return False
+        key, times_the_limit = watched.key, figure / watched.target.limit
         told_at = self._told_at.get(key)
         if watched.is_told and watched.is_told_only_once:
             if told_at is not None:

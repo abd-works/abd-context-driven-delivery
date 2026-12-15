@@ -96,6 +96,10 @@ class ServerWatch:
         """Have tell(a break) tell somebody of each limit passed; answers the teller it replaces."""
         return self._watch.tell_with(tell)
 
+    def tells_from(self, told_from: Callable[[Target], float]) -> None:
+        """Tell a limit passed only once its figure reaches told_from(its target); a smaller one is logged."""
+        self._watch.tells_from(told_from)
+
     @property
     def breaks(self) -> list[Break]:
         return self._watch.breaks

@@ -52,12 +52,19 @@ class Watch:
         replaced, self._tell = self._tell, tell
         return replaced
 
+    def tells_from(self, told_from: Callable[[Target], float]) -> None:
+        """Tell a break only once its figure reaches told_from(its target), such as 30 seconds for a wait that stops
+        somebody's work, in place of its limit. One that never reaches it is kept among the ``breaks`` and logged with
+        the figure it really came to. told_from is asked at each look, so it can answer by how things stand."""
+        with self._lock:
+            self._kept.told_from = told_from
+
     def holds(self, work: WatchedWork, type: MeasureType = SPEED) -> bool:
         """Whether a target of type holds work, so a caller can have it watched some other way when none does."""
         return self._target(work, type) is not None
 
     def action(self, work: WatchedWork, seconds: Callable[[], float] | None = None, found: Callable[[float], FoundCause] | None = None) -> WatchedAction:
-        """Start watching work, one thing somebody asked for, until its ``end``, however many calls it takes. It is told while it still runs, once it reaches its limit. seconds answers how long it has worked so far when the product counts that itself, such as the processor time of its thread; else the time that passes is counted. found answers what made it slow, asked once, with the seconds it has taken, as it passes its limit.
+        """Start watching work, one thing somebody asked for, until its ``end``, however many calls it takes. It is told while it still runs, once it reaches its limit, or what ``tells_from`` says. seconds answers how long it has worked so far when the product counts that itself, such as the processor time of its thread; else the time that passes is counted. found answers what made it slow, asked with the seconds it has taken, as it passes its limit and, when it is told later, as it is told.
 
         Target: speed at most 0.05 s on dataset ten-thousand-watched-actions"""
         action = WatchedAction(self, self._target(work, SPEED), work, seconds, found)
@@ -118,8 +125,11 @@ class Watch:
             if not has_ended or action.target is None or (action.target.met_by(action.counted_seconds) and not action.is_counted):
                 return
             is_due = self._note(action, action.counted_seconds, is_running=False)
+            untold = None if action.is_told else self._kept.of(action)
         if is_due:
             self._clock.look_by(now)
+        if untold is not None:
+            _log_untold(untold)
 
     def _look(self) -> float | None:
         """Look at each action and memory that is due, tell the breaks to be told, and answer when to look next."""
@@ -145,15 +155,22 @@ class Watch:
 
     def _sample(self, memory: WatchedMemory, now: float) -> None:
         figure = memory.sampled(now)
+        untold = None
         with self._lock:
             if figure is None:
                 self._memories.discard(memory)
             elif memory.stays_over:
-                self._note(memory, figure, is_running=False)
+                is_first = not memory.is_counted
+                if not self._note(memory, figure, is_running=False) and is_first:
+                    untold = self._kept.of(memory)
+        if untold is not None:
+            _log_untold(untold)
 
     def _note(self, watched: Watched, figure: float, is_running: bool) -> bool:
-        """Keep the break, and whether it is to be told."""
-        if not watched.is_counted:
+        """Keep the break, and whether it is to be told. One told only after it passed its limit has its cause found
+        again, since what holds it by then may be something else."""
+        told_next_at = self._kept.told_next_at(watched) if watched.is_counted else None
+        if not watched.is_counted or (told_next_at is not None and reaches(figure, told_next_at)):
             watched.find_cause(figure)
         noted = self._kept.note(watched, figure, is_running)
         if noted is not None:
@@ -162,7 +179,7 @@ class Watch:
 
     def _due(self, action: WatchedAction, now: float) -> float | None:
         """When action, running at now, reaches the figure it is told at; none when it is told no more."""
-        figure = self._kept.told_again_at(action) if action.is_counted else action.target.limit
+        figure = self._kept.told_next_at(action) if action.is_counted else action.target.limit
         if figure is None:
             return None
         soonest = figure * _LOOK_AGAIN_SHARE if action.counts_its_own_seconds else 0.0
@@ -179,6 +196,10 @@ class Watch:
             logger.exception("could not tell anybody of a limit passed: %s", told.said)
         with self._lock:
             self._kept.not_told(told)
+
+
+def _log_untold(untold: Break) -> None:
+    logger.warning("over a limit, with no message sent: %s", untold.said)
 
 
 class WatchedAction(Watched):
