@@ -306,8 +306,9 @@ def unclosed_bracket(lines: list[str]) -> int:
     there is none. A bracket in a comment, a string or a regular expression is none."""
     code = ScriptProse("\n".join(lines)).blanked
     opened: list[tuple[str, int]] = []
+    line, read = 1, 0
     for found in _BRACKETS.finditer(code):
-        bracket, line = found.group(0), code.count("\n", 0, found.start()) + 1
+        bracket, line, read = found.group(0), line + code.count("\n", read, found.start()), found.start()
         if bracket in _CLOSED_BY:
             opened.append((_CLOSED_BY[bracket], line))
         elif not opened or opened.pop()[0] != bracket:

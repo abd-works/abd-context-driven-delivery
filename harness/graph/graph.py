@@ -738,6 +738,11 @@ class Node:
         """Every rule that checks this node just ran on it."""
         self._rules_ran = True
 
+    def rules_wait(self) -> None:
+        """The rules that check this node are to run again: what they found is let go of, and the node is not checked."""
+        self.forget_rules()
+        self._rules_ran = False
+
     def rules_ran_as_on(self, checked: Node) -> None:
         """Take what the rules found on checked, this node in another graph that read its file with the same content."""
         self.forget_rules()

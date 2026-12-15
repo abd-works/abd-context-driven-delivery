@@ -1,7 +1,10 @@
 """A whole check of a graph opened by names (*WholeCheck*): the graph opened by names holds a name for everything and has
 run no rule, so a call that asks whether anything is broken is answered from a graph of the whole working copy, beside it."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
+from typing import Callable
 from unittest.mock import patch
 
 from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
@@ -281,63 +284,101 @@ with description("a file that does not parse") as self:
         shop = next(node for node in next(iter(whole.practices.opened.values())).reading.in_graph.nodes() if node.name == "shop")
         expect([child.label for child in whole.explorer_branch(shop.node_id, {"violations": True}).children]).to(contain("broken.py"))
 
-# The judge of 300fb6bcbc31: a filter for broken rules still called a file just validated unchecked, and left out the
-# violations the validate found in it.
-with description("what a whole check found, on the graph opened by names") as self:
-    with before.each:
+def gave_way_around_an_edit() -> tuple[bool, bool, bool]:
+    """Whether the reads a whole check runs in the background give way before an edit of the graph opened by names, while
+    it holds that graph's reads, and once it ended."""
+    shop = NamedShop()
+    whole, names = shop.whole().reads, shop.names.reads
+    held, done = Event(), Event()
+
+    def edit() -> None:
+        with names.taken():
+            held.set()
+            done.wait(5)
+
+    with ThreadPoolExecutor(1) as others, whole.in_background():
+        before = whole.must_give_way
+        edited = others.submit(edit)
+        held.wait(5)
+        meanwhile = whole.must_give_way
+        done.set()
+        edited.result(5)
+        afterwards = whole.must_give_way
+    shop.removed()
+    return before, meanwhile, afterwards
+
+
+# The lead on 300fb6bcbc31: the files a check leaves to be read after its answer must not keep an edit waiting.
+with description("the reads a whole check runs in the background") as self:
+    with before.all:
+        self.gave_way = gave_way_around_an_edit()
+
+    with it("should give way while an edit of the graph opened by names runs, and go on once it ends"):
+        expect(self.gave_way).to(equal((False, True, False)))
+
+
+class CheckedCart:
+    """What the filter for broken rules shows on a graph opened by names, after a validate that named shop/cart.py and then
+    each of after, beside shop/till.py holding till; opened_before opens that file before the validate."""
+
+    def __init__(self, *after: Callable[["CheckedCart"], None], till: str = OVER_LIMIT.replace("Cart", "Till"), opened_before: bool = False) -> None:
         self.shop = NamedShop()
         self.names = self.shop.names
         self.till = self.shop.root / "shop/till.py"
-        self.till.write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
-
-    with after.each:
+        self.till.write_text(till, encoding="utf-8")
+        if opened_before:
+            self.open_till()
+        self.names.reads.hold_whole()
+        self.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json")
+        for change in after:
+            change(self)
+        found = self.names.return_nodes({"violations": True})
+        self.files = sorted({node.node.source.file for node in found if any(rule.slug == TOO_MANY_PARAMETERS for rule in node.rules)})
+        self.unchecked = [node.unchecked for node in found if node.unchecked]
         self.shop.removed()
 
-    def validated(self, *paths: str) -> None:
-        self.names.reads.hold_whole()
-        self.names.reads.refreshed(list(paths), self.shop.root / "checked.json")
+    def open_till(self) -> None:
+        self.names.reads.open_files([self.till])
 
-    def shown(self) -> tuple[list[str], list[str]]:
-        """The files whose broken rule a filter for broken rules shows, and what it says of the files it does not."""
-        found = self.names.return_nodes({"violations": True})
-        return sorted({node.node.source.file for node in found if any(rule.slug == TOO_MANY_PARAMETERS for rule in node.rules)}), [node.unchecked for node in found if node.unchecked]
+    def mend_till(self) -> None:
+        self.till.write_text(WITHIN_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+
+    def read_cart_changed(self) -> None:
+        self.shop.cart.write_text(OVER_LIMIT.replace("day", "week"), encoding="utf-8")
+        self.names.reads.refresh(["shop/cart.py"], apart=False, checks=False)
+
+
+# The judge of 300fb6bcbc31: a filter for broken rules still called a file just validated unchecked, and left out the
+# violations the validate found in it.
+with description("what a whole check found, on the graph opened by names") as self:
+    with before.all:
+        self.named = CheckedCart()
+        self.mended = CheckedCart(CheckedCart.mend_till)
+        self.read_again = CheckedCart(CheckedCart.read_cart_changed)
+        self.opened_after = CheckedCart(CheckedCart.open_till)
+        self.opened_before = CheckedCart(opened_before=True)
+        self.clean = CheckedCart(till="DRAWERS = 1\n")
 
     with context("of a file a validate named"):
-        with before.each:
-            self.validated("shop/cart.py")
-
         with it("should show what is broken in it, and say the check found the rest broken"):
-            expect(self.shown()).to(equal((["shop/cart.py"], ["1 file with broken rules not shown: shop/till.py. Open them, or read the report of a validate that names them."])))
+            expect((self.named.files, self.named.unchecked)).to(equal((["shop/cart.py"], ["1 file with broken rules not shown: shop/till.py. Open them, or read the report of a validate that names them."])))
 
         with it("should say a file changed since is not checked"):
-            self.till.write_text(WITHIN_LIMIT.replace("Cart", "Till"), encoding="utf-8")
-            expect(self.shown()[1]).to(contain(contain("1 file not checked: shop/till.py")))
+            expect(self.mended.unchecked).to(contain(contain("1 file not checked: shop/till.py")))
 
         with it("should say that file is not checked once it is read again changed"):
-            self.shop.cart.write_text(OVER_LIMIT.replace("day", "week"), encoding="utf-8")
-            self.names.reads.refresh(["shop/cart.py"], apart=False, checks=False)
-            expect((self.shown()[0], self.shown()[1][0].startswith("1 file not checked: shop/cart.py"))).to(equal(([], True)))
+            expect((self.read_again.files, self.read_again.unchecked[0].startswith("1 file not checked: shop/cart.py"))).to(equal(([], True)))
 
         with it("should show what is broken in a file opened after the check"):
-            self.names.reads.open_files([self.till])
-            expect(self.shown()).to(equal((["shop/cart.py", "shop/till.py"], [])))
+            expect((self.opened_after.files, self.opened_after.unchecked)).to(equal((["shop/cart.py", "shop/till.py"], [])))
 
     with context("of a file nothing is broken in"):
-        with before.each:
-            self.till.write_text("DRAWERS = 1\n", encoding="utf-8")
-            self.validated("shop/cart.py")
-
         with it("should say nothing of it"):
-            unchecked = self.shown()[1]
-            expect([said for said in unchecked if "till" in said]).to(be_empty)
+            expect([said for said in self.clean.unchecked if "till" in said]).to(be_empty)
 
     with context("of a file opened before the check"):
-        with before.each:
-            self.names.reads.open_files([self.till])
-            self.validated("shop/cart.py")
-
         with it("should show what is broken in it"):
-            expect(self.shown()).to(equal((["shop/cart.py", "shop/till.py"], [])))
+            expect((self.opened_before.files, self.opened_before.unchecked)).to(equal((["shop/cart.py", "shop/till.py"], [])))
 
 with description("a validate of many files on a graph opened by names") as self:
     with before.all:

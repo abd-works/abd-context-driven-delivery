@@ -26,6 +26,8 @@ class _Reads:
         self.done: list[object] = []
         self._held = threading.Event()
         self._held.set()
+        # Set once the first read takes its files, so a spec halts the reads while it is read, not before.
+        self.began = threading.Event()
         # Whether the next read is cut off by a server's stop, as its worker was stopped.
         self.stopped = False
         # Whether running the rules not yet run is cut off by a server's stop, as its worker was stopped.
@@ -57,6 +59,7 @@ class _Reads:
         self.done.append("gave way")
 
     def read_put_off(self, paths: list[str], checks: bool) -> None:
+        self.began.set()
         self._held.wait(5)
         if self.stopped:
             raise WorkerStopped("harness.graph.graph_worker")
@@ -165,6 +168,7 @@ with description("the files a chat's call put off reading"):
             self.reads.hold_first_read()
             self.later = PutOffReads(self.reads)
             self.later.add(self.files, checks=False, saves=True)
+            self.reads.began.wait(5)
             self.later.halt()
             self.reads.let_go()
             self.later.wait_until_read()
@@ -237,6 +241,22 @@ with description("the files a chat's call put off reading"):
 
         with it("should save the graph only once everything put off is read"):
             expect(_steps(self.reads.done)[-6:]).to(equal(["read", "saved", "gave way", "ran rules", "gave way", "saved"]))
+
+    with context("that a check read itself meanwhile"):
+
+        with before.each:
+            self.reads.hold_first_read()
+            self.later = PutOffReads(self.reads)
+            self.later.add(["first.md"], checks=False)
+            self.reads.began.wait(5)
+            self.later.add(["second.md", "third.md"], checks=False)
+            self.later.drop(["second.md"])
+            self.left = self.later.waiting
+            self.reads.let_go()
+            self.later.wait_until_read()
+
+        with it("should leave that one out"):
+            expect(self.left).to(equal(["first.md", "third.md"]))
 
     # Card 239bd14224e3: the save of the main session's caught-up graph failed with 'OSError: [Errno 28] No space left on
     # device', which ended the put-off-reads thread, so nothing put off was read again until a restart.
