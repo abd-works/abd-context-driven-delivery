@@ -49,11 +49,13 @@ section: body
 | Source | Note |
 |--------|------|
 | the person, 2026-11-20 | "Which callouts show follows the file view's filters: the practices chosen and the graph's connectors." |
-| the person, 2026-11-20, third wave | Which callouts a file shows is decided in Python by the same filter that narrows the knowledge graph, as `session.graph_trees` applies it with the node filter and the file list. The page sends its filter with the read of the file and draws what comes back. |
-| `harness/graph/graph.py` `Filter`, `space/session/files/file_view_filter.py` `FileViewFilter` | the graph's filter, narrowed by the files listed and the node filter, decides each callout |
-| walk of the Files app on a copy of round 3's combined project, 2026-11-20 (`round-3-fix-shots/pixel-wave3/`) | Observed: with DDD turned off the scenario's callouts into the domain model leave the rendered view and the source view, and come back with DDD on; with observes left out of the Knowledge Graph app's connectors the steps no longer carry the examples they observe, and carry them again once no connector is left out. |
+| the person, 2026-11-20, third wave | Which callouts a file shows is decided in Python, and the page draws what comes back. |
+| the person, 2026-12-15, "you can kill this we dont need connectors any more" | the Knowledge Graph app's connectors no longer narrow anything; the guidance panel's stages, practices and formats decide |
+| the person, 2026-12-15, over the story map's link from Toggle Stages to Display Stage Strip: "where the F are the callouts" | a link into a file outside the session's areas carries its callout like any other; only a stage, practice or format turned off leaves it out |
+| `space/session/files/file_view_filter.py` `FileViewFilter`, `space/session/practices/file_listing.py` `FileListing.shows` | the session's guidance selection decides each callout |
+| walk of the Files app on a copy of round 3's combined project, 2026-11-20 (`round-3-fix-shots/pixel-wave3/`) | Observed: with DDD turned off the scenario's callouts into the domain model leave the rendered view and the source view, and come back with DDD on. |
 
-The file view's filters are the files the page lists for the stages, practices and formats chosen, and the Knowledge Graph app's node filter. The page sends both with each read of a file (`session.file` `paths` and `node_filter`), and the session answers only the callouts they show. The page's part, sending them and reading the open files again when one changes: `space/guidance_panel/app/shared/files/file-callouts.spec.ts`, `files-page.spec.ts`; in a real browser: `switch-files-app-between-files-and-graph.story.ui_e2e_spec.py`.
+Every pane of the guidance page reads a file following the session's guidance selection (`session.file` `follows_selection`), and the session answers only the callouts it shows: a callout into a file of a stage, practice or format turned off is left out, whatever the session's areas hold. The page's part, asking for it and reading the open files and the nodes chosen again when the selection changes: `space/guidance_panel/app/shared/files/file-callouts.spec.ts`, `files-page.spec.ts`, `files-graph.spec.ts`; in a real browser: `toggle-rules-and-violations.story.ui_e2e_spec.py`.
 
 #### Scenario: A practice turned off leaves out the callouts into its files
 
