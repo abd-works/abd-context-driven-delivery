@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:03.059909+00:00",
+  "prompts": [
+    {
+      "id": "942e0dbba379",
+      "text": "ooad-class.new_class_after of tools/prompt-queue/persons-answer took 1.02 s and is still running; its limit is 1 s. What slowed it: the work of ooad-class.new_class_after itself. It passed this limit once since the cdd server started. It ran Python for 1.0 s of 1.0 s. Running beside it: failure-fix.of (ran Python for 0.0 s). Its thread stood in: ScriptImports.lines_importing (cdd_guidance/practices/source_code/script_imports.py:95) < CodeFile.import_named_on (cdd_guidance/practices/clean_engineering/reading/code_file.py:526) < CallLinks._depend (cdd_guidance/practices/clean_engineering/reading/call_links.py:310) < CallLinks.link (cdd_guidance/practices/clean_engineering/reading/call_links.py:245) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:436) < PracticeReading.read (harness/graph/practice_reading.py:245) < PracticesReadAgain.read (harness/graph/graph_build.py:1904) < GraphBuild._read_working_copy (harness/graph/graph_build.py:1791). Server process 42296. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of ooad-class.new_class_after itself"
+    }
+  ]
+}

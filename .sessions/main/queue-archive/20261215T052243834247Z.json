@@ -1,0 +1,38 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:43.834247+00:00",
+  "prompts": [
+    {
+      "id": "88300d3c1b7d",
+      "text": "Since bded4ee89 a | in a table cell is written as \\|. NodeSource's align_to_table_row (harness/graph/graph.py:203) still splits on every |, so an example whose cell holds one is not found and its place in the file stays where it was; nothing is written wrong. Read the cells the way markup.table_cells does, without harness importing the Stories practice. Failing example first. Low priority. Found by the review of bcc401f28ddf.",
+      "steps": [
+        {
+          "text": "Failing example first, then split only on a | with no backslash before it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "An example whose name holds a | is found in its table"
+    }
+  ]
+}

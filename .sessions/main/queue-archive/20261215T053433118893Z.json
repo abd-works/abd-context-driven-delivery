@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.118893+00:00",
+  "prompts": [
+    {
+      "id": "8cb825eafaa2",
+      "text": "From the Domain design robot on card 00281d57d56b (3c24fffb6). When a specification code declares is relinked to judge a value object (OrderLine), Clean Engineering's data_bags_taken fact on it stays None where a fresh read gives ['OrderLine']; reads.refresh does not work it out again (EarlierReads/FactReads in class_facts.py, likely because the edit already put the new type_hint on the graph). Any member edit that changes a parameter type to a data bag probably drifts the same way. Failing example first comparing with a fresh read; fix; run the touched specs once.",
+      "robot": "Class tools",
+      "title": "Data-bag fact stale after relinking a specification"
+    }
+  ]
+}

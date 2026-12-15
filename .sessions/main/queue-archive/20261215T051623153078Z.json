@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:23.153078+00:00",
+  "prompts": [
+    {
+      "id": "87024627c8e2",
+      "text": "graph.batch of 4 edits took 1.03 s and is still running; its limit is 1 s. What slowed it: it waited in FileLines._read. It passed this limit once since the cdd server started. It ran Python for 0.2 s of 1.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), board.overview (ran Python for 0.0 s). Its thread stood in: FileLines._read (harness/graph/file_lines.py:293) < FileLines._at (harness/graph/file_lines.py:283) < FileLines.lines (harness/graph/file_lines.py:258) < Source._file_lines (harness/graph/graph.py:287) < Source._read (harness/graph/graph.py:347) < Source.text (harness/graph/graph.py:180) < _SpecLinks._setup_code (cdd_guidance/practices/bdd/model/graph_reading.py:583) < _SpecLinks.link (cdd_guidance/practices/bdd/model/graph_reading.py:492). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in FileLines._read"
+    }
+  ]
+}

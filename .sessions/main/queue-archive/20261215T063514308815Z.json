@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T06:35:14.308815+00:00",
+  "prompts": [
+    {
+      "id": "a8ff10f33b51",
+      "text": "graph.batch of 7 edits took 30.01 s and is still running; its limit is 3 s. What slowed it: it waited in StoryFolder.files. It passed this limit once since the cdd server started. It ran Python for 14.0 s of 30.0 s. Running beside it: board.show (ran Python for 0.4 s), render.render (ran Python for 0.0 s). Its thread stood in: StoryFolder.files (cdd_guidance/practices/stories/model/story_folder.py:26) < StoriesReading.files_behind (cdd_guidance/practices/stories/model/graph_reading.py:455) < PracticeReading.files_toward (harness/graph/practice_reading.py:275) < GraphReads.files_toward (harness/graph/graph_reads.py:366) < _ServedStoryLinks.files_linked (cdd_guidance/practices/ux/model/graph_reading.py:710) < UxReading.files_toward (cdd_guidance/practices/ux/model/graph_reading.py:218) < GraphReads.files_toward (harness/graph/graph_reads.py:366) < GraphReads.holds_path_as_read (harness/graph/graph_reads.py:379). Server process 55404. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-20-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in StoryFolder.files"
+    }
+  ]
+}

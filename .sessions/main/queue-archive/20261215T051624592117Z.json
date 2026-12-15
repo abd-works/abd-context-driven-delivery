@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:24.592117+00:00",
+  "prompts": [
+    {
+      "id": "32096daba00a",
+      "text": "session.check_changed_artifact of 1 file (graph_reads.py) took 6.68 s and is still running; its limit is 5 s. What slowed it: it waited beside board.show. It passed this limit once since the cdd server started. It ran Python for 2.4 s of 6.7 s. Running beside it: chat.check_in (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.overview (ran Python for 0.0 s), board.show (ran Python for 1.6 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: _named (cdd_guidance/practices/clean_engineering/reading/code_file.py:1719) < SpanReach.place_named (cdd_guidance/practices/clean_engineering/reading/code_file.py:280) < _SpanCalls._reach_through_receivers (cdd_guidance/practices/clean_engineering/reading/code_file.py:1621) < _SpanCalls.reach (cdd_guidance/practices/clean_engineering/reading/code_file.py:1587) < CodeFile.reach_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:482) < CallLinks.link (cdd_guidance/practices/clean_engineering/reading/call_links.py:236) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:422) < PracticeReading.read (harness/graph/practice_reading.py:245). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: it waited beside board.show"
+    }
+  ]
+}

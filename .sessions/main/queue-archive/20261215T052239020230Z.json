@@ -1,0 +1,68 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:39.020230+00:00",
+  "prompts": [
+    {
+      "id": "d81405192281",
+      "text": "queue.show_segment reads and parses the whole prompt-queue.json once for every robot (Bot.items > Queue.prompts > JsonFile.read, prompt_queue.py:1841/1466/1478/1970), and board.show does similar work. While they run they hold Python's interpreter lock, so every edit and check on the cdd server waits behind them. Measured: one log line takes 0.1 ms alone but 531 ms beside 6 busy threads. The Graph robot's py-spy dump on 9605c9412c55 (C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\519784365297\\scratchpad\\graph-9605-dump1.txt) shows a queue.show_segment holding the lock with three more calls waiting, and the batch of 4 that waited behind it took 20-30 s. Fix: parse the queue once per change to the file, keyed on its modification time and size, and let every robot's view read that one parse. Move board.show's heavy work off the interpreter. Write a failing spec first: N show_segment calls parse the file once. Then time a batch of 4 edits beside 6 robots polling the queue.",
+      "steps": [
+        {
+          "text": "Measure what a queue.show_segment does: one call on this chat's queue (145 cards, 550 KB) read and parsed prompt-queue.json 97 times and took 243 ms holding the interpreter, and the band asks 7 segments, each building the whole answer again. Board calls parsed each judged report's saved graph on every ask (0.11 s of 1.1 s in process). Issue #240: description.remove waited 128.41 s beside board.show and queue.show_segment",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: prompt_queue_spec 'a queue answered in segments to every robot polling it', judged_findings_spec 'that the board asks for them again and again', json_file_spec 'a JSON file parsed once for every reader in the process'",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done in 37b5d1748: KeptJsonFile (one parse per version of the file for the whole process), WholeAnswers (each queue's whole answer kept for its file's version), KeptJudgments (a report's judged violations kept for its saved graph's version). Specs pass; pushed; failure-fix.report fixed for #240",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Measured on the live server since its restart at 04:57 UTC on 2026-12-15 (process 42296), from real calls: 2,976 queue.show_segment calls in 11 minutes, up to 89 answered within one second, so about 11 ms each at most (243 ms before). 17 graph.batch calls by the robots of 1 to 10 edits, made beside that polling, took 0.2 to 4.5 s; the batches of 4 took 0.4 to 1.8 s (20 to 30 s before). Two batches look longer in the chat (10.5 and 12.8 s), but the server began them about 10 s later and answered within about 1 s: the chat waited for its own reply to end. One board.show took 2.0 s (2.1 s before): card 7f34eab4da5d",
+          "state": "done"
+        },
+        {
+          "text": "WinError 5 on replacing prompt-queue.json: none since the restart, with over 60 queue saves. All of them were from server 19336, which ran code older than 60c6d24db (card 56f470430db5), whose cause and fix it was: a reader had the file open in a way that refuses a swap; readers now share it and the swap goes through",
+          "state": "done",
+          "title": "Queue saves refused with WinError 5 on the old server"
+        },
+        {
+          "text": "Independent judge: after 37b5d1748, can any queue answer or any judged report on the board still be older than the file it is kept for, such as after two saves a few milliseconds apart or a save by another process?",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Queue",
+      "title": "Queue and board calls stop holding up every edit"
+    }
+  ]
+}

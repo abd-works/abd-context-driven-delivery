@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:35.102253+00:00",
+  "prompts": [
+    {
+      "id": "9193d889e7da",
+      "text": "From the Queue robot on card 7f34eab4da5d. space/kanban/kanban_tools_spec.py:1055 'with a ticket in Discovery ... with code the session did not change it should name DDD tactics for code declaring a building block in a domain' fails on main: expected ['clean-engineering-model', 'clean-engineering-code'] to contain 'ddd-tactics'. Find the commit that broke it, fix the cause, run that spec once.",
+      "robot": "Domain design",
+      "title": "Kanban names DDD tactics for domain code"
+    }
+  ]
+}

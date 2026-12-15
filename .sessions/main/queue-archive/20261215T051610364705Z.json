@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:10.364705+00:00",
+  "prompts": [
+    {
+      "id": "0610f299ce47",
+      "text": "graph.refresh of 1 file (building_blocks.py) took 5.03 s and is still running; its limit is 5 s. What slowed it: the work of graph.refresh itself. It passed this limit once since the cdd server started. It ran Python for 4.9 s of 5.0 s. Running beside it: nothing else. Its thread stood in: KeptCodeFiles.file (cdd_guidance/practices/source_code/code_reach.py:738) < MemberAnswers.text_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:797) < MemberAnswers.declarations_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:788) < MemberAnswers._module_value (cdd_guidance/practices/clean_engineering/reading/code_file.py:758) < MemberAnswers.module_value.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:667) < AnswerGroups._round (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:92) < AnswerGroups._read (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:69) < AnswerGroups.once (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:58). Server process 42296. The limit is written in story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md, at connect-sessions-across-channels-and-apps/check-work-in-generate/refresh-graph-after-generate/one-written-python-story-test-is-refreshed/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in graph refreshes: the work of graph.refresh itself"
+    }
+  ]
+}

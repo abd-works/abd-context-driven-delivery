@@ -1,0 +1,26 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:39.735524+00:00",
+  "prompts": [
+    {
+      "id": "0c4918625f26",
+      "text": "From the Story tests robot on card d05b37f5f4df, 2026-12-14. The Performance rule measurement-is-current looks only at the file that writes the target, the scenarios file, so any edit there marks the figure out of date and a change in the code it times does not. A target is judged by the files of the operations its scenario's steps call as well, found through the graph's links. Follow the Performance overlay.",
+      "steps": [
+        {
+          "text": "Failing examples: a commit that changes an operation the scenario's steps call; one that changes only unrelated code",
+          "state": "pending"
+        },
+        {
+          "text": "Build it through the steps' links, within the overlay's own time",
+          "state": "pending"
+        },
+        {
+          "text": "Touched unit specs; commit --only, push, verify; name the heavy specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "A change in the timed code marks its measured figure out of date"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:41.993435+00:00",
+  "prompts": [
+    {
+      "id": "a754c377151e",
+      "text": "Follow-up of card fe0c8d50a974 (63b429915, harness/graph/declared_tools.py ordered_under). The story map still writes move_before and remove out by hand (cdd_guidance/practices/stories/model/story_map.py 512/535 and 1817/1825). Declare ordered_under where the node kinds fit and delete the copies. Failing example first; run touched unit specs only. Low priority: after the cards before it.",
+      "robot": "Stories",
+      "title": "Stories nodes get move_before and remove from ordered_under"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:37.552837+00:00",
+  "prompts": [
+    {
+      "id": "d11322a54917",
+      "text": "Review fixes for cards 8cfd345b1482 (ae93b523c) and 00281d57d56b (3c24fffb6), plus be16aedd4456 (e108277ab). The specs allow 5 s where the target is 1 s, rename and relink have no timing example, and the two combinations be16aedd4456 added (set an identity; entity to value object and back) are unmeasured. Write one heavy budget spec timing these edits on the bookshop example, recording measured facts through harness/metrics, with the target stated once in its scenario and listed in .context/performance/combinations.md. Write it and see it run once; list it for the lead to run at the end.",
+      "robot": "Domain design",
+      "title": "Block and specification edits measured at their 1 s target"
+    }
+  ]
+}

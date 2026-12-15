@@ -1,0 +1,20 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:44.956057+00:00",
+  "prompts": [
+    {
+      "id": "4169567ac704",
+      "text": "Review fix for card 68a06042552d. Only a file's open has examples (names_first_spec.py:197-270). Add failing-first examples for: a refresh running the rules makes owed links first (graph_reads.py:1586); a call naming no practice does (732-735); a whole or names read drops what is owed (graph_build.py:1570); the background thread gives way and starts once (links_owed.py:50); a graph let go of while the thread waits ends with nothing owed (graph_reads.py:1149-1150); a second edit while links are owed keeps the first edit's files (links_owed.py:40-46); a practice reading after an owed one is owed too (graph_build.py:1814). Add links_owed_spec.py for owe, take, settle, drop. Then remove LinksOwed.wait_until_made and its event if only specs use it (links_owed.py:30-31, 69-75), and reword the BuildTask.links_after comment (graph_build.py:226) to 'until after the answer'.",
+      "steps": [
+        {
+          "text": "[interruption] Review of 204fa5da6bd6 (44d0f8eac), pass with fixes. 1) _owed_links_made_for runs the LINK build inside _taken_beside_views or the wait loop in unchanging, while the other caller (graph_reads.py ~736) wraps it in `with self.taken()`: confirm the lock, or wrap it the same way, and add an example with a reader running at the same time. 2) _owes_links_to checks `owed.owed and owed.owes_any(...)`, taking the guard twice so the two answers can disagree: drop `owed.owed`. 3) GraphReads reaches into graph.build.links_owed and graph.practices.opened: give LinksOwed a method that answers it. 4) Add an example that puts the scope back when the LINK build raises (_build_or_mark_stale patched to raise), graph_reads.py ~1181. Failing examples first; run names_first_spec.py and graph_reads_spec.py.",
+          "state": "pending",
+          "title": "Review fixes for card 204fa5da6bd6"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Examples for each owed-links behaviour, and a spec of LinksOwed"
+    }
+  ]
+}

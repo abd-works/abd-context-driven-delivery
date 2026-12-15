@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:43.520951+00:00",
+  "prompts": [
+    {
+      "id": "8bde47bcb0c9",
+      "text": "Review fixes for cards 498e030004f5 (e7a0a4c8a, harness/graph/settled_heap.py) and 43239d6315c9 (635c1cbf7, harness/graph/node_filter.py). 1) settled_heap_spec: an example with a decode paused on one real thread and a restore starting on another (it still collects first; the collector comes back on only after both), and the reverse order. Write int(collects_first) or an if instead of adding a bool to an int; re-wrap the two long docstrings in saved_graph.py; note in settle_held's docstring that a decode must not use it. 2) node_filter.py: convert the practice key side with Name(...).snake too (~156); add negative examples in node_filter_spec (type 'description' finds no OoadClass; practice 'BDD' with type 'ooad-class' finds nothing; 'bdd' and 'clean-engineering' match). Drop the card history from the comment at 153-155. Run settled_heap_spec and node_filter_spec once. Low priority: after the cards before it.",
+      "robot": "Graph",
+      "title": "Prove the memory pause across two threads, and match keys either way"
+    }
+  ]
+}

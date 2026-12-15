@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:14.060689+00:00",
+  "prompts": [
+    {
+      "id": "b57e581d2e31",
+      "text": "ooad-class.remove_member of cdd_guidance/practices/stories/model/story-map/story took 1 s and is still running; its limit is 1 s. What slowed it: the work of ooad-class.remove_member itself. It passed this limit once since the cdd server started. It ran Python for 1.0 s of 1.0 s. Running beside it: board.show (ran Python for 0.2 s). Its thread stood in: CodeSpan.code_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:210) < CodeIndex.span_of (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:540) < MemberAnswers._assigned_in_operations (cdd_guidance/practices/clean_engineering/reading/code_file.py:739) < MemberAnswers._field_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:718) < MemberAnswers.field_of.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:656) < AnswerGroups._round (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:92) < AnswerGroups._read (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:69) < AnswerGroups.once (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:58). Server process 42296. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Measured 2026-12-15 in process on this checkout, opened by names, processor time; speed work stopped here by the person's order, no code changed. (1) Edit: opening practices/stories/model/story costs 1.4 to 1.6 s before the edit: parse 0.44, call links 0.39, code measures 0.30. Leaving links, compared facts and measures until after the answer: 0.84 to 0.89 s; leaving out measures alone: 1.4 to 1.5 s. Renames and ooad-class.move_to read callers from those links, so they would make them first. (2) Refresh (card 0610f299ce47) has another cause: building_blocks.py costs 9.1 s, 7.6 s of it the TDD overlay walking 605 test files (TestFileCalls.called), of which 7 reach anything; 453 are let in only because they hold the word 'model', the folder's name (_names_held in cdd_guidance/practices/tdd/graph_overlay.py). Without the folder's bare name: 4.0 s, same tests reached for two files; not proven for others",
+          "state": "done"
+        },
+        {
+          "text": "Fix, when speed work starts again: see the measurements above",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of ooad-class.remove_member itself"
+    }
+  ]
+}

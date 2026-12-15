@@ -1,0 +1,679 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:33:14.988649+00:00",
+  "prompts": [
+    {
+      "id": "0be7520af059",
+      "text": "Found by the lead on 2026-12-14. 1) The person answered a decision \"1 yes\" and \"2 yes\" on two lines; item.answer filed it as sent back and made a new card, because _APPROVAL_OPENING in tools/prompt_queue/prompt_queue.py only takes an answer that opens with a yes. An answer whose every line is a yes, numbered or not, approves. 2) The queue page's answer button gave the person an answer call with \"answer\": \"\" twice, so their words had to be typed beside it: a button with no words typed says so instead of copying the call. Failing example first for each.",
+      "steps": [
+        {
+          "text": "An answer whose every line is a yes, numbered or not, approves: done in 240c169b8, its examples seen failing first",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "An answer that only names a choice of the question, such as 1 or a, is filed as that choice with its words, and opens no card: done in 240c169b8",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The queue page has a field beside its answer button; with nothing typed it says so and copies nothing. Accept all names each review it leaves and why: done in 240c169b8. The page was pressed in a real browser, wide and phone size",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge: can any answer still be filed as the wrong thing after 240c169b8, such as a no read as a yes, or words of feedback read as a choice? And should marking a card done be refused while its work or review steps are not done, since that is how Accept all came to pass over three reviews?",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Is answering a decision on the queue page clear now? Open the queue page with /display-queue once the server has restarted. Beside each waiting decision there is now a box that says Type your answer. Press answer with the box empty: the page says Type your answer first, and copies nothing. Type an answer and press it again: the page shows the copied answer with your words in it, ready to paste into the chat. Choices: yes, keep it (recommended: an empty answer can no longer be sent); or say what to change.",
+          "state": "done",
+          "title": "Is answering a decision on the queue page clear now?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "A yes in two numbered lines counts as a yes, and an empty answer is not sent"
+    },
+    {
+      "id": "aca5a0f9c732",
+      "text": "Split from 8cfd345b1482. domain-class.move_under of a block code declares (the bookshop's OrderFactory once _ORDER_PY_WITH_FACTORY declares it) to another aggregate is refused, naming the class-move card fd950eebb615, which is now done (ooad-class.move_to, 5aae2fc7f). Move its card under the other aggregate and its class into the code that declares that aggregate's classes, through ClassMove (its decorator and body as they stand, imports rewritten), with the graph as a fresh read of both files gives it, under the 5 s target. Where no code declares the other aggregate's classes, refuse before any line is written, naming that its class would have no file to go to (a read joins a block to its aggregate by its code's folder, so a card moved without its class would be read back under the old aggregate). Check ClassMove does not move the DDD card to another model document. Failing examples first in factory_edits_spec under the context 'in an aggregate whose classes code declares' (a context 'with a factory its code declares moved under another aggregate'); DomainOnGraph needs a second code file for Basket (extend its code argument, shared with entity_and_value_edits_spec and specification_edits_spec). The refusal in DomainClass.moved_under (CLASS_MOVED_IN_CODE in aggregate_parts.py) and entity_and_value_edits_spec's refusal example change with it.",
+      "steps": [
+        {
+          "text": "Read how a block moves and how ClassMove moves a class: the class can go through ClassMove, and the domain model is no class card of it, so the card stays in its document",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: a factory and a value object moved to another aggregate code declares, named by card and by code; refused where no code declares it; a graph that has not read the other aggregate's code",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "BlockClassMove moves the class with the card, and DomainClass finds the moved block again for the formats written after the answer",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Touched unit specs run, combination listed, committed and pushed in 41dc34ef1",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does moving a building block that code declares to another aggregate leave its card, its class, every import of it and the graph as a fresh read of the files gives them, and is it refused with nothing written when the other aggregate has no code?",
+          "state": "done",
+          "title": "Does moving a coded block to another aggregate keep both files and the graph right?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Move a factory code declares to another aggregate in both files"
+    },
+    {
+      "id": "f0c75b025be9",
+      "text": "Review fix for card 971e99fb3a85 (82b954fde, cdd_guidance/practices/clean_engineering/model/class_references.py). callers_renamed rewrites every `.old` on a line the graph names as a call, so `a.record(x) or b.record(y)` renames both, and a string or comment on that line is rewritten too. Rewrite only the name the edge points at, by its column or its receiver. Failing examples first in class_renamed_spec: two objects on one line, a comment, a string, a keyword argument, a bare call inside the class. Run class_renamed_spec once.",
+      "steps": [
+        {
+          "text": "Read how an edge keeps where its caller names a member. Found: only the line is kept; the reading that made the edge (CodeFile.reach_of) can say the exact place once a chain's steps keep theirs",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first in class_renamed_spec: two objects on one line, a comment, a string, a keyword argument, a bare call inside the class, and one member called twice on a line",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "callers_renamed writes only the place the caller reaches the member; a line the code does not tell apart is refused. Also fixed: any member edit dropped the calls other code makes of the class from the graph, so a second rename missed every caller; and a rename on the card wrote the callers before the code declared the new name",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "class_renamed_spec and 8 neighbouring specs pass; committed and pushed in e1a02857a",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does ooad-class.rename_member change only the calls on an object of the class, and all of them, in e1a02857a?",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Member rename changes only the call it means"
+    },
+    {
+      "id": "41d08e1e8288",
+      "text": "Review fix for card 971e99fb3a85. _import_lines rewrites only the import, so a file whose uses the graph's edges do not name is left half renamed; `from a import Other as Ledger` is wrongly rewritten. When the import is not aliased, rename the uses in that file; with `import X as Y` rename only X. Failing examples first in class_renamed_spec: an alias, `Other as Ledger`, a file importing but never using the class. Also replace ClassReferences' reaches into OoadClass private fields (_graph_node, _source_root, persisted_on.file_texts) with named operations, and build each ClassReference once in _called. Run class_renamed_spec once.",
+      "steps": [
+        {
+          "text": "Read class_references.py, the kept imports and the edges' lines. Found: the import was rewritten by a whole-word match on its line; uses only on lines an edge names; an import below line 1 missed; an aliased re-export taken as passing the old name on",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first in class_renamed_spec: an alias, `Shelf as Ledger`, a file importing but never using the class, a module-level use, a use through the module, a script, and a half-written importer refusing the rename with every file as it was",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "CodeNames and PythonNames say where one file names the class; ClassReferences is handed the node, root and graph tools, and builds each ClassReference once",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "class_renamed_spec and 8 neighbouring specs pass; committed and pushed in e1a02857a",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does ooad-class.rename leave every importing file naming the class it means, and no other class, comment or string, in e1a02857a?",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Class rename safe for importers and aliases"
+    },
+    {
+      "id": "f70a15909df9",
+      "text": "Review fixes for card 8cfd345b1482 (ae93b523c). 1) BlockInCode._last_class raises ValueError when no class is joined: refuse with a named failure instead. 2) When the code write fails after the card is written, roll the card back or refuse before writing either. 3) Examples for placement after a trailing decorator or comment, and for renaming a peer whose name another class shares. 4) Low priority: merge the two peer-rename paths. Failing examples first; run the touched unit specs once.",
+      "steps": [
+        {
+          "text": "Failing examples first in factory_edits_spec: a code write that fails leaves the card, the code and the graph as they were, for a factory added and for one moved; no class of the aggregate found in its code is refused by a named failure; a class placed after a trailing comment; a peer renamed whose name another class shares",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "One class keeps the files an edit writes together, written back and read again when the edit fails; BlockInCode refuses by name; one way to rename peers",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: when a write fails partway through adding or moving a building block that code declares, are the card, every code file and the graph as they were before the edit?",
+          "state": "done",
+          "title": "Does a failed block edit leave everything as it was?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Block edits in code refuse cleanly and roll back"
+    },
+    {
+      "id": "dc5fdbceceb7",
+      "text": "Review fixes for card f1ebdf61950f (3d842347f, cdd_guidance/practices/ddd/model/building_blocks.py _identities_kept). Failing examples first in entity_identity_and_kind_spec: 1) making the only block of an aggregate (its root) a value object is refused, as exactly-one-root reads, with card and code unchanged; 2) a property typed after the block (key: OrderLineId) is preferred as the kept identity over another, as the set_stereotypes description says. Run entity_identity_and_kind_spec once.",
+      "steps": [
+        {
+          "text": "Failing examples first in entity_identity_and_kind_spec: the only block of an aggregate, its root, made a value object is refused; an identity typed after the block (key: OrderLineId) is kept before another id",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Refuse it in AggregateParts, and keep the identity called after the block, else the one typed after it, in DomainClass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run entity_identity_and_kind_spec once, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: is every change that would leave an aggregate without its one root refused with nothing written, and does a block with several identities keep the one named or typed after it?",
+          "state": "done",
+          "title": "Can an aggregate still lose its only root, or a block its own identity?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Only root of an aggregate made a value object; identity typed after the block"
+    },
+    {
+      "id": "2225ad27a5fa",
+      "text": "Reported by Domain design on 2026-12-15, session main, branch main, commit 589e98280, log positions 3044 and 3045. graph.batch of {\"tool\": \"ooad-class.new_member\", \"arguments\": {\"file\": \"cdd_guidance/practices/ddd/model/domain_on_graph.py\", \"read_path\": \"practices/ddd/model/domain-on-graph\", \"declaration\": \"basket_code(): str {property}\"}} is refused: \"UnreadableSource: Python does not parse at line 7: expected ':'\". With \"basket_code: str {property}\": \"UnreadableSource: Python does not parse at line 8: expected ':'\". Nothing was written. ooad-class.edit_member's description names {property} as a kind, so new_member should write it, or refuse it saying how a property is declared. Card 1d714c1b67d9 (a property added the way its class writes properties) is the nearest earlier work.",
+      "steps": [
+        {
+          "text": "Failing examples in class_facts_spec, named by the card and by the code: {property} with and without brackets, {classmethod}, {static}, a private operation, and the TypeScript forms",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "member_declared reads the kind for every practice, and the code declares the member of that kind; a setter, a class method without brackets and a property with parameters are refused, saying the form to use",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "(B) a new member missing from the graph: not reproduced through the server's own path, named by code or card, alone or in the reported batch, with hand edits inside, above and in the new member's body before each call. Report the log position if it happens again",
+          "state": "done"
+        },
+        {
+          "text": "Ran the 8 touched specs; pushed",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does ooad-class.new_member write a member of each kind on the card and in Python and TypeScript, and leave it on the graph as a fresh read gives it?",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "ooad-class.new_member adds a property to a Python class"
+    },
+    {
+      "id": "5aa56cbbd38e",
+      "text": "tools/prompt_queue/prompt_queue_plugin_e2e_spec.py drops every placed title containing \"ping\" (about line 170), so a card about mapping or shipping is dropped too and the example \"should put the work request on the queue\" can fail now and then. Since e49bd8db7 a card's robot and title count as well, which widens the match. Leave out only what the turn's own message (_LONG_TURN) placed. Change the spec; the lead runs the e2e file at the end on the person's yes. Found by the review of 38739cb66cde, whose first failure is still unproven.",
+      "steps": [
+        {
+          "text": "Leave out only the card of the test's own long turn, by the command that turn runs, instead of every title holding the letters ping: done in 03867b996",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed; the lead runs tools/prompt_queue/prompt_queue_plugin_e2e_spec.py at the end, on the person's yes",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "The queue's browser test leaves out only its own ping message"
+    },
+    {
+      "id": "b49f00b5b0f2",
+      "text": "story.move_scenarios_to deletes the scenarios file it left when that file heads no story any more (OpenedStoryMap._scenarios_file_joined, opened_story_map.py; heads_no_story, scenarios_file_joined.py, d958df636). Only what the moved section links goes with it, so a domain term, shared example, Background or note no moved story links is deleted with the file. Found by the review of df1025fcc70a and confirmed by reading the code; not run. Done: whatever the file still holds beyond its headings, and the other file lacks, is moved into the other file before the file is deleted; when it cannot be placed, the file stays and the answer names what is left in it. Until then nobody should use this tool on a file holding such text, so work this before the cards that add tools. Also: ScenariosFileJoined.text_renamed replaces the kebab stem in any quoted string of a story test; limit it to the load_shared call. Failing examples first in story_map_edits_spec: an unlinked term, an unlinked Examples table, a Background, a quoted string that is no load_shared argument.",
+      "steps": [
+        {
+          "text": "Examples for each kind of text left behind: a note, an unlinked term, an unlinked examples table, front matter, a Background, a term or table the other file says otherwise, a move to the story's own folder, and quoted words that are no load_shared argument",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "What is left is put above the other file's stories before the file goes; text with no place there keeps the file, and the answer's text_left names both",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Touched unit specs pass; committed and pushed in 14906dc87",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: can story.move_scenarios_to still lose any text a person wrote, and is keeping the file right for a Background and for a move to the story's own folder?",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Moving a story's scenarios out of a file loses none of the text left behind"
+    },
+    {
+      "id": "5a231ed08250",
+      "text": "From the reviews of 1d714c1b67d9 and 88e7d1e8f98d. 1) MemberLines.added (clean_engineering/model/member_lines.py:217) returns the class's lines unchanged when the class holds the member already or its constructor assigns a field of that name, so new_member may answer success having written nothing: find what the person is told today, and refuse naming the line that declares it. 2) set_bases adds the import a base needs (base_imports.py, 56a0a73a5) without checking that the base's module imports the edited file back, which can stop the module loading: refuse naming both files. 3) An unparsable Python file makes PythonImports raise a bare SyntaxError: refuse naming the file and line. Points 2 and 3 are read from the code, not reproduced. Failing example first for each; say which do not reproduce. Still open with no reproduction: the remove_member refusal of EditTurn and the blocks_imported stub; report the change log position if either happens again.",
+      "steps": [
+        {
+          "text": "Failing examples in class_facts_spec: a member the named file holds already, a field only the constructor assigns, a base whose file loads the edited one back, and a Python file that does not parse",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Each is refused by name with every file as it was: MemberAlreadyHeld names the line, BaseNotImportable names each file on the way round, UnreadableSource names the file and line",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran the touched specs; pushed a297e7916",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does new_member refuse a member the named file holds already while still adding one only the other format lacks, and does set_bases refuse only a base whose file really loads the edited one?",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Class tools say so when they write nothing, and check imports they add"
+    },
+    {
+      "id": "d95dcb34fccc",
+      "text": "Judge card aca5a0f9c732, commit 41dc34ef1 (Domain design robot). Done looks like: a block code declares moves with its class, decorators and imports to the file that declares the other aggregate's classes; the graph equals a fresh read; with no code for the other aggregate it is refused and nothing is written. Look hardest at what could lose or break a person's code: imports the old file still needs or the new file lacks, other files that import the moved class, an aggregate whose classes are spread over several files (it goes to the first file found), and a write that fails between the card and the class, where the card stays written (f70a15909df9 covers rollback: say whether that must come first). Not proved by the robot: the live server, TypeScript and JavaScript. Its heavy spec is still to run by the lead: block_in_code_and_card_heavy_spec. entity_identity_and_kind_spec fails 4 examples on purpose, for dc5fdbceceb7.",
+      "steps": [
+        {
+          "text": "Answer the lead: accept or send back, with the faults",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge moving a factory to another aggregate together with its code"
+    },
+    {
+      "id": "7de3e12b284f",
+      "text": "Judge card b49f00b5b0f2, commit 14906dc87 (Stories robot). Done looks like: after story.move_scenarios_to takes a file's last story, every line of the old file is in the other file, or the old file still stands and the answer's text_left names what it holds. Weigh the robot's three choices: a Background is not carried over, since it would become a precondition of every story in the other file; when one text has no place, nothing is carried over; text about the whole sub-epic is not put in one story's own file. Look hardest at text that could still be lost or duplicated, a write that fails partway, and a story test's quoted words changed outside its load_shared call. Not proved by the robot: the new examples were never run as failing specs against the old code, and no real scenarios file of this repository was tried. Files: cdd_guidance/practices/stories/model/text_left_in_scenarios_file.py, opened_story_map.py, scenarios_file_joined.py, story_section_moved.py, story_map.py. Change no code.",
+      "steps": [
+        {
+          "text": "Read the commit against what done looks like",
+          "state": "pending"
+        },
+        {
+          "text": "Try the risky cases in a scratch folder: lost text, repeated text, a write that fails partway",
+          "state": "pending"
+        },
+        {
+          "text": "Report a verdict in plain English, with each fix still needed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Check that moving a story's scenarios loses none of the old file's text"
+    },
+    {
+      "id": "80d2945fb1e6",
+      "text": "Judge three finished cards. 1) dc5fdbceceb7, commit 7eab21767 (Domain design robot): the only root of an aggregate is refused being made another kind of block, with card and code unchanged, and a block keeps the identity typed after it. Not proved: a root made a kind other than a value object; removing an aggregate's only block still leaves it empty, so say whether that needs a card. 2) f0c75b025be9 and 41d08e1e8288, commit e1a02857a (Class tools robot): renaming a class or member rewrites only the name meant, never a second object, a comment or a string on the same line, and handles aliased imports. Not proved: the CallNotTold refusal has no example; a file that cannot be read keeps the old name and nobody is told. Known and already on card e8ba6f4fecb3: spec files that call a renamed member, and dataclass keyword arguments. Look hardest at code left half renamed or changed where it should not be. Change no code.",
+      "steps": [
+        {
+          "text": "Judge the aggregate root and identity change (7eab21767)",
+          "state": "pending"
+        },
+        {
+          "text": "Judge the class and member renames (e1a02857a)",
+          "state": "pending"
+        },
+        {
+          "text": "Report a verdict for each card in plain English, with each fix still needed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Check the safer class renames and the aggregate root that can no longer be lost"
+    },
+    {
+      "id": "379e5a6fea12",
+      "text": "Judge two finished pieces of work; change no code. 1) Card f70a15909df9, commits ecd481222 and df391c1bf (Domain design robot). Done looks like: when a code file cannot be written, adding or moving a block leaves the card, every code file and the graph as they were; a file another hand changed since is never written over, and EditPartlyPutBack names it; a code file declaring none of the aggregate's classes is refused before any line is written. Look hardest at lost hand edits. Not proved: a file really held open by another program; a failure partway inside a graph.batch, whose writes are held to the end. 2) Commit bdba98751 (Queue robot), which also changed harness/metrics, harness/mcp/server_watch.py and harness/process/process_memory.py without asking first. Done looks like: a slow call is told only once it has lasted 30 seconds, or its own limit when longer; memory only when over its limit with under 500 MB free on the machine; smaller overruns go to the server's log alone. Weigh the robot's two choices: the 500 MB figure, and not telling a cause again when it grows worse. Look hardest at a call that never ends, or a server running out of memory, going untold.",
+      "steps": [
+        {
+          "text": "Read the commits against what done looks like",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs once",
+          "state": "pending"
+        },
+        {
+          "text": "Report pass, or each fault with what it would break",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge block edits that roll back, and the limit on slow-call cards"
+    },
+    {
+      "id": "499afe9c5e70",
+      "text": "Judge card 0be7520af059, commit 240c169b8 (Queue robot); change no code. Done looks like: an answer whose every line is a yes, numbered or not, approves; an answer that only names a listed choice is filed as that choice with its words and opens no card; the queue page refuses to copy an empty answer; Accept all names each review it leaves and why. Look hardest at a no read as a yes, a partly-yes answer such as \"1 yes, 2 no\" read as approval, and words of feedback read as a choice. Decide: should item.done be refused while work or review steps are pending (the robot recommends it, since that is how three reviews were passed over), or left as it is? Not proved: the two new tests of the plugin were not seen failing first, and queue_page_heavy_spec was not run. The question whether the page is clear goes to the person, not the judge.",
+      "steps": [
+        {
+          "text": "Read the commit against what done looks like",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs once",
+          "state": "pending"
+        },
+        {
+          "text": "Report pass, or each fault with what it would break, and the item.done decision",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge how the queue files a person's answer"
+    },
+    {
+      "id": "874d42b8d537",
+      "text": "Judge two finished cards of the Class tools robot; change no code. 1) 2225ad27a5fa, commit 3eaaf53cc: ooad-class.new_member takes {property}, {classmethod} and {static}, named by the card or the code, in Python and TypeScript; a setter, a class method without brackets and a property with parameters are refused, saying the form to use. 2) 5a231ed08250, commit a297e7916: new_member is refused, naming file and line, when the named file already holds the member; set_bases is refused when its import would make a ring of files that stops them loading; a Python file that does not parse is refused naming file and line. Look hardest at a correct edit now wrongly refused (a member only the card or only the code holds, a replay of a change already written, imports under TYPE_CHECKING or inside a function), and at code left broken. Not proved: the report that a new member is missing from the graph did not reproduce. Known: class_named_by_its_card_spec fails one example (tools/queue for tools/prompt-queue/queue), which is card ad7bbd50c1de, and new_member writes a type without its import, which is a card of its own.",
+      "steps": [
+        {
+          "text": "Read the commits against what done looks like",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs once",
+          "state": "pending"
+        },
+        {
+          "text": "Report pass, or each fault with what it would break",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge adding properties, and refusals when nothing is written"
+    }
+  ]
+}

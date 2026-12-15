@@ -1,0 +1,26 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:35.525115+00:00",
+  "prompts": [
+    {
+      "id": "4a33c86e95ae",
+      "text": "Review fix for card 0d3dae796fa1 (a9ea00a90, cdd_guidance/practices/clean_engineering/reading/receiver_causes.py). forget_reaching builds a list over _in_code while a read on another thread may add to it, which can stop the refresh with an error: copy it first (list(self._in_code)). Failing example first. Run only receiver_causes_spec.py. The card's other points were small improvements and are dropped at the person's word, 2026-12-15.",
+      "steps": [
+        {
+          "text": "Add the two missing examples and rename the first",
+          "state": "pending"
+        },
+        {
+          "text": "Copy the cache before walking it",
+          "state": "pending"
+        },
+        {
+          "text": "Run receiver_causes_spec, commit, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Outside-imports cache: missing examples and a safe copy"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.692668+00:00",
+  "prompts": [
+    {
+      "id": "db42de91c1d2",
+      "text": "Found by the Stories robot on card 00559e4dcf67 (cca60c89e), 2026-12-15, run with Vitest. Every background the node tools write into a TypeScript or JavaScript story test fails: the tools write background(...) beside the scenarios, but the step library expects the scenarios inside it, so Vitest answers \"No test found in suite Background\", and the givens of an 'each' background never run. The library in templates/ts differs again: its background takes no scope and stops with \"build is not a function\". Done looks like: a story test with a background, as the tools write it, runs in both languages with its givens run before each scenario, and story tests already written the other way still run or are named as needing a change. The Stories robot proposes one step library per language that takes a background as the tools write it; the judge checks that design before code.",
+      "steps": [
+        {
+          "text": "List how each step library and each story test in the repository writes a background, and write the design in a few lines",
+          "state": "pending"
+        },
+        {
+          "text": "Independent judge: is one step library per language the right design, and does any existing story test break?",
+          "state": "pending"
+        },
+        {
+          "text": "Failing examples first, run with Vitest, then the fix in both languages",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs once, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Independent judge: do backgrounds written by the tools run before each scenario in both languages?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Stories",
+      "title": "Make backgrounds written into TypeScript and JavaScript story tests run"
+    }
+  ]
+}

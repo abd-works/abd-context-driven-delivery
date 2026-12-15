@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.997983+00:00",
+  "prompts": [
+    {
+      "id": "c303ed9298bd",
+      "text": "Review fix for card 260305b8af37 (a34b10f0b, StoryMovedInGraph.renamed releases every affected node then holds them again). Add a failing-first example in story_map_edits_spec where the new id collides with a node outside the batch: the graph must be left unchanged, or the rename refuses cleanly before any release. Fix it. Run story_map_edits_spec once.",
+      "robot": "Stories",
+      "title": "A rename whose new id collides leaves the graph whole"
+    }
+  ]
+}

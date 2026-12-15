@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:34.495745+00:00",
+  "prompts": [
+    {
+      "id": "8e4cc202707f",
+      "text": "Review fix for card 260305b8af37 (a34b10f0b). Add failing-first examples to story_map_edits_spec, each compared with a fresh read: a renamed scenario with a background (the id _ids_under builds by hand as Background:<file>:<story>/<scenario>/<background> must match Background.record); an outline row whose id has no holder part; a story's own examples; a scenario with no story. Fix what fails. Run story_map_edits_spec once.",
+      "robot": "Stories",
+      "title": "Rename examples for backgrounds, bare outline rows, story examples, storyless scenarios"
+    }
+  ]
+}

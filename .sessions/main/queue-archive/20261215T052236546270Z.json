@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:36.546270+00:00",
+  "prompts": [
+    {
+      "id": "17a64fd0080e",
+      "text": "Review fix for card 260305b8af37 (a34b10f0b, cdd_guidance/practices/stories/model/moved_in_graph.py ScenarioNames.named_as_read). Add a heavy budget example for a scenario rename and a story rename on the large story-map fixture, under the 1 s target, recording a measured fact through harness/metrics, and list its combination in .context/performance/combinations.md. If it misses, profile named_as_read before changing it. Write it and see it fail or pass once; list it for the lead to run at the end.",
+      "robot": "Stories",
+      "title": "Time scenario and story renames on a large file"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:21.249822+00:00",
+  "prompts": [
+    {
+      "id": "7ed5a3fdda76",
+      "text": "description.new_context of kept-scans-spec/the-files-a-scan-of-a-graph-s-working-copy-found took 1.02 s and is still running; its limit is 1 s. What slowed it: the work of description.new_context itself. It passed this limit once since the cdd server started. It ran Python for 0.8 s of 1.0 s. Running beside it: chats.list (ran Python for 0.0 s), graph.batch (ran Python for 0.0 s), board.show (ran Python for 3.5 s). Its thread stood in: VerbsForOneTarget.__init__ (cdd_guidance/practices/clean_engineering/reading/operation_verbs.py:37) < ComparedFacts.record.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/compared_facts.py:83) < ComparedFacts._recorded (cdd_guidance/practices/clean_engineering/reading/compared_facts.py:112) < ComparedFacts.record (cdd_guidance/practices/clean_engineering/reading/compared_facts.py:98) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:425) < PracticeReading.read (harness/graph/practice_reading.py:245) < PracticesReadAgain.read (harness/graph/graph_build.py:1821) < GraphBuild._read_working_copy (harness/graph/graph_build.py:1763). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of description.new_context itself"
+    }
+  ]
+}

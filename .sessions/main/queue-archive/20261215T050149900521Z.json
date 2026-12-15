@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:01:49.900521+00:00",
+  "prompts": [
+    {
+      "id": "cfb564413f07",
+      "text": "Review fix for card fd5a40a82018 part (a). _landed_kept moves the saved commit when put_off.waiting is empty, but PutOffReads.stop() drops unread files and a failed batch sets _taken=[], so waiting can be empty with files never read; the next start skips them and the graph stays behind silently. Clear _landed in stop(), on a failed read and whenever the manifest is replaced (a stale _landed can move the commit backward), and require holds_whole_read. Replace the public checkout_commits attribute with a constructor parameter. Failing examples first in graph_catch_up_spec: stop then save, failed read then save, read_landed twice before the first ends, manifest replaced by a whole read. Also add a heavy example on real git with a rename, and a performance target for the landed read in .context/performance/combinations.md; list the heavy example for the end, do not run it. Run graph_catch_up_spec once.",
+      "robot": "Graph",
+      "title": "read_landed: commit never moves past unread files"
+    }
+  ]
+}

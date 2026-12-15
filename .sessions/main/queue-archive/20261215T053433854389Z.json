@@ -1,0 +1,54 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.854389+00:00",
+  "prompts": [
+    {
+      "id": "2944b1d6112c",
+      "text": "Found on card d929f8c5fa3a. Two stories in one scenarios file whose own Examples tables each hold an example of the same name (Place Order's 'Tiny Tales' and Cancel Order's 'Tiny Tales') share one graph node: an example a story shares is recorded as stories:Example:{file}:{name}, naming neither story, so the second story's row joins the first story's node, keeps the first story's cells, and its story test is written the first story's row. Same kind of clash as the scenarios of card d18279df00df: name the story in the example's id when another story of the file holds an example of that name (as StoryRecording.scenario_owner does), keep every other id, and keep the ids a fresh read gives after a rename. Failing example first in story_map_edits_spec: the shelf fixture (SHELF_EXAMPLES) with story.new_example on Cancel Order of cells book Tiny Tales.",
+      "steps": [
+        {
+          "text": "Failing examples first in story_map_edits_spec and graph_reading_spec: two stories of one file each with an example called Tiny Tales hold two nodes, each with its own row",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Name the story in a shared example's id when another story of its file holds an example of that name (Example.record, StoryRecording), and on a story rename (ScenarioNames)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs; commit --only, push; report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Stories",
+      "title": "Two stories' examples of one name in one scenarios file stay apart"
+    }
+  ]
+}

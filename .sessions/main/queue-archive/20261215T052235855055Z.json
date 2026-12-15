@@ -1,0 +1,26 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:35.855055+00:00",
+  "prompts": [
+    {
+      "id": "8bbde42d310b",
+      "text": "Review fixes for card 972d1a5df1db (462c3464a, harness/graph/graph.py nodes_read_now, graph_reads.py load, _rebuild, _manifest_before_read). 1) A heavy budget test, run after the server restart, timing a refresh of 200 or more files, a forced load followed by current, and the hashing before the read, recording measured facts through harness/metrics; set their targets in .context/performance/combinations.md. Write it and see it run once; list it for the lead. 2) Failing-first examples: a file changed between the manifest and the read is found by the next current; an unusable saved graph rebuilt with the manifest, then current reads nothing. 3) Put back in.nodes in an after hook in nodes_read_now_spec, and add relative or removed files among the named ones. Run nodes_read_now_spec and graph_current_spec once.",
+      "steps": [
+        {
+          "text": "Examples: a file changed during the read; an unusable saved graph rebuilt",
+          "state": "pending"
+        },
+        {
+          "text": "Restore in an after hook; relative and removed files",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy budget test for refresh, forced load and hashing, listed for the lead",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "Measure and cover the files-read-now change"
+    }
+  ]
+}

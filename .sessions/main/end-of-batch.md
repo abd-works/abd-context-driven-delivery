@@ -116,3 +116,6 @@ Heavy, not run: cdd_guidance/practices/ux/model/ux_refresh_budgets_heavy_spec.py
 Heavy, not run: harness/graph/few_files_refresh_budgets_heavy_spec.py, harness/graph/graph_incremental_heavy_spec.py, cdd_guidance/practices/clean_engineering/reading/read_again_budgets_heavy_spec.py, harness/graph/graph_worker_heavy_spec.py, space/session/session_graph_heavy_spec.py, space/session/session_graph_memory_heavy_spec.py, harness/graph/settled_heap_heavy_spec.py.
 Unit to check: harness/graph/graph_build_spec.py (3 failing before last change); stories graph_reading_spec "Background where its steps begin" (sent to Stories).
 After install: steps 3 (validate), 4 (delete worker, CDR 0008), 54 stories held only by story tests missing from names, letting go of unused files, sessions sharing one graph per checkout.
+- cdd_guidance/practices/clean_engineering/measures/code_measures_heavy_spec.py (card e2a4ea8ed09c, 7497833bb: limit-copied-code-blocks pair)
+- cdd_guidance/practices/ddd/model/domain_edits_heavy_spec.py and block_in_code_and_card_heavy_spec.py (card 01154169fdf0, 7660a9736 / 5039179c0)
+- cdd_guidance/practices/stories/model/story_placed_again_heavy_spec.py and map_read_alone_heavy_spec.py (card 55f0218e9885, 41bd8e23c)

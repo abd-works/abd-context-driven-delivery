@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:21.579619+00:00",
+  "prompts": [
+    {
+      "id": "cadb6545a25a",
+      "text": "session.check_changed_artifact of 1 file (python_imports.py) took 5.02 s and is still running; its limit is 5 s. What slowed it: it waited beside graph.batch. It passed this limit once since the cdd server started. It ran Python for 2.0 s of 5.0 s. Running beside it: board.overview (ran Python for 0.0 s), board.show (ran Python for 0.2 s), graph.batch (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s). Its thread stood in: _WorkingCopyRead._bounded_contexts (cdd_guidance/practices/ddd/reading/graph_reading.py:690) < _WorkingCopyRead.read (cdd_guidance/practices/ddd/reading/graph_reading.py:648) < DddReading.read_working_copy (cdd_guidance/practices/ddd/reading/graph_reading.py:511) < PracticeReading.read (harness/graph/practice_reading.py:245) < PracticesReadAgain._read_or_owed (harness/graph/graph_build.py:1831) < PracticesReadAgain.read (harness/graph/graph_build.py:1824) < GraphBuild._read_working_copy (harness/graph/graph_build.py:1763) < GraphBuild._carry_out (harness/graph/graph_build.py:1588). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: it waited beside graph.batch"
+    }
+  ]
+}
