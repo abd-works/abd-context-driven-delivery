@@ -3,6 +3,7 @@ and ModelHeadings, which follows a step's links to the nodes a model practice re
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 from pathlib import Path
@@ -10,10 +11,11 @@ from typing import TYPE_CHECKING, Iterator, NamedTuple
 
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
-from harness.graph.node_links import JoinedLinks
+from harness.graph.node_links import JoinedLinks, LinkText
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK, ExampleLinks, written_by
+from cdd_guidance.practices.stories.model.step_terms import TermNotInStep
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -132,25 +134,105 @@ class ModelHeadings:
         return self._heading_lines[document]
 
 
+class ModelLinkText(LinkText):
+    """*ModelLinkText* is a link to a class as a caller writes it: by the class's path, as every link (*LinkText*), or by
+    the model document that writes it and its heading there, `../.context/cart-model.md#cart`, alone or as a whole link,
+    which tells two classes of one path apart."""
+
+    def __init__(self, written: str) -> None:
+        super().__init__(written)
+        found = _TERM_LINK.fullmatch(self.written)
+        if found is not None:
+            self.words, self.path = found.group("term").strip(), f"{found.group('file')}#{found.group('anchor')}"
+
+    @property
+    def names_document(self) -> bool:
+        return ".md#" in self.path
+
+    def words_for(self, target: str) -> str:
+        """The words of a step it links: its own, else the last name of the class's path, or of target's heading."""
+        return self.words or (target.partition("#")[2] if self.names_document else self.path.rsplit("/", 1)[-1]).replace("-", " ")
+
+
 class ModelLinks(JoinedLinks):
     """*ModelLinks* are the links a step, or the table of an example, writes to the headings of classes in a model
     document. One whose heading writes no class any more, as once the class was removed, joins the node to nothing: it is
-    held as it is written, `../.context/domain-model.md#cart-entity`, so it can be taken out, or led to another class."""
+    held as it is written, `../.context/domain-model.md#cart-entity`, so it can be taken out, or led to another class.
+    A path that classes of two documents stand at, such as `session`, names none of them, so the document is asked for."""
 
     def held_by(self, node: PersistentNode) -> list[str]:
-        return [*super().held_by(node), *self._leading_nowhere(node._graph_node)]
+        return [*super().held_by(node), *(target for target, classes in self._targets_written(node._graph_node) if not classes)]
 
-    def _leading_nowhere(self, node: "Node") -> list[str]:
-        """The target of each link node writes to a heading no model practice read a class from."""
-        reading = node.practice.reading
-        models = [ModelHeadings(Path(reading.in_graph.source_root), model) for model in (reading.domain_model, reading.object_model) if model is not None]
+    def named_by(self, node: PersistentNode, written: str) -> str:
+        link = ModelLinkText(written)
+        led = self._classes_led_to(node._graph_node, link.path) if link.names_document else []
+        return led[0].path if led else link.path
+
+    def target_of(self, node: PersistentNode, path: str) -> "Node | None":
+        link = ModelLinkText(path)
+        if not link.names_document:
+            return super().target_of(node, link.path)
+        return next(iter(self._classes_led_to(node._graph_node, link.path)), None)
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        return super().refused(node, path) or self._refused_as_several([self._target_to(node._graph_node, each) for each in self._classes_named(node._graph_node, path)])
+
+    def target_put_in(self, node: "Node", written: str) -> str:
+        """What a link in node's file names the class that written names by: the model document that writes it, from the
+        file's folder, and the anchor of its heading there; empty when no model document writes one class there."""
+        named = self._classes_named(node, written)
+        return self._target_to(node, named[0]) if len(named) == 1 else ""
+
+    def target_taken_out(self, node: "Node", written: str) -> str:
+        """The target of the link node writes to the class that written names, as its file writes it; refused
+        (*TermNotInStep*) when it writes none, or links to two classes at that path."""
+        path = ModelLinkText(written).path
+        found = list(dict.fromkeys(target for target, classes in self._targets_written(node) if target == path or any(each.path == path for each in classes)))
+        if len(found) != 1:
+            raise TermNotInStep(self._refused_as_several(found) or f"it holds no link to {path}")
+        return found[0]
+
+    def _refused_as_several(self, targets: list[str]) -> str:
+        if len(targets) < 2:
+            return ""
+        return f"{len(targets)} model documents write a class at that path: name the one you mean by its document, {' or '.join(targets)}"
+
+    def _classes_named(self, node: "Node", written: str) -> list["Node"]:
+        """The classes written names: the one its document writes there, or those at its path, of the domain model when
+        it holds one, else of the object model."""
+        link = ModelLinkText(written)
+        if link.names_document:
+            return self._classes_led_to(node, link.path)
+        held = ([each for each in model.in_graph.nodes_at_path(link.path) if self._is_class_of_document(node, each)] for model in self._models(node))
+        return next((classes for classes in held if classes), [])
+
+    def _classes_led_to(self, node: "Node", target: str) -> list["Node"]:
+        """Each class a link of node's file to target, a document and an anchor, leads to."""
+        headings = [ModelHeadings(Path(node.practice.reading.in_graph.source_root), model) for model in self._models(node)]
+        link = f"[class]({target})"
+        return [each for model in headings for found in model.links_in(node, link) for each in model.nodes_at(found) if self._is_class_of_document(node, each)]
+
+    def _targets_written(self, node: "Node") -> list[tuple[str, list["Node"]]]:
+        """The target of each link node writes to a model document, and the classes it leads to."""
         tables = node.get_fact("heading_links") if node.has_fact("heading_links") else {}
         written = "\n".join([written_by(node), *(link for links in (tables or {}).values() for link in links)])
-        return [
-            f"{found.group('file')}#{found.group('anchor')}"
-            for found in _TERM_LINK.finditer(written)
-            if not any(headings.nodes_at(link) for headings in models for link in headings.links_in(node, found.group()))
-        ]
+        targets = [f"{found.group('file')}#{found.group('anchor')}" for found in _TERM_LINK.finditer(written)]
+        return [(target, self._classes_led_to(node, target)) for target in targets]
+
+    def _target_to(self, node: "Node", named: "Node") -> str:
+        document = (Path(named.practice.reading.in_graph.source_root) / named.source.file).resolve()
+        folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
+        section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == named.source.start_line)
+        return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
+
+    def _is_class_of_document(self, node: "Node", found: "Node") -> bool:
+        """Whether found is of a type the relation leads node to, read from a model document: a parameter or a method can
+        stand at a class's path."""
+        return found.source is not None and found.source.file.endswith(".md") and found.is_one_of(self.types_for(node.schema, node.type))
+
+    def _models(self, node: "Node") -> list["PracticeReading"]:
+        reading = node.practice.reading
+        return [model for model in (reading.domain_model, reading.object_model) if model is not None]
 
 
 class TermLinks:

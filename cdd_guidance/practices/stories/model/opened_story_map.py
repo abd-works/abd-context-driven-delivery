@@ -2230,9 +2230,6 @@ class UnopenedStoryMap:
     def save_stories_ordered(self, increment: Increment) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
-    def target_of(self, path: str) -> str:
-        raise StoryMapEditRefused(self._model, "save", self.refusal)
-
     def grounds_of(self, owner: StoryNode) -> list[StoryNode]:
         return list(owner.backgrounds)
 

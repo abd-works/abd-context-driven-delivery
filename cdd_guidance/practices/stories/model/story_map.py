@@ -37,7 +37,7 @@ from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, StoryMapFiles, is_story_map_file, map_files_beside, story_path_in
-from cdd_guidance.practices.stories.model.term_links import ModelLinks, term_targets
+from cdd_guidance.practices.stories.model.term_links import ModelLinkText, ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .estimate_line import as_estimate
@@ -566,6 +566,21 @@ class StoryNode(PersistentNode, ABC):
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
         refused for a kind that says not how."""
         raise NotImplementedError(f"a {self.semantic_type()} declares {relation} as a link and says not how it is written")
+
+    def _class_targets(self, relation: str, taken_out: str, put_in: str) -> Tuple[str, str]:
+        """The target its file writes the link of relation to the class taken_out names with, and the one it writes a link
+        to the class put_in names with (*ModelLinks*), either of them empty when the edit names none. Refused when it
+        holds no such link, or no one model document writes such a class."""
+        links, node = self.editable_links[relation], self.story_map.opened.node_in_graph(self)
+        operation = "relink" if taken_out and put_in else "link" if put_in else "unlink"
+        try:
+            out = links.target_taken_out(node, taken_out) if taken_out else ""
+        except TermNotInStep as missing:
+            raise StoryMapEditRefused(self, operation, str(missing)) from missing
+        into = links.target_put_in(node, put_in) if put_in else ""
+        if put_in and not into:
+            raise StoryMapEditRefused(self, operation, f"no model document writes a class at {ModelLinkText(put_in).path}")
+        return out, into
 
     def now(self) -> "StoryNode":
         """This node as the knowledge graph holds it once an edit of it was saved, on its story map shown again."""
@@ -1293,11 +1308,11 @@ class Example(StoryNode):
         return isinstance(self.scope, Story)
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
-        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
         if relation == "demonstrates":
-            led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
-            opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
+            led_out, led_in = self._class_targets(relation, taken_out, put_in)
+            self.story_map.opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, ModelLinkText(put_in).words))
             return
+        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
         words = into.words or (opened.example_at(into.path).name if put_in and not taken_out else "")
         opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
@@ -1705,7 +1720,7 @@ class Step(CodeHeld):
     }
     editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
-        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document.",
+        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document. Where two model documents write a class at one path, name the document too, as [words](../.context/cart-model.md#cart).",
     }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
@@ -1833,15 +1848,14 @@ class Step(CodeHeld):
         return self._words_saved("change_actor", lambda terms: terms.with_actor(actor.strip()))
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
-        out, into = LinkText(taken_out), LinkText(put_in)
-        target = self.story_map.opened.target_of
+        out, into = self._class_targets(relation, taken_out, put_in)
+        link = ModelLinkText(put_in)
         if not put_in:
-            self._words_saved("unlink", lambda terms: terms.unlinked(target(out.path)))
+            self._words_saved("unlink", lambda terms: terms.unlinked(out))
         elif not taken_out:
-            named = into.words or into.path.rsplit("/", 1)[-1].replace("-", " ")
-            self._words_saved("link", lambda terms: terms.linked(named, target(into.path)))
+            self._words_saved("link", lambda terms: terms.linked(link.words_for(into), into))
         else:
-            self._words_saved("relink", lambda terms: terms.relinked(target(out.path), target(into.path), into))
+            self._words_saved("relink", lambda terms: terms.relinked(out, into, link))
 
     def _words_saved(self, operation: str, said: Callable[[StepTerms], str]) -> "StoryMap":
         """Save the words said makes of what its line says now as what this step says, as its rename saves them."""

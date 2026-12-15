@@ -134,21 +134,6 @@ class OpenedSections(OpenedModel["StoryMap"]):
         node = self._practice.reading.in_graph.node_at_path(path)
         return node if node is not None and node.type == "Example" else None
 
-    def target_of(self, path: str) -> str:
-        """What a link in this file names the class at path by: the model document that writes it, from this file's folder,
-        and the anchor of its heading there; path itself when it is written so, as a link to a class no model writes any
-        more is. Refused when no model document writes a class at path."""
-        if ".md#" in path:
-            return path
-        reading = self._practice.reading
-        models = [model for model in (reading.domain_model, reading.object_model) if model is not None]
-        node = next((node for model in models for node in model.in_graph.nodes_at_path(path) if node.source is not None and node.source.file.endswith(".md")), None)
-        if node is None:
-            self._refused_off_own_lines(f"no model document writes a class at {path}")
-        document = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve()
-        section = next(each for each in MarkdownText(self._text_of(document)).sections() if each.start_line == node.source.start_line)
-        return f"{Path(os.path.relpath(document, self._path.parent)).as_posix()}#{section.anchor}"
-
     def _holding_of(self, story: StoryNode) -> OpenedStoryMap:
         """The scenarios file that holds story: this one, or the one the map names for it; refused when none does."""
         holding = self._scenarios_file_holding(story) if is_story_map_file(self._path) else self
