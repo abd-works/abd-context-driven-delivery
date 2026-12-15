@@ -1596,6 +1596,16 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect([editor.querySelectorAll('input, textarea, select').length, editor.querySelector('.node-editor-note')?.textContent]).toEqual([0, "The node's other values, such as its description, cannot be shown or changed here yet."]);
   });
 
+  it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should offer no Remove for %s, which its tree entry asks about first', async (name, above) => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    for (const entry of above) await expand(user, entry);
+    await user.click(screen.getByText(name));
+    const editor = await screen.findByTestId('node-editor');
+    expect([...editor.querySelectorAll('button')].map((button) => button.textContent)).not.toContain('Remove');
+  });
+
   it('should keep what the page knows of the node, its name and the link to its file', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
