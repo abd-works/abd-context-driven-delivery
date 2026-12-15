@@ -452,8 +452,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each code file a whole read reads, and each model document of the practice's own."""
         root = Path(self.in_graph.source_root)
         scope = LoadScope(self.graph.scope.folder).within(self.folders_taken_from)
-        code = [file for file in scope.source_files(root, _MEASURED_SUFFIXES) if is_scanned(file.parent, root)]
-        return [*code, *self.model_documents.every()]
+        files = [(file.parent, file) for file in scope.source_files(root, _MEASURED_SUFFIXES)]
+        # Asked of each folder once: every call that makes the graph current lists these files.
+        scanned = {folder for folder in {folder for folder, _file in files} if is_scanned(folder, root)}
+        return [*(file for folder, file in files if folder in scanned), *self.model_documents.every()]
 
     def names_found_in(self, file: Path, text: str) -> list[NameInText]:
         return class_names_in(file, text)
@@ -508,23 +510,31 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     def _folder_of(self, node: Node) -> Path:
         return whole_path(Path(self.in_graph.source_root) / node.source.file)
 
-    def files_viewed(self, node: Node) -> list[Path]:
+    def files_viewed(self, node: Node, looked_up: dict | None = None) -> list[Path]:
         """The file a node is read from and, for a class of the code, the model documents that card it, whose description
         of it a view shows; none for a folder, whose classes the graph holds by the names the text of its files gives."""
-        viewed = super().files_viewed(node)
-        if node.type != "OoadClass" or not viewed or node.source.file.endswith(MODEL_DOCUMENT_ENDING):
-            return viewed
-        return [*viewed, *self._documents_carding(node)]
+        if node.type != "OoadClass" or node.source.file.endswith(MODEL_DOCUMENT_ENDING):
+            return super().files_viewed(node)
+        looked_up = {} if looked_up is None else looked_up
+        if node.source.file not in looked_up:
+            viewed = super().files_viewed(node)
+            looked_up[node.source.file] = viewed, self._cards_nearest(node.source.file, looked_up) if viewed else {}
+        viewed, cards = looked_up[node.source.file]
+        named = Name(node.name).kebab if cards else ""
+        return [*viewed, *(document for document, names in cards.items() if named in names)]
 
-    def _documents_carding(self, cls: Node) -> list[Path]:
-        """The model documents that card cls, a class of the code: those in the ``.context`` of the folder that names its
-        path, the nearest at or above its file that holds one, whose text cards a class at its kebab name."""
+    def _cards_nearest(self, file: str, looked_up: dict) -> dict[Path, set[str]]:
+        """The model documents that may card a class of file, each with the kebab names its text cards: those in the
+        ``.context`` of the folder that names the class's path, the nearest at or above file that holds one. What each
+        folder holds is kept in looked_up."""
         root = whole_path(Path(self.in_graph.source_root))
-        for folder in (root / cls.source.file).parents:
-            documents = self.model_documents.of_folder(folder)
-            if documents or folder == root:
-                return [each for each in documents if any(Name(found.name).kebab == Name(cls.name).kebab for found in self.names_in_text.of(each))]
-        return []
+        for folder in (root / file).parents:
+            if folder not in looked_up:
+                documents = self.model_documents.of_folder(folder)
+                looked_up[folder] = {each: {Name(found.name).kebab for found in self.names_in_text.of(each)} for each in documents}
+            if looked_up[folder] or folder == root:
+                return looked_up[folder]
+        return {}
 
     def files_behind(self, node: Node) -> list[Path]:
         """A folder's own source files, and the model documents that describe its classes; any other node's are the file it

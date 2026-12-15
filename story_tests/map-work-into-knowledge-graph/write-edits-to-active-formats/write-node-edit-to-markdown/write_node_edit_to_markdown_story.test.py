@@ -89,6 +89,10 @@ class MarkdownProject:
         """The last change of the session's change log the markdown format has written."""
         return ToolCall({}, self.root).session.graph.changes.lowest_position_of("markdown")
 
+    def passed_by(self, fidelity: str) -> int:
+        """The last change of the session's change log the markdown of a Clean Engineering fidelity has written."""
+        return ToolCall({}, self.root).session.graph.changes.position_of(FidelityFormat("clean_engineering", fidelity, "markdown"))
+
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
@@ -602,7 +606,7 @@ with story("Write Node Edit To Markdown"):
             held = self.project.places_held()
             expect(held).to(equal(self.project.places_read_again()))
         with and_("the markdown format has passed the removal in the Change Log"):
-            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+            expect(self.project.passed_by("model")).to(equal(self.project.last_change))
 
     with scenario("Each practice adds a node with its own lines in its markdown file | Clean Engineering | class ChangeLog | class ChangeJournal | just after it | harness/graph/.context/change-log-persistence-model.md | the card of ChangeJournal, its description under it, between the cards of ChangeLog and NodeChange"):
         with given("the markdown format is active for the Clean Engineering practice"):

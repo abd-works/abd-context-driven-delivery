@@ -32,7 +32,7 @@ def shelf(at: int) -> str:
 
 class CheckedShop:
     """A shop of a cart, a desk that uses it and other files, with a graph opened on it by names, whose whole check is
-    asked of named files as a chat's validate asks it, what it leaves for after the answer left unread."""
+    asked of named files as a chat's validate asks it, with what it has read after its answer kept in ``waiting``."""
 
     def __init__(self, files: dict[str, str]) -> None:
         self._folder = SPEC_FOLDERS.temporary()
@@ -80,7 +80,7 @@ class CheckedShop:
 
     @property
     def waiting(self) -> list[str]:
-        """The files the last check left to be read after its answer."""
+        """The files the last check had read after its answer."""
         return sorted(Path(file).name for file in self._put_off.waiting) if self._put_off is not None else []
 
     def _left_unread(self, put_off: PutOffReads) -> None:
@@ -118,8 +118,10 @@ with description("a chat's check of named files, with other files changed since 
         with it("should read again that one alone before it answers"):
             expect(self.read).to(equal(["desk.py"]))
 
-        with it("should say how many files are left, and read them after"):
-            expect((self.left, self.waiting)).to(equal((1, ["shelf3.py"])))
+        # Read after the answer, the files changed since kept the cdd server at work for half an hour after each validate,
+        # in the interpreter every call shares, and an edit beside them took 22 s (card 33c0429ed024).
+        with it("should say how many files are left, and read none of them after it answered"):
+            expect((self.left, self.waiting)).to(equal((1, [])))
 
         with it("should have the filter say the same of the named file"):
             expect(self.shown["shop/cart.py"]).to(equal(self.found["shop/cart.py"]))

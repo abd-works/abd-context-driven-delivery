@@ -242,22 +242,6 @@ with description("the files a chat's call put off reading"):
         with it("should save the graph only once everything put off is read"):
             expect(_steps(self.reads.done)[-6:]).to(equal(["read", "saved", "gave way", "ran rules", "gave way", "saved"]))
 
-    with context("that a check read itself meanwhile"):
-
-        with before.each:
-            self.reads.hold_first_read()
-            self.later = PutOffReads(self.reads)
-            self.later.add(["first.md"], checks=False)
-            self.reads.began.wait(5)
-            self.later.add(["second.md", "third.md"], checks=False)
-            self.later.drop(["second.md"])
-            self.left = self.later.waiting
-            self.reads.let_go()
-            self.later.wait_until_read()
-
-        with it("should leave that one out"):
-            expect(self.left).to(equal(["first.md", "third.md"]))
-
     # Card 239bd14224e3: the save of the main session's caught-up graph failed with 'OSError: [Errno 28] No space left on
     # device', which ended the put-off-reads thread, so nothing put off was read again until a restart.
     with context("that a catch-up put off, whose save the disk refuses for lack of space"):

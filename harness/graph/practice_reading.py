@@ -335,10 +335,12 @@ class PracticeReading:
     # The node types whose files behind a view opens, where the files hold more than the node's own does.
     types_viewed_whole: tuple[str, ...] = ()
 
-    def files_viewed(self, node: Node) -> list[Path]:
+    def files_viewed(self, node: Node, looked_up: dict | None = None) -> list[Path]:
         """The files a view showing what node holds reads: those behind it for a node of ``types_viewed_whole``, such as
         a story, whose scenarios are written in files of their own; for any other the one file it is written in, since
-        an edit may need more files than a view shows, as one of an aggregate does its code."""
+        an edit may need more files than a view shows, as one of an aggregate does its code. A caller that asks it of
+        many nodes at once gives one looked_up, where a practice keeps what it found in their folders, so it looks
+        there once: a tree kept to one format asks it of every class."""
         return self.files_behind(node) if node.type in self.types_viewed_whole else self.own_file(node)
 
     def files_linked_in(self, files: Iterable[Path]) -> list[Path]:

@@ -182,6 +182,8 @@ class Filter:
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
         self.formats = list(request.get("formats") or [])
+        # What each practice found in the folders of the nodes asked for their files, by its key, for this request.
+        self._looked_up: dict[str, dict] = {}
         # The node paths a session narrows its views to, by practice key: a node is kept only at or under one of them.
         self.areas = {key: list(paths) for key, paths in (request.get("areas") or {}).items() if paths}
         # The ids of the nodes at the areas' paths, found once for this request, and whether each node asked sits at or
@@ -195,7 +197,9 @@ class Filter:
 
     def matches(self, node: Node) -> bool:
         """True when the node is of a chosen practice and type, has the chosen name, fails a chosen rule when only
-        violations are wanted, sits on a chosen relationship, and lies under a chosen path."""
+        violations are wanted, sits on a chosen relationship, and lies under a chosen path, or with no path named, is
+        written in a chosen format: a node written in two formats when either is chosen. A node of neither stays in a
+        tree as the way to one that is."""
         if node.type == "Practice" or node.is_group:
             return False
         if self.name and node.name != self.name:
@@ -210,13 +214,16 @@ class Filter:
             return False
         if self.areas and not self._in_areas(node):
             return False
-        return not self.paths or self._listed_or_below_listed(node)
+        if self.paths:
+            return self._listed_or_below_listed(node)
+        return not self.formats or self._in_chosen_format(node)
 
     def may_keep_below(self, node: Node) -> bool:
         """Whether the files behind node the graph has not read yet may hold a node this filter keeps, so a tree shows node
         as the way to them. Not where the filter asks what only a file read can tell, such as a broken rule, a relationship
         or a name, or names the files it lists: every folder not read yet would stand in the tree of three nodes found,
-        so the tree's root says how many files are not read instead."""
+        so the tree's root says how many files are not read instead. Nor where the files a view of node reads, told by
+        their names, are all of formats not chosen."""
         if node.is_group or node.practice is None or self.name or self.violations or self.relationships or self.paths:
             return False
         if self.practices and node.practice.key not in self.practices:
@@ -225,7 +232,11 @@ class Filter:
             return False
         if self.areas and not (self._in_areas(node) or self._is_above_area(node)):
             return False
-        return node.practice.reading.is_unread(node)
+        reading = node.practice.reading
+        if not reading.is_unread(node):
+            return False
+        looked_up = self._looked_up.setdefault(node.practice.key, {})
+        return not self.formats or any(self._of_chosen_format(file.name) for file in reading.files_viewed(node, looked_up))
 
     def _is_above_area(self, node: Node) -> bool:
         return any(path.startswith(f"{node.path}/") for path in self.areas.get(node.practice.key, ()))
@@ -274,6 +285,11 @@ class Filter:
         """True when file, named as a viewer lists it, is one of the chosen paths or sits under one: the same test a
         node's file passes to stay in the trees, for a file a link names, which no node stands for."""
         return self._under_paths(file)
+
+    def reaches(self, file: str) -> bool:
+        """Whether a node of file, named as a viewer lists it, may be one this filter keeps, as its paths, or its formats
+        when it names no path, tell."""
+        return self.lists(file) if self.paths else not self.formats or self._of_chosen_format(file)
 
     def names_file(self, file: str) -> bool:
         """Whether one of the chosen paths is file itself, named as a viewer lists it, not a folder above it."""

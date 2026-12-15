@@ -136,13 +136,20 @@ class WrittenLinks:
         return LinkText(written).path
 
     def target_of(self, node: PersistentNode, path: str) -> Node | None:
-        """The node at path the relation may lead to from node, of a practice the graph has open; none when none is."""
-        return next((found for found in self._nodes_at(node, path) if self._leads_to(node, found)), None)
+        """The node at path the relation may lead to from node, of a practice the graph has open; none when none is, or
+        when one file writes two there (``_told_apart``)."""
+        return self._told_apart([found for found in self._nodes_at(node, path) if self._leads_to(node, found)])
 
     def target_for_type(self, holder: PersistentNode, node_type: str, path: str) -> Node | None:
         """The node at path the relation may lead to from a node of node_type, one holder is being given or holds, so it
-        need not be on the graph yet; none when none is."""
-        return next((found for found in self._nodes_at(holder, path) if self._leads_from(holder, node_type, found)), None)
+        need not be on the graph yet; none when none is, or when one file writes two there (``_told_apart``)."""
+        return self._told_apart([found for found in self._nodes_at(holder, path) if self._leads_from(holder, node_type, found)])
+
+    def _told_apart(self, held: list[Node]) -> Node | None:
+        """The first of held, nodes at one path the relation may lead to; none when one file writes two of them, siblings
+        of one name that no path tells apart (``PracticeNodes.node_at_path``)."""
+        written = [(found.practice.key, found.source_file) for found in held]
+        return held[0] if held and len(written) == len(set(written)) else None
 
     def text_of(self, target: Node) -> str:
         """The link to target, as the formats write one."""
@@ -230,7 +237,9 @@ class WrittenLinks:
         return self._held_at(opened, path)
 
     def _held_at(self, opened: list[Any], path: str) -> list[Node]:
-        return [found for found in (practice.reading.in_graph.node_at_path(path) for practice in opened) if found is not None]
+        """Every node at path: a method's parameter can stand at a class's path, so the node the relation leads to is told
+        by its type, not by being alone there."""
+        return [found for practice in opened for found in practice.reading.in_graph.nodes_at_path(path)]
 
     def _is_read(self, node: PersistentNode, node_type: str) -> bool:
         """Whether the graph has a practice open that holds nodes of a type the relation leads a node of node_type to."""

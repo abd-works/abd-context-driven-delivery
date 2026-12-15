@@ -176,8 +176,7 @@ class MarkdownScenario(Scenario):
         elif operation == "edit_description":
             read.description_text = arguments["description"].strip()
         elif operation == "step_said":
-            step = self._step_held(read, arguments["at"], operation)
-            step.keyword, step.text = arguments["keyword"], arguments["text"]
+            self._step_held(read, arguments["at"], operation).say(arguments["keyword"], arguments["text"])
         elif operation == "continued":
             _continued(self._step_held(read, arguments["at"] - 1, operation), arguments["keyword"], arguments["text"])
         elif operation == "made_outline":

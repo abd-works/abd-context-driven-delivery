@@ -22,10 +22,12 @@ logger = logging.getLogger(__name__)
 
 
 class LaneCallFailed(Exception):
-    """The dev lane's server answered a tool call with a failure; the failure keeps the kind and message it had there."""
+    """The dev lane's server answered a tool call with a failure; the failure keeps the kind and message it had there, and
+    says when that server runs other code than its lane names, which a tool missing there comes from."""
 
-    def __init__(self, lane: str, tool: str, failure: dict[str, str]) -> None:
-        super().__init__(f"{tool} failed on the {lane} lane: {failure.get('kind', 'Exception')}: {failure.get('message', '')}")
+    def __init__(self, lane: str, tool: str, failure: dict[str, str], shortfall: str = "") -> None:
+        told = f"; on the {lane} lane, {shortfall}" if shortfall else ""
+        super().__init__(f"{tool} failed on the {lane} lane: {failure.get('kind', 'Exception')}: {failure.get('message', '')}{told}")
         self.lane = lane
         self.tool = tool
         self.kind = failure.get("kind", "")
@@ -96,7 +98,7 @@ class ServerLane:
         listing = ToolCall(project=project, request=ToolRequest(tool=BUILTIN_LIST_TOOLS))
         reply = self._sent(listing)
         if reply.failure:
-            raise LaneCallFailed(self.name, BUILTIN_LIST_TOOLS, reply.failure)
+            raise LaneCallFailed(self.name, BUILTIN_LIST_TOOLS, reply.failure, self.daemon.servers.shortfall)
         return list(reply.answer or [])
 
     def answer(self, call: ToolCall) -> object:
@@ -104,7 +106,7 @@ class ServerLane:
         self._started()
         reply = self._sent(call)
         if reply.failure:
-            raise LaneCallFailed(self.name, call.request.tool, reply.failure)
+            raise LaneCallFailed(self.name, call.request.tool, reply.failure, self.daemon.servers.shortfall)
         return reply.answer
 
     def _started(self) -> None:

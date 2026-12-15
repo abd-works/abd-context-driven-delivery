@@ -92,7 +92,7 @@ with description("the files changed since a graph read them, seen from a file a 
             expect(self.shop.bearing_on("shop/desk.py", shop__till_dot_py=till)).to(be_empty)
 
     with context("that have nothing to do with it"):
-        with it("should be left for after the answer"):
+        with it("should be left out"):
             shelf = FILES["shop/shelf.py"].replace("return 3", "return 4")
             expect(self.shop.bearing_on("shop/cart.py", shop__shelf_dot_py=shelf)).to(be_empty)
 

@@ -220,6 +220,13 @@ class MarkdownStep(Step):
             return self.text
         return STEP_OPENED.sub("", self.markdown_line[2]).strip()
 
+    def say(self, keyword: str, text: str) -> None:
+        """Have it say text after keyword, as an edit gives them: its line is written again when it writes links text does
+        not, since the text it was read with keeps none of them and so is the same."""
+        if self.markdown_line is not None and self.written_text != text:
+            self.markdown_line = ("", "", self.markdown_line[2])
+        self.keyword, self.text = keyword, text
+
     def line_as_read(self) -> Optional[str]:
         """The line this step was read from, while its keyword and text are unchanged; otherwise None."""
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):

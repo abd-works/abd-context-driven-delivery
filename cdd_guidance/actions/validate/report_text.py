@@ -168,9 +168,9 @@ class ReportText:
 
     @staticmethod
     def _files_left_line(left: int) -> str:
-        """That the report is of the files named alone: how many other changed files are read only after it."""
-        files = "1 other file changed and is" if left == 1 else f"{left} other files changed and are"
-        return f"**Not a check of everything:** {files} read after this answer. None of them uses what the checked files declare, or declares what they use."
+        """That the report is of the files named alone: how many other changed files it left out."""
+        files = "1 other file changed and was" if left == 1 else f"{left} other files changed and were"
+        return f"**Not a check of everything:** {files} not checked. None of them uses what the checked files declare, or declares what they use."
 
     def _outside_areas_line(self, fidelities: list[FidelityGuidance]) -> str:
         """That nothing was checked of fidelities, so nobody reads a report with no violation as their files passing."""
