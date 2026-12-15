@@ -9,7 +9,7 @@ import time
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DOCUMENT, DomainOnGraph, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, DOCUMENT, ORDER_PY, DomainOnGraph, refusal_of
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
 from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
@@ -163,7 +163,7 @@ with description("the identity of an entity and the kind of block it is") as sel
         with it("should leave the knowledge graph holding what a read of the document gives"):
             expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
 
-    with context("with a value object holding two identities none called after it, made an entity"):
+    with context("with a value object holding an id and an identity typed after it, made an entity"):
         with before.all:
             self.edited = _EditedShop(
                 ("ordering/order/order-line", "new_member", "id: Id"),
@@ -174,8 +174,8 @@ with description("the identity of an entity and the kind of block it is") as sel
         with after.all:
             self.edited.shop.removed()
 
-        with it("should keep the first identity, the other taken off its card"):
-            expect(self.edited.shop.text).to(contain("#### OrderLine <<Entity>>\n\n------\n+ title: Title\n+ id: Id\n\n"))
+        with it("should keep the identity typed after it, the id taken off its card"):
+            expect(self.edited.shop.text).to(contain("#### OrderLine <<Entity>>\n\n------\n+ title: Title\n+ key: OrderLineId\n\n"))
 
     with context("with a root made a value object while its aggregate holds other parts"):
         with before.all:
@@ -190,6 +190,23 @@ with description("the identity of an entity and the kind of block it is") as sel
 
         with it("should leave its card and its identity as they were"):
             expect(self.shop.text).to(equal(BOOKSHOP))
+
+    with context("with the only block of an aggregate, its root, made a value object"):
+        with before.all:
+            self.shop = DomainOnGraph(code=ORDER_PY, basket_code=BASKET_PY)
+            self.refusal = refusal_of(self.shop, "ordering/basket/basket", "set_stereotypes", ["Value Object"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should refuse it, naming the aggregate it is the only root of"):
+            expect(self.refusal).to(contain("ordering/basket/basket is the only root of ordering/basket"))
+
+        with it("should leave its card and the code that declares it as they were"):
+            expect((self.shop.text, (self.shop.root / BASKET_CODE).read_text(encoding="utf-8"))).to(equal((BOOKSHOP, BASKET_PY)))
+
+        with it("should leave the knowledge graph holding what a read of both files gives"):
+            expect(self.shop.held).to(equal(self.shop.read_afresh))
 
     with context("with a change log that made a value object an entity, replayed on the document as it was"):
         with before.all:

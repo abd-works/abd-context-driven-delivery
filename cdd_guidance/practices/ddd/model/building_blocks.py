@@ -341,10 +341,10 @@ class DomainClass(DomainNode, OoadClass):
         of building block on its card and in its code; answer it. An entity or a root is known by exactly one identity
         and a value object by none, so each keeps that once marked (``_identity_kept``): made an entity or a root, a
         block with no identity is given one called after it (`orderLineId: OrderLineId`), and one with several keeps the
-        one called after it, else the first; made a value object, it loses each. Only a property called `id`, or called
-        or typed after the block (`orderLineId`, `key: OrderLineId`), counts as its identity. An edit that would give its
-        aggregate a second root or repository, or leave it parts and no root, is refused before any line is written
-        (*AggregateRuleBroken*). Made again from the change log, it only marks the block: the identity's edits are
+        one called after it, else the one typed after it, else its `id`; made a value object, it loses each. Only a
+        property called `id`, or called or typed after the block (`orderLineId`, `key: OrderLineId`), counts as its
+        identity. An edit that would give its aggregate a second root or repository, or leave it no root, is refused
+        before any line is written (*AggregateRuleBroken*). Made again from the change log, it only marks the block: the identity's edits are
         logged as their own."""
         if self.persisted_on.changes.is_making:
             return self._marked(stereotypes)
@@ -357,8 +357,8 @@ class DomainClass(DomainNode, OoadClass):
     def _identity_kept(self, path: str, kind: str | None) -> None:
         """Have the block at path, now of kind, hold exactly one identity as an entity or a root, and none as a value
         object: one called after it, such as `orderLineId: OrderLineId`, set when it holds none (``set_identity``); of
-        several, the one called after it, else the first, kept; and each property that names its identity and is not
-        kept taken off (``remove_member``), each edit written in every format."""
+        several, the one that names it most surely kept (``_identity_properties``); and each property that names its
+        identity and is not kept taken off (``remove_member``), each edit written in every format."""
         identities = self._block_held_at(path)._identity_properties
         if kind in ("Entity", "EntityRoot") and not identities:
             self._block_held_at(path).set_identity(f"{variable_of(self.name)}Id: {self.name}Id")
@@ -368,14 +368,11 @@ class DomainClass(DomainNode, OoadClass):
             self._block_held_at(path).remove_member(member)
 
     def _identities_kept(self, identities: list[str], kind: str | None) -> list[str]:
-        """Which of identities, the paths of the properties that name this block's identity, a block of kind keeps: an
-        entity or a root the one called after the block, else the first; a value object none; any other kind all."""
+        """Which of identities, the paths of the properties that name this block's identity, the surest first, a block
+        of kind keeps: an entity or a root the first; a value object none; any other kind all."""
         if kind == "ValueObject":
             return []
-        if kind not in ("Entity", "EntityRoot") or not identities:
-            return identities
-        called_after = Name(f"{self.name}Id").kebab
-        return [next((each for each in identities if each.rpartition("/")[2] == called_after), identities[0])]
+        return identities[:1] if kind in ("Entity", "EntityRoot") else identities
 
     def _block_held_at(self, path: str) -> "DomainClass":
         """The block the graph holds at path now, named by the file its tools named this block by: once marked, a block
@@ -385,16 +382,18 @@ class DomainClass(DomainNode, OoadClass):
 
     @property
     def _identity_properties(self) -> list[str]:
-        """The path of each property of this block that names its identity, called `id` or after the block
-        (``identities_of``), as its card declares them, or the class the code declares it as when it has no card of
-        its own."""
+        """The path of each property of this block that names its identity (``identities_of``), as its card declares
+        them, or the class the code declares it as when it has no card of its own: the one called after the block first,
+        then each typed after it, then its `id`, since `id: Id` may be any id while `key: OrderLineId` is the block's."""
         node = self._graph_node
         index = node.practice.reading.in_graph.edge_index
         owned = [edge.child for edge in index.leaving(node) if edge.kind == "owns" and edge.child.type == "Property"]
         if not owned and self._declared_class is not None:
             owned = [edge.child for edge in index.leaving(self._declared_class) if edge.child.type == "Property"]
-        named = set(identities_of(self.name, [(each.name, each.get_fact("value_type") or "") for each in owned]))
-        return [each.path for each in owned if each.name in named]
+        named = identities_of(self.name, [(each.name, each.get_fact("value_type") or "") for each in owned])
+        called_after = Name(f"{self.name}Id").kebab
+        surest_first = sorted((each for each in owned if each.name in named), key=lambda each: (Name(each.name).kebab != called_after, Name(each.name).kebab == "id"))
+        return [each.path for each in surest_first]
 
     def _marked(self, stereotypes: list[str]) -> "DomainClass":
         """This block marked with stereotypes, as any class is (``OoadClass.set_stereotypes``)."""
@@ -413,8 +412,7 @@ class DomainClass(DomainNode, OoadClass):
         if parts is None or kind == node.type:
             return
         edit = f"making {node.path} a {kind or 'class of no building block'}"
-        parts.let_go(edit, node)
-        parts.let_in(edit, kind)
+        parts.let_become(edit, node, kind)
 
     def removed(self) -> "DomainClass":
         """Take this block out as any node is; the only root of an aggregate that still holds other parts, its

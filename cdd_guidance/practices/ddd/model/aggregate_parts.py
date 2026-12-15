@@ -97,3 +97,12 @@ class AggregateParts:
         if not self.code_file:
             raise AggregateRuleBroken(edit, f"{declared_in} declares it, and no code declares a class of {self.aggregate.path}, so its class would have no file to go to; declare the root of {self.aggregate.path} in code first")
         return self.code_file
+
+    def let_become(self, edit: str, block: Node, kind: str | None) -> None:
+        """Refuse edit when making block, one of these parts, of kind leaves them reached through no root, the only root
+        made another kind of block even when it is their only block, since an aggregate has exactly one root; or gives
+        them a second root or repository."""
+        self.let_go(edit, block)
+        if block.type == _ROOT and kind != _ROOT and [each for each in self._parts if each.type == _ROOT] == [block]:
+            raise AggregateRuleBroken(edit, f"{block.path} is the only root of {self.aggregate.path}, and an aggregate has one; add another entity and make it the root with aggregate.change_root, else remove {self.aggregate.path} with aggregate.remove")
+        self.let_in(edit, kind)
