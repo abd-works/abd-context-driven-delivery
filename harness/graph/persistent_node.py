@@ -1710,7 +1710,9 @@ class PersistentNode(ModelNode):
         before it in its file (``held_back``); told as a *FailedWrite* when the format cannot write it. A fidelity with
         format switched off passes nothing, so it falls behind, writes nothing, and catches up when switched on (``Graph.synch``); one switched on
         after another fidelity wrote the change in the node's files passes it without writing it twice; one with format
-        on that writes the node in no file of format passes it, having nothing of it to write."""
+        on that writes the node in no file of format passes it, having nothing of it to write. A fidelity that holds the
+        change only because it was chosen after it, starting where the log stood (``ChangeLog.follow_from_now``), wrote
+        nothing of it, so the fidelity still owed it writes it (``_wrote_in_files``)."""
         log = self.persisted_on.changes
         writing = {fidelity.name for fidelity in self.fidelities_writing_in(format)}
         switched_on = [each for each in self.fidelity_formats_on(format) if each.fidelity in writing]
@@ -1718,7 +1720,7 @@ class PersistentNode(ModelNode):
         needing = [written for written in switched_on if not log.holds(written, change.position)]
         if not needing or self._behind_in(needing, change):
             return
-        if not self._is_gone_from(format, change) and (len(needing) < len(switched_on) or self.edit_left_out_by(format, change)):
+        if not self._is_gone_from(format, change) and (self._wrote_in_files(switched_on, change) or self.edit_left_out_by(format, change)):
             self._passed_in(needing, change.position)
             return
         try:
@@ -1749,6 +1751,15 @@ class PersistentNode(ModelNode):
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
         self._passed_in(needing, change.position)
+
+    def _wrote_in_files(self, switched_on: list[FidelityFormat], change: NodeChange) -> bool:
+        """Whether a fidelity's format of switched_on wrote change in the node's files: it holds the change, and was owed
+        it, the change made after the place the log follows it from (``ChangeLog.follows_after``). One chosen after the
+        change with its files there already passed it with nothing written; the python of a story's scenarios chosen
+        so, beside the python of its story tests owed every change made while python was off, left the story test
+        without the scenario added meanwhile, and graph.synch answered it written (card d90f2705d2e3)."""
+        log = self.persisted_on.changes
+        return any(log.holds(each, change.position) and change.position > (log.follows_after(each) or 0) for each in switched_on)
 
     def edit_left_out_by(self, format: str, change: NodeChange) -> bool:
         """Whether change edits only a fact of this node that format leaves out (``fact_edited``), as format's adapter
