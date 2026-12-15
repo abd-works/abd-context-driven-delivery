@@ -465,6 +465,8 @@ class StoriesReading(PracticeReading):
             return [path for path in self.candidate_files(self.root) if self._is_story_file(path) or may_hold_scenarios(path)]
         return [nearest, *(path for name in THIN_SLICING_FILES if (path := nearest.parent / name).is_file())]
 
+    types_viewed_whole = ("Story",)
+
     def files_behind(self, node: Node) -> list[Path]:
         """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``), or
         still in that of the paths the story held before a rename or a move the change log keeps, which leaves its files

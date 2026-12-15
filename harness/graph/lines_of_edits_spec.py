@@ -28,6 +28,32 @@ class _EditedMap:
         return [each.said for each in self.edits.taken_out("map.md", saved, branch)]
 
 
+_BASKET = "export class Basket {\n  put(title: string): void {\n    this.titles.push(title);\n  }\n\n  sum(): number {\n    return this.titles.length;\n  }\n}\n"
+_CLEAR, _HOLDS = "\n  clear(): void {\n    throw new Error('not written');\n  }\n", "\n  holds(title: string): boolean {\n    throw new Error('not written');\n  }\n"
+
+
+# The judge of 410fc1ca1 (card 8821c7a75dd6): an exact old copy took out an added method, and nobody was told.
+with description("a class of code somebody saves after tools added methods that end in the line the one above ends in") as self:
+    with before.each:
+        self.edits, self.texts = LinesOfEdits(), [_BASKET, _BASKET[:-2] + _CLEAR + "}\n", _BASKET[:-2] + _CLEAR + _HOLDS + "}\n"]
+        self.edits.wrote("clear", "basket.ts", "clear", "main", *self.texts[:2])
+        self.edits.wrote("holds", "basket.ts", "holds", "main", *self.texts[1:])
+        self.taken_out_by = lambda text: [each.said for each in self.edits.taken_out("basket.ts", text, "main")]
+
+    with it("should have taken out each method the old copy is without"):
+        expect([self.taken_out_by(text) for text in self.texts]).to(equal([["clear", "holds"], ["holds"], []]))
+
+    with it("should have taken out each, from an old copy with a change of its own elsewhere"):
+        expect(self.taken_out_by(_BASKET.replace("put(title: string)", "put(title: Title)"))).to(equal(["clear", "holds"]))
+
+    with it("should have taken out none whose body somebody wrote, or whose name they changed"):
+        expect(self.taken_out_by(self.texts[2].replace("throw new Error('not written');", "return;"))).to(be_empty)
+        expect(self.taken_out_by(self.texts[2].replace("clear(): void", "empty(): void").replace("holds(title", "has(title"))).to(be_empty)
+
+    with it("should have taken out none once somebody wrote both again in their own words"):
+        expect(self.taken_out_by(_BASKET[:-2] + "\n  empty(): void {\n    this.titles = [];\n  }\n\n  has(title: string): boolean {\n    return this.titles.includes(title);\n  }\n}\n")).to(be_empty)
+
+
 with description("a file somebody saves after tools edited it") as self:
     with before.each:
         self.map = _EditedMap()

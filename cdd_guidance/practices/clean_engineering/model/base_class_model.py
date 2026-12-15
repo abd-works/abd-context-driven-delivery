@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -439,7 +438,11 @@ class OoadClass(OoadNode):
         files = [*self.renamed_files_taken(), *self._files_written_in]
         for declaring, path in overrides:
             node = self.persisted_on.node(declaring)
-            renamed = OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
+            overriding = OoadClass.from_graph_node(node, node.practice, node.source.file)
+            # A field its constructor assigns is renamed already where the read of the callers written holds it anew.
+            if not overriding._member_held(path):
+                continue
+            renamed = overriding.rename_override(path, name)
             self._cards_left_alone = [*self.cards_left_alone, *renamed.cards_left_alone]
             files += renamed._files_written_in
         self._read_from_files_again(list(dict.fromkeys(files)))
@@ -877,11 +880,15 @@ class OoadClass(OoadNode):
     def _member_at(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; refused when it holds none there
         (*MemberNotOnClass*)."""
-        node = self._graph_node
-        found = next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.path == path), None)
+        found = self._member_held(path)
         if found is None:
             raise MemberNotOnClass(self, path)
         return found
+
+    def _member_held(self, path: str) -> Any:
+        """The graph's node of the property or operation of this class at path; none when it holds none there."""
+        node = self._graph_node
+        return next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.path == path), None)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a class: each edit its card and its declaration write is rendered through each

@@ -49,7 +49,7 @@ from cdd_guidance.practices.clean_engineering.model.diagram.class_view import (
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import DiagramCleanEngineeringModel, ModulesView
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.diagram.module_layout import MODULE_START_X, MODULE_START_Y, ModuleLayout
-from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import ClassDiagramPage, class_name_in
+from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import ClassDiagramPage, class_name_in, edge_kind
 from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
     DrawIOClass,
     DrawIOModule,
@@ -59,11 +59,15 @@ from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts, with_concepts
 from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.guidance.kept_drawing import is_drawn_by_a_person
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
 
 _EDGE_BASE_STYLE = 'edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;'
 EDGE_STYLES = {'inheritance': f'{_EDGE_BASE_STYLE}endArrow=block;endSize=16;endFill=0;', 'composition': f'{_EDGE_BASE_STYLE}startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;', 'aggregation': f'{_EDGE_BASE_STYLE}startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endSize=12;', 'association': f'{_EDGE_BASE_STYLE}endArrow=open;endSize=12;', 'dependency': f'{_EDGE_BASE_STYLE}dashed=1;endArrow=open;endSize=12;'}
 DEFAULT_EDGE_STYLE = EDGE_STYLES['association']
+# What an arrow's style says of its two ends and its dash, which draw the kind of relationship it is.
+_LINE_END_KEYS = ('startArrow', 'startFill', 'startSize', 'endArrow', 'endFill', 'endSize', 'dashed')
 UNMARKED_STYLE_KEY = 'unmarked'
 """An arrow's style lists, under this key, the properties it stands for that nobody wrote a relationship on, so reading
 the drawing back writes no `<< association >>` on them."""
@@ -532,7 +536,8 @@ class ClassDiagramPageWriter(ClassViewPage):
         self.enclose(root_el, cards)
         for card in cards.values():
             card.append_to(root_el)
-        kept_pairs = self._copy_kept_edges(root_el, cards, previous_edges)
+        kept_pairs = self._copy_kept_edges(root_el, cards, arrows, previous_edges)
+        self._note_arrows_gone(cards, arrows, previous_edges)
         new_arrows = [arrow for arrow in arrows if (arrow.source, arrow.target) not in kept_pairs]
         if DrawnPaths.is_saying_ids_only():
             # Made only for the ids of its cells and written nowhere: an arrow the drawing lacks gets its id unrouted,
@@ -548,25 +553,44 @@ class ClassDiagramPageWriter(ClassViewPage):
         """Draw a cell round each group of the placed cards, such as a container round each module's cards; a page
         draws none by default."""
 
-    def _copy_kept_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
-        """Copy each arrow the drawing drawn over holds between two classes the model still relates, its route as it
-        was, joining the two cards by the ids they have now, which a renamed class's card does not have on the drawing,
-        and saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the cells of a drawing before
-        an edit are found by drawing the model over it, and a rename pairs each arrow by those nodes (card 6c328cb97f39).
-        Each arrow is copied once, though the model relates its two classes more than once, as a class that holds
-        another and creates it (card 19075971dc24)."""
+    def _copy_kept_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
+        """Copy each of arrows, the page's, that the drawing drawn over holds, its route as it was, joining the two cards
+        by the ids they have now, which a renamed class's card does not have on the drawing, and drawn as the model now
+        says it (``_drawn_as_now``), and saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the
+        cells of a drawing before an edit are found by drawing the model over it, and a rename pairs each arrow by those
+        nodes (card 6c328cb97f39)."""
         kept_pairs: set[Tuple[str, str]] = set()
-        for source, target, kind in self._writer.relationships:
-            existing = previous_edges.get((source, target))
-            if existing is None or (source, target) in kept_pairs:
+        for arrow in arrows:
+            existing = previous_edges.get((arrow.source, arrow.target))
+            if existing is None:
                 continue
             kept = copy.deepcopy(existing)
-            kept.set('source', source)
-            kept.set('target', target)
+            kept.set('source', arrow.source)
+            kept.set('target', arrow.target)
+            if not is_drawn_by_a_person(kept.get('id', '')):
+                self._drawn_as_now(kept, arrow)
             root_el.append(kept)
-            _drawn_between(existing.get('id', ''), cards.get(source), cards.get(target), kind)
-            kept_pairs.add((source, target))
+            _drawn_between(existing.get('id', ''), cards.get(arrow.source), cards.get(arrow.target), arrow.kind)
+            kept_pairs.add((arrow.source, arrow.target))
         return kept_pairs
+
+    def _drawn_as_now(self, edge: ET.Element, arrow: DiagramArrow) -> None:
+        """Give edge, an arrow kept from the drawing, the words and the line ends of arrow, and the properties it stands
+        for that nobody wrote a relationship on, the rest of its style as it was: kept whole, 24 arrows of this
+        repository's class drawings said words or a relationship their classes no longer had (card 1d425694db9c)."""
+        edge.set('value', arrow.label)
+        style, now = edge.get('style', ''), EDGE_STYLES.get(arrow.kind, DEFAULT_EDGE_STYLE)
+        if edge_kind(style) != edge_kind(now):
+            style = _without_keys(style, _LINE_END_KEYS) + now.removeprefix(_EDGE_BASE_STYLE)
+        edge.set('style', f'{_without_keys(style, (UNMARKED_STYLE_KEY,))}{self._unmarked_style(arrow)}')
+
+    def _note_arrows_gone(self, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], previous_edges: Dict[Tuple[str, str], ET.Element]) -> None:
+        """Note (*RewrittenLines*) each arrow an earlier render drew between two of the page's cards that the model
+        relates no more, so the save takes it off the drawing; an arrow a person drew stays."""
+        related = {(arrow.source, arrow.target) for arrow in arrows}
+        for (source, target), edge in previous_edges.items():
+            if (source, target) not in related and source in cards and target in cards and not is_drawn_by_a_person(edge.get('id', '')):
+                RewrittenLines.note(edge.get('id', ''))
 
     def _edge_waypoints(self, edge: ET.Element) -> List[Tuple[int, int]]:
         return [(int(float(point.get('x', 0))), int(float(point.get('y', 0)))) for point in edge.iter('mxPoint')]
@@ -584,9 +608,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         if arrow.straight:
             style = style.replace('edgeStyle=orthogonalEdgeStyle;', 'edgeStyle=none;')
         _drawn_between(edge_id, cards.get(arrow.source), cards.get(arrow.target), arrow.kind)
-        unmarked = self._writer.unmarked_properties.get((arrow.source, arrow.target))
-        if unmarked:
-            style = f"{style}{UNMARKED_STYLE_KEY}={','.join(unmarked)};"
+        style += self._unmarked_style(arrow)
         cell = ET.Element('mxCell', attrib={
             'id': edge_id, 'value': arrow.label, 'style': self._anchored_style(style, arrow, cards) if anchored else style, 'edge': '1',
             'source': arrow.source, 'target': arrow.target, 'parent': '1',
@@ -597,6 +619,11 @@ class ClassDiagramPageWriter(ClassViewPage):
             for x, y in arrow.corners:
                 ET.SubElement(points, 'mxPoint', attrib={'x': str(x), 'y': str(y)})
         return cell
+
+    def _unmarked_style(self, arrow: DiagramArrow) -> str:
+        """What an arrow's style says of the properties it stands for that nobody wrote a relationship on; empty for none."""
+        unmarked = self._writer.unmarked_properties.get((arrow.source, arrow.target))
+        return f"{UNMARKED_STYLE_KEY}={','.join(unmarked)};" if unmarked else ''
 
     def _anchored_style(self, base_style: str, arrow: DiagramArrow, cards: Dict[str, DrawIOClass]) -> str:
         """The arrow's style plus its exit and entry points, as fractions of each card, so Draw.io keeps both ends put."""
@@ -613,6 +640,11 @@ def _drawn_between(edge_id: str, source: object, target: object, kind: str) -> N
     ends = (getattr(source, 'node_path', ''), getattr(target, 'node_path', ''))
     if all(ends):
         DrawnPaths.drawn(edge_id, *ends, part=kind)
+
+
+def _without_keys(style: str, keys: Tuple[str, ...]) -> str:
+    """style without the value it sets for each of keys."""
+    return ''.join(f'{part};' for part in style.split(';') if part and part.split('=', 1)[0] not in keys)
 
 
 def _set_graph_attrs(graph: ET.Element, page_width: int, page_height: int) -> None:

@@ -152,6 +152,11 @@ _ALTERNATIVE = re.compile(r"(?:if|or|for|async\s+for)\b|\?\?|\|\|")
 # One field of a script's object literal, written alone or with its value after a colon.
 _OBJECT_FIELD = re.compile(r"\s*([A-Za-z_$][\w$]*)\s*(:\s*)?")
 # The comma before a tuple's next part, when a part follows it on its line.
+# The choice a script's `is ? one : other` makes: what is between the chain it starts with and one, and one and other;
+# and the choice of no object.
+_CHOICE = re.compile(r"(?:[^;\n?:]*[ \t]|\s*)\?(?![.?:])\s*")
+_OTHERWISE_GIVEN = re.compile(r"\s*:\s*")
+_NO_OBJECT = re.compile(r"(?:null|undefined)\b")
 _NEXT_PART = re.compile(r"[ \t]*,[ \t]*(?=[A-Za-z_$])")
 # The space before a list's first item, and the comma, on any line, before its next.
 _SPACE = re.compile(r"\s*")
@@ -1093,6 +1098,17 @@ class _ClassMembers:
             return walked.each if walked is not None else None
         return None
 
+    def entered_on(self, value: "Typed | None") -> "Typed | None":
+        """What a `with` that opens value gives its local: what its class's `__enter__` answers, value itself for a
+        class that inherits it from outside the code, and, of what a function a `contextmanager` makes one of says it
+        yields, `Iterator[Order]`, each of it."""
+        if value is None or value.of is None:
+            return value.each if value is not None and value.each is not None else value
+        entering = self.member_of(value.of, "__enter__") or self.member_of(value.of, "__aenter__")
+        if entering is None:
+            return value
+        return self.as_receiver(self._arguments.answer_on(value, entering), value.of, entering)
+
     def overrides(self, value: Typed, name: str) -> "list[Node]":
         """The operation called name each class value may be declares: each class the code wrote a collection's items
         as, else each class extending the one a collection's type names, or each class satisfying a protocol."""
@@ -1219,6 +1235,9 @@ class _Expressions:
     def _typed_chain_at(self, code: str, start: int) -> _Read:
         """What the one chain at start is, when the statement or tuple part ends with it."""
         read = self._chain_value(code, start)
+        chosen = _CHOICE.match(code, read.end) if self._file.is_script else None
+        if chosen is not None:
+            return self._chosen(code, chosen.end())
         rest = code[read.end:].lstrip(" \t")
         if rest and rest[0] not in _ENDS and _ALTERNATIVE.match(rest) is None:
             # An expression that opens with a literal, `[1, 2]` or `"".join(parts)`, is a built-in object, and so is an
@@ -1226,6 +1245,20 @@ class _Expressions:
             outside = read.end == start or (read.value is None and read.cause in OUTSIDE_CAUSES)
             return _Read(None, read.end, cause=read.cause if outside else OTHERWISE)
         return read
+
+    def _chosen(self, code: str, start: int) -> _Read:
+        """What a script's `is ? one : other` gives, start being where one starts: the class both are of, or the one
+        that is something is of."""
+        one = self._chain_value(code, start)
+        colon = _OTHERWISE_GIVEN.match(code, one.end)
+        if colon is None:
+            return _Read(None, one.end, cause=OTHERWISE)
+        other = self._chain_value(code, colon.end())
+        given = [each for each, at in ((one, start), (other, colon.end())) if _NO_OBJECT.match(code, at) is None]
+        if given and all(each.value is not None and each.value.of is given[0].value.of for each in given):
+            return given[0]._replace(end=other.end)
+        is_plain = all(each.value is None and each.cause == ON_PLAIN_VALUES for each in given)
+        return _Read(None, other.end, cause=ON_PLAIN_VALUES if given and is_plain else OTHERWISE)
 
     def _chain_value(self, code: str, start: int) -> _Read:
         """What the chain at start is, after an `await` or `new`, and cast `as` a class in a script, and where it ends."""
@@ -1377,7 +1410,7 @@ class _Expressions:
         return []
 
     def _opened(self, code: str, start: int) -> "list[tuple[str, _Read]]":
-        """Each local a Python `with` opens, as the object it opens is."""
+        """Each local a Python `with` opens, as what entering the object it opens gives."""
         opened = []
         position = start
         while True:
@@ -1385,7 +1418,7 @@ class _Expressions:
             local = _AS_LOCAL.match(code, read.end)
             if local is None:
                 return opened
-            opened.append((local.group(1), read._replace(cause=given_by(read.cause))))
+            opened.append((local.group(1), read._replace(value=self._members.entered_on(read.value), cause=given_by(read.cause) or OTHERWISE)))
             following = _NEXT_PART.match(code, local.end())
             if following is None:
                 return opened

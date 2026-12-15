@@ -130,6 +130,11 @@ class CodeNames:
         a call, `patch.object(Line, "total")`, or at the end of its path; none in a brace language."""
         return set()
 
+    def given_in_class(self, lines: range, field: str) -> set[CodePlace]:
+        """Where the class written on lines gives field a value with no type, `sides = 4`; none in a script, whose every
+        field the reading keeps as a property."""
+        return set()
+
     def copies_giving(self, field: str) -> set[CopiedObject]:
         """Each copy of an object the code makes with another value of field; none in a script, which has no such call."""
         return set()

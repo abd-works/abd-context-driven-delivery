@@ -58,8 +58,9 @@ _PARTS_OF_A_TYPE = frozenset({"Partial", "Required", "Pick", "Omit"})
 _PLAIN_ANSWERS = frozenset({"abs", "ascii", "bin", "chr", "dir", "format", "hash", "hex", "id", "input", "isinstance", "issubclass", "len", "oct", "open", "ord", "repr", "round"})
 _FIRST_NAME = re.compile(r"[A-Za-z_$][\w$.]*")
 _INSIDE_WRAPPER = re.compile(r"^[\w.]+\s*[\[<](.*)[\]>]\s*$")
-# A Python import and the names it brings: `import json`, `import numpy as np`, `from pathlib import Path, PurePath`.
-_PYTHON_IMPORT = re.compile(r"(?m)^[ \t]*import[ \t]+([\w.]+)(?:[ \t]+as[ \t]+(\w+))?")
+# A Python import and the names it brings: `import json, re`, `import numpy as np`, `from pathlib import Path, PurePath`.
+_PYTHON_IMPORT = re.compile(r"(?m)^[ \t]*import[ \t]+([\w.]+(?:[ \t]+as[ \t]+\w+)?(?:[ \t]*,[ \t]*[\w.]+(?:[ \t]+as[ \t]+\w+)?)*)")
+_IMPORTED_MODULE = re.compile(r"([\w.]+)(?:[ \t]+as[ \t]+(\w+))?")
 _PYTHON_FROM = re.compile(r"(?m)^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+\(?([^)\n]+)")
 # A script import and the module it names: `import { chromium } from 'playwright'`, `import fs from 'node:fs'`.
 _SCRIPT_IMPORT = re.compile(r"""\bimport\s+(?:type\s+)?([^;'"]*?)\s+from\s+['"]([^'"]+)['"]""")
@@ -196,7 +197,7 @@ class OutsideImports:
             return _Imported(names, frozenset())
         modules: set[str] = set()
         names: set[str] = set()
-        for imported in _PYTHON_IMPORT.finditer(text):
+        for imported in (each for found in _PYTHON_IMPORT.finditer(text) for each in _IMPORTED_MODULE.finditer(found.group(1))):
             if not self._is_in_the_code(imported.group(1), relative):
                 modules.add(imported.group(1))
                 names.add(imported.group(2) or imported.group(1).split(".")[0])

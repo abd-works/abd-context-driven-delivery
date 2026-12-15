@@ -198,6 +198,8 @@ class MemberEdits:
         elif operation == "remove_member":
             written = self._taken_off(members, arguments)
         elif operation in ("rename_member", "rename_override"):
+            if self._is_only_assigned(members, arguments):
+                return True
             written = members.renamed(self._held_as(members, arguments), arguments["name"])
         elif operation == "edit_member":
             declared = MemberDeclaration.read(arguments["declaration"], arguments.get("description", ""))
@@ -213,6 +215,13 @@ class MemberEdits:
         imports = TypeImports(self._class, format, place)
         told, needed = imports.told(list(lines.text), written, logged, given)
         return lines.rendered_over(lines.text, told) and imports.put_in(needed)
+
+    @staticmethod
+    def _is_only_assigned(members: MemberLines, arguments: dict[str, Any]) -> bool:
+        """Whether the member a rename names is a field the class's constructor assigns and no line declares, which the
+        rename writes with the places that name it on an object."""
+        named = (arguments["named_before"]["member"], arguments["name"])
+        return not any(members.holds(each) for each in named) and any(members.assigns(each) for each in named)
 
     def _taken_off(self, members: MemberLines, arguments: dict[str, Any]) -> List[str]:
         """The class's lines without the member the edit names: a member its code declares, else a field only its

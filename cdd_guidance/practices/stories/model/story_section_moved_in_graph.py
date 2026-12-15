@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from harness.graph.graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
+from cdd_guidance.practices.stories.model.said_otherwise import SAID_OTHERWISE_FACT
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -45,6 +46,8 @@ class WrittenElsewhere:
                 held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
             if again:
                 held[_HEADED_IN_FACT] = again
+            if node.data.get(SAID_OTHERWISE_FACT) and (places or again):
+                held[SAID_OTHERWISE_FACT] = node.data[SAID_OTHERWISE_FACT]
             pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._left)
         return found
 

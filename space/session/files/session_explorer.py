@@ -100,6 +100,8 @@ class SessionExplorer:
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_members(self) -> list[NodeSource]:
-        """Return every class, operation, and property this session's graph holds, each with its text and the class it belongs to, so a viewer opens a call in place even when it reaches another file. Read after graph_trees, which reads the files the page lists."""
-        return self.graph.source_members()
+    def graph_members(self, file: str = "") -> list[NodeSource]:
+        """Return each class, operation, and property the lines of file, named from the project, reach in this session's graph, and each those reach in turn, with its text and the class it belongs to, so a viewer opens a call in place even when it reaches another file. The file is read first when the graph has not read it; a call to a file nobody opened yet reaches nothing. With no file, every one the graph holds."""
+        if not file:
+            return self.graph.source_members()
+        return [member for path in self.paths.paths_named(self.paths.in_project([file])) for member in self.graph.members_reached_from(path)]

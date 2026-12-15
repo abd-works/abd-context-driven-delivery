@@ -116,6 +116,12 @@ class PythonNames(CodeNames):
                 found |= {place for name, pattern in zip(node.kwd_attrs, node.kwd_patterns) if name == field for place in self._before(pattern, field)}
         return found
 
+    def given_in_class(self, lines: range, field: str) -> set[CodePlace]:
+        declared = (node for node in self._nodes if isinstance(node, ast.ClassDef) and node.lineno in lines and node.end_lineno in lines)
+        own = next((node for node in declared if _first_line(node) == lines.start or node.lineno == lines.start), None)
+        given = [each for node in (own.body if own is not None else ()) if isinstance(node, ast.Assign) for target in node.targets for each in ast.walk(target)]
+        return {self._at(target.lineno, target.col_offset) for target in given if isinstance(target, ast.Name) and target.id == field}
+
     def copies_giving(self, field: str) -> set[CopiedObject]:
         modules = dict(self._modules())
         copying = {name for name, module in modules.items() if module in [f"{each}.replace" for each in _COPYING]}

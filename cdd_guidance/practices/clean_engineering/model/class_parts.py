@@ -203,8 +203,16 @@ class DependencyLinks(WrittenLinks):
         return [f"[{each.label}](#{each.target})" for each in read.dependencies]
 
     def write_in(self, read: Any, links: list[str]) -> None:
-        held = {each.target: each for each in read.dependencies}
-        read.dependencies = [held.get(LinkText(link).path) or Relationship(target=LinkText(link).path, kind="dependency", label=LinkText(link).words) for link in links]
+        """Have read write links: an arrow it has as it is, with its details, and one that says something else of a class
+        an arrow of it leads to, with that arrow's details. A class may write two arrows to one class, as 15 of this
+        repository's do, so an arrow is found by what it says and the class it leads to."""
+        held = {(each.target, each.label): each for each in read.dependencies}
+        details = {each.target: each.details for each in read.dependencies}
+        named = [LinkText(link) for link in links]
+        read.dependencies = [
+            held.get((link.path, link.words)) or Relationship(target=link.path, kind="dependency", label=link.words, details=dict(details.get(link.path, {})))
+            for link in named
+        ]
 
     def named_by(self, node: "PersistentNode", written: str) -> str:
         path = LinkText(written).path
