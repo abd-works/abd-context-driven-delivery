@@ -219,9 +219,25 @@ def bytes_at(path: Path) -> bytes:
     return _read_from_disk(path) if waiting is None else waiting.encode("utf-8", "surrogateescape")
 
 
-def text_at(path: Path, encoding: str = "utf-8", errors: str = "strict") -> str:
+def text_at(path: Path, encoding: str = "utf-8", errors: str | None = None) -> str:
     """The text of the file at path as ``bytes_at`` gives its bytes, each line ending read as one new line, as
-    ``Path.read_text`` reads it."""
+    ``Path.read_text`` reads it. While a graph build runs, a byte that is not UTF-8 is read as a replacement character
+    and the file noted by its name (``BuildReads.not_utf8``), so one file saved in another code page never stops every
+    practice from being read. Elsewhere it is as errors says, strict unless it says another; strict said outright holds in a
+    build too, for a reader that keeps such a file apart itself."""
+    noted = _NOT_UTF8.get()
+    if noted is None:
+        return _decoded(path, encoding, errors or "strict")
+    try:
+        return _decoded(path, encoding, "strict")
+    except UnicodeDecodeError as error:
+        if errors == "strict":
+            raise
+        noted[str(path)] = FileNotUtf8(path, error)
+        return _decoded(path, encoding, "replace")
+
+
+def _decoded(path: Path, encoding: str, errors: str) -> str:
     waiting = text_waiting(path)
     return io.StringIO(_read_from_disk(path).decode(encoding, errors), newline=None).read() if waiting is None else read_as_text(waiting, encoding, errors)
 
@@ -259,29 +275,35 @@ class PathKind(Enum):
 
 _READ: ContextVar[dict[str, tuple[PathKind, list[str]]] | None] = ContextVar("harness_graph_file_lines", default=None)
 _DOCUMENTS: ContextVar[dict[str, MarkdownText] | None] = ContextVar("harness_graph_file_documents", default=None)
+_NOT_UTF8: ContextVar[dict[str, FileNotUtf8] | None] = ContextVar("harness_graph_files_not_utf8", default=None)
 
 
 class BuildReads:
     """While a graph build runs (``with BuildReads():``) each path is looked at and read from disk once, and every
     node's *Source* there answers from those lines; when the build ends they are dropped, so the next build, such as a
     refresh after the file changed, reads it as it is then. A build nested inside another shares its lines. A markdown
-    file's lines are parsed into one document once too (``FileLines.document``)."""
+    file's lines are parsed into one document once too (``FileLines.document``). ``not_utf8`` holds, by path, each file
+    read in it with bytes that are not UTF-8 (``text_at``)."""
 
     def __init__(self) -> None:
         self._token: Token | None = None
         self._documents_token: Token | None = None
+        self._not_utf8_token: Token | None = None
+        self.not_utf8: dict[str, FileNotUtf8] = {}
 
     def __enter__(self) -> BuildReads:
         if _READ.get() is None:
             self._token = _READ.set({})
             self._documents_token = _DOCUMENTS.set({})
+            self._not_utf8_token = _NOT_UTF8.set(self.not_utf8)
         return self
 
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         if self._token is not None:
             _READ.reset(self._token)
             _DOCUMENTS.reset(self._documents_token)
-            self._token = self._documents_token = None
+            _NOT_UTF8.reset(self._not_utf8_token)
+            self._token = self._documents_token = self._not_utf8_token = None
 
 
 class FileLines:

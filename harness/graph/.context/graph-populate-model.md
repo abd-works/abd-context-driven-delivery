@@ -374,9 +374,10 @@ through *RenderStamps*, which keep no text of it (CDR 0006). Before a write it c
 kept, and reads that one file again when another hand changed it; it never reads the files related to it. A stamp
 taken within a clock tick of the file's modification time is unsure, since a save of the same size in that tick leaves
 the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
-git checks a racily clean entry (card 2dcfb41d162f). So is the stamp of a file read as another text than the disk holds, one
-it waits for or the one the graph read before a person changed it: kept as the file's own, that text was written over the
-person's by the next edit (card 8821c7a75dd6).
+git checks a racily clean entry (card 2dcfb41d162f). A stamp is sure only beside a text just read from the disk or just
+put there. Beside any other, such as one the file waits for, one the graph read before a person changed it, or one a
+refused edit put back, it is unsure: kept as the file's own, that text was written over the person's by the next edit
+(card 8821c7a75dd6).
 
 While a batch of edits holds its writes, a file drawn whole from the graph, as a UX map kept as the graph's slice is, is
 drawn once, when its text is next asked for or the batch ends, however many of the edits change it (card 11111d3f4095).

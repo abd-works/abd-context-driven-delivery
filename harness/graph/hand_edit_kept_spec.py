@@ -13,7 +13,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject
 from harness.graph.two_module_shop_spec_support import CART, CART_CARD, ShopOfTwoModules
-from harness.graph.waiting_shop_spec_support import CARD, FILES, TASK, Shop
+from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, TASK, Shop
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
@@ -32,23 +32,31 @@ _TEST = (
 )
 
 
+# The class Job by its code file, as a node tool names it.
+_JOB_CLASS = {"file": _JOB, "read_path": "work/job"}
+_RENAMED = ("ooad-class.rename", {"name": "Task"})
+_HELD_ALREADY = ("ooad-class.new_member", {"declaration": "run(): None"})
+
+
 def _saved_a_minute_ago(file: Path, text: str) -> None:
     """Write text in file as a person did a while before the edit: a save of this very moment is compared by its text."""
     file.write_text(text, encoding="utf-8", newline="\n")
     os.utime(file, (time.time() - 60,) * 2)
 
 
-def _renamed_after_refusal(file: str, text: str, source: str) -> Shop:
-    """The shop whose person wrote text in file, then asked for a member the class holds, which is refused, and for its
-    rename, each naming the class by source."""
+def _edited_after_refusal(file: str, text: str, refused: tuple[str, dict], *then: tuple[str, dict]) -> Shop:
+    """The shop whose person wrote text in file, then made the call refused, which fails, then those of then, and had
+    the files written: each a node tool and what it is called with, on the class Job unless it names another."""
     shop = Shop()
     shop.callers
     _saved_a_minute_ago(shop.project.root / file, text)
     try:
-        shop.called("ooad-class.new_member", file=source, read_path="work/job", declaration="run(): None")
-    except Exception as refused:  # noqa: BLE001 - the spec asks that it was refused
-        shop.refused = str(refused)
-    shop.renamed(file=source)
+        shop.called(refused[0], **{**_JOB_CLASS, **refused[1]})
+    except Exception as refusal:  # noqa: BLE001 - the spec asks that it was refused
+        shop.refused = f"{type(refusal).__name__}: {refusal}"
+    shop.as_refused = shop.project.texts[file]
+    for tool, named in then:
+        shop.called(tool, **{**_JOB_CLASS, **named})
     shop.called("graph.synch")
     return shop
 
@@ -62,7 +70,7 @@ def _member_drawn(shop: ShopOfTwoModules, declaration: str) -> None:
 with description("a file a person wrote in before an edit that read it and wrote nothing"):
     with context("of Python code"):
         with before.all:
-            shop = _renamed_after_refusal(_JOB, FILES[_JOB] + "\n\nMINE = 1\n", _JOB)
+            shop = _edited_after_refusal(_JOB, FILES[_JOB] + "\n\nMINE = 1\n", _HELD_ALREADY, _RENAMED)
             self.refused, self.text = shop.refused, shop.project.texts[_JOB]
 
         with it("should hold what the person wrote and the next edit"):
@@ -71,7 +79,8 @@ with description("a file a person wrote in before an edit that read it and wrote
 
     with context("of markdown"):
         with before.all:
-            shop = _renamed_after_refusal(CARD, FILES[CARD] + "\nMy words.\n", CARD)
+            on_card = {"file": CARD}
+            shop = _edited_after_refusal(CARD, FILES[CARD] + "\nMy words.\n", (_HELD_ALREADY[0], {**_HELD_ALREADY[1], **on_card}), (_RENAMED[0], {**_RENAMED[1], **on_card}))
             self.refused, self.text = shop.refused, shop.project.texts[CARD]
 
         with it("should hold what the person wrote and the next edit"):
@@ -92,6 +101,8 @@ with description("a file a person wrote in before an edit that read it and wrote
         with it("should hold the person's step and the step renamed"):
             expect(self.text).to(equal(_TEST.replace(_OPENS, _OPENS + _STAYS).replace("presses it", "touches it")))
 
+    # A guard, right before the fault was mended too: a drawing changed by hand is never read as the graph read it
+    # (``FilesWaiting.edited_as_read``), but drawn over with what the person changed (*DrawingMerge*).
     with context("that is a drawing"):
         with before.all:
             self.shop = ShopOfTwoModules({_DRAWING: _EMPTY}, ("markdown", "python", "drawio"))
@@ -110,6 +121,41 @@ with description("a file a person wrote in before an edit that read it and wrote
             expect(self.refused).to(contain("already holds open"))
             expect(self.shop.text(_DRAWING)).to(contain("Gift Voucher"))
             expect(self.shop.text(_DRAWING)).to(contain("total("))
+
+# An edit refused once it has begun to write has each file it wrote hold the text from before it again, which is the text
+# the graph had read: kept as the file's own, the next edit of any kind wrote it over what the person had written.
+with description("a code file a person wrote in before an edit refused once it had begun to write"):
+    with context("for what the person wrote where the edit writes too"):
+        with before.all:
+            self.text = FILES[CALLER].replace("import Job\n", "import Job  # mine\n")
+            moved = ("ooad-class.move_to", {"to": "work/task.py"})
+            self.again = _edited_after_refusal(CALLER, self.text, moved, moved)
+            self.then = _edited_after_refusal(CALLER, self.text, moved, ("ooad-class.rename_member", {"member": "work/job/run", "name": "go"}))
+
+        with it("should hold what the person wrote after the refusal"):
+            expect(self.again.refused).to(contain("CodeFilesInConflict"))
+            expect(self.again.as_refused).to(equal(self.text))
+
+        with it("should hold it beside what the same edit writes, asked for again on the file as it is now"):
+            expect(self.again.project.texts[CALLER]).to(equal(self.text.replace("work.job", "work.task")))
+
+        with it("should hold it beside what another edit writes there"):
+            expect(self.then.project.texts[CALLER]).to(equal(self.text.replace("run(", "go(")))
+
+    with context("for a name the language does not take"):
+        with before.all:
+            misnamed, then = ("ooad-class.rename", {"name": "Night Job"}), ("ooad-class.new_member", {"declaration": "stop(): None"})
+            self.in_code = _edited_after_refusal(_JOB, "# mine\n" + FILES[_JOB], misnamed, then)
+            self.on_card = _edited_after_refusal(CARD, FILES[CARD] + "\nMy words.\n", misnamed, then)
+
+        with it("should hold what the person wrote beside what the next edit writes"):
+            expect(self.in_code.refused).to(contain("UnreadableSource"))
+            expect(self.in_code.project.texts[_JOB]).to(contain("# mine\n"))
+            expect(self.in_code.project.texts[_JOB]).to(contain("def stop(self)"))
+
+        with it("should keep what the person wrote on the card too"):
+            expect(self.on_card.project.texts[CARD]).to(contain("\nMy words.\n"))
+            expect(self.on_card.project.texts[CARD]).to(contain("+ stop(): None"))
 
     with after.all:
         projects_closed()

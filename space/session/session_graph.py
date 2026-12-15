@@ -283,6 +283,10 @@ class SessionGraph(WriteFailuresTold):
         person frees space on the drive; the reads try again on their own."""
         self._told(said, "Free space on the drive; nothing needs calling again.")
 
+    def not_utf8(self, files: list[str]) -> None:
+        """Tell the chat which files the graph read with bytes that are not UTF-8, so it saves them again."""
+        self._told(" ".join(files), "The graph shows a replacement character for each such byte. Save each file as UTF-8, then call graph.refresh with it.")
+
     def _told(self, failure: str, context: str, chat: str = "") -> None:
         """failure sent to chat when it is given, else to the chat whose edit is being drawn after its answer, else to the
         chat the call came from, else the session's chat, as a page's failure is shown on its chat bar; the server's log

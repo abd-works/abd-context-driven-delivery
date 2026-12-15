@@ -34,6 +34,11 @@ with description("the lines a graph build reads of a file") as self:
         with it("should name the byte that is not UTF-8 and where it sits"):
             expect(lambda: FileLines(self.file).lines).to(raise_error(FileNotUtf8, contain("byte 0xe9 at position 10")))
 
+        with it("should be read by a graph build with each such byte replaced, and noted by its name"):
+            with BuildReads() as reads:
+                expect(FileLines(self.file).lines).to(equal(["story('caf\ufffd \ufffd menu');"]))
+            expect([str(each) for each in reads.not_utf8.values()]).to(equal([f"{self.file} is not UTF-8: byte 0xe9 at position 10 starts no UTF-8 character. Save it as UTF-8."]))
+
     with context("that a save puts another file in the place of, the moment it is opened"):
         with it("should be read as the save left it, though Windows refuses that first open"):
             refused = []

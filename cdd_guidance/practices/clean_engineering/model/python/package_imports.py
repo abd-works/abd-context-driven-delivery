@@ -5,7 +5,9 @@ has the imports of its own files and of every other file that reads it rewritten
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from pathlib import PurePosixPath
 
 
@@ -95,17 +97,17 @@ class PackageImports:
 
     def _package_taken_apart(self, lines: list[str], statement: ast.ImportFrom, package: ast.alias, module: str) -> None:
         """Write `from ordering import basket, other` as an import of the package where it is now, under the name the
-        file reads it by, and one of the other names."""
+        file reads it by, and one of the other names, with what stood beside it."""
         indent = lines[statement.lineno - 1][: statement.col_offset]
         ending = "\r\n" if lines[statement.lineno - 1].endswith("\r\n") else "\n"
         holder, _, name = self._moved(f"{module}.{package.name}").rpartition(".")
         bound = package.asname or package.name
         spelled = name if name == bound else f"{name} as {bound}"
-        written = [f"{indent}from {holder} import {spelled}{ending}" if holder else f"{indent}import {spelled}{ending}"]
+        written = [f"{indent}from {holder} import {spelled}" if holder else f"{indent}import {spelled}"]
         kept = [f"{alias.name} as {alias.asname}" if alias.asname else alias.name for alias in statement.names if alias is not package]
         if kept:
-            written.insert(0, f"{indent}from {module} import {', '.join(kept)}{ending}")
-        lines[statement.lineno - 1: statement.end_lineno] = written
+            written.insert(0, f"{indent}from {module} import {', '.join(kept)}")
+        lines[statement.lineno - 1: statement.end_lineno] = [f"{line}{ending}" for line in with_what_stood_beside(written, lines, statement, indent)]
 
     def _reached(self, statement: ast.ImportFrom, file: str) -> PurePosixPath:
         """The folder the dots of statement, a relative import, reach from file."""
@@ -140,3 +142,20 @@ def _spelled(node: ast.expr) -> str:
 
 def _dotted(path: PurePosixPath) -> str:
     return ".".join(path.parts)
+
+
+def with_what_stood_beside(written: list[str], lines: list[str], statement: ast.ImportFrom, indent: str) -> list[str]:
+    """written, the lines an import statement of lines is written anew as, with each comment that stood inside it or
+    after it, and any statement after it on its line: a person wrote them, and the names alone do not hold them. On a
+    line of their own, at indent, when the import goes and nothing is written."""
+    last = lines[statement.end_lineno - 1].rstrip("\r\n").encode("utf-8")
+    after = last[statement.end_col_offset:].decode("utf-8").rstrip()
+    inside = [*(line.rstrip("\r\n") for line in lines[statement.lineno - 1: statement.end_lineno - 1]), last[: statement.end_col_offset].decode("utf-8")]
+    beside = after + "".join(f"  {comment}" for comment in _comments_in("\n".join(inside).strip()))
+    if not beside:
+        return written
+    return [*written[:-1], f"{written[-1]}{beside}"] if written else [f"{indent}{beside.lstrip('; ')}"]
+
+
+def _comments_in(statement: str) -> list[str]:
+    return [token.string for token in tokenize.generate_tokens(io.StringIO(statement).readline) if token.type == tokenize.COMMENT]

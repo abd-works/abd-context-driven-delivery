@@ -228,6 +228,11 @@ class WriteFailuresTold(ABC):
         log keeps it unless a chat is told."""
         _LOGGER.warning("%s", said)
 
+    def not_utf8(self, files: list[str]) -> None:
+        """Tell that the graph read files that are not UTF-8, each said by its name and the byte, with those bytes
+        replaced. The server's log keeps it unless a chat is told."""
+        _LOGGER.warning("the graph read each byte that is not UTF-8 as a replacement character: %s", " ".join(files))
+
 
 class WriteFailuresLogged(WriteFailuresTold):
     """A graph no session holds tells its write failures to the server's log."""

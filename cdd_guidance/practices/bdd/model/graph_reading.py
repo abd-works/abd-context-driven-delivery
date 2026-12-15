@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
-from harness.graph.file_lines import FileNotUtf8, text_at
+from harness.graph.file_lines import text_at
 from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -69,10 +69,6 @@ _SCRIPT_TEARDOWN = re.compile(r"^\s*after(?:Each|All)\s*\(")
 _REALIZED_SPEC = re.compile(r"^\s*<!--\s*spec:\s*(\S+?)\s*-->")
 # The fidelity a BDD realization is written at.
 _REALIZATION = "realization"
-# The fact a spec keeps when its file is not UTF-8, the failure that names the file and the byte: its describe tree is
-# read with the byte replaced, but its blocks' own lines cannot be, so none of them is linked to the code it drives.
-NOT_UTF8_FACT = "not_utf8"
-
 
 # The facts of a spec its whole file gives, which an edit of one block changes, as a signature added to a finished spec.
 _FACTS_OF_THE_WHOLE_SPEC = ("patches_infrastructure", "signature_marker", "developed", "top_level_describes", "private_probe")
@@ -454,10 +450,7 @@ class ObservationLinks:
         specs = {spec.source.file: spec for spec in self.bdd.in_graph.nodes("Spec")}
         for file, nodes in by_file.items():
             nodes.sort(key=lambda node: node.source.start_line)
-            try:
-                self._links_of(specs[file], nodes).link()
-            except FileNotUtf8 as unreadable:
-                specs[file].set_fact(NOT_UTF8_FACT, str(unreadable))
+            self._links_of(specs[file], nodes).link()
 
     def link_again(self, spec: Node, path: str) -> None:
         """Link again each `it` of spec at path or under it, dropping what it drove where it was before."""

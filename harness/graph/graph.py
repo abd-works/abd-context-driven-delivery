@@ -177,9 +177,10 @@ class Source:
 
     @classmethod
     def whole_file(cls, relative: str, root: str) -> Source:
-        """Every line of the file at relative under root; one line when it is empty or not there."""
+        """Every line of the file at relative under root; one line when it is empty or not there. The lines are counted of a
+        file that is not UTF-8 too, which its practice keeps as one it cannot read and says why."""
         path = Path(root, relative) if root else None
-        text = text_at(path) if path is not None and path.is_file() else ""
+        text = text_at(path, errors="replace") if path is not None and path.is_file() else ""
         end = text.count("\n") + (0 if not text or text.endswith("\n") else 1)
         return cls.from_root(root, Location(relative, 1, max(1, end)))
 
