@@ -19,11 +19,12 @@ class PackageImports:
     folders by their paths from the project, and the file itself from file to now. An import under another root than the
     project's, such as `src`, is known when both folders stand under that root. roots are the folders whose names the
     code is known to leave out of its imports, such as `src` in `from shop.ledger import book`: a relative import that a
-    move has to name whole leaves it out too, and an import of the package under a root it leaves cannot follow."""
+    move has to name whole leaves it out too, and an import of the package under a root it leaves cannot follow. One
+    inside the package, such as its own `src`, goes along with it and changes no import."""
 
     def __init__(self, file: str, now: str, old: str, new: str, roots: tuple[str, ...] = ()) -> None:
         self._file, self._now = file, now
-        self._old, self._roots = old, sorted(roots, key=len, reverse=True)
+        self._old, self._roots = old, sorted((each for each in roots if PurePosixPath(each) in PurePosixPath(old).parents), key=len, reverse=True)
         shared = [base for base in PurePosixPath(old).parents if base in PurePosixPath(new).parents and (base != PurePosixPath(old).parent or base == PurePosixPath("."))]
         # The package's name before and after the move, under each root it may be imported from.
         self._names = {_dotted(PurePosixPath(old).relative_to(base)): _dotted(PurePosixPath(new).relative_to(base)) for base in shared}

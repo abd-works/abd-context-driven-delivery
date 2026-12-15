@@ -93,6 +93,15 @@ class MovedFolder:
         """Whether module, read from root, or what is called name in it, is the folder or in it."""
         return any(self.holds(f"{root}{each}") for each in (module, f"{module}/{name}"))
 
+    def imports_in_doubt(self, file: str, text: str) -> list[str]:
+        """Each module text, the Python file at file, imports that may be in the folder, since another folder of the
+        project holds one of that name too (*ImportRoots*), so nothing says which of the two it reads."""
+        if not self._named.search(text):
+            return []
+        roots, above = ImportRoots(self.root), ["", *(f"{each.as_posix()}/" for each in PurePosixPath(self.left).parents if each.name)]
+        found = dict.fromkeys(module for module, name in self._modules_imported(text) if roots.is_in_two(module, file) and any(self._is_in_it(each, module, name) for each in above))
+        return [module.replace("/", ".") for module in found]
+
     def _modules_imported(self, text: str) -> Iterator[tuple[str, str]]:
         """Each module an import of text names by no relative path, as a path, with each name a `from` takes of it."""
         for statement in _PYTHON_IMPORT.findall(text):
@@ -121,7 +130,7 @@ class MovedFolder:
         now, suffix, name = self.there(file), PurePosixPath(file).suffix.lower(), PurePosixPath(file).name
         folders = (posixpath.dirname(file), posixpath.dirname(now), self.left, self.to)
         if suffix == _PYTHON:
-            text = self._module_strings_rewritten(self._imports_rewritten(file, now, text), in_code=True)
+            text = self._module_strings_rewritten(self.imports_rewritten(file, now, text), in_code=True)
             return self._climbs_rewritten(file, now, text) if file != now else text
         if suffix in SCRIPT_SUFFIXES:
             text = _SCRIPT_NAMED.sub(lambda found: self._named_import(found, file, now), relative_imports_moved(text, *folders))
@@ -134,7 +143,7 @@ class MovedFolder:
             return _STRING.sub(lambda found: self._setting(found, file, now), text)
         return text
 
-    def _imports_rewritten(self, file: str, now: str, text: str) -> str:
+    def imports_rewritten(self, file: str, now: str, text: str) -> str:
         """text with its imports naming the folder's modules where they are; a file that names none of them, and did not
         move with a relative import, is not read, so one that Python cannot read stands in no move's way."""
         imports = _PYTHON_IMPORT.findall(text)

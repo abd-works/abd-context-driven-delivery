@@ -610,14 +610,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if self.in_graph is None:
             return []
         root = self.root.resolve()
-        documents = set()
-        for file in files:
-            if not file.is_relative_to(root) or not Format.from_extension(file.suffix).is_code:
-                continue
-            folder = file.parent.relative_to(root).as_posix()
-            for node in self.in_graph.nodes_at_path(folder):
-                if node.type == "Aggregate" and node.source is not None and self.describes_the_domain(self.root / node.source.file):
-                    documents.add((self.root / node.source.file).resolve())
+        folders = {file.parent for file in files if file.is_relative_to(root) and Format.from_extension(file.suffix).is_code}
+        if not folders:
+            return []
+        described = [each for each in self.in_graph.nodes("Aggregate") if each.source is not None and self.describes_the_domain(self.root / each.source.file)]
+        documents = {(self.root / each.source.file).resolve() for each in described if root / each.path in folders or self._code_folder(each) in folders}
         return sorted(documents - set(files))
 
     def read_working_copy(self) -> None:

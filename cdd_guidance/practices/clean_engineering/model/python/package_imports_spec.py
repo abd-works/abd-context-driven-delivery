@@ -34,6 +34,10 @@ with description("the imports of a Python file once a package is moved"):
             rewritten = PackageImports("src/shop/ledger/book.py", "src/desk/ledger/book.py", "src/shop/ledger", "src/desk/ledger", ("src",)).rewritten("from shop.ledger.page import Page\nfrom ..till import Till\n")
             expect(rewritten).to(equal("from desk.ledger.page import Page\nfrom shop.till import Till\n"))
 
+        with it("should leave an import read from a folder inside the package as it is"):
+            inside = PackageImports("tools/ledger/src/book.py", "tools/books/src/book.py", "tools/ledger", "tools/books", ("tools/ledger/src",))
+            expect(inside.rewritten("from shop.page import Page\nfrom .till import Till\n")).to(equal("from shop.page import Page\nfrom .till import Till\n"))
+
         with it("should be refused when the package leaves that folder"):
             leaving = PackageImports("src/app.py", "src/app.py", "src/shop/ledger", "tools/ledger", ("src",))
             expect(lambda: leaving.rewritten("from shop.ledger.page import Page\n")).to(raise_error(ImportCannotFollow, "src/app.py imports shop.ledger.page by its name under src, which it would leave, so the import would name nothing"))

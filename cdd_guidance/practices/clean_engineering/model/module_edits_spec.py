@@ -325,6 +325,24 @@ with description("a module whose move the system stops half way"):
         expect(self.difference).to(be_empty)
 
 
+with description("a module whose move stops at a code file that imports it, which is written last"):
+    with before.all:
+        self.project = EditedProject(_SHOP)
+        self.was = self.project.texts
+        self.refusal = _stopped_at(self.project, "desk/clerk.py")
+        self.texts, self.difference = self.project.texts, self.project.differences
+
+    with after.all:
+        projects_closed()
+
+    with it("is put back where it was, with every file as it was"):
+        expect(self.refusal).to(contain("clerk.py"))
+        expect(self.texts).to(equal(self.was))
+
+    with it("is on the graph where it was, with its classes"):
+        expect(self.difference).to(be_empty)
+
+
 with description("a module one of whose files a person changed"):
     with before.all:
         self.project = EditedProject(_SHOP)
