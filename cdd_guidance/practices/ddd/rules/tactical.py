@@ -116,6 +116,29 @@ class RepositoryIsCollectionLifecycle(PracticeGraphRule):
         return []
 
 
+class OneRepositoryPerRoot(PracticeGraphRule):
+    """A repository keeps one aggregate root, and a root is kept by one repository: the graph links each repository to
+    what its operations load (``accesses``), so a repository that loads an entity inside an aggregate, or two
+    repositories that load one root, are reported on the repository and on the root."""
+
+    slug = "one-repository-per-root"
+    node_types = ("Repository", "EntityRoot")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        if node.type == "EntityRoot":
+            keeping = sorted(edge.parent.name for edge in context.edges("accesses") if edge.child is node)
+            if len(keeping) < 2:
+                return []
+            return [Finding(node, f"Root '{node.name}' is kept by {len(keeping)} repositories, {', '.join(keeping)}; a root has one repository, so keep one and remove the others.")]
+        kept = context.targets(node, "accesses")
+        inside = [each.name for each in kept if each.type != "EntityRoot"]
+        roots = [each.name for each in kept if each.type == "EntityRoot"]
+        found = [Finding(node, f"Repository '{node.name}' keeps {name}, which is inside its aggregate; a repository keeps only the aggregate's root, and the root reaches {name}.") for name in inside]
+        if len(roots) > 1:
+            found.append(Finding(node, f"Repository '{node.name}' keeps {len(roots)} roots, {', '.join(sorted(roots))}; a repository keeps one."))
+        return found
+
+
 class LoadWithIdentityInHand(PracticeGraphRule):
     slug = "load-with-identity-in-hand"
     node_types = ("Repository",)

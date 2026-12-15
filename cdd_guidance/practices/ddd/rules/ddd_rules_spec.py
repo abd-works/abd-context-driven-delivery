@@ -7,7 +7,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import equal, expect, have_len
+from expects import contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.ddd.rules import BY_SLUG
@@ -199,6 +199,20 @@ export class Sim {
 
         with it("should flag persist-only NoteRepository"):
             self.pair.check()
+
+    with context("one-repository-per-root"):
+        # The pair's two fixtures are read once; the example checks what the rule reported on them.
+        with before.all:
+            self.pair = DddExamplePair("one-repository-per-root")
+
+        with it("should flag a root kept by two repositories and a repository that keeps an entity inside the aggregate"):
+            self.pair.check()
+
+        with it("should name each repository that keeps the root"):
+            expect(" ".join(self.pair.fault_hits)).to(contain("OrderRepository", "OrderArchive"))
+
+        with it("should name the entity a repository keeps that is no root"):
+            expect(" ".join(self.pair.fault_hits)).to(contain("Repository 'OrderLineRepository' keeps OrderLine"))
 
     with context("load-with-identity-in-hand"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.

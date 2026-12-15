@@ -98,6 +98,7 @@ entityRoot:
     - flaccid-data-object-no-behavior
     - no-orphaned-objects
     - screen-interface-not-a-domain-object
+    - one-repository-per-root
 entity:
   rules:
     - domain-concepts-not-technical-names
@@ -119,6 +120,7 @@ repository:
     - private-method-naming
     - repository-is-collection-lifecycle
     - load-with-identity-in-hand
+    - one-repository-per-root
 domainService:
   rules:
     - domain-concepts-not-technical-names
