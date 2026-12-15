@@ -343,16 +343,19 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 
 ## GraphNodePaths
 
-The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph.
+The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph. The graph opens by names, so it first lists every name and reads the files the paths asked of are in, all at once; and, to work out what links reach, the files that name a class of the primary area.
 ------
 + GraphNodePaths(session: Session)
 ----
 + missing(practice: str, paths: list[str]): list[str]
+	-> GraphReads.list_every_name
+	-> GraphReads.open_files
 	-> PracticeNodes.nodes_at_path
 + reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]
+	-> PracticeReading.files_unread_naming
 	-> EdgeIndex.reaching
 	-> EdgeIndex.leaving
-	// the nodes outside primary and its tree whose links reach it (impacted) and those its links reach (depended on); a tree edge (direct, gathered) is no link, a container of the primary area is not reached, and a node under another reached node is said by that node
+	// the nodes outside primary and its tree whose links reach it (impacted) and those its links reach (depended on); a tree edge (direct, gathered) is no link, a property belongs to its class and a parameter to its operation, a container of the primary area is not reached, and a node under another reached node is said by that node
 	// a practice the graph does not hold is refused (UnknownPractice)
 + nodes_of(area: Area): list[AreaNode]
 + matching(text: str): list[AreaNode]

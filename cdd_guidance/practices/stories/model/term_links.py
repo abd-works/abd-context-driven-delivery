@@ -6,11 +6,13 @@ from __future__ import annotations
 import os
 import posixpath
 import re
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, NamedTuple
 
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
+from harness.graph.location import Location
 from harness.graph.node_links import JoinedLinks, LinkText
 from harness.markdown.markdown import MarkdownText
 
@@ -44,6 +46,24 @@ def term_targets(notes: str) -> dict[str, str]:
     (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
     a step that names the term underlined is written with the same link."""
     return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
+
+
+def _places_of(node: "Node") -> Iterator[Location]:
+    """Each place node is written: its own source, then each other file that writes it, such as the card of a class its
+    code declares (``written_at``)."""
+    if node.source is not None and node.source.file:
+        yield Location(node.source.file, node.source.start_line, node.source.end_line)
+        yield from node.other_places
+
+
+def _place_in(node: "Node", file: str) -> Location | None:
+    """Where file writes node; none when it does not."""
+    return next((place for place in _places_of(node) if place.file == file), None)
+
+
+def _place_in_document(node: "Node") -> Location | None:
+    """Where a model document writes node; none when only code writes it."""
+    return next((place for place in _places_of(node) if place.file.endswith(".md")), None)
 
 
 def documents_linked_in(scenarios_file: Path) -> list[Path]:
@@ -99,10 +119,12 @@ class ModelHeadings:
         lines = text.anchored_lines(link.anchor) if text is not None else None
         if lines is None:
             return []
-        return [node for node in self.nodes_in(link.document) if node.source.start_line == lines[0]]
+        file = self._file_in_model(link.document)
+        return [node for node in self.nodes_in(link.document) if _place_in(node, file).line == lines[0]]
 
     def nodes_in(self, document: Path) -> list["Node"]:
-        """Every node the model read from document, each type's in the order the model holds its types: found by the
+        """Every node document writes, each type's in the order the model holds its types, a class whose code the model
+        reads too among them, which keeps its code as its source and the document as another place: found by the
         file, never by walking every node the model holds, which took most of half a second of a validate after one step
         of a scenarios file was reworded (card 3f1a7a65122c)."""
         if document not in self._read_from:
@@ -111,13 +133,21 @@ class ModelHeadings:
 
     def _read_from_now(self, document: Path) -> list["Node"]:
         in_graph = self._model.in_graph
-        root = Path(in_graph.source_root).resolve()
-        if not document.is_relative_to(root):
+        file = self._file_in_model(document)
+        if not file:
             return []
-        file = document.relative_to(root).as_posix()
         types = {kind: place for place, kind in enumerate(in_graph.node_types)}
-        found = [node for node in in_graph.naming_lines_of(file) if node.source is not None and node.source.file == file]
+        found = [node for node in in_graph.naming_lines_of(file) if _place_in(node, file) is not None]
         return sorted(found, key=lambda node: types.get(node.type, len(types)))
+
+    def _file_in_model(self, document: Path) -> str:
+        """The document at document as the model's nodes name it, from the model's root; empty outside that root."""
+        return document.relative_to(self._model_root).as_posix() if document.is_relative_to(self._model_root) else ""
+
+    @cached_property
+    def _model_root(self) -> Path:
+        """The folder the model's nodes name their files from, worked out once, since every link asks."""
+        return Path(self._model.in_graph.source_root).resolve()
 
     def _target(self, file: str, linked_file: str) -> Path:
         """The file a link in file names, the link's path taken from the folder of that file."""
@@ -220,15 +250,16 @@ class ModelLinks(JoinedLinks):
         return [(target, self._classes_led_to(node, target)) for target in targets]
 
     def _target_to(self, node: "Node", named: "Node") -> str:
-        document = (Path(named.practice.reading.in_graph.source_root) / named.source.file).resolve()
+        place = _place_in_document(named)
+        document = (Path(named.practice.reading.in_graph.source_root) / place.file).resolve()
         folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
-        section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == named.source.start_line)
+        section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == place.line)
         return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
 
     def _is_class_of_document(self, node: "Node", found: "Node") -> bool:
-        """Whether found is of a type the relation leads node to, read from a model document: a parameter or a method can
+        """Whether found is of a type the relation leads node to, written in a model document: a parameter or a method can
         stand at a class's path."""
-        return found.source is not None and found.source.file.endswith(".md") and found.is_one_of(self.types_for(node.schema, node.type))
+        return _place_in_document(found) is not None and found.is_one_of(self.types_for(node.schema, node.type))
 
     def _models(self, node: "Node") -> list["PracticeReading"]:
         reading = node.practice.reading

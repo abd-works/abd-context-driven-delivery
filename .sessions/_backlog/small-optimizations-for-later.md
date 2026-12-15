@@ -104,3 +104,5 @@ The person, 2026-12-15, of "the prose around the nodes, which no node tool holds
 - Stories: a story is refused a rename when a file of it has a path of 260 characters or more (`story_folder_moved.py`, line 76). Four story tests are that long. Nothing is written.
 - Stories: a format switched off before 15 December has no note of where it stopped, so edits missed while it was off are passed over without a word. No file holds an old name because of it today.
 - Graph: the first edit of each story takes about 3 s, most of it linking its tests' steps to the code they call (`CodeFile.reach_of`).
+- Class drawings: a relationship whose kind is changed on a whiteboard gets a new arrow, without the side and colour a person gave the old one; from the code, any redraw of a whiteboard resets an arrow's own settings (`Whiteboard.keep_places` keeps only places).
+- Class cards: about 100 property lines in 23 files stand below the `----` line, where no graph, drawing or rule check reads them. The lines are not lost. Reading them there made 3 of 45 cards refuse a new member, so either move the lines above `----` card by card, or change the reader and have it judged.
