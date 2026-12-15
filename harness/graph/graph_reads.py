@@ -505,13 +505,13 @@ class GraphReads:
             report_progress("Checking the saved graph")
             if force:
                 report_progress("Scanning the folder")
-                return self._read_whole(None, apart, None)
+                return self._read_whole(None, apart, self._manifest_before_read(GraphSources(self._graph)))
             try:
                 saved = self._saved_to_load()
             except SavedGraphUnusable as unusable:
                 report_progress(unusable.rebuilt.progress)
                 self._keep_stamps_of(unusable)
-                return self._read_whole(unusable.rebuilt, apart, None)
+                return self._read_whole(unusable.rebuilt, apart, self._manifest_before_read(GraphSources(self._graph)))
             report_progress("Loading the saved graph")
             self._hold_saved(saved, apart)
             return GraphLoaded("Loaded the saved graph.")
@@ -984,7 +984,7 @@ class GraphReads:
         report_progress(rebuilt.progress)
         folder = graph.scope.folder
         graph.scope = LoadScope(folder)
-        manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
+        manifest = check.manifest if check is not None and check.manifest is not None else self._manifest_before_read(sources)
         if self._reads_views_first(apart, held_before):
             self._read_views_first(rebuilt, manifest)
             return
@@ -1866,3 +1866,9 @@ class GraphReads:
             graph.manifest = graph.manifest.landed_at(self._landed)
             self._landed = None
             self.changed_unsaved()
+
+    def _manifest_before_read(self, sources: GraphSources) -> GraphManifest:
+        """The manifest of every file a whole read of sources reads, hashed before the read, so a file changed while it
+        is read is found by the next check. A whole read saved with no manifest is read whole again by the next current:
+        after a forced load, 103 s on a slice of this repository (card 972d1a5df1db)."""
+        return GraphManifest.made(self._graph.scope.folder, sources.key, sources.files)

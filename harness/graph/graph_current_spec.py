@@ -177,6 +177,36 @@ with description("a graph made current before it is read"):
             manifest = self.build.runs[0].manifest
             expect(manifest.file_key.paths).to(equal([f"src/{name}.py" for name in _CLASSES]))
 
+    # A forced load read whole with no manifest, so the next current read the whole working copy again, 103 s on a
+    # slice of this repository (card 972d1a5df1db).
+    with context("read whole by a load asked to read the working copy again, with nothing changed since"):
+
+        with before.each:
+            self.graph, self.build = _opened(self.folder)
+            self.graph.load_working_copy(str(self.folder), {"clean_engineering": "."}, force=True)
+            self.build.runs.clear()
+            self.rebuilt = self.graph.current()
+
+        with it("should answer that nothing was rebuilt"):
+            expect(self.rebuilt).to(be_none)
+
+        with it("should run no build"):
+            expect(self.build.runs).to(equal([]))
+
+    with context("read whole by a load that found no graph saved, with nothing changed since"):
+
+        with before.each:
+            self.graph, self.build = _opened(self.folder)
+            self.graph.load_working_copy(str(self.folder), {"clean_engineering": "."})
+            self.build.runs.clear()
+            self.rebuilt = self.graph.current()
+
+        with it("should answer that nothing was rebuilt"):
+            expect(self.rebuilt).to(be_none)
+
+        with it("should run no build"):
+            expect(self.build.runs).to(equal([]))
+
     with context("read whole, with nothing changed since"):
 
         with before.each:
@@ -599,9 +629,11 @@ with description("a graph made current before it is read"):
     with context("opened on a folder whose graph was saved with no manifest"):
 
         with before.each:
-            graph, _ = _opened(self.folder)
-            graph.reads.load(False, False)
-            graph.save_json()
+            _saved_read_whole(self.folder)
+            saved = self.folder / ".context" / "graph.json"
+            document = json.loads(saved.read_text(encoding="utf-8"))
+            del document["manifest"]
+            saved.write_text(json.dumps(document), encoding="utf-8")
             self.graph, self.build = _opened(self.folder)
             self.rebuilt = self.graph.current()
 

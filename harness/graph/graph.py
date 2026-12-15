@@ -354,8 +354,6 @@ class Source:
 
 # What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
 _NOT_HELD = object()
-# The most files a refresh reads whose nodes are found file by file; past it every node is asked for its file.
-_FILES_FOUND_BY_NAME_AT_MOST = 200
 # The types of a fact no holder can change in place.
 _NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
 
@@ -1455,6 +1453,9 @@ class PracticeNodes:
         self.violated_over_all = ViolatedOverAll(self)
         self._by_path = NodesByPath(self)
         self._by_file = NodesByFile(self)
+        # The scope and source root of the refresh ``nodes_read_now`` last answered, with the files it names as paths
+        # from that root, sorted.
+        self._named_now: tuple[LoadScope, Path | None, list[str]] | None = None
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
         self._ruled: dict[int, Node] = {}
         # Each node held, let go of, placed, renamed, or whose own fact changed, for each reader that keeps what it
@@ -1528,16 +1529,18 @@ class PracticeNodes:
         never the objects the practice parsed. A practice that builds its own nodes from another practice's builds them
         from these, so it sees the same parsed objects whichever process built the graph, and keeps the nodes it built
         before from the others."""
-        edited = self.graph.scope.edited_files
-        if edited is None or not self.graph.build.refreshing:
+        scope = self.graph.scope
+        if scope.edited_files is None or not self.graph.build.refreshing:
             return self.nodes(type)
-        files = self.loading.from_root(path.resolve() for path in edited)
-        if len(files) > _FILES_FOUND_BY_NAME_AT_MOST:
-            return [node for node in self.nodes(type) if node.source.file in files]
-        # Found by file, reading none of the hundred thousand nodes beside them, which a refresh of one file read a dozen
-        # times over (card 2f5349326f11); by type, as the practice holds them.
+        # The files named, resolved once for each refresh's scope and root, not on each of the eighteen or so asks of a
+        # refresh (card 972d1a5df1db).
+        if self._named_now is None or self._named_now[:2] != (scope, self._source_root):
+            self._named_now = (scope, self._source_root, sorted(self.loading.from_root(path.resolve() for path in scope.edited_files)))
+        # Found by file, whatever their number, reading none of the hundred thousand nodes beside them: past 200 files
+        # every node of the type was walked on each ask, 2.1 to 2.9 s a refresh (cards 2f5349326f11, 972d1a5df1db); by
+        # type, as the practice holds them.
         types = {kind: place for place, kind in enumerate(self._by_type)}
-        found = [node for file in sorted(files) for node in self._by_file.naming(file) if node.source.file == file and node is not self._root and type in (None, node.type)]
+        found = [node for file in self._named_now[2] for node in self._by_file.naming(file) if node.source.file == file and node is not self._root and type in (None, node.type)]
         return sorted(found, key=lambda node: types[node.type])
 
     def node(self, node_id: str) -> Node | None:
