@@ -2523,8 +2523,9 @@ class Background(CodeHeld):
     _semantic_type_name = "Background"
     is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"given": "step.rename", "decomposedInto": "new_given"}
+    fact_tools = {"decomposedInto": "new_given"}
     facts_not_edited = {
+        "given": "derived: the Given steps written under it, which step.rename, step.new_continuation and step.remove change",
         "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
         "sequential_order": "a background stands above the steps or scenarios that start from it",
         "description_text": "a background says only what is given",
