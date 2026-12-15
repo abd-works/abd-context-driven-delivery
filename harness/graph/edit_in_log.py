@@ -51,12 +51,14 @@ def _plain(text: str) -> str:
 @dataclass(frozen=True)
 class FileWrite:
     """One write of a file an edit makes: the file as the log names it, its text before and after, None where the file is
-    not there, as one the edit makes or takes away; and the topmost folder made for it, empty when its folder was there."""
+    not there, as one the edit makes or takes away; the topmost folder made for it, empty when its folder was there; and
+    the position of the change it is written for (at), when ``graph.synch`` writes a change another edit made, else 0."""
 
     file: str
     before: str | None
     after: str | None
     folder_made: str = ""
+    at: int = 0
 
     @property
     def said(self) -> dict:
@@ -70,6 +72,8 @@ class FileWrite:
             said["after"] = [head, tail, _packed(between)]
         if self.folder_made:
             said["folder_made"] = self.folder_made
+        if self.at:
+            said["at"] = self.at
         return said
 
     @classmethod
@@ -80,7 +84,7 @@ class FileWrite:
             after = "".join(lines[:head]) + _unpacked(between) + "".join(lines[len(lines) - tail:])
         else:
             after = _unpacked(after)
-        return cls(str(said["file"]), before, after, str(said.get("folder_made", "")))
+        return cls(str(said["file"]), before, after, str(said.get("folder_made", "")), int(said.get("at", 0)))
 
 
 def _between(before: str, after: str) -> tuple[int, int, str]:
@@ -131,6 +135,12 @@ class EditProcess:
         return bool(now and self.started) and now != self.started
 
 
+def undone_said(said: dict) -> tuple[str, list[int]] | None:
+    """The edit a line of the log says its own undoes, with its changes' positions; none when it says none."""
+    undoes = said.get("undoes")
+    return (str(undoes[0]), [int(at) for at in undoes[1]]) if undoes else None
+
+
 @functools.cache
 def _this_process() -> EditProcess:
     return EditProcess.of(os.getpid())
@@ -141,8 +151,11 @@ class EditInLog:
     """One edit the log holds the files of until it is answered: the process making it, the chat that asked for it, the
     changes it appended, and each write of a file in the order made. The formats' places it moves are
     kept on disk with the line that says it is answered (places), so no format has passed a change whose files are taken
-    back. Once answered it is held while one of its files waits to be written (waits, each with why), with the branch
-    checked out as it was made and what later edits wrote in its files (later, ``text_mark``)."""
+    back. Once answered it is held while one of its files waits to be written (waits, each with why), or a fidelity's
+    format has not written one of its changes (left, by key), so the whole of it can be undone (*ChangeDiscarded*), with
+    the branch checked out as it was made and what later edits wrote in its files (later, ``text_mark``). One that undoes
+    another names it and its changes' positions from its first write (undoes); they leave the log as this one is
+    answered, if it still names them then."""
 
     process: EditProcess
     chat: str = ""
@@ -153,6 +166,8 @@ class EditInLog:
     places: list[str] = field(default_factory=list)
     waits: dict[str, str] = field(default_factory=dict)
     later: dict[str, str] = field(default_factory=dict)
+    left: list[str] = field(default_factory=list)
+    undoes: tuple[str, list[int]] | None = None
     is_answered: bool = False
 
     @property
@@ -162,23 +177,24 @@ class EditInLog:
 
     @property
     def named(self) -> dict:
-        """What each line of the log about the edit says of it: its id, whose it is, the chat that asked, and the branch."""
-        return {"edit": self.id, "process": [self.process.pid, self.process.started], "chat": self.chat, "branch": self.branch}
+        """What each line of the log about the edit says of it: its id, whose it is, the chat that asked, the branch, and
+        the edit it undoes."""
+        undoes = {"undoes": list(self.undoes)} if self.undoes is not None else {}
+        return {"edit": self.id, "process": [self.process.pid, self.process.started], "chat": self.chat, "branch": self.branch, **undoes}
 
     @classmethod
     def from_named(cls, said: dict) -> EditInLog:
         """The edit a line of the log names, holding none of its changes or writes yet."""
         pid, started = said["process"]
-        return cls(EditProcess(int(pid), str(started)), str(said.get("chat", "")), str(said["edit"]), str(said.get("branch", "")))
+        return cls(EditProcess(int(pid), str(started)), str(said.get("chat", "")), str(said["edit"]), str(said.get("branch", "")), undoes=undone_said(said))
 
     @property
-    def lines(self) -> Iterator[str]:
-        """Each line of the log a trim keeps of the edit, but those of the changes the log holds still."""
-        yield from map(self.line_of, self.writes)
+    def lines_of_state(self) -> Iterator[str]:
+        """Each line of the log a trim keeps of the edit, after those of its changes and of its writes (``line_of``)."""
         yield from (json.dumps({**self.named, "waits": file, "why": why}) for file, why in self.waits.items())
         yield from (json.dumps({**self.named, "later": file, "mark": mark}) for file, mark in self.later.items())
         if self.is_answered:
-            yield json.dumps({**self.named, "answered": []})
+            yield json.dumps({**self.named, "answered": [], "left": self.left})
 
     def text_left(self, file: str) -> str | None:
         """The text the edit left in file, which it wrote."""

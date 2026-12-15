@@ -5,7 +5,7 @@ This is the proposed object model for [plan-change-log-persistence.md](../../../
 It follows the shape the code already has (`patterns/cdd_architecture`, `edits-live-on-the-base-node`): the knowledge graph's *Node* and *ModelNode* stay the base, and a practice's node classes, such as *StoryNode*, keep their type-safe edits, each built on a base edit. What changes is the base node a practice's node class extends: a *PersistentNode*, a subtype of *ModelNode*, whose base edits persist themselves. A PersistentNode is persisted as a node is today, in the graph's JSON (*SavedNode*), and on top of that it appends each edit to the graph's *ChangeLog* and writes its own lines (*NodeLines*) in every format the graph has active. No class beside the nodes decides how an edit is saved.
 
 - **Purpose:** Keep every edit the moment it is made, and bring each format the person uses up to it.
-- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FilesOfChange, FailedWrite, HandEditConflict, FilesWaiting, HandEdit, WriteFailuresTold, DrawingMerge; the MCP operations `graph.synch` and `graph.discard`
+- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FilesOfChange, FailedWrite, HandEditConflict, FilesWaiting, HandEdit, WriteFailuresTold, DrawingMerge, ChangeDiscarded; the MCP operations `graph.synch` and `graph.discard`
 - **Dependencies (one-way):** harness/guidance (*PracticeFormats*, *FidelityGuidance*), harness/annotations, harness/agent_tools
 
 ## Constraint
@@ -33,7 +33,7 @@ What the design holds, case by case:
 13. **A join that reads well and no longer works.** The tool renames `record` to `keep` while a person writes a new call of `record`. The lines join, so the new call is kept and named to the chat as a line that still says `record`. A joined file the practice cannot read, or that holds one name twice, such as two methods `audit`, is not written: it is a conflict (*FilesWaiting*, Checking a Join).
 14. **An old copy saved from an open editor.** A person opened two files in the morning; tools edited them five times; the person saves both. The five edits are gone from the files, though neither waited for anything. The saves are kept, and the chat is told once, in one message, which edits they took out, so each can be made again (*FilesWaiting*, A Written Edit Taken Out).
 15. **Two additions at one place.** The tool adds a story after Pay by Card, and a person adds another one there. Each side added whole stories, so both stay, the person's first. When both added lines that are not whole nodes, such as two steps' words or two lines of one method, nobody can say which comes first or whether both are meant: that is a conflict (*FilesWaiting*, Checking a Join).
-16. **An edit that was half written is taken back.** `ledger.py` says Journal, `desk.py` is locked, and the person presses Fix and discards the rename. Both files are put back: the rename is taken out of `ledger.py` too, with what was written there since kept. When one of them can no longer be put back, nothing is, and the answer names that file (`graph.discard`).
+16. **An edit that was half written is taken back.** `ledger.py` says Journal, `desk.py` is locked, and the person presses Fix and discards the rename. Both files are put back: the rename is taken out of `ledger.py` too, and the drawings that show it are drawn without it. When a later edit or somebody outside the session wrote in one of them since, nothing is put back, and the answer names that file (`graph.discard`, *ChangeDiscarded*).
 
 ## Graph
 
@@ -72,11 +72,9 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 	-> [ChangeLog](change-log-persistence-model.md#changelog).after(position)
 	-> [NodeChange](change-log-persistence-model.md#nodechange-value-object).write_on(graph, format)
 + discard(position: int, format: str = ""): FormatsSynched
-	// with no format the whole edit is undone, in the files that wait and in those it was written in: what it changed is taken out of each by a join (what the edit wrote, the file's text now, what stood there before it), and the graph reads those files again; with a format, only that format stops waiting for it
-	// refused, with nothing written, when one of its files cannot be put back, naming the file and the later change that wrote over the same words; the changes of one batch leave together
-	// refused for a change that waits nowhere, naming those that do
-	-> [ChangeLog](change-log-persistence-model.md#changelog).withdraw(change)
-	-> [ChangeLog](change-log-persistence-model.md#changelog).took(written, position)
+	// with no format the whole edit is undone, with every change of its batch, in the files it was written in and in those that wait; with a format, only that format stops waiting for it and no file is written (*ChangeDiscarded*)
+	-> ChangeDiscarded(graph, position).whole(call)
+	-> ChangeDiscarded(graph, position).in_format(format)
 	-> synch()
 + save_json(): GraphSaved
 	-> [ChangeLog](change-log-persistence-model.md#changelog).trim(saved_at)
@@ -256,7 +254,7 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 The *ChangeLog* is the session's record of every edit not yet in every file. It is a JSONL file in the session's folder and is never committed. Most of it stands today and stays: it appends each *NodeChange* as one line and flushes it to disk before it answers; it keeps how far each fidelity's format has written (`passed`), and each later change that format wrote while an earlier one waits for another file (`took`); it follows a path through the renames and moves made since (`path_since`), and back to every path the node held before (`former_paths`); and it takes a change out by a line of its own (`withdraw`). New are four things, each a line of the same file or a rule for it.
 
 - **The Text of Each File.** Just before a file is swapped in, one line keeps the edit it is of, the process that makes the edit and the chat that asked for it, the branch checked out, and the file's text before and after, packed (*FileWrite*); of the text after only the lines the change is in, so a story map of 380 KB is kept once, not twice. There is no text before for a file the edit makes, which then names the folder made for it, and none after for one it takes away. A folder that moves is each of its files written at the new place and taken from the old. The edit's changes name it the same way. When it is answered, one last line says so and holds the places every format moved to, so no format has passed a change whose files are taken back. A batch is one edit, and so is a turn of `graph.synch`.
-- **Letting Texts Go.** The texts of a change are kept together until the last of its files is written, since a discard puts every one of them back. After that one thing more is kept for a day: the lines the change changed, before and after, with the lines around them, in each file, to name it when an old copy is saved over it. A trim runs when what is no longer needed passes 5 MB, when the graph opens and when it is let go of. The story map is 380 KB and packs to 150 KB in 8 ms, and an append flushes it in 1 ms, so some thirty edits of it fit between two trims. In memory the log keeps where each text stands in its file, not the text itself.
+- **Letting Texts Go.** The texts of an edit are kept together until the last of its files is written and every markdown and code format active as it was made has written each of its changes, since a discard puts every one of them back. The line that answers the edit names the formats that had not (`left`). What a later `graph.synch` writes for one of its changes names that change (`at`), and is counted to the edit once the synch is answered (`counted`). After that one thing more is kept for a day: the lines the change changed, before and after, with the lines around them, in each file, to name it when an old copy is saved over it. A trim runs when what is no longer needed passes 5 MB, when the graph opens and when it is let go of. The story map is 380 KB and packs to 150 KB in 8 ms, and an append flushes it in 1 ms, so some thirty edits of it fit between two trims. In memory the log keeps where each text stands in its file, not the text itself.
 - **Trimming.** A trim drops each change every format has passed and every file holds, whatever waits before it, where today it drops only the changes before the first that waits, so one stuck change kept all that came after. It keeps the renames, moves and removals made after a change that still waits, since they say where its node is now. A format switched off waits as an active one does, so it catches up once it is switched on.
 - **One Log for Every Branch.** The log stays one file, `change-log.jsonl`, whatever branch is checked out: the positions other parts keep, such as the saved graph's, a drawing's stamp and a story map shown on a page, are positions of that one log. Only the texts name their branch. `.sessions/.gitignore` names the log and what stands beside it.
 - **A Log Written Before This.** A change logged without texts is one its format has passed, whose files are written, or one that waits, which is made as a change of a format that failed is. Nothing is converted.
@@ -295,8 +293,11 @@ Such a change was never written there: its format was off, or failed. Its file m
 	// each edit that waits for no other file is let go of
 + files_waiting: dict[str, list[EditInLog]]
 	// each file that waits, with the edits that wait for it, the last made last
-+ texts_of(change: NodeChange): dict[str, FileText]
-	// every file the change was worked out for, written or not, until its last file is written
++ edit_held(position: int): EditInLog | None
+	// the answered edit that made the change, with every text of its files, while it waits for a file or a format
++ edits_held: list[EditInLog]
++ writing(position: int): Iterator[None]
+	// what a synch writes while the block runs is for that change of an earlier edit
 + took(written: FidelityFormat, position: int): None
 + withdraw(change: NodeChange): None
 + former_paths(practice: str, path: str): list[str]
@@ -330,6 +331,24 @@ Such a change was never written there: its format was off, or failed. Its file m
 + taken_back(): list[Path]
 	-> [ChangeLog](change-log-persistence-model.md#changelog).left_halfway
 	-> [ChangeLog](change-log-persistence-model.md#changelog).taken_back(edit)
+
+## ChangeDiscarded
+
+*ChangeDiscarded* undoes an edit that still waits somewhere, for a file or for a format that failed (`change_discarded.py`). An edit nothing waits for is undone with the node tools, as any other edit is.
+
+- **All or none.** Each file the edit wrote is looked at before one is written. The discard is refused, naming the file, when a later edit wrote in it, when somebody outside the session did, or when the edit was made on another branch whose files did not come along. The files are then put back as one edit of its own (*FilesOfEdit*), so one the system refuses puts the others back as the edit left them, and a server killed in the middle is followed by one that does the same and tells the chat that the change was not discarded. A file another program holds open waits to be put back, as with any edit.
+- **A file that waits** with somebody else's words in it, or that was taken away, only stops waiting. Nothing the edit wrote is in it.
+- **The log.** The edit and its changes leave the log in the one line that answers the discard, so no read of the log finds the files put back and the change still there.
+- **Drawings.** Each drawing that shows the edit is drawn again after the answer. Its cells get back the ids they had before the edit, so a card a person placed stays there (`DrawnAgain.undone`). A card the edit took off is drawn anew, at a place of the layout's choosing. One changed by hand is left and told.
+
++ ChangeDiscarded(graph: Graph, position: int)
+------
++ whole(call: ToolCall): None
+	-> [ChangeLog](change-log-persistence-model.md#changelog).edit_held(position)
+	-> FileTexts.put_back(path, before, wrote, folder_made)
+	-> DrawnAgain.undone(formats, graph, files, before, path_before)
++ in_format(format: str): None
+	-> [ChangeLog](change-log-persistence-model.md#changelog).wrote(written, position)
 
 ## FilesOfChange
 

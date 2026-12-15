@@ -142,6 +142,13 @@ class FileTexts:
         held, resolved = self._held, Path(path).resolve()
         return list(self._lines[resolved]) if held is not None and resolved in held.drawn else self.of(path)
 
+    def forget(self, path: Path) -> None:
+        """Keep no text of the file at path, so the next time it is asked for it is read: one that came to wait, or waits
+        no more, with nothing written on disk."""
+        resolved = Path(path).resolve()
+        self._lines.pop(resolved, None)
+        self._stamps.pop(resolved, None)
+
     def new_line(self, path: Path) -> str:
         """The line ending the file's first line ends with, which a line written into it ends with too."""
         for line in self.of(path):

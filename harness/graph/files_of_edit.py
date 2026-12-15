@@ -37,22 +37,36 @@ class EditPartlyTakenBack(RuntimeError):
 
 
 @contextmanager
-def edit_whole(graph: Graph) -> Iterator[EditInLog]:
+def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     """Keep what this thread writes while the block runs as one edit's in graph's change log (``ChangeLog.edit_whole``),
     asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
     opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
-    can be (*FilesWaiting*); the chat is told each file that waits since this edit."""
+    can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for; the chat is told each file that waits since this edit. Each markdown and code format that has
+    not written a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
     log, waiting = graph.changes, graph.files_waiting
     if log.edit_made_here is not None:
         yield log.edit_made_here
         return
-    read_again = [*EditsLeftHalfway(graph).taken_back(), *waiting.tried()]
+    read_again = [*EditsLeftHalfway(graph).taken_back(), *(waiting.tried() if tries_waiting else ())]
     if read_again:
         graph.reads.refresh([str(path) for path in read_again], apart=False, checks=False)
     call = CALLS_BEING_ANSWERED.current
     with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:
-        yield edit
+        try:
+            yield edit
+        finally:
+            edit.left = _formats_behind(graph, edit)
     waiting.tell_those_of(edit)
+
+
+def _formats_behind(graph: Graph, edit: EditInLog) -> list[str]:
+    """The key of each fidelity's format active in graph, but the drawings', that has not written a change of edit."""
+    # The persistent node is a model node, whose module imports the graph's.
+    from harness.graph.persistent_node import DRAWN_FORMATS
+
+    if not edit.changes:
+        return []
+    return [each.key for each in graph.active_fidelity_formats if each.format not in DRAWN_FORMATS and any(each.writes(change) and not graph.changes.holds(each, change.position) for change in edit.changes)]
 
 
 class FilesOfEdit:

@@ -82,10 +82,10 @@ class DrawingsCaughtUp:
         """The drawings that show what change was made on and were not drawn since it, each with the file it is drawn
         from. A drawing two fidelities keep is drawn for the first of them."""
         if change.position not in self._to_draw:
-            self._to_draw[change.position] = self._drawings_of(change)
+            self._to_draw[change.position] = self.drawings_of(change)
         return {drawing: file for drawing, file in self._to_draw[change.position].items() if self._synch.drawn.get(drawing, 0) < change.position}
 
-    def _drawings_of(self, change: NodeChange) -> dict[Path, Path]:
+    def drawings_of(self, change: NodeChange) -> dict[Path, Path]:
         """The drawings in the format beside the files change was made in, each with the file it is drawn from, looked for
         once for all the changes made in the same files: 900 changes of one UX map looked for its drawing 900 times, 9 s
         with every edit waiting."""

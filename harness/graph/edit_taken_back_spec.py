@@ -110,6 +110,23 @@ with description("an edit of several files whose server is killed before it answ
         with it("should be made whole when the chat makes it again"):
             expect(self.made_again).to(equal({file: text.replace("Job", "Task") for file, text in _FILES.items()}))
 
+    with context("that discards a change waiting for a file"):
+        with before.all:
+            project = EditedProject(_FILES)
+            project.chat = _CHAT
+            with project.held_open("use/second.py"):
+                project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task")
+                killed = _Killed(project, lambda: project.call("graph.discard", position=1))
+            self.next = [_NextServer(copy) for copy in killed.copies]
+            self.after = project.texts
+
+        with it("should leave the change made, in the file that waited too"):
+            expect((self.after, len(self.next))).to(equal((_FILES, 5)))
+            expect([(each.project.texts, each.logged) for each in self.next]).to(equal([({file: text.replace("Job", "Task") for file, text in _FILES.items()}, ["rename"])] * len(self.next)))
+
+        with it("should tell the chat that asked for it, in one line, that it was not discarded"):
+            expect([(chat, "so it was not discarded" in said, said.count("\n")) for each in self.next for chat, said in each.told]).to(equal([(_CHAT, True, 0)] * len(self.next)))
+
     with context("with a file a person changed before the next server started"):
         with before.all:
             _, killed = _renamed()

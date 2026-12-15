@@ -35,7 +35,7 @@ class EditsLeftHalfway:
             with log.edit_whole(edit.chat, edit.branch):
                 left = self._files_taken_back(edit)
             log.taken_back(edit)
-            if edit.positions or left:
+            if edit.positions or edit.undoes is not None or left:
                 self._graph.failures_told.taken_back(self._said(edit, left), edit.chat)
         return files
 
@@ -53,7 +53,8 @@ class EditsLeftHalfway:
 
     def _said(self, edit: EditInLog, left: dict[Path, str]) -> str:
         files = ", ".join(sorted(file for file, _ in edit.files))
-        said = f"The cdd server ended in the middle of an edit, so the edit was not made: {files or 'no file'} {'are' if ', ' in files else 'is'} as before it"
+        making = f"discarding change {', '.join(map(str, edit.undoes[1]))}, so it was not discarded" if edit.undoes is not None else "an edit, so the edit was not made"
+        said = f"The cdd server ended in the middle of {making}: {files or 'no file'} {'are' if ', ' in files else 'is'} as before it"
         return f"{said}, but for these, which could not be put back, so look at each: {each_held(left)}" if left else said
 
 
