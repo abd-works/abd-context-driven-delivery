@@ -334,7 +334,7 @@ Such a change was never written there: its format was off, or failed. Its file m
 
 ## ChangeDiscarded
 
-*ChangeDiscarded* undoes an edit that still waits somewhere, for a file or for a format that failed (`change_discarded.py`). An edit nothing waits for is undone with the node tools, as any other edit is.
+*ChangeDiscarded* undoes an edit that still waits somewhere, for a file or for a format that failed (`change_discarded.py`). An edit nothing waits for is undone with the node tools, as any other edit is. Called from inside `graph.batch` it is refused, since the batch is one edit itself.
 
 - **All or none.** Each file the edit wrote is looked at before one is written. The discard is refused, naming the file, when a later edit wrote in it, when somebody outside the session did, or when the edit was made on another branch whose files did not come along. The files are then put back as one edit of its own (*FilesOfEdit*), so one the system refuses puts the others back as the edit left them, and a server killed in the middle is followed by one that does the same and tells the chat that the change was not discarded. A file another program holds open waits to be put back, as with any edit.
 - **A file that waits** with somebody else's words in it, or that was taken away, only stops waiting. Nothing the edit wrote is in it.

@@ -64,6 +64,8 @@ class ChangeDiscarded:
         """Undo the whole edit, take its changes out of the log, read its files again, and have each drawing that shows
         it drawn again after the answer."""
         graph = self._graph
+        if self._log.edit_made_here is not None:
+            raise self._refused("graph.discard undoes an edit as one of its own, so call it by itself, not in a graph.batch")
         edit = self._log.edit_held(self._position)
         if edit is None:
             raise self._refused(self._why_not_held)

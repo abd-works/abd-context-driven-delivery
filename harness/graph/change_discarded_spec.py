@@ -243,6 +243,17 @@ with description("a change that waits, discarded") as self:
         with it("should be refused for a change the log does not hold"):
             expect(self.unknown).to(contain("the change log holds no such change"))
 
+    with context("from inside a batch"):
+        with before.all:
+            shop = _renamed_and_held()
+            with held_open(shop, CALLER):
+                self.answered = shop.called("graph.batch", edits=[{"tool": "graph.discard", "arguments": {"position": 1}}])["edits"][0]["failure"]
+                self.texts, self.logged = shop.project.texts, shop.project.operations_logged
+
+        with it("should be refused, with every file as it was"):
+            expect(self.answered).to(contain("call it by itself, not in a graph.batch"))
+            expect((self.texts, self.logged)).to(equal(({**TASK, CALLER: FILES[CALLER]}, ["rename"])))
+
     with context("that a drawing shows, its card placed by a person"):
         with before.all:
             shop = Shop(EditedProject({**FILES, _DRAWING: _NOTHING_DRAWN}, ("markdown", "python", "drawio")))
