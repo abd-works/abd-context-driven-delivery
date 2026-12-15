@@ -3,12 +3,12 @@ relative script imports reach."""
 
 from __future__ import annotations
 
-import json
 import posixpath
 import re
-from functools import lru_cache
 from pathlib import Path
 from typing import List, NamedTuple
+
+from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
 
 _SCRIPT_IMPORT = re.compile(r"""(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
 # An import or re-export TypeScript erases: `import type { A } from './x'`, or a braced list whose every name is
@@ -24,8 +24,6 @@ _PY_COMMENT = re.compile(r"#[^\n]*")
 _JS_FROM = re.compile(r"""\b(import|export)\s+((?:(?!\b(?:import|export)\b)[^;'"])*?)\s*\bfrom\s*['"]([^'"]+)['"]""")
 _JS_CLAUSE = re.compile(r"(?:type\s+)?(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\}|\*(?:\s+as\s+([\w$]+))?)?")
 _ALIAS = re.compile(r"\s+as\s+")
-# A comment on a line of its own in a tsconfig.json, which JSON does not allow and TypeScript does.
-_JSON_COMMENT = re.compile(r"(?m)^\s*//[^\n]*$")
 _NAME = re.compile(r"[\w$]+")
 # A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
 # `import "./setup"`, `require('../steps')`, `import("./lazy")`.
@@ -39,13 +37,21 @@ STAR = "*"
 LANGUAGE_ADAPTER_ALIAS = "@cdd/"
 _ADAPTER_DATA_SUFFIX = "Data"
 # The file an import names, after the path its import reads as: a Python module or package, or a script file.
-_IMPORTED_FILE_ENDINGS = (".py", "/__init__.py", "", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx", "/index.js")
+_IMPORTED_FILE_ENDINGS = (".py", "/__init__.py", "", *SCRIPT_SUFFIXES, "/index.ts", "/index.tsx", "/index.js", "/index.jsx")
+# The ending of the script a script's source is compiled to, which an import may name in place of the source's own.
+_COMPILED = re.compile(r"\.[mc]?jsx?$")
+
+
+def files_importing(suffix: str) -> tuple[str, ...]:
+    """The endings of the files that may import from a file ending in suffix: every script's for a script, whatever its
+    own ending, so a view in `.tsx` is found to import a class of a `.ts` file; its own for any other language's."""
+    return SCRIPT_SUFFIXES if suffix in SCRIPT_SUFFIXES else (suffix,)
 
 
 def imported_files(target: str) -> List[str]:
     """The files an import of target may name, from the source root: a Python module or package, or a script file;
     TypeScript names the compiled `./x.js` for its source `x.ts`."""
-    bases = [target, target.removesuffix(".js")] if target.endswith(".js") else [target]
+    bases = dict.fromkeys((target, _COMPILED.sub("", target)))
     return [f"{base}{ending}" for base in bases for ending in _IMPORTED_FILE_ENDINGS]
 
 
@@ -275,43 +281,7 @@ class ScriptImportClauses:
 
     def module_path(self, specifier: str) -> str:
         """The path from the source root a relative specifier, or one an alias maps, names; any other as it is."""
-        aliased = next((alias for alias in self._aliases if specifier.startswith(alias)), None)
-        if aliased is not None:
-            return posixpath.normpath(self._aliases[aliased] + specifier[len(aliased):])
         if not specifier.startswith("."):
-            return specifier
+            meant = aliased(specifier, self._aliases)
+            return posixpath.normpath(meant) if meant is not None else specifier
         return posixpath.normpath(posixpath.join(self._package, specifier))
-
-
-def path_aliases(file: Path, root: Path) -> dict[str, str]:
-    """The path aliases the tsconfig.json nearest a script file names, `test-utils/*` for `./test-utils/*`, each as
-    the prefix an import writes and the folder it means, from the source root: a script imports its test support and
-    its own source by them as it does by a relative path. An alias of a folder outside the source root, and the
-    language adapters' alias, keep their spelling, and so does every import of a file under no tsconfig."""
-    for folder in file.parents:
-        if folder != root and root not in folder.parents:
-            break
-        tsconfig = folder / "tsconfig.json"
-        if tsconfig.is_file():
-            status = tsconfig.stat()
-            return dict(_aliases_named_in(str(tsconfig), str(root), (status.st_mtime_ns, status.st_size)))
-    return {}
-
-
-@lru_cache(maxsize=None)
-def _aliases_named_in(tsconfig: str, root: str, _stamp: "tuple[int, int]") -> "tuple[tuple[str, str], ...]":
-    """The folder aliases a tsconfig's `compilerOptions.paths` names inside root, longest first, read once for each
-    modification time and size of the file, so a tsconfig changed since is read again."""
-    try:
-        options = json.loads(_JSON_COMMENT.sub("", Path(tsconfig).read_text(encoding="utf-8"))).get("compilerOptions") or {}
-    except (OSError, UnicodeDecodeError, ValueError, AttributeError):
-        return ()
-    base = (Path(tsconfig).parent / str(options.get("baseUrl") or ".")).resolve()
-    found: dict[str, str] = {}
-    for alias, targets in (options.get("paths") or {}).items():
-        if not alias.endswith("/*") or alias.startswith(LANGUAGE_ADAPTER_ALIAS) or not targets or not str(targets[0]).endswith("/*"):
-            continue
-        target = (base / str(targets[0])[:-2]).resolve()
-        if target.is_relative_to(Path(root).resolve()):
-            found[alias[:-1]] = target.relative_to(Path(root).resolve()).as_posix() + "/"
-    return tuple(sorted(found.items(), key=lambda pair: -len(pair[0])))

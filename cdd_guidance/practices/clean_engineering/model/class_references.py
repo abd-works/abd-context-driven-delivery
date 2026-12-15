@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
-from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
+from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports, files_importing
 from harness.annotations.name import Name
 from harness.graph.file_lines import text_at
 from harness.graph.file_texts import FileChangedOutside
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from harness.graph.location import Location
 
 _CLEAN_ENGINEERING = "clean_engineering"
+# The scripts no read of the graph reads.
+_READ_BY_NONE = frozenset({".mts", ".cts", ".mjs", ".cjs"})
 # The file of a spec or a test, by its name without its ending.
 _TEST_FILE = re.compile(r"(?:_spec|[._](?:spec|test))$")
 # The line above a card's members, and a member's line.
@@ -119,8 +121,14 @@ class ClassReferences:
         self._unimported_read(old)
         declared = self._declared_in(format)
         importers, passing = self._importers(old, declared, named) if declared is not None else ([], set())
-        files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else [])])
+        files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else []), *self._files_naming_path(old, passing)])
         return {file: self.names_in(file).class_renamed(old, new, passing, named.get(file, ())) for file in files}
+
+    def _files_naming_path(self, name: str, files: set[str]) -> list[Path]:
+        """Each Python file whose text names the class name by its path through the module one of files is, as a patch
+        in a spec that imports nothing of it does."""
+        paths = [f"{file.removesuffix('.py').removesuffix('/__init__').replace('/', '.')}.{name}" for file in files if file.endswith(".py")]
+        return [path for path, text in self.code_texts() if path.suffix == ".py" and any(each in text for each in paths)] if paths else []
 
     def _declared_in(self, format: str) -> str | None:
         """The file of format's code that declares the class, by its path from the project; none when none does."""
@@ -150,9 +158,9 @@ class ClassReferences:
             relative = file.relative_to(self._root).as_posix()
             if relative not in kept:
                 kept[relative] = _called(ScriptImports("".join(self._texts.of(file))).class_references(file, self._root), old)
-        suffix = PurePosixPath(declared).suffix
+        importing = files_importing(PurePosixPath(declared).suffix)
         # By each file imported from, the files still to be found to import it.
-        waiting = {file: {each for reference in references for each in reference.files()} for file, references in kept.items() if PurePosixPath(file).suffix == suffix}
+        waiting = {file: {each for reference in references for each in reference.files()} for file, references in kept.items() if PurePosixPath(file).suffix in importing}
         importers, passing, asked = [], {declared}, [declared]
         while asked:
             imported = asked.pop()
@@ -322,7 +330,7 @@ class ClassReferences:
             return False
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(name)}\b")
         own = {self._root / place.file for place in places}
-        beside = [file for format in self._node.practice.formats if Format(format).is_code for file in path.parent.parent.glob(f"*{Format(format).extension}") if file not in own]
+        beside = [file for file in path.parent.parent.glob("*.*") if Format.from_extension(file.suffix).is_code and file not in own]
         return not any(declaring.search(self.text_of(file)) for file in beside)
 
     @property
@@ -377,29 +385,39 @@ class ClassReferences:
 
     def cards_read(self, headed: "set[tuple[Path, int]]") -> None:
         """Have a graph opened by names read each document of headed, the headings of cards by document and line, with the
-        code that declares the classes these card."""
-        self.read(sorted({document for document, _line in headed}))
+        code that declares the classes these card. They are read together, since each read renews the links of every file
+        that reaches what it read."""
+        documents = sorted({document for document, _line in headed})
+        if self._clean_engineering is None:
+            self.read(documents)
         if self._clean_engineering is None:
             return
-        for document in {document for document, _line in headed}:
+        code: list[Path] = []
+        for document in documents:
             lines = self.document_lines(document)
             carded = {word for at in (line for each, line in headed if each == document) for word in _WORD.findall(lines[at - 1])[:1]}
-            self.read(self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded}))
+            code += self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
+        self.read([*documents, *code])
 
     def document_lines(self, path: Path) -> list[str]:
-        """The lines of the model document at path, as the graph's edits leave them, a batch's still held among them."""
+        """The lines of the document or other file at path, as the graph's edits leave them, a batch's still held among
+        them; as the file holds them when another hand changed it since, or it is no text the graph reads."""
         try:
             return self._texts.of(path)
-        except FileChangedOutside:
-            return self.text_of(path).splitlines()
+        except (FileChangedOutside, UnicodeDecodeError):
+            return self.text_of(path).splitlines(keepends=True)
 
     ## the files that may name a member
 
     @cached_property
     def _code_files(self) -> list[Path]:
-        """Every file of the class's languages a whole read of the graph reads."""
-        suffixes = {Format(format).extension for format in self.code_formats}
-        return [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes]
+        """Every file that may import from one that declares the class: each of its languages a whole read of the graph
+        reads, and each that no read does, such as a script in `.mjs`."""
+        suffixes = {suffix for place in self.code_places.values() for suffix in files_importing(PurePosixPath(place.file).suffix)}
+        read = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes]
+        with WALKS.walked_once():
+            unread = scanned_files(self._root, suffixes & _READ_BY_NONE) if suffixes & _READ_BY_NONE else []
+        return list(dict.fromkeys([*read, *unread]))
 
     def code_texts(self) -> Iterator[tuple[Path, str]]:
         """Each file of the class's languages with its text."""
@@ -436,8 +454,7 @@ class ClassReferences:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
         declares a class of this one's name and which it has not read, so a card added for that class finds it."""
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(self._node.name)}\b")
-        suffixes = {Format(format).extension for format in self._node.practice.formats if Format(format).is_code}
-        under = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes and path.is_relative_to(self._root / folder)]
+        under = [path for path in GraphSources(self._persisted_on).files if Format.from_extension(path.suffix).is_code and path.is_relative_to(self._root / folder)]
         self.read(path for path in under if declaring.search(self.text_of(path)))
 
     def importing_files(self) -> set[Path]:
@@ -497,6 +514,10 @@ class ClassReferences:
     def relative(self, file: Path) -> str:
         """The file's path from the project."""
         return file.relative_to(self._root).as_posix()
+
+    @property
+    def root(self) -> Path:
+        return self._root
 
     def file_at(self, relative: str) -> Path:
         return self._root / relative

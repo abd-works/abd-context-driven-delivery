@@ -36,6 +36,7 @@ class MemberCallers:
         self.overrides = MemberOverrides(references, member, name)
         self.places: dict[Path, set[CodePlace]] = {}
         self._left: dict[Path, set[CodePlace]] = {}
+        self._others: dict[Path, set[CodePlace]] = {}
         # The lines that declare a member no rename of this one can be told to reach, by file.
         self._left_lines: dict[Path, set[int]] = {}
         # Why a file that may name the member could not be read, by file.
@@ -52,6 +53,7 @@ class MemberCallers:
             self._find_named(file)
         self._follow_types()
         self._find_arguments()
+        self._find_texts()
         for file, lines in self.overrides.lines_not_told.items():
             self._left_lines.setdefault(file, set()).update(lines)
 
@@ -81,6 +83,7 @@ class MemberCallers:
             del self._reads[file]
             self.places.pop(file, None)
             self._left.pop(file, None)
+            self._others.pop(file, None)
             self._find_named(file)
 
     @property
@@ -94,6 +97,21 @@ class MemberCallers:
         if rest := lines[_MOST_NAMED:]:
             named.append(f"and {len(rest)} more lines, in {len({file for file, _line in rest})} files")
         return [*named, *(f"{self._references.relative(file)}: {why}" for file, why in sorted(self._unread.items()))]
+
+    @property
+    def settled(self) -> dict[Path, set[int]]:
+        """The lines, by file, that name another class's member, or that ``left_alone`` tells or counts already."""
+        lines: dict[Path, set[int]] = {file: set(each) for file, each in self._left_lines.items()}
+        for file, places in (*self._others.items(), *self._left.items()):
+            lines.setdefault(file, set()).update(place.line for place in places)
+        return lines
+
+    @property
+    def owners(self) -> list[str]:
+        """The names of the classes whose member this is: the one that declares it, each that overrides it or that it
+        overrides, and each that inherits it."""
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members) if each is not None]
+        return list(dict.fromkeys(each.name for declared in declaring for each in (declared, *self._index.subclasses_of(declared))))
 
     def _find_named(self, file: Path) -> None:
         """Keep each place of file that names the member on an object. A file no link of the graph's leads to that
@@ -113,8 +131,8 @@ class MemberCallers:
             self._keep(file, place, Whose.ITS_CLASS if whose is Whose.NOT_TOLD and alone and place.line in linked else whose)
 
     def _keep(self, file: Path, place: CodePlace, whose: Whose) -> None:
-        if whose is not Whose.ANOTHERS:
-            (self.places if whose is Whose.ITS_CLASS else self._left).setdefault(file, set()).add(place)
+        kept = {Whose.ITS_CLASS: self.places, Whose.ANOTHERS: self._others}.get(whose, self._left)
+        kept.setdefault(file, set()).add(place)
 
     def _linked_lines(self) -> dict[Path, set[int]]:
         """The files the graph's links to the member lead from, every practice's, each with the lines of its story
@@ -156,6 +174,19 @@ class MemberCallers:
         for file, copies in copying.items():
             for copied in copies:
                 self._keep(file, copied.place, self._reads_of(file).whose_copy(copied))
+
+    def _find_texts(self) -> None:
+        """Keep where a string names the member beside its class, `patch.object(Line, "total")`, or by its path through
+        the module that declares the class, `patch("billing.line.Line.total")`."""
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members) if each is not None]
+        built = dict.fromkeys(each for declared in declaring for each in (declared, *self._index.subclasses_of(declared)))
+        named = re.compile(rf"""["'.]{re.escape(self._member.name)}["'.]""")
+        files = [path for path, text in self._references.code_texts() if path.suffix == ".py" and named.search(text)]
+        for declared in built if files else ():
+            _importers, passing = self._references.importers_of(declared.name, declared.source.file)
+            for file in files:
+                if re.search(rf"\b{re.escape(declared.name)}\b", self._references.text_of(file)) and file not in self._unread:
+                    self.places.setdefault(file, set()).update(self._names_in(file).members_as_text(declared.name, passing, self._member.name))
 
     def _is_constructed(self, declared: "Node") -> bool:
         """Whether declared, a class of the code, writes a constructor or extends a class that does."""

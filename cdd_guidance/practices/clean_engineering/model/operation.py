@@ -196,6 +196,8 @@ class Operation(InvariantHolder, OoadNode):
         self._is_property = False
         # A property's setter, such as Python's `@total.setter`; a getter is `is_property`.
         self.is_setter = False
+        # A class card may mark it private by its `-` alone: `- words(): int` for the code's `_words`.
+        self.is_private_by_mark = False
         self.is_static = False
         # Declared private with the language's own keyword, such as TypeScript's `private`; a name starting with `_`
         # says the same in every language.

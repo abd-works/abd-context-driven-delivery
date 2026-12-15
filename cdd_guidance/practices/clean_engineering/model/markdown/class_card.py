@@ -76,6 +76,15 @@ def _operation_in(line: str) -> Optional[Operation]:
     return operation
 
 
+def _operation_listed(line: str) -> Optional[Operation]:
+    """The operation a line of a card writes, as ``_operation_in`` reads it, which is written again without an
+    underscore when the card marks it private by its `- ` alone."""
+    operation = _operation_in(line)
+    if operation is not None:
+        operation.is_private_by_mark = operation.name.startswith("_") and re.search(rf"(?<!\w){re.escape(operation.name)}\s*\(", line) is None
+    return operation
+
+
 # The kinds of member a declaration names in braces, such as `{static} create(): Cart` or `count: int {property}`:
 # answered by the class, handed the class, shown as a property, setting one, or none of them.
 MEMBER_KINDS = ("static", "classmethod", "property", "setter", "instance")
@@ -185,7 +194,8 @@ class ClassCard:
         intent, constructor_line, constructor_notes, above_divider = self._read_head(head, oclass.name)
         oclass.intent = intent
         oclass.members_above_divider = above_divider
-        if _concept_lines(members.splitlines()):
+        # A card that writes no `----` may list its operations among its properties: each line says which it is.
+        if _concept_lines(members.splitlines()) or not re.search(r"(?m)^\s*-{4}\s*$", members):
             properties, operations = self._read_sections(oclass, members)
         else:
             props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
@@ -264,7 +274,7 @@ class ClassCard:
             if stripped.startswith((NOTE, CALL, "→")):
                 (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
                 continue
-            last = _operation_in(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
+            last = _operation_listed(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
             if last is None:
                 continue
             if concept is not None:
@@ -296,7 +306,7 @@ class ClassCard:
             if stripped.startswith((NOTE, CALL, "→")):
                 _note_on_operation(ops[-1] if ops else None, stripped)
                 continue
-            operation = _operation_in(stripped)
+            operation = _operation_listed(stripped)
             if operation is not None:
                 ops.append(operation)
         return ops
@@ -398,8 +408,10 @@ def property_line(prop: Property) -> str:
 
 def operation_line(operation: Operation) -> str:
     """An operation as a card writes it, with `{static}` before the name of one its class answers rather than its
-    instances."""
+    instances; one read from a card that marks it private by its `-` alone is written so again (`- words(): int`)."""
     written = operation.save()
+    if operation.is_private_by_mark:
+        written = written.replace("- _", "- ", 1)
     if not operation.is_static:
         return public_line(written)
     return f"- {{static}} {written[2:]}" if written.startswith("- ") else f"+ {{static}} {written}"

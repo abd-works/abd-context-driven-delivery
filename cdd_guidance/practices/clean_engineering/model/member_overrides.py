@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
+from cdd_guidance.practices.source_code import files_importing
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit
@@ -24,7 +25,14 @@ if TYPE_CHECKING:
 
 _MEMBERS = ("Operation", "Property")
 # A class's heading in code: its name, and what it extends, `(Base, Other[T])` or `extends Base implements Other`.
-_HEADING = re.compile(r"\b(?P<kind>class|interface)\s+(?P<name>[\w$]+)(?:\s*<[^{(]*?>)?\s*(?:\((?P<bases>(?:[^()]|\([^()]*\))*)\)|(?P<extends>(?:extends|implements)\b[^{]*))?")
+# A class's heading starts its line in Python, and in another language stands on no line a comment starts, so a sentence
+# such as "the class that extends it" is taken for none, nor for one that runs on over the heading below it.
+_PYTHON_HEADING = re.compile(r"^[ \t]*(?P<kind>class)\s+(?P<name>\w+)\s*(?:\[[^\]]*\])?\s*(?:\((?P<bases>(?:[^()]|\([^()]*\))*)\))?(?P<extends>(?!))?", re.MULTILINE)
+_HEADING = re.compile(
+    r"^(?![ \t]*(?:\*|/\*|//))(?:(?!//)[^\n])*?\b(?P<kind>class|interface)\s+(?P<name>[\w$]+)(?:\s*<[^{(]*?>)?\s*"
+    r"(?:\((?P<bases>(?:[^()]|\([^()]*\))*)\)|(?P<extends>(?:extends|implements)\b(?:(?!\*/)[^{;])*))?",
+    re.MULTILINE,
+)
 _ALIAS = re.compile(r"\b(?P<name>[\w$]+)\s+as\s+(?P<alias>[\w$]+)")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
 # The bases from outside the code that declare no member a class may override.
@@ -46,6 +54,7 @@ def with_overrides(renamed: "Callable[..., OoadClass]") -> "Callable[..., OoadCl
             call = CALLS_BEING_ANSWERED.current
             edited = call.edited if call is not None else None
             answer.overrides_renamed(name)
+            answer.names_left_found()
             if call is not None:
                 call.edited = edited
             return answer
@@ -140,7 +149,23 @@ class MemberOverrides:
         files |= {each.file for each in headings if _PROTOCOL in each.bases and declared.search(self._references.text_of(each.file))}
         if _PROTOCOL in bases.get(name, ()):
             files |= self._files_satisfying(name)
-        self._references.read(sorted(files))
+        self._references.read(sorted(files | self._passing_on(files)))
+
+    def _passing_on(self, files: set[Path]) -> set[Path]:
+        """Each file not read yet that one of files imports a class its headings extend through, such as a package's
+        `__init__.py`, up to the one that declares it, which is not itself among them: what that one imports, and what it
+        extends in turn, is read only where it may declare an override."""
+        declared: dict[Path, set[str]] = {}
+        for each in self._headings:
+            declared.setdefault(each.file, set()).add(each.name)
+        asked = [(each.file, set(each.bases)) for each in self._headings if each.file in files and each.bases]
+        found: set[Path] = set()
+        for file, names in asked:
+            passing = [path for path in self._references.files_followed(file, names) if path not in found and not names <= declared.get(path, set())]
+            passing = [path for path in passing if any(re.search(rf"(?<![\w$]){re.escape(each)}(?![\w$])|(?:im|ex)port\s+\*", self._references.text_of(path)) for each in names)]
+            found.update(passing)
+            asked += [(path, names - declared.get(path, set())) for path in passing]
+        return found
 
     def _files_satisfying(self, protocol: str) -> set[Path]:
         """Each file whose text declares every member of the protocol called protocol, which declares the member."""
@@ -203,7 +228,7 @@ class MemberOverrides:
         for member in self._index.members_named(self._member.name):
             declaring = self._index.class_declaring(member) if member.type in _MEMBERS else None
             # A class of another language extends none of these.
-            if declaring is None or declaring in self._classes or Path(declaring.source.file).suffix != Path(self._member.source.file).suffix:
+            if declaring is None or declaring in self._classes or Path(declaring.source.file).suffix not in files_importing(Path(self._member.source.file).suffix):
                 continue
             causes = self._index.file(declaring.source.file).receiver_causes
             if any(not causes.is_outside(base) and base not in self._interfaces for base in self._bases_not_held(declaring)):
@@ -251,8 +276,9 @@ class ClassHeading:
 
 
 def _headings_in(file: Path, text: str) -> list[ClassHeading]:
-    """Each class heading text writes."""
+    """Each class heading text writes; none a sentence of a comment reads like, such as "a class that extends it"."""
     if "class " not in text and "interface " not in text:
         return []
     named = {found["alias"]: found["name"] for found in _ALIAS.finditer(text)}
-    return [ClassHeading(file, text, found, named) for found in _HEADING.finditer(text)]
+    heading = _PYTHON_HEADING if file.suffix == ".py" else _HEADING
+    return [ClassHeading(file, text, found, named) for found in heading.finditer(text)]

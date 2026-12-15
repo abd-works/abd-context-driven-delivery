@@ -182,12 +182,13 @@ class PythonMemberHead(MemberHead):
 
     def _decorators(self, declared: MemberDeclaration) -> List[str]:
         """The decorators, as written, but for the one that says the kind when declared names another, and the setter's,
-        which names its property."""
+        which names its property, as a deleter's does (`@total.deleter`)."""
         kind, kept = self._kind(declared), []
+        named = re.compile(rf"(\s*@\s*){re.escape(self._node.name)}(?=\s*\.\s*\w+\s*$)")
         for each in self._node.decorator_list:
             says_kind = ast.unparse(each).split(".")[-1] in (*self._MARKS.values(), "cached_property", "setter")
             if not says_kind or (kind == self._own_kind and kind != "setter"):
-                kept += self._plain[each.lineno - 1:each.end_lineno]
+                kept += [named.sub(rf"\g<1>{declared.name}", line) for line in self._plain[each.lineno - 1:each.end_lineno]]
         if kind == "setter":
             return [f"@{declared.name}.setter", *kept]
         return kept if kind == self._own_kind or kind not in self._MARKS else [f"@{self._MARKS[kind]}", *kept]
