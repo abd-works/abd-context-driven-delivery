@@ -11,7 +11,16 @@ The person, 2026-12-15: "you must review UX and Stories and Clean models before 
 - **Clean Engineering models:** read the module's `module-context.md`, its `*-model.md` and its `cdr/` decisions. Use the classes and operations they name, and change the model in the same commit as the code.
 - **Where they disagree** with each other or with the card, the person's newest words decide: correct the story, the mockup or the model that is out of date within the card. When the person has said nothing on it, ask the lead before you build.
 - **The lead does the same review before writing or changing a card,** and names in the card the stories, the mockup files and the models to read.
+- **When a card brings in a new way of doing something, the old way goes in the same card.** The lead reads the model for every older route that does the same job and names each one in the card to delete, and accepts the card only when the model and the code describe one way. Before putting a design question to the person, the lead reads the model: when it already answers the question, follow it and do not ask. The person, 2026-12-15, after the graph opened by names but kept its whole-read and views-first routes beside it: "insane you didn't do it that way in first place ... please check the code model".
 - **Say what you reviewed in the report:** each story, mockup file and model, and each difference you found with what you did about it. A report without this is sent back.
+
+## Remove only what the person's own words remove
+
+The person, 2026-12-15, when a lead's card removed the Synchronize windows bar the person relied on to make the Content Viewer follow the Knowledge Graph app or the File Explorer: "why did the lead do that what the actual fuck!", then "Yes, add it" to this rule.
+
+- **A card removes a feature, control, view or tool only when the person's own words ask for it,** quoted on the card with their date. A lead's reasoning that something has become unneeded, such as a control that "the new layout makes redundant", is not enough: ask the person first, naming the feature and what they would lose, and write the card only on their yes.
+- **A robot whose card removes something with no quote of the person behind it** asks the lead before removing it, and the lead asks the person.
+- **Say in the report every feature, control, view or tool a card removed,** with the person's words that asked for it, so a removal nobody asked for is seen at once.
 
 ## Fix an error where you find it; never make a card of it
 
