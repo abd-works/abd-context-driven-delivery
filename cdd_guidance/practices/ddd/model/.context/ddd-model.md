@@ -44,7 +44,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the aggregate a module path names, `Sales | custom/ShoppingCart`
 + wire_events(entries: list[str]): None
 	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
-+ write_classes(model: CleanEngineeringModel, draws_repository_in_root: bool = False): None
++ write_classes(model: CleanEngineeringModel, as_aggregate_view: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
 	-> Aggregate.write_classes_into(module, draws_repository_in_root)
 + read_class_model(model: CleanEngineeringModel): BoundedContextMap
@@ -141,7 +141,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// each labelled arrow a class drawing shows to another aggregate's class: a call by the operation it names, else an integration
 + take_root_from_classes(): None
 	// once its cards are read: the relationships their types name, then the root card, else a root named after it
-+ write_classes_into(module: Module, draws_repository_in_root: bool = False): None
++ write_classes_into(module: Module, as_aggregate_view: bool = False): None
 	// each card as module's own class, kept in the aggregate's place; the root depends on each class an integration reaches; drawn, the repository is folded into the root's class (OoadClass.fold), however the document writes it, and code keeps it a class of its own
 	-> DomainClass.write_into
 	-> Integration.as_dependency

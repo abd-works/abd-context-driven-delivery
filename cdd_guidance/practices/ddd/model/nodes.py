@@ -71,6 +71,9 @@ TARGET_SEGMENT = re.compile(r"[·•]")
 _PATH = "/"
 # The context classes with no place gather in.
 _DEFAULT_CONTEXT = "Domain"
+# The building blocks the tactics fidelity designs, which the aggregate view, the model fidelity's drawing, leaves out
+# unless code already declares them (aggregate-view-only): a factory.
+_DESIGNED_AT_TACTICS = ("Factory",)
 # How an arc's target line starts across contexts, and how it names the identity it holds its target by.
 _ARROWS = ("→", "->")
 _HELD_BY = "(by"
@@ -645,6 +648,9 @@ class Aggregate(SectionNode, Module):
         self.group: str | None = None
         # The events the aggregate reacts to, which another aggregate's root emits.
         self.consumed_events: list[str] = []
+        # The path of each of its building blocks that code declares, which the knowledge graph gives a map drawn from
+        # it (*GraphDomainMap*); the aggregate view draws a block designed at tactics only when code declares it.
+        self.coded_blocks: set[str] = set()
         # The arrows a class drawing shows from one of its cards with no detail kept on them: the card and the arrow.
         self._drawn_arrows: list[tuple[DomainClass, Relationship]] = []
 
@@ -868,16 +874,24 @@ class Aggregate(SectionNode, Module):
         if self.root is None:
             self.root = Entity(self.name, 1)
 
-    def write_classes_into(self, module: Module, draws_repository_in_root: bool = False) -> None:
+    def write_classes_into(self, module: Module, as_aggregate_view: bool = False) -> None:
         """Write the aggregate into module as code holds it: each card a class kept in the aggregate's place, and the
-        root alone when it has no cards. A drawing draws the repository inside its root's card, as the model fidelity
-        lays an aggregate out; code keeps it a class of its own."""
-        written = {id(card): card.write_into(module, self.place_labels) for card in self.ordered_cards}
-        if draws_repository_in_root:
+        root alone when it has no cards. The aggregate view, the model fidelity's drawing, draws the repository inside
+        its root's card, as the model fidelity lays an aggregate out, and leaves out each block the tactics fidelity
+        designs, such as a factory, that code does not declare (``drawn_on_aggregate_view``); code keeps every block a
+        class of its own."""
+        cards = [card for card in self.ordered_cards if not as_aggregate_view or self.drawn_on_aggregate_view(card)]
+        written = {id(card): card.write_into(module, self.place_labels) for card in cards}
+        if as_aggregate_view:
             self._fold_into_root(module, written)
         if not module.classes and self.root is not None:
             self.root.write_into(module, self.place_labels)
         self._depend_across(module)
+
+    def drawn_on_aggregate_view(self, card: DomainClass) -> bool:
+        """Whether the aggregate view draws card: every block the model designs, and a block the tactics fidelity
+        designs only when code declares it, so the view still matches the code it describes (aggregate-view-only)."""
+        return card.tactical.kind() not in _DESIGNED_AT_TACTICS or card.node_path in self.coded_blocks
 
     def _fold_into_root(self, module: Module, written: dict[int, OoadClass]) -> None:
         """Draw each repository inside the root's class, below the root's operations, in place of a class of its own,
@@ -1438,16 +1452,17 @@ class BoundedContextMap(FormatAdapter):
         for entry in entries:
             wiring.wire(entry)
 
-    def write_classes(self, model: CleanEngineeringModel, draws_repository_in_root: bool = False) -> None:
+    def write_classes(self, model: CleanEngineeringModel, as_aggregate_view: bool = False) -> None:
         """Write this map into model, a Clean Engineering model of some format, as that format's own modules and
         classes: one module per aggregate, named by the aggregate's place, holding a class for each of its building
-        blocks; a drawing draws each repository inside its root's class instead."""
+        blocks; the aggregate view draws each repository inside its root's class instead, and leaves out the blocks
+        tactics designs that code does not declare."""
         modules: list[Module] = []
         for aggregate in self.every_aggregate:
             module = model.load_module(aggregate)
             module.name = aggregate.code_place
             module.sequential_order = len(modules) + 1
-            aggregate.write_classes_into(module, draws_repository_in_root)
+            aggregate.write_classes_into(module, as_aggregate_view)
             modules.append(module)
         model.modules = modules
 

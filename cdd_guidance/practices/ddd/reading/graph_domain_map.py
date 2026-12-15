@@ -50,7 +50,17 @@ class GraphDomainMap:
             oclass.node_place = self._headings.at(self._root / relative, oclass.line) if node is not None else None
             oclass.node_path = node.path if node is not None else ""
         self._sections_placed(document)
+        coded = self._coded_blocks()
+        for aggregate in document.map.every_aggregate:
+            aggregate.coded_blocks = coded
         return document.map
+
+    def _coded_blocks(self) -> set[str]:
+        """The path of each building block code declares, a class it is by its ``isA`` link, which the aggregate view
+        draws even when the tactics fidelity designs it (aggregate-view-only)."""
+        index = self._reading.in_graph.edge_index
+        blocks = (node for node in self._reading.in_graph.nodes() if node.type in BLOCK_KINDS)
+        return {block.path for block in blocks if any(edge.kind == "isA" and edge.child.source is not None for edge in index.leaving(block))}
 
     def _sections_placed(self, document: Any) -> None:
         """Give each bounded context and aggregate of document's map the path of the node written at its heading there,
