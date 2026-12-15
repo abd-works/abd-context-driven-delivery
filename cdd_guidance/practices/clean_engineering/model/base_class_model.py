@@ -234,8 +234,10 @@ class OoadClass(OoadNode):
     def _joined_with_code(self, added: Node) -> Node:
         """The one node the graph holds added by, a class whose card was just written: where code it holds declares a
         class of that name already, the card is read again, which joins the two as any read of the file does
-        (*DescribedClasses*), so the class is not held twice and is answered at the path its code gives it."""
+        (*DescribedClasses*), so the class is not held twice and is answered at the path its code gives it. A graph
+        opened by names reads first the code under the folder the document describes that declares it."""
         in_graph = added.practice.reading.in_graph
+        ClassReferences(added, self._source_root, self.persisted_on).declaring_files_read(PurePosixPath(self.change_file).parent.parent.as_posix())
         if not any(node.name == added.name and Format.from_extension(Path(node.source.file).suffix).is_code for node in in_graph.nodes("OoadClass")):
             return added
         self._read_from_files_again([self.change_file])

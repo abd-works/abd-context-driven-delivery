@@ -276,11 +276,19 @@ class ClassReferences:
         """Have a graph opened by names read each file of the class's languages that naming finds in its text and it has
         not read: such a graph holds only the files its calls opened, so a rename left every other file that imports the
         class, or calls the member, with the old name (card e8ba6f4fecb3). Any other graph has read every file."""
+        self._files_read(naming, {Format(format).extension for format in self.code_formats}, self._root)
+
+    def declaring_files_read(self, folder: str) -> None:
+        """Have a graph opened by names read each code file under folder, by its path from the project, whose text
+        declares a class of this one's name and which it has not read, so a card added for that class finds it."""
+        declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(self._node.name)}\b")
+        self._files_read(declaring, {Format(format).extension for format in self._node.practice.formats if Format(format).is_code}, self._root / folder)
+
+    def _files_read(self, naming: re.Pattern[str], suffixes: set[str], under: Path) -> None:
         reads = self._persisted_on.reads
         if not reads.opened_by_names:
             return
-        suffixes = {Format(format).extension for format in self.code_formats}
-        unread = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes and not reads.has_read(path)]
+        unread = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes and path.is_relative_to(under) and not reads.has_read(path)]
         reads.open_files([path for path in unread if naming.search(path.read_text(encoding="utf-8", errors="replace"))])
 
     def importing_files(self) -> set[Path]:

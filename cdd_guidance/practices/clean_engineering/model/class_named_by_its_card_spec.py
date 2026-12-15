@@ -591,6 +591,28 @@ with description("a class renamed in the code that declares it, named by that co
             expect(self.project.text(_DIALOG)).to(equal(_DIALOG_TEXT.replace("class RootChoiceClient", "class AreasDialogClient")))
 
 
+# Card c482c64b2805: ooad-class.new_class_after ModuleCardLines on ooad-model.md, change 3401, which
+# module_card_lines.py declared and the chat's graph, opened by names, had not read, answered the path of a class no
+# code declares, and the next call found no class there.
+with description("a class added on a model document, whose code the chat's graph has not read"):
+    with before.all:
+        parcel = "tools/post/parcel.py"
+        self.project = _ToolsProject(files={parcel: "class Parcel:\n    weight: int\n"})
+        self.answered = self.project.chat_call("ooad-class.new_class_after", file=_MODEL, read_path=_QUEUE, name="Parcel", description="What is sent.")
+        graph = ToolCall({}, self.project.root).session.session_graph.graph
+        self.by_names = graph.reads.opened_by_names
+        self.project.chat_call("ooad-class.new_member", file=_MODEL, read_path=self.answered["read_path"], declaration="weight: int")
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with it("should be answered at the path its code gives it"):
+        expect((self.by_names, self.answered["read_path"])).to(equal((True, "tools/post/parcel")))
+
+    with it("should take the next edit at that path"):
+        expect(self.project.text(_MODEL)).to(contain("## Parcel\n\nWhat is sent.\n\n------\n+ weight: int\n"))
+
+
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read
 # the module from, took the folder for the file its lines are in: the rename was refused, and the dependencies asked
 # for the adapter of format ''.
