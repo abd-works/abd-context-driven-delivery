@@ -5,12 +5,15 @@ them, lost the hook that made its project or closed it, and nothing failed (card
 hook instead.
 
 Read from the files git tracks, as they are on disk, by their lines: a group's hooks are the ``with before.*`` and
-``with after.*`` lines one indent under the ``with`` line that opens it."""
+``with after.*`` lines one indent under the ``with`` line that opens it, outside any multi-line string: a spec that holds
+example specs in its strings (as ``replaced_hooks_spec.py`` does) is not read for the hooks written in them."""
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
+import tokenize
 from pathlib import Path
 
 from space.session.spec_support.spec_folders import SpecFilesUnsearchable
@@ -58,7 +61,7 @@ def _replaced_in(text: str) -> list[tuple[int, str]]:
     open_groups: list[tuple[int, int]] = []
     first_hook: dict[tuple[int, str], int] = {}
     replaced: list[tuple[int, str]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(_outside_strings(text), start=1):
         opened = _WITH.match(line)
         if opened is None:
             continue
@@ -74,3 +77,16 @@ def _replaced_in(text: str) -> list[tuple[int, str]]:
             first_hook[key] = number
         open_groups.append((indent, number))
     return sorted(replaced)
+
+
+def _outside_strings(text: str) -> list[str]:
+    """The lines of text with the lines inside a multi-line string made empty, so a spec written in a string is no hook."""
+    lines = text.splitlines()
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+                for row in range(token.start[0] + 1, token.end[0] + 1):
+                    lines[row - 1] = ""
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return text.splitlines()
+    return lines
