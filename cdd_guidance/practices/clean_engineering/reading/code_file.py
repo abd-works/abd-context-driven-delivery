@@ -324,9 +324,11 @@ class SpanReach:
         `__iter__` a loop runs. A member the span reaches is joined by an edge, which tells a refresh the span reaches
         it; a lookup that reached none of reached is kept so, since a class declaring that member later changes what
         the span reaches with no edge to say so (``RelinkedFiles``); and so is one named on an object of a class no file
-        read so far declares."""
+        read so far declares, and the constructor of each class the code reaches whose file is not read yet
+        (``Node.is_named_only``)."""
         joined = {id(member) for member in reached}
-        return sorted(self.looked_up_unread | {f"{holder.name}.{name}" for holder, name, member in self.looked_up if member is None or id(member) not in joined})
+        unread = {f"{cls.name}.{constructor}" for cls, _reach in self.classes if cls.is_named_only for constructor in CONSTRUCTOR_NAMES}
+        return sorted(self.looked_up_unread | unread | {f"{holder.name}.{name}" for holder, name, member in self.looked_up if member is None or id(member) not in joined})
 
     def class_named_on(self, reached: "Node", first_line: int) -> EdgeFacts:
         """The fact of the lines the code names the class reached on, numbered from first_line; none when its name is

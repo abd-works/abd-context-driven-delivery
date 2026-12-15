@@ -12,7 +12,9 @@ _Made = TypeVar("_Made")
 
 
 class NamedNodes:
-    """*NamedNodes* are the nodes of types that in_graph holds, by name, those of one name in the order order gives.
+    """*NamedNodes* are the nodes of types that in_graph holds, by name, those of one name in the order order gives: those
+    of the files read, and those held by their names alone (``PracticeNodes.named_only``), so code that names a class of
+    a file nobody opened is joined to it.
     A read starts a new round (``renew``); the first question after it takes in the nodes touched since the last one
     (``PracticeNodes.touched``), so a refresh that reads one file again names again only its nodes, not the 45,000
     classes and members of this repository (card 2f5349326f11). What a reader works out of the nodes of one name
@@ -59,7 +61,7 @@ class NamedNodes:
 
     def _name_all(self, in_graph: PracticeNodes) -> None:
         self._by_name, self._name_of, self._made = {}, {}, {}
-        for node in (node for kind in self._types for node in in_graph.nodes(kind)):
+        for node in (node for kind in self._types for node in (*in_graph.nodes(kind), *in_graph.named_only(kind))):
             self._by_name.setdefault(node.name, []).append(node)
             self._name_of[id(node)] = node.name
         for nodes in self._by_name.values():
@@ -70,7 +72,7 @@ class NamedNodes:
         """Name touched again, each node the practice still holds, and put the nodes of their names in order."""
         if not touched:
             return
-        held = {id(node) for kind in {node.type for node in touched} for node in in_graph.nodes(kind)}
+        held = {id(node) for kind in {node.type for node in touched} for node in (*in_graph.nodes(kind), *in_graph.named_only(kind))}
         gone = {id(node) for node in touched}
         # Those still held by name, since a refresh in the graph's worker touches thousands.
         now: dict[str, list[Node]] = {}

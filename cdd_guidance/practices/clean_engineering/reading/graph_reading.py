@@ -423,10 +423,16 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     def folders_listed_by(self, node: Node) -> list[Path]:
         """The folder node stands for and, for a class of the code, the folder of the model documents that card it, which
-        a view reads (``files_viewed``): a card of theirs is its code's class only where the graph holds that class."""
+        a view reads (``files_viewed``): a card of theirs is its code's class only where the graph holds that class. A
+        class's are the folders of the files its own file imports too, so its base and each class it uses are joined to
+        the names those files give, without reading them."""
         if node.type in FOLDER_TYPES:
             return [self._folder_of(node)]
-        return list({document.parent.parent for document in self.files_viewed(node) if document.name.endswith(MODEL_DOCUMENT_ENDING)})
+        if node.type != "OoadClass":
+            return []
+        root, imported = Path(self.in_graph.source_root), self.code_index.file(node.source.file).imported_files_of()
+        documents = [file for file in self.files_viewed(node) if file.name.endswith(MODEL_DOCUMENT_ENDING)]
+        return list({*(document.parent.parent for document in documents), *((root / file).parent for file in imported)})
 
     def files_listed_in(self, folder: Path) -> list[Path]:
         """The source files of folder and, where it holds model documents, those documents and every source file under it,
@@ -519,6 +525,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         above = {folder for file in files for folder in file.parents if self.names_listed.holds(folder)}
         documents = (document for folder in above for document in self.model_documents.of_folder(folder) if not self.graph.reads.has_read(document))
         super().hold_names(list(dict.fromkeys([*files, *documents])))
+        self.code_index.forget()
 
     def nodes_named(self, files: list[Path]) -> list[Node]:
         """A class node at each class the text of files names, under the folder of its file: of a code file at the id its

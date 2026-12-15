@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Conce
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
-from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, internal_notes_in
@@ -905,9 +905,10 @@ class CodeFolders:
             folder = self._nodes[relative]
             parent = self._enclosing(relative) or self._in_graph.root
             imported = self._imported(folder, held)
-            # A folder read before depends no more on what no file of it imports now.
+            # A folder read before depends no more on a folder no file of it imports now; the classes its modules'
+            # statements use are linked with the files that write them (*StatementLinks*).
             index = self._in_graph.edge_index
-            index.drop_edges([edge for edge in index.leaving(folder) if edge.kind == "dependsOn" and edge.child not in imported])
+            index.drop_edges([edge for edge in index.leaving(folder) if edge.kind == "dependsOn" and edge.child.type in FOLDER_TYPES and edge.child not in imported])
             for each in imported:
                 self._graph.edges.relate("dependsOn", folder, each)
             self._graph.edges.link("owns", parent, folder)
