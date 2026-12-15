@@ -3,7 +3,7 @@ each edit is written in both, and the knowledge graph then holds what a read of 
 
 import json
 
-from expects import be_empty, contain, equal, expect
+from expects import be_empty, contain, equal, expect, raise_error
 from mamba import context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a graph applies as overlays
@@ -96,10 +96,11 @@ with description("a building block code declares and the domain model draws"):
                 expect(shop.text(DOCUMENT)).to(contain("#### OrderLine <<Entity>>"))
                 expect(shop.drift()).to(be_empty)
 
-        with it("should have a block added beside it drawn after its card"):
-            for shop in edited_from_each("domain-class.new_class_after", _ORDER, name="Parcel", stereotypes=["Entity"], description="What is sent."):
-                expect(shop.text(DOCUMENT)).to(contain("#### Parcel <<Entity>>\n\nWhat is sent."))
-                expect(shop.drift()).to(be_empty)
+        with it("should refuse an entity added beside it, naming the card that writes a new class in code"):
+            for file in (CODE, DOCUMENT):
+                shop = _Bookshop()
+                expect(lambda: shop.edited("domain-class.new_class_after", file, _ORDER, name="Parcel", stereotypes=["Entity"])).to(raise_error(ValueError, contain("Class tools card 5f6847ca70a3")))
+                expect(shop.text(DOCUMENT)).to(equal(BOOKSHOP))
 
         with it("should make another entity its aggregate's root in both files, the old root kept as an entity"):
             # The aggregate is named by its card in the domain model, and in code by the folder that holds its classes.

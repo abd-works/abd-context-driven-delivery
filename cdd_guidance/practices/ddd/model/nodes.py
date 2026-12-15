@@ -225,6 +225,18 @@ class SectionNode(DomainNode):
         never as the module card a Clean Engineering model writes."""
         return cls
 
+    @classmethod
+    def from_graph_node(cls, node: Any, practice: Any, file: str = "") -> SectionNode:
+        """This class standing on node, a context or an aggregate of the knowledge graph, named by file, by default the
+        file it was read from; it is this class in every format (``kind_written_by``), so no format is asked. A context
+        or an aggregate read from its folder, which no format writes, is named by the document that describes it, the
+        file its edits go through (``DddReading.document_place``)."""
+        named = file or node.source.file
+        place = practice.reading.document_place(node) if not Path(named).suffix else None
+        loaded = cls.named(node.name).standing_on(node)
+        loaded._loaded_from = named if place is None else place.file
+        return loaded
+
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a section: what it keeps true, its description, is written by rendering its section
         through each format's adapter; any other edit as every node's (``PersistentNode.writes_edit_in``), not as the
@@ -374,7 +386,8 @@ class Aggregate(SectionNode, Module):
     document_edits = frozenset({"move_under", "link", "unlink", "relink", "set_dependencies"}) | {f"new_{Name(kind).snake}" for kind in child_kinds}
     tool_details = {
         "new_entity_root": "It is the only way into the aggregate, which has one; identity is the property that names it, such as `orderId: OrderId`.",
-        "new_entity": "Identity is the property that names it, such as `paymentId: PaymentId`.",
+        "new_entity": "Identity is the property that names it, such as `paymentId: PaymentId`. It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
+        "new_value_object": "It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
         "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
         "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out.",
         "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out.",
@@ -451,8 +464,11 @@ class Aggregate(SectionNode, Module):
     def child_written(self, add: NodeAdd) -> Any:
         """Write the new building block or event add puts in this aggregate in the document that describes it, and have
         the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
-        repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*)."""
-        AggregateParts(self._graph_node).let_in(f"adding {add.name}", add.kind)
+        repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*), and an
+        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*)."""
+        parts = AggregateParts(self._graph_node)
+        parts.let_in(f"adding {add.name}", add.kind)
+        parts.let_in_code(f"adding {add.name}", add.kind)
         card = None if add.kind == "DomainEvent" and not add.fields.get("payload") else self._card_of(add)
 
         def edit(sections: DescribedSections, line: int) -> None:

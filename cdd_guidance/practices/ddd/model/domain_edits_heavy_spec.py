@@ -1,7 +1,8 @@
 """Every edit DDD's node tools make of a domain model, one example for each, made alike of one bookshop (``made``): each
 writes its lines, and leaves the knowledge graph holding what a read of the document then gives. A heavy spec, since each
 example reads the bookshop's files from disk into a knowledge graph of its own and reads them again, about 80 to 130 ms
-an example."""
+an example. The entities and value objects added and moved are edited in entity_and_value_edits_spec, a unit spec that
+edits the bookshop once for each."""
 
 from typing import Any
 
@@ -91,12 +92,6 @@ with description("the edits of a domain model") as self:
         with it("should give an aggregate its first root"):
             made("catalogue/shelf", "new_entity_root", ("Shelf", "shelfId: ShelfId", "A place books stand."), ("#### Shelf <<Aggregate Root>> <<Entity>>\n\nA place books stand.\n\n------\n+ shelfId: ShelfId\n",))
 
-        with it("should add an entity just before another block"):
-            made("ordering/order", "new_entity", ("Parcel", "parcelId: ParcelId", "", "ordering/order/payment"), ("#### Parcel <<Entity>>\n\n------\n+ parcelId: ParcelId\n\n#### Payment",))
-
-        with it("should add a value object"):
-            made("ordering/order", "new_value_object", ("Discount",), ("#### Discount <<Value Object>>\n",))
-
         with it("should add the repository that keeps the root"):
             made("catalogue/book", "new_repository", ("BookRepository",), ("#### BookRepository <<Repository>>\n\n------\n+ << aggregation >> books: Collection<Book>\n----\n+ load(bookId: BookId): Book\n",))
 
@@ -108,9 +103,6 @@ with description("the edits of a domain model") as self:
 
         with it("should add a domain service that works on two aggregates"):
             made("ordering/order", "new_domain_service", ("Pricing", ["ordering/order", "catalogue/book"]), ("#### Pricing <<Domain Service>>\n", "+ pricing(order: Order, book: Book): void\n"))
-
-        with it("should move a value object to another aggregate"):
-            made("ordering/order/order-line", "move_under", ("ordering/basket",), ("+ empty(): void\n\n#### OrderLine <<Value Object>>\n",))
 
         with it("should rename a root with the repository called after it"):
             made("ordering/order/order", "rename", ("Purchase",), ("#### Purchase <<Aggregate Root>>", "#### PurchaseRepository <<Repository>>", "+ create(title: Title): Purchase"), ("OrderRepository",))

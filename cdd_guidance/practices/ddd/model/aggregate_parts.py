@@ -1,5 +1,7 @@
 """What an aggregate lets in and lets go: one root, which every other part is reached through, and one repository, which
-keeps it. An edit that would break that is refused before any line is written (*AggregateRuleBroken*)."""
+keeps it. An edit that would break that is refused before any line is written (*AggregateRuleBroken*), and so is an entity
+or a value object put in an aggregate whose classes code declares, until a new class can be written in code there
+(*ClassNotYetCoded*)."""
 
 from __future__ import annotations
 
@@ -9,6 +11,12 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
 
 _ROOT, _REPOSITORY = "EntityRoot", "Repository"
+# The blocks code declares as classes of their own in their aggregate's folder, which no tool writes in code yet.
+_CODED_KINDS = (_ROOT, "Entity", "ValueObject")
+# The card of the Class tools robot that writes a new class in a module's folder, and the one that moves a class to a
+# file of another folder: until each is done, code refuses what it would write.
+NEW_CLASS_IN_CODE = "Class tools card 5f6847ca70a3"
+CLASS_MOVED_IN_CODE = "Class tools card fd950eebb615"
 
 
 class AggregateRuleBroken(ValueError):
@@ -17,6 +25,15 @@ class AggregateRuleBroken(ValueError):
 
     def __init__(self, edit: str, why: str) -> None:
         super().__init__(f"{edit} is refused: {why}")
+
+
+class ClassNotYetCoded(ValueError):
+    """An entity or a value object would join an aggregate whose classes code declares, and no tool writes its class in
+    code yet; nothing is written, so the domain model never holds a block its code lacks. It names the code file and the
+    card that writes the class there."""
+
+    def __init__(self, edit: str, code: str, aggregate: str) -> None:
+        super().__init__(f"{edit} is refused: {code} declares the classes of {aggregate}, and a new class is not written in code yet; {NEW_CLASS_IN_CODE} writes it there")
 
 
 class AggregateParts:
@@ -43,6 +60,20 @@ class AggregateParts:
 
     def _of(self, kind: str) -> Node | None:
         return next((each for each in self._parts if each.type == kind), None)
+
+    @property
+    def code_file(self) -> str:
+        """The code file that declares a class of its parts, the class each such part is by (``isA``); empty when code
+        declares none of them."""
+        index = self.aggregate.practice.reading.in_graph.edge_index
+        return next((edge.child.source.file for part in self._parts for edge in index.leaving(part) if edge.kind == "isA" and edge.child.source is not None), "")
+
+    def let_in_code(self, edit: str, kind: str | None) -> None:
+        """Refuse edit when it would bring an entity or a value object into parts whose classes code declares, as a new
+        card or one moved from another aggregate, since no tool writes its class there yet (*ClassNotYetCoded*). A block
+        already in the parts that changes its kind keeps the class it has."""
+        if kind in _CODED_KINDS and (code := self.code_file):
+            raise ClassNotYetCoded(edit, code, self.aggregate.path)
 
     def let_in(self, edit: str, kind: str | None) -> None:
         """Refuse edit when it would add a second root, a second repository, or a repository where no root is."""

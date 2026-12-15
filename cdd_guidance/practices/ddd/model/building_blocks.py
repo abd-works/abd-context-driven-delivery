@@ -31,7 +31,7 @@ from cdd_guidance.practices.clean_engineering.model import marks_in
 from cdd_guidance.practices.clean_engineering.model.class_parts import PART_EDITS
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
-from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.aggregate_parts import CLASS_MOVED_IN_CODE, AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
@@ -354,7 +354,8 @@ class DomainClass(DomainNode, OoadClass):
             parts.let_go(edit, node)
             AggregateParts(move.parent).let_in(edit, node.type)
             if self._declared_class is not None:
-                raise AggregateRuleBroken(edit, f"{self._declared_class.source.file} declares it, in the folder that makes it part of {parts.aggregate.path}; move the class to a file of the other aggregate's folder")
+                raise AggregateRuleBroken(edit, f"{self._declared_class.source.file} declares it, in the folder that makes it part of {parts.aggregate.path}, and a class is not moved to a file of another aggregate's folder in code yet; {CLASS_MOVED_IN_CODE} moves it there")
+            AggregateParts(move.parent).let_in_code(edit, node.type)
         place = node.practice.reading.document_place
 
         def edited(sections: "DescribedSections", line: int) -> None:
@@ -393,6 +394,7 @@ class DomainClass(DomainNode, OoadClass):
         parts = AggregateParts.holding(self._graph_node)
         if parts is not None:
             parts.let_in(f"adding {name}", kind_named_by(stereotypes))
+            parts.let_in_code(f"adding {name}", kind_named_by(stereotypes))
         card.intent = description.strip()
 
         def edit(sections: "DescribedSections", line: int) -> None:
