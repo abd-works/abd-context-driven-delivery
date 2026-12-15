@@ -229,7 +229,8 @@ WITHDRAWN_BLOCK = """    with describe("that an edit is withdrawn"):
 REALIZED_APPENDED = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended"
 REALIZED_WITHDRAWN = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-withdrawn"
 # The spec change log with both its contexts, the second after a blank line.
-SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}"
+# It imports `context` already: a block added in code imports the mamba name it opens, which BDD's own specs show.
+SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}".replace("from mamba import describe, it", "from mamba import context, describe, it")
 
 
 # Story: Write Node Edit To Code
