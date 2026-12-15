@@ -33,9 +33,10 @@ from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
+from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, is_story_map_file, map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, StoryMapFiles, is_story_map_file, map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -1244,6 +1245,18 @@ class Example(StoryNode):
         """Its row of its table, as its table writes it (``table_cells``), each cell as text."""
         return {column: "" if value is None else str(value) for column, value in self.table_cells.items()}
 
+    def value_to_edit(self, fact: str) -> Any:
+        """Of its row, the cells ``edit_field`` writes: the one that names it is its name, and the group its table is
+        written under is every example's of the table."""
+        held = super().value_to_edit(fact)
+        if fact != "row":
+            return held
+        return {column: cell for column, cell in held.items() if column not in ("example", "group", self._cell_naming_it)}
+
+    def is_editable(self, fact: str) -> bool:
+        """No cell holds the name of an example its table names by its place, so there is none to write another in."""
+        return super().is_editable(fact) and not (fact == "name" and self.named_by_its_place)
+
     @mcp
     @agent_tool
     @persisted
@@ -1356,11 +1369,16 @@ class Example(StoryNode):
     def _column_naming_it(self) -> str:
         """The column whose cell holds its name: a naming column first, else the first column, which names an example
         its story's scenarios share. Refused with StoryMapEditRefused when no cell holds it."""
-        cells = self.cells()
-        column = next((each for each in (*self.naming_columns, *cells) if str(cells.get(each, "")) == self.name), None)
+        column = self._cell_naming_it
         if column is None:
             raise StoryMapEditRefused(self, "rename", f"{self.name} is named by its place in its table, which has no column holding its name")
         return column
+
+    @property
+    def _cell_naming_it(self) -> Optional[str]:
+        """The column ``_column_naming_it`` answers; none when no cell holds its name."""
+        cells = self.cells()
+        return next((each for each in (*self.naming_columns, *cells) if str(cells.get(each, "")) == self.name), None)
 
     def change(self, operation: str, arguments: Dict[str, str]) -> NodeChange:
         """The change operation makes on it; saying another name in the cell that names it is its rename, so the log has
@@ -1544,6 +1562,13 @@ class Increment(StoryNode):
         """The increment class adapter's format writes."""
         return adapter.increment_class
 
+    @property
+    def file_named_by_tools(self) -> str:
+        """Its story map's file: its tools open the map, which reads the thin slice it is written in."""
+        project = whole_path(self.graph.folder)
+        story_map = StoryMapFiles(whole_path(self.practice.reading.in_graph.source_root) / self.source.file, project).nearest()
+        return story_map.relative_to(project).as_posix() if story_map is not None else super().file_named_by_tools
+
     def __init__(self, name: str, sequential_order: int = 0, stories: Optional[List["Story"]] = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
         self.parent: Optional["StoryMap"] = None
@@ -1683,6 +1708,7 @@ class Step(CodeHeld):
     facts_not_edited = {
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
+        "description_text": "a step says only what its line says",
     }
     editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
@@ -1860,6 +1886,23 @@ class Step(CodeHeld):
             held += [block for format in self.formats_active if Format(format).is_code for block in outline.runs_in(format).blocks_of(outline, self)]
         return _code_written_in(held)
 
+    def edit_description(self, description: str) -> "StoryMap":
+        """A step is one line, so no description is kept: refused with StoryMapEditRefused, and no tool offers it."""
+        raise StoryMapEditRefused(self, "edit_description", "a step says only what its line says")
+
+    def value_to_edit(self, fact: str) -> Any:
+        """Its words as its line writes them, with the links and the actor in bold, which its rename takes."""
+        return self.written_text if fact == "text" else super().value_to_edit(fact)
+
+    def choices_of(self, fact: str) -> tuple[str, ...]:
+        """The keywords its line can open with where it stands (``keywords_allowed``)."""
+        return self.keywords_allowed if fact == "keyword" else super().choices_of(fact)
+
+    @property
+    def keywords_allowed(self) -> tuple[str, ...]:
+        """Given, When or Then for a step of its scenario; And or But for a line chained onto a step."""
+        return ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+
     @mcp
     @agent_tool
     @persisted
@@ -1868,7 +1911,7 @@ class Step(CodeHeld):
         step of its scenario, And or But for a line chained onto a step. A keyword of the other kind is refused with
         StoryMapEditRefused, since it would take the step into, or out of, the chain it stands in."""
         word = keyword.strip().capitalize()
-        allowed = ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+        allowed = self.keywords_allowed
         self._refuse_in_a_background("edit_keyword")
         if word not in allowed:
             raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
@@ -3549,6 +3592,13 @@ class Story(Grounded):
     def kind(self) -> str:
         """user, system or technical."""
         return StoryType(self.story_type).value
+
+    def value_to_edit(self, fact: str) -> Any:
+        """Its actors on one line, as ``change_actor`` takes them, and the lists its notes hold under their headings."""
+        if fact in _NOTES_HEADINGS:
+            return NotesListing(self.notes, _NOTES_HEADINGS[fact]).items
+        held = super().value_to_edit(fact)
+        return _ACTORS_PARTED.join(held) if fact == ACTORS_FACT and held else held
 
     @property
     @data_field

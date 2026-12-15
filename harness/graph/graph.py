@@ -24,6 +24,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.drawn_file import DrawnFile
+from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
@@ -1387,6 +1388,16 @@ class GraphExplorer:
         node = self.node(node_id) or node
         reached = LinesReached([node, *self.member_nodes()])
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
+
+    @mcp
+    @agent_tool
+    def editable_facts(self, node_id: str) -> list[EditableFact] | None:
+        """Return each value of the node node_id a person can change, such as a story's actor, kind and notes: what it is now, whether the graph has read it, the values it can have where they are fixed, and the node tool that writes another, with the arguments to call it with. The files the node is written in are read first. Empty for a node no tool edits; none for an id the graph does not hold."""
+        node = self.node(node_id)
+        if node is None:
+            return None
+        self.reads.open_viewed(node)
+        return list(EditableFacts(self.node(node_id) or node))
 
     @mcp
     @agent_tool

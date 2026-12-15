@@ -615,10 +615,14 @@ class Control(ServesStories):
     }
     fact_tools = {"storyDemoControl.boundField": "edit_field"}
 
+    def is_editable(self, fact: str) -> bool:
+        """A field only a Story Demo control holds is no plain control's to change."""
+        return super().is_editable(fact) and (fact not in self.STORY_DEMO_FIELDS or self._graph_node.type == StoryDemoControl._semantic_type_name)
+
     def field_edited(self, field: str, text: str) -> PersistentNode:
         """Write text as field, as every node does; a field only a Story Demo control holds is refused on a plain one
         before any line is written (*FieldNotEditable*)."""
-        if field in self.STORY_DEMO_FIELDS and self._graph_node.type != StoryDemoControl._semantic_type_name:
+        if not self.is_editable(field):
             raise FieldNotEditable(self, field)
         return super().field_edited(field, text)
 
