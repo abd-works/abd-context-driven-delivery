@@ -3,12 +3,16 @@ the session's last validate saved its graph before the file's lines moved (ember
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import PracticeNodes
+from harness.graph.put_off_reads import PutOffReads
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.json_file import JsonFile
 from space.session import Sessions
@@ -41,7 +45,7 @@ with description("a session's file shown with its rules") as self:
     with context("whose lines moved since the session's last validate saved its graph"):
         with before.all:
             graph = session_of(self.world).session_graph
-            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph.reads.checked_whole()).document)
+            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph.reads.whole_check.held(False)).document)
             self.world.project.seed_file(STORY_MAP, LINE_ADDED_ABOVE)
             self.after_the_edit = _broken(self.world)
 
@@ -144,3 +148,70 @@ with description("a session's file shown with the rules only the whole working c
 
     with it("should read the file into the session's graph"):
         expect(self.session.graph.reads.has_read(Path(self.session.checkout.root) / _CROSS_FILE)).to(equal(True))
+
+
+# Card 300fb6bcbc31: a file shown with those rules had the whole check read every changed file of the repository before it
+# answered, 308 s on the cdd server on 2026-12-15 with 250 of them changed.
+def _class_of(name: str, uses: str = "") -> str:
+    body = f"        return {uses}().open()\n" if uses else "        return None\n"
+    return (f"from code.{uses.lower()} import {uses}\n\n\n" if uses else "") + f"class {name}:\n    def open(self) -> None:\n{body}"
+
+
+class _FilesParsed:
+    """The code files parsed while it is held in a chat's call, each by its name, with what the call leaves to be read after
+    its answer left unread."""
+
+    def __init__(self) -> None:
+        self.names: list[str] = []
+        parsed, names = CodeRead._parsed, self.names
+        self._patches = [
+            patch.object(CodeRead, "_parsed", lambda read, file, resolved: (names.append(file.name), parsed(read, file, resolved))[1]),
+            patch.object(PutOffReads, "_start", lambda put_off: None),
+        ]
+        self._answering = CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True)))
+
+    def __enter__(self) -> "_FilesParsed":
+        for held in (*self._patches, self._answering):
+            held.__enter__()
+        return self
+
+    def __exit__(self, *raised) -> None:
+        for held in (self._answering, *self._patches):
+            held.__exit__(None, None, None)
+
+
+def _unused(shown) -> bool:
+    """Whether a file shown is said to hold a class nothing uses, which only the other files can tell."""
+    return any(found.violation.rule == "delete-unused-classes" for found in shown.violations)
+
+
+with description("a session's file shown with the rules only the whole working copy finds, with other files changed since") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _session_of_code_files()
+        code = Path(self.session.checkout.root) / "work" / "code"
+        for name, uses in (("Cart", ""), ("Desk", "Cart"), ("Lamp", ""), *((f"Shelf{at}", "") for at in range(8))):
+            (code / f"{name.lower()}.py").write_text(_class_of(name, uses), encoding="utf-8")
+        self.session.session_graph.current()
+        with _FilesParsed():
+            self.unused_before = _unused(self.session.file("work/code/cart.py", cross_file=True))
+        for name in ("Desk", "Lamp"):
+            (code / f"{name.lower()}.py").write_text(_class_of(name) + "\n", encoding="utf-8")
+        with _FilesParsed() as parsed:
+            shown = self.session.file("work/code/cart.py", cross_file=True)
+            self.unused_after, self.files_left = _unused(shown), shown.files_left
+        self.parsed = parsed.names
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
+        self.home.close()
+
+    with it("should find what is broken now that another file uses it no more"):
+        expect((self.unused_before, self.unused_after)).to(equal((False, True)))
+
+    with it("should read again the changed file that used it, and no other, before it answers"):
+        expect(self.parsed).to(contain("desk.py"))
+        expect(self.parsed).not_to(contain("lamp.py"))
+
+    with it("should say in one line how many changed files it left out"):
+        expect(self.files_left).to(contain("1 other file changed and was not checked"))

@@ -142,6 +142,19 @@ with description("a chat's check of named files, with other files changed since 
         with it("should read the one left as it is now, once a check names it"):
             expect(self.newest["shop/shelf3.py"]).to(contain(NO_TYPE, TOO_MANY))
 
+    # Reading the whole again was as quick then, but this repository changes that much in a day, and the read held the cdd
+    # server for over four minutes in the middle of a validate of one file (card 5596f56e27ef).
+    with context("that are more than a quarter of the project's"):
+        with before.all:
+            for at in range(4, 12):
+                self.shop.written(f"shop/shelf{at}.py", OVER_LIMIT.replace("Shelf3", f"Shelf{at}"))
+            self.found = self.shop.validated("shop/shelf4.py")
+            self.read, self.left = list(self.shop.parsed), self.shop.left
+
+        with it("should read the named one alone before it answers, and leave the others"):
+            expect((set(self.read), self.left)).to(equal(({"shelf4.py"}, 7)))
+            expect(self.found["shop/shelf4.py"]).to(contain(TOO_MANY))
+
 
 class Remade:
     """What a shop's report and its filter say of file once it was validated, changed by hand to each of texts in turn,

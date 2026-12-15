@@ -37,7 +37,7 @@ from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
 from harness.graph.unchecked_files import FilesNotRead
-from harness.graph.whole_check import WholeCheck
+from harness.graph.whole_check import BrokenInFile, WholeCheck
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -1571,10 +1571,10 @@ class GraphReads:
             return
         self._whole_held(apart)
 
-    def checked_whole(self) -> Graph:
-        """The graph that holds every file as it is now with every rule run on it, for a caller that shows what the whole
-        working copy finds broken: the whole check of a graph opened by names (*WholeCheck*), any other graph itself."""
-        return self.whole_check.held(answers_a_chat()) if self.opened_by_names else self._graph
+    def broken_in(self, file: Path) -> BrokenInFile:
+        """What every rule, those that link files and practices too, finds broken in file, for a caller that shows it: asked
+        of the whole check of a graph opened by names (*WholeCheck*), and of any other graph itself."""
+        return self.whole_check.broken_in(file, answers_a_chat()) if self.opened_by_names else BrokenInFile.in_graph(self._graph, file)
 
     def made_whole(self, apart: bool) -> None:
         """Make this graph, the one a whole check reads, hold every file as it is now with every rule run, however many
@@ -1590,9 +1590,10 @@ class GraphReads:
                 self.give_way()
             self._keep_rules_made_by(made_by)
 
-    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path, apart: bool) -> int:
-        """Write at checked the nodes of this graph, the one a whole check reads, read from the files and folders at
-        paths, with every broken rule of practices, by their keys, or of every practice, found in them as they read now.
+    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
+        """Write at checked, when the caller reads a document, the nodes of this graph, the one a whole check reads,
+        read from the files and folders at paths, with every broken rule of practices, by their keys, or of every
+        practice, found in them as they read now.
         The changed files that bear on them are read again first (*ChangedUses*), then each check those practices make
         over the whole of them runs where it has not yet run on what was read, and their node rules on the nodes written.
         Answers how many other changed files were left as they were read before, for the check that needs them to read:
@@ -1609,18 +1610,20 @@ class GraphReads:
             else:
                 now = ChangedUses(self._graph, named).bearing_on_named(changed)
                 self._read_around(now, paths, practices, apart)
-            CheckedFiles(paths, checked).write(self._graph)
+            if checked is not None:
+                CheckedFiles(paths, checked).write(self._graph)
             return len(set(changed) - set(now))
 
     def _changed_since_held(self) -> list[str] | None:
         """The files changed, added or gone since this graph read them, each by its path from the project; none when the
-        whole has to be read again, since no graph of it is held or saved, or too many changed."""
+        whole has to be read again, since no graph of it is held or saved. However many they are, reading those that bear on
+        the files a check names is quicker than reading the whole, which a server does while every call beside it waits."""
         self._choose_every_practice(Path(self._graph.scope.folder))
         sources = GraphSources(self._graph)
         if self._stale_because is not None or self._hold_manifest(sources.key) is not None:
             return None
         check = self._graph.manifest.check(sources.key, sources.files)
-        return None if check.rebuilt is not None else sorted(check.files.files_to_read)
+        return None if check.files is None else sorted(check.files.files_to_read)
 
     def files_at(self, paths: list[str], changed: list[str] = []) -> list[Path]:
         """The files the graph has read at paths, each a file or a folder, with those of changed, files it has yet to read."""

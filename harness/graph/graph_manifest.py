@@ -27,8 +27,9 @@ from typing import Any, Iterable
 
 from harness.git.git import Git, RepoConnectError
 from harness.git.git_facts import GitFolder
-from harness.graph.file_lines import long_path, opened_on_disk
+from harness.graph.file_lines import bytes_on_disk, long_path, opened_on_disk
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
+from harness.process.file_calls import FileStated, bytes_read, hashed_into, stated
 from harness.process.texts_waiting import text_waiting
 from harness.process.whole_path import whole_path
 
@@ -55,18 +56,23 @@ def content_hash(path: Path) -> str:
     waiting = text_waiting(path)
     if waiting is not None:
         return hash_of(waiting.encode("utf-8", "surrogateescape"))
+    data = bytes_read(long_path(path))
+    if data is not None:
+        return hash_of(data)
     with opened_on_disk(path) as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
 
 
 def hash_of(data: bytes) -> str:
     """The content hash of a file that holds data."""
-    return hashlib.blake2b(data, digest_size=_HASH_DIGEST_BYTES).hexdigest()
+    digest = hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)
+    hashed_into(digest, data)
+    return digest.hexdigest()
 
 
 def _same_lines(one: Path, other: Path) -> bool:
     """Whether the files at one and other hold the same, whatever line endings each is written with."""
-    return long_path(one).read_bytes().replace(b"\r\n", b"\n") == long_path(other).read_bytes().replace(b"\r\n", b"\n")
+    return bytes_on_disk(one).replace(b"\r\n", b"\n") == bytes_on_disk(other).replace(b"\r\n", b"\n")
 
 
 class FileState:
@@ -79,7 +85,7 @@ class FileState:
         self.content_hash = content_hash
 
     @classmethod
-    def from_file(cls, path: Path, stat: os.stat_result) -> FileState:
+    def from_file(cls, path: Path, stat: os.stat_result | FileStated) -> FileState:
         """The file at path, whose stat is given, with its content hashed now."""
         # The stat of a file that waits says nothing of the text it waits for, so it is hashed at each check.
         return cls(_WAITS if text_waiting(path) is not None else stat.st_size, stat.st_mtime_ns, content_hash(path))
@@ -92,7 +98,7 @@ class FileState:
     def record(self) -> dict[str, Any]:
         return {"size": self.size, "mtime_ns": self.mtime_ns, "hash": self.content_hash}
 
-    def is_stated_unchanged(self, stat: os.stat_result, last_checked_ns: int) -> bool:
+    def is_stated_unchanged(self, stat: os.stat_result | FileStated, last_checked_ns: int) -> bool:
         """Whether stat says the file is as this state kept it, so it need not be hashed: the same size and time, and a
         time not within ``RACY_WINDOW_NS`` of the last check, when a change in the same tick would leave both alike."""
         same = stat.st_size == self.size and stat.st_mtime_ns == self.mtime_ns
@@ -302,7 +308,7 @@ class FileKey:
     def _state_now(self, path: Path, kept: FileState | None, every: bool) -> FileState | None:
         """The file at path as it is now, hashed unless kept and its stat say it is unchanged; none when it is gone."""
         try:
-            stat = long_path(path).stat()
+            stat = stated(long_path(path)) or long_path(path).stat()
             if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns) and text_waiting(path) is None:
                 return kept
             return FileState.from_file(path, stat)

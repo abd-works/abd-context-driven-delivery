@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING, Iterable, Iterator
 from harness.git.git import Git, RepoConnectError
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.file_lines import long_path
-from harness.process.texts_waiting import text_waiting
+from harness.process.file_calls import bytes_read
+from harness.process.texts_waiting import read_as_text, text_waiting
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -540,6 +541,9 @@ def _text_now(path: Path) -> str:
     waiting = text_waiting(path)
     if waiting is not None:
         return waiting
+    held = bytes_read(long_path(path))
+    if held is not None:
+        return read_as_text(held.decode("utf-8", "replace"), "utf-8", "replace")
     return long_path(path).read_text(encoding="utf-8", errors="replace") if long_path(path).is_file() else ""
 
 

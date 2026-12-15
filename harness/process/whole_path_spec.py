@@ -1,22 +1,27 @@
 """The whole path of a file others may be saving at that moment."""
 
-from collections.abc import Callable
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
+from harness.process import whole_path as whole_path_module
 from harness.process.whole_path import whole_path
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TAKEN_AWAY = Path("\\\\?\\C:\\$Extend\\$Deleted\\00240000002753DF026B3EF2")
 
 
-def _met_by_saves(file: Path, answers: list[Path]) -> Callable[[Path], Path]:
-    """``Path.resolve`` as Windows answers it for file while saves replace it: each of answers once, then the right one."""
+@contextmanager
+def _met_by_saves(file: Path, answers: list[Path], named: str | None = None) -> Iterator[None]:
+    """Windows naming file while saves replace it: ``final_path`` answers named, and ``Path.resolve`` as Windows answers it for file while saves replace it: each of answers once, then the right one."""
     as_resolved, left = Path.resolve, list(answers)
-    return lambda path, strict=False: left.pop(0) if left and path == file else as_resolved(path, strict)
+    answered = lambda path, strict=False: left.pop(0) if left and path == file else as_resolved(path, strict)  # noqa: E731
+    with patch.object(whole_path_module, "final_path", lambda path: named), patch.object(Path, "resolve", answered):
+        yield
 
 
 with description("the whole path of a file") as self:
@@ -33,14 +38,18 @@ with description("the whole path of a file") as self:
 
     with context("asked for the moment a save takes the file away that was there"):
         with it("should name the file, not where Windows put the one taken away"):
-            with patch.object(Path, "resolve", _met_by_saves(self.file, [_TAKEN_AWAY])):
+            with _met_by_saves(self.file, [_TAKEN_AWAY]):
+                expect(whole_path(self.file)).to(equal(self.file))
+
+        with it("should name the file, when the one call that names it answers the one taken away"):
+            with _met_by_saves(self.file, [], named=str(_TAKEN_AWAY)):
                 expect(whole_path(self.file)).to(equal(self.file))
 
         with it("should name the file in its plain form"):
-            with patch.object(Path, "resolve", _met_by_saves(self.file, [Path(f"\\\\?\\{self.file}")])):
+            with _met_by_saves(self.file, [Path(f"\\\\?\\{self.file}")]):
                 expect(whole_path(self.file)).to(equal(self.file))
 
     with context("saved again at every try"):
         with it("should name the file below its folder"):
-            with patch.object(Path, "resolve", _met_by_saves(self.file, [_TAKEN_AWAY] * 50)):
+            with _met_by_saves(self.file, [_TAKEN_AWAY] * 50):
                 expect(whole_path(self.file)).to(equal(self.file))

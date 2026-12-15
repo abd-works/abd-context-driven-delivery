@@ -6,7 +6,6 @@ names (*StoryFilesNotRead*)."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
@@ -48,10 +47,13 @@ class GraphStoryLinks:
     def of(self, node: Node, tests: Sequence[str] = ()) -> NodeLinks:
         """node's links: its entry in the story map it was read from, and for a story its own file and its screens;
         tests are the story tests in code that write a story's scenarios, which the map made from the graph looks up
-        once for each story it shows (``StoryTree.tests_and_scenarios_files``)."""
+        once for each story it shows (``StoryTree.tests_and_scenarios_files``). The file of a story whose files the graph
+        has not read is looked for when it is first asked for (*NodeLinks* ``file``)."""
         entry = self._entry(node)
         if node.type != "Story":
             return NodeLinks(entry)
+        if not tests and not self._tree.stories.headings_of(node):
+            return NodeLinks(entry, lambda: self._story_file(node, self._tree.tests_and_scenarios_files(node)[0]), self._screens(node))
         return NodeLinks(entry, self._story_file(node, tests), self._screens(node))
 
     def entry_now(self, links: NodeLinks, node: Node) -> NodeLinks:
@@ -59,7 +61,7 @@ class GraphStoryLinks:
         it; links itself when it did not move."""
         if links.entry is None or node.source is None or links.entry.line == node.source.start_line:
             return links
-        return replace(links, entry=self._entry(node))
+        return links.with_entry(self._entry(node))
 
     def _entry(self, node: Node) -> Optional[LinkTarget]:
         """The heading of the markdown story map node was read from; none for a node read from any other file."""

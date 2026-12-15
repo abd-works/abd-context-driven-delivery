@@ -26,7 +26,6 @@ from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutB
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
-from harness.graph.violation import Violation
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -40,6 +39,7 @@ IDLE_GRAPH_SECONDS = 30 * 60
 _WORKER_WARMS = WaitedTurn()
 
 if TYPE_CHECKING:
+    from harness.graph.whole_check import BrokenInFile
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.session import Session
     from space.session.practices.session_practices import SessionPractices
@@ -573,11 +573,9 @@ class SessionGraph(WriteFailuresTold):
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 
-    def broken_over_all(self, file_name: str) -> list[Violation]:
-        """What every rule, run over the whole working copy as it is now, finds broken in each file called file_name: what
-        the rules that link files and practices find for a file a viewer shows. Read by the whole check beside the
-        session's graph, which has run no rule on the files it opened by names (*WholeCheck*)."""
+    def broken_over_all(self, file: Path) -> BrokenInFile:
+        """What every rule, run over the working copy, finds broken in file as it is now: what the rules that link files and
+        practices find for a file a viewer shows. Read by the whole check beside the session's graph, which has run no rule
+        on the files it opened by names (*WholeCheck*)."""
         self.current()
-        practices = self.graph.reads.checked_whole().practices.opened.values()
-        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(lambda file: Path(file or "").name == file_name))
-        return [violation for node in named for violation in node.violations]
+        return self.graph.reads.broken_in(file)

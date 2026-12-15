@@ -48,7 +48,7 @@ with description("the lines a graph build reads of a file") as self:
                 refused.append(path)
                 raise PermissionError(13, "Permission denied", str(path))
 
-            with patch.object(Path, "open", opened):
+            with patch.object(file_lines, "bytes_read", lambda path: None), patch.object(Path, "open", opened):
                 lines = FileLines(self.file).lines
             expect((len(refused), lines[0])).to(equal((1, "story('one', () => {")))
 
