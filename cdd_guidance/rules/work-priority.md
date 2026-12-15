@@ -23,6 +23,8 @@ Use this order whenever you choose what comes next, put a card on the prompt que
 4. **Speed, then memory, then disk space**, because a person feels a wait first.
 5. **The shorter job**, so something useful is finished sooner.
 
+**Work on what really happens.** Before testing or fixing a case, look for it in a real project and count it. A case no project holds, or only one or two places do, goes to the Backlog in one line, unless it loses work that cannot be brought back. Made-up cases are endless, and each one fixed is code to keep for something nobody does.
+
 **Group and find the cause before fixing.** Put failures and slow calls into themes and find the root cause of each before changing code, because fixing them one at a time as they appear (whack-a-mole) leaves the cause in place and the failures keep coming. The strategies of the prompt queue say how, so follow them and do not repeat them here (`queue-planning.strategy` reads one by its name):
 
 - `bug-fix`: failures, slowness and memory, with how to group them and find the cause.
