@@ -897,7 +897,7 @@ Requested (2026-11-11, "doesnt result in LERN being passed in as a param? should
 
 #### (S) Person --> List Session Files, View Session Files
 
-Moved (2026-11-15) to [Review Generated Work In File Viewer](#e-review-generated-work-in-file-viewer) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
+Moved (2026-11-15) to [Open Files In Files App](#e-open-files-in-files-app) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
 
 #### (S) Person --> Fix Violations From Chat Bar
 
@@ -2082,7 +2082,7 @@ Inferred: the app stores the applied overlays in browser storage and sends them 
 
 ## (E) Set Up Graph App
 
-Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
+Retires (2026-11-15) into Explore Graph In Files App once the Files app's graph view works.
 
 ### (S) Person --> Choose Repo Folder
 
@@ -2417,7 +2417,7 @@ Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"):
 
 ## (E) Change Stories From Canvas And Story UI
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
 
 ### (S:system) Design Canvas --> Give Each Map Card A Stable Node Id
 
@@ -2976,7 +2976,7 @@ Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in 
 
 ## (E) Reuse Production Assets On The Canvas
 
-Intended ([sync-design-canvas-with-production.md](../.sessions/_backlog/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
+Intended (sync-design-canvas-with-production.md): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
 
 ### (E) Trace Canvas Files To Production
 
@@ -3046,7 +3046,7 @@ Intended (asset reuse plan, Phase 0 gate 5): the product's CSS stays inside the 
 
 #### (S) Person --> Type Scenario Values Into A Mounted Screen
 
-Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; [integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md) slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
+Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; integrate-stories-with-the-canvas-explorer.md slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
 
 #### (S) Agent --> Generate Attached Screens Without Markup
 
@@ -3072,7 +3072,7 @@ Intended (asset reuse plan, Phase 4): once the change lands in the TSX the scree
 
 ## (E) Check Screens Against Their Scenarios
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
 
 ### (S) Agent --> Package End-To-End Results With The Canvas
 
@@ -3105,7 +3105,7 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice D, only if slice C
 
 ## (E) Draw Linked Models On The Canvas
 
-Intended ([draw-linked-models-on-the-canvas.md](../.sessions/_backlog/draw-linked-models-on-the-canvas.md)): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
+Intended (draw-linked-models-on-the-canvas.md): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
 
 ### (S:system) Design Canvas --> Draw Arrows From Drawio Waypoints
 
