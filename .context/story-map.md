@@ -539,7 +539,7 @@ Observed: the arrow takes an In progress ticket to Done without crossing a colum
 
 Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
 
-### (S) Agent --> Work Out Session Areas From Graph
+### (S) Agent --> [Work Out Session Areas From Graph](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph)
 
 Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
 
