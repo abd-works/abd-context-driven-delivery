@@ -43,7 +43,7 @@ def main() -> None:
     from harness.process.claude_chat_process import ClaudeChatProcess
 
     address = lane_address(HOME)
-    ensure_server(address)
+    ensure_server(address, restarts_other_code=START_FLAG in sys.argv[1:])
     if START_FLAG in sys.argv[1:]:
         return
     process = ClaudeChatProcess.from_ancestors()
@@ -58,18 +58,28 @@ def lane_address(home: Path) -> McpAddress:
     return McpAddress.of_home(home)
 
 
-def ensure_server(address: McpAddress) -> None:
+def ensure_server(address: McpAddress, restarts_other_code: bool = False) -> None:
     """Start the lane's front door, or a server behind it, when the front door at address says it has no live server:
-    a server whose heartbeat is fresh is busy at worst, and is left alone however slowly it answers."""
+    a server whose heartbeat is fresh is busy at worst, and is left alone however slowly it answers. With
+    restarts_other_code, as when a chat starts, a live server that runs other code than the home names is restarted on
+    it too; a headers helper never waits for that, since Claude Code would not wait for the helper."""
     from harness.mcp.lane_front_door import LaneFrontDoor
 
     status = LaneFrontDoor(address).status()
-    if status is not None and status.has_live_server:
+    if status is not None and status.has_live_server and not (restarts_other_code and runs_other_code(status.source)):
         return
     from harness.mcp.cdd_home import CddHome
     from harness.mcp.mcp_daemon import McpDaemon
 
     McpDaemon(CddHome(HOME), address).ensure()
+
+
+def runs_other_code(source: str) -> bool:
+    """Whether a server running the code in source runs other code than the home's runtime record names. Asked here from
+    the record alone, since the daemon, which decides whether to restart it, loads the framework; a server that does not
+    say what it runs is left alone."""
+    named = json.loads((HOME / "runtime.json").read_text(encoding="utf-8"))["source"]
+    return bool(source) and os.path.normcase(str(Path(source).resolve())) != os.path.normcase(str(Path(named).resolve()))
 
 
 def import_runtime() -> None:

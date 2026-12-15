@@ -73,8 +73,9 @@ class McpDaemon(ServerDaemon):
         return self._answering_within(_PING_SECONDS)
 
     def ensure(self) -> RunningServer:
-        """The front door, started first when none answers, with a live server behind it. A cdd server from before
-        there was a front door is left serving until the next restart."""
+        """The front door, started first when none answers, with a live server behind it, restarted once when it runs
+        other code than the home names (*ServersBehind.ensure*). A cdd server from before there was a front door is left
+        serving until the next restart."""
         running = super().ensure()
         if self.front_door.status() is not None:
             self.servers.ensure()
@@ -86,7 +87,7 @@ class McpDaemon(ServerDaemon):
         finishes its calls and stops (*ServersBehind.swap_in*). A front door running an older copy of its own code is
         started again first, which loses nothing, since it keeps its sessions in the lane's folder; a cdd server from
         before there was a front door is stopped the way it always was, once its calls end, and the front door takes
-        the port."""
+        the port. A restart that fails raises *ServerNotRestarted*, and the server that ran before goes on answering."""
         status = self.front_door.status()
         if status is None and self.running() is not None:
             self._let_running_calls_end()
@@ -96,7 +97,7 @@ class McpDaemon(ServerDaemon):
         running = super().ensure()
         if self.front_door.status() is None:
             return running
-        self.servers.swap_in()
+        self.servers.restart()
         return self.ensure()
 
     @property
@@ -154,8 +155,9 @@ class McpDaemon(ServerDaemon):
 
     def status(self, running: RunningServer) -> str:
         """How the server runs, as an install reports it: its front door's process, and the code it serves, pinned or
-        on disk."""
-        return f"running (pid {running.pid}, {self.home.mode} {running.serves or ''})"
+        on disk; and when that is not the code the home names, so, why, and how to restart it."""
+        shortfall = self.servers.shortfall
+        return f"running (pid {running.pid}, {self.home.mode} {running.serves or ''})" + (f", but {shortfall}" if shortfall else "")
 
     def _command(self) -> list[str]:
         return [self.home.interpreter.windowless, str(self.home.front_door_script), "--port", str(self.port), "--home", str(self.home.folder)]
@@ -197,9 +199,12 @@ class ServedCheckout:
 
     def ensure(self) -> str:
         """Install ``~/.cdd/`` from the checkout on first use and start the server when none answers. A server already
-        running is left, with the code it serves, alone."""
+        running the code the home names is left alone. A first install pins this checkout, so a server still running is
+        restarted on it: the dev lane's goes on running when the feature it served is gone and its record withdrawn, and
+        the next feature's install left it on the old code (issue 250)."""
+        runs_code_withdrawn = not self._home.is_installed and self.daemon.is_running()
         self._installed_home()
-        return self.daemon.status(self.daemon.ensure())
+        return self._restarted_status() if runs_code_withdrawn else self.daemon.status(self.daemon.ensure())
 
     def pin(self, keeps_edits: bool = True) -> str:
         """Serve the checkout's current commit from its build, ``~/.cdd/runtime-<commit>``, restarting the server onto it,

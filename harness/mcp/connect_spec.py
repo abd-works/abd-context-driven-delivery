@@ -113,6 +113,15 @@ with description("the server a connect script reaches"):
         with it("should be the stable lane's server"):
             expect(connect.lane_address(Path.home() / ".cdd").port).to(equal(McpAddress().port))
 
+    with context("running other code than the home names"):
+        with it("should be taken for one to restart when a chat starts"):
+            prior, connect.HOME = connect.HOME, Path(SPEC_FOLDERS.made())
+            (connect.HOME / "runtime.json").write_text(json.dumps({"source": str(_REPOSITORY)}), encoding="utf-8")
+            asked = [connect.runs_other_code(source) for source in (str(_REPOSITORY / "older"), str(_REPOSITORY), "")]
+            shutil.rmtree(connect.HOME, ignore_errors=True)
+            connect.HOME = prior
+            expect(asked).to(equal([True, False, False]))
+
     with context("in the dev lane's home"):
         with it("should be the dev lane's server, on the port after the stable lane's"):
             expect(connect.lane_address(Path.home() / ".cdd" / "dev").port).to(equal(McpAddress().port + 1))
