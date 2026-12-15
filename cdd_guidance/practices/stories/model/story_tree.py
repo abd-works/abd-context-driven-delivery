@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import zlib
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Sequence
 
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.practice_reading import PracticeReading
 
+    from cdd_guidance.practices.stories.model.names_written import NamesWritten
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 
 STEP_TYPES = ("Step", "Given", "When", "Then")
@@ -127,6 +129,19 @@ class StoryTree:
         """The stories directly under epic or a sub-epic, in the order the map lists them."""
         return self._below(epic, "decomposedInto", ("Story",))
 
+    def order_of(self, story: Node) -> str:
+        """Where story comes on the story map, as a story test's ``Orders:`` line writes it: the map, the place of each
+        epic above the story among the epics beside it, counted from 0, then the story's among its epic's, from 1."""
+        epic = self._edges.direct_parent(story)
+        places = [self.stories_under(epic).index(story) + 1] if epic is not None else [1]
+        while epic is not None and self.is_epic(epic):
+            above = self._edges.direct_parent(epic)
+            # A top epic's parent is the practice's node, or none in a graph that draws no edge to it.
+            beside = self.sub_epics(above if above is not None else self.stories.in_graph.root)
+            places.append(beside.index(epic) if epic in beside else 0)
+            epic = above
+        return ".".join(str(place) for place in [0, *reversed(places)])
+
     def scenarios(self, story: Node) -> list[Node]:
         """The story's scenarios, in the order its story test or map lists them."""
         return self._below(story, "scenarios", ("Scenario",))
@@ -141,6 +156,15 @@ class StoryTree:
 
     def _chain_of(self, step: Node) -> list[Node]:
         return [step, *(found for edge in self._edges.from_parent("ands", step) for found in self._chain_of(edge.child))]
+
+    @cached_property
+    def names_written(self) -> "NamesWritten":
+        """The steps, examples and scenarios by each name their code writes, kept from one refresh to the next
+        (*NamesWritten*)."""
+        # Imported here: the index reads the tree's node types, so this module cannot import it at its top.
+        from cdd_guidance.practices.stories.model.names_written import NamesWritten
+
+        return NamesWritten(self)
 
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""

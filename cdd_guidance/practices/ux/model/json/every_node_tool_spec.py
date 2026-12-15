@@ -9,14 +9,14 @@ from mamba import description, it
 
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import CALLS, TOOLSETS
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.annotations.name import Name
 
-NODE_TOOLSETS = TOOLSETS[:4]
-PREFIXES = {"UxMap": "ux-map", "Screen": "screen", "Region": "region", "Control": "control"}
+NODE_TOOLSETS = [toolset for toolset in TOOLSETS if toolset.startswith("cdd_guidance.practices.ux")]
 
 
 def _published() -> set[str]:
     return {
-        f"{PREFIXES[reference.toolset_class.__name__]}.{tool}"
+        f"{Name(reference.toolset_class.__name__).kebab}.{tool}"
         for reference in map(ToolsetReference.parsed, NODE_TOOLSETS)
         for tool in reference.made().tools
     }

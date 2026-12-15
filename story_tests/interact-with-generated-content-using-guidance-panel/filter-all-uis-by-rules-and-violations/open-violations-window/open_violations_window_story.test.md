@@ -11,8 +11,7 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 
 ### Domain terms
 
-- root: a file or a folder a practice's fidelity reads and writes under, kept in session.json relative to the folder the session works in (`FidelitySessionOutput.roots`). A practice holds many; only the folder it writes its documents under (`PracticeSessionOutput.choose_root`) must be a folder. The person (2026-11-26): "practice roots can take multiple folders and files; all folders and files get added to the whole of the practice at the point where added."
-- the session's roots: the folder the session works in, and every root its practices write under (`SessionFiles.in_root`).
+- the session's roots: the folder the session works in, and each folder its practices read and write under, as the repository's `.context/config.json` names it or by the practice's default (`SessionFiles.in_root`).
 
 ## Story: Open Violations Window
 

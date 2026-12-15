@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import be_none, equal, expect, raise_error
 
 from harness.installation.data_class import data_of
@@ -22,9 +22,13 @@ class NoSessionCall:
 
 with describe("a robot's session"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_bot("Bolt", "Robot controls", [{"text": "Add the pause button", "title": "Add the pause button", "steps": ["Write the code", "[human review] Look at the pause button"]}])
+
+    with after.each:
+        self.made.remove()
 
     with it("is off for a chat that never chose session per robot"):
         expect(self.queue.is_session_per_robot).to(equal(False))
@@ -80,12 +84,12 @@ with describe("a robot's session"):
 
             with it("keeps the session open while the robot's last card waits on the person's review"):
                 card = self.queue.bot("Bolt").items[0]
-                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.on(1)))
+                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.done(1)))
                 expect((self.queue.bot("Bolt").is_session_done, self.queue.closing_sessions)).to(equal((False, [])))
 
             with it("names the session for closing, with the close choices, once the person accepted the last review"):
                 card = self.queue.bot("Bolt").items[0]
-                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.on(1)))
+                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.done(1)))
                 self.queue.bot("Bolt").accept_reviews()
                 expect(self.queue.closing_sessions).to(equal([{"robot": "Bolt", "session": "pause-button", "leaving": ["handoff", "commit", "push", "merge"]}]))
 

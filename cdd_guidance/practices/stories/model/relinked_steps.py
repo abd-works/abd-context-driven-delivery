@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
-    from cdd_guidance.practices.stories.model.term_links import TermLink
+    from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 
 
 class RelinkedSteps:
@@ -27,7 +27,9 @@ class RelinkedSteps:
 
     def __init__(self, stories: "PracticeReading", clean: "PracticeReading | None") -> None:
         in_graph = stories.in_graph
+        self._in_graph = in_graph
         read_now = in_graph.nodes_read_now()
+        self._read_now_nodes = read_now
         # Whether the read links every step, as a whole read does, or a refresh that read every Stories file again.
         self.is_whole = len(read_now) == len(in_graph.nodes())
         self._read_now = {id(node) for node in read_now}
@@ -44,6 +46,9 @@ class RelinkedSteps:
         self._documents = set(stories.graph.scope.named or [])
         # Whether the refresh read again each document a link names, by the document's whole path.
         self._refreshed_documents: dict[Path, bool] = {}
+        # Whether the refresh read again a document each model reads, by the model's headings themselves, never by their
+        # id, which Python gives to the next object made once the headings of one pass are let go.
+        self._model_read_again: dict["ModelHeadings", bool] = {}
 
     def _declarations(self, clean: "PracticeReading | None") -> "ChangedDeclarations | None":
         """What Clean Engineering's read changed that a step's code can reach by: each class and member name it now
@@ -71,6 +76,12 @@ class RelinkedSteps:
             return False
         return names_any(code(), self._names)
 
+    @property
+    def changed_names(self) -> set[str]:
+        """Each class and member name Clean Engineering's read declares a different number of times than before: a step
+        or an example none of whose texts writes one, and whose code reaches no member of one, reaches what it did."""
+        return set(self._declared.changed_names) if self._declared is not None else set()
+
     def reaches_as_before(self, unreached: Iterable[str], reached: "list[Node]", code: Callable[[], str]) -> bool:
         """Whether code that looked up each of unreached and reached none by it, and reached each of reached, reaches
         what it did before this read: Clean Engineering's read changed no name it reaches or looked up by, and code,
@@ -89,6 +100,25 @@ class RelinkedSteps:
         """Whether one of texts holds, anywhere, a name Clean Engineering now declares a different number of times."""
         return any(name in text for text in texts for name in self._names)
 
+    @property
+    def links_every_observation(self) -> bool:
+        """Whether the read links every step to the examples it observes: a whole read, or one holding an example under
+        a new name, which a kept step's link may name now."""
+        return self.is_whole or self._examples_named_anew
+
+    def kept_apart_nodes(self) -> list["Node"]:
+        """Each node the read links whatever it names (``_kept_apart``): every node on a whole read; on a refresh the
+        nodes it read and those of each file that lost an edge, found by their files, never by every node Stories
+        holds."""
+        if self.is_whole:
+            return self._in_graph.nodes()
+        held = {id(node): node for node in self._read_now_nodes}
+        for file in sorted(self._unlinked):
+            for node in self._in_graph.naming_lines_of(file):
+                if node.source is not None and node.source.file == file:
+                    held.setdefault(id(node), node)
+        return list(held.values())
+
     def links_observations_of(self, step: "Node") -> bool:
         """Whether the read links step to the examples it observes (*ExampleObservations*): when it is linked whatever it
         names, or when the read holds an example under a new name. Every other step observes what it observed: linking
@@ -96,9 +126,23 @@ class RelinkedSteps:
         2f5349326f11)."""
         return self._examples_named_anew or self._kept_apart(step)
 
-    def links_terms_of(self, node: "Node", links: Iterable["TermLink"]) -> bool:
-        """Whether the read links node, a step or an example writing links, to the model nodes the links lead to."""
-        return self._kept_apart(node) or any(self._refreshed(link.document) for link in links)
+    def links_terms_of(self, node: "Node", headings: "Iterable[ModelHeadings]", links: Callable[[], Iterable["TermLink"]]) -> bool:
+        """Whether the read links node, a step or an example writing links, to the nodes of the models headings follow
+        links to: when it is linked whatever it names, or when links, the links it writes, lead to a document the read
+        read again. Its links are read only when the read read again a document one of those models reads: a refresh
+        of a code file or of the story map reads no step's links, where reading every step's took 18,164 links and about
+        0.07 s of either edited by hand on this repository (card 6a49c46a2354)."""
+        if self._kept_apart(node):
+            return True
+        return any(self._reads_again_documents_of(each) for each in headings) and any(self._refreshed(link.document) for link in links())
+
+    def _reads_again_documents_of(self, headings: "ModelHeadings") -> bool:
+        """Whether the refresh read again a document headings' model reads nodes from, or a folder, which may hold one:
+        worked out once for each model. Only a markdown document's heading is a domain term's target, and a link to a
+        document the model reads no node from, or no longer reads, reaches nothing, as before the refresh."""
+        if headings not in self._model_read_again:
+            self._model_read_again[headings] = any(not path.suffix or (path.suffix.lower() == ".md" and headings.nodes_in(path.resolve())) for path in self._documents)
+        return self._model_read_again[headings]
 
     def _kept_apart(self, node: "Node") -> bool:
         """Whether node is linked whatever it names: on a whole read, when the read read it, or when its file lost an

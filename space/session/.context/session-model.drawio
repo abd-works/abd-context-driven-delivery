@@ -1,10 +1,386 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="space/session" id="page-space-session">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="7280" pageHeight="4982" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5800" pageHeight="5472" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="harness-annotations--name" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/annotations»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;Name&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ words: list[str]&lt;br/&gt;+ snake: str&lt;br/&gt;+ kebab: str&lt;br/&gt;+ camel: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+        <mxCell id="space-session--sessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Sessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; repo: Repo&lt;br/&gt;+ root: Path&lt;br/&gt;+ folder: Path&lt;br/&gt;+ backlog_folder: Path&lt;br/&gt;+ opened: OpenSessions&lt;br/&gt;+ listing: SessionListing&lt;br/&gt;+ held: HeldSessions&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; answers: ServedAnswers&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; file_manager: FileManager&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Sessions(project: Path | str)&lt;br/&gt;+ of_project(project: Path): Sessions&lt;br/&gt;+ folder_of(name: str): Path&lt;br/&gt;+ all(): list[Session]&lt;br/&gt;+ read_apart(): SessionsRead&lt;br/&gt;+ named(name: str): Session | None&lt;br/&gt;+ with_file(session_file: str): Session&lt;br/&gt;+ create(name: str, workpath: Path | None = None, title: str = &amp;#x27;&amp;#x27;, scope: str = &amp;#x27;&amp;#x27;, parent: str = &amp;#x27;&amp;#x27;): Session&lt;br/&gt;+ current(call: ToolCall | None = None): Session&lt;br/&gt;+ switch(name: str = &amp;#x27;&amp;#x27;, workpath: Path | None = None, create: bool = False, call: ToolCall | None = None): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="3610" y="350" width="640" height="350" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionsread" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionsRead&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ sessions: list[Session]&lt;br/&gt;+ failures: list[JsonFileUnreadable]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionsRead()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="4006" width="220" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionlisting" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionListing&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionListing(sessions: Sessions)&lt;br/&gt;+ work_folders(): list[Path]&lt;br/&gt;+ is_work_session(name: str): bool&lt;br/&gt;+ is_open(folder: Path): bool&lt;br/&gt;+ is_left_behind(folder: Path): bool&lt;br/&gt;+ open_names(): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="3452" width="220" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--heldsessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HeldSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HeldSessions(sessions: Sessions)&lt;br/&gt;+ load(folder: Path): Session&lt;br/&gt;+ at(folder: Path): Session&lt;br/&gt;+ moved(session: Session, moved_from: Path): None&lt;br/&gt;+ removed(session: Session): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="340" y="3452" width="300" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--opensessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;OpenSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ OpenSessions(sessions: Sessions)&lt;br/&gt;+ state(chat: str): WorkState&lt;br/&gt;+ name_for(chat: str): str&lt;br/&gt;+ open(session: Session, chat: str): Session&lt;br/&gt;+ current(chat: str): Session&lt;br/&gt;+ close(session: Session, chat: str): None&lt;br/&gt;+ ticket_of_worktree(): Session | None&lt;br/&gt;+ switch(name: str, workpath: Path | None, create: bool, call: ToolCall | None): SwitchedSession&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="700" y="3452" width="560" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--switchedsession" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SwitchedSession&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ session: Session&lt;br/&gt;+ told_on_opening: str&lt;br/&gt;+ opened_in_worktree_of: str&lt;br/&gt;+ outside_worktree: Path | None&lt;br/&gt;+ areas_unset: bool&lt;br/&gt;+ instructions: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SwitchedSession(session: Session, told_on_opening: str, asked_in_ticket_worktree: str | None = None, chat_works_in: Path | None = None)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="860" y="4160" width="780" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--callsessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CallSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CallSessions()&lt;br/&gt;+ of_project(project: Path | str): Sessions&lt;br/&gt;+ saved_in(project: Path): Session&lt;br/&gt;+ open_in(call: ToolCall): Session&lt;br/&gt;+ of_chat(call: ToolCall): Sessions&lt;br/&gt;+ named_in(session_file: str, call: ToolCall): Session&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="3450" y="60" width="320" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--session" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Session&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ name: str&lt;br/&gt;+ is_main: bool&lt;br/&gt;+ sessions: Sessions&lt;br/&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; repo: Repo&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; checkout: SessionCheckout&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; record: SessionRecord&lt;br/&gt;+ filter: SessionFilter&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; context_config: ContextConfig&lt;br/&gt;+ workpath: Path | None&lt;br/&gt;+ record_folder: Path&lt;br/&gt;+ work_folder: Path | None&lt;br/&gt;+ is_closed: bool&lt;br/&gt;+ is_repository: bool&lt;br/&gt;+ session_file: Path&lt;br/&gt;+ session_file_from_project: str&lt;br/&gt;+ work_root: Path&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; graph: Graph&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_practices: SessionPractices&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_graph: SessionGraph&lt;br/&gt;+ workpath_from_checkout: str&lt;br/&gt;+ title: str&lt;br/&gt;+ scope: str&lt;br/&gt;+ parent: str&lt;br/&gt;+ fields: dict&lt;br/&gt;+ reports_folder: Path&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; practices: dict[str, PracticeSessionOutput]&lt;br/&gt;+ latest_handoff: str&lt;br/&gt;+ log: SessionLog&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_files: SessionFiles&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; handoffs: Handoffs | None&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; decision_records: DecisionRecords&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; chat_injections: ChatInjections&lt;br/&gt;+ version: int&lt;br/&gt;+ selection: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Session(sessions: Sessions, record_folder: Path)&lt;br/&gt;+ changed(): None&lt;br/&gt;+ after(version: int): Session&lt;br/&gt;+ select(node_ids: list[str]): Session&lt;br/&gt;+ from_file(session: str, call: ToolCall): Session&lt;br/&gt;+ placed(): Session&lt;br/&gt;+ context_folder(module: str = &amp;#x27;&amp;#x27;): Path&lt;br/&gt;+ path_named(named: str | Path): Path&lt;br/&gt;+ document_named(content: str = &amp;#x27;&amp;#x27;, paths: list[str] | str | None = None): str&lt;br/&gt;+ from_project(path: Path | str): str&lt;br/&gt;+ update(change: Callable[[SessionFields], object], said: str): None&lt;br/&gt;+ extra(owner: str): OwnedFields&lt;br/&gt;+ save(): None&lt;br/&gt;+ hook_log(filename: str): HookLog&lt;br/&gt;+ keep_file(file: Path): Path&lt;br/&gt;+ move_to_closed(): Session&lt;br/&gt;+ move_to_archive(): Session&lt;br/&gt;+ move_to_backlog(): Session&lt;br/&gt;+ reopen(): Session&lt;br/&gt;+ practice(name: str): PracticeSessionOutput&lt;br/&gt;+ refuse_if_main(action: str): None&lt;br/&gt;+ close(call: ToolCall): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="910" width="810" height="942" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--selectionpath" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SelectionPath&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ steps: list[str]&lt;br/&gt;+ node: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SelectionPath(steps: list[str])&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="4554" width="200" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionfiletools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFileTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder_files(): list[FileEntry]&lt;br/&gt;+ workpath_files(): list[FileEntry]&lt;br/&gt;+ read_file(path: str = &amp;#x27;&amp;#x27;): FileText&lt;br/&gt;+ write_file(path: str, text: str): FileText&lt;br/&gt;+ file(path: str, rules: bool = False, cross_file: bool = False): SessionFile&lt;br/&gt;+ add_to_chat_context(chat: str, path: str, start_line: int = 0, end_line: int = 0): Chat&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1440" y="3452" width="520" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionguidancetools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionGuidanceTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ guidance_selection(): GuidanceSelection&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="550" y="3772" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionfiltertools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFilterTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ areas(): dict[str, dict[str, list[str]]]&lt;br/&gt;+ set_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ work_out_areas(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ add_to_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]&lt;br/&gt;+ matching_nodes(text: str, call: ToolCall | None = None): list[AreaNode]&lt;br/&gt;+ file_nodes(path: str, call: ToolCall | None = None): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="320" y="4554" width="560" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionfilter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFilter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ nodes: dict[str, list[AreaNode]]&lt;br/&gt;+ area_files: AreaFiles&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ of(area: str): dict[str, list[str]]&lt;br/&gt;+ set(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ add(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ work_out(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="940" y="4554" width="520" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--graphnodepaths" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphNodePaths&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ missing(practice: str, paths: list[str]): list[str]&lt;br/&gt;+ reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]&lt;br/&gt;+ nodes_of(area: Area): list[AreaNode]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;+ files_of(area: Area): AreaFiles&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1520" y="4554" width="520" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--writtenplaces" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;WrittenPlaces&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ files: set[Path]&lt;br/&gt;+ folders: set[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ add(node: Node): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="5178" width="200" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--areafiles" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AreaFiles&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ whole(): AreaFiles&lt;br/&gt;+ holds(path: str): bool&lt;br/&gt;+ within(folder: str): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="320" y="5178" width="200" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--readfrompath" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ReadFromPath&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ highest: list[Node]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ReadFromPath(reading: PracticeReading, path: Path)&lt;br/&gt;+ is_to_read(file: Path): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="5024" width="320" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--areanode" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AreaNode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice: str&lt;br/&gt;+ path: str&lt;br/&gt;+ name: str&lt;br/&gt;+ kind: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="640" y="4854" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionlogtools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionLogTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ mark_loop(call: ToolCall): str&lt;br/&gt;+ read_loop(number: int | None = None): str&lt;br/&gt;+ append_log(call: ToolCall, note: str = &amp;#x27;&amp;#x27;, loop: int | None = None, paths: list[str] | None = None): str&lt;br/&gt;+ write_handoff(content: str = &amp;#x27;&amp;#x27;, paths: list[str] | str | None = None): str&lt;br/&gt;+ read_handoff_format(): str&lt;br/&gt;+ handoff_session(next_focus: str = &amp;#x27;&amp;#x27;): str&lt;br/&gt;+ debug_session(choice: str = &amp;#x27;&amp;#x27;, details: str = &amp;#x27;&amp;#x27;): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="810" y="3772" width="620" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessiondecisiontools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionDecisionTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ read_cdr_format(): str&lt;br/&gt;+ list_cdrs(): str&lt;br/&gt;+ write_cdr(slug: str, content: str = &amp;#x27;&amp;#x27;, paths: list[str] | str | None = None): str&lt;br/&gt;+ record_decisions_session(): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="3772" width="480" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionlog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ session: Session&lt;br/&gt;+ path: Path | None&lt;br/&gt;+ error_path: Path | None&lt;br/&gt;+ entries: list[LogLine]&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; injected_rules: InjectedRules&lt;br/&gt;+ last_loop_number: int&lt;br/&gt;+ latest_loop_with_entries: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionLog(session: Session)&lt;br/&gt;+ latest(*verbs: str, stage: str = &amp;#x27;&amp;#x27;): LogLine | None&lt;br/&gt;+ record(line: str): None&lt;br/&gt;+ by(chat: ChatPointer | None): ChatLog&lt;br/&gt;+ append_trace(failure: BaseException, tool: str): int&lt;br/&gt;+ seed_first_loop(): None&lt;br/&gt;+ loop_at(number: int): Loop&lt;br/&gt;+ read_loop(number: int | None = None): str&lt;br/&gt;+ loop_to_note(loop: int | None): int&lt;br/&gt;+ instructions(): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="5200" y="1960" width="320" height="318" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--chatlog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; chat: ChatPointer&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatLog(log: SessionLog, chat: ChatPointer | None)&lt;br/&gt;+ line(line: str): None&lt;br/&gt;+ validation(worked: FidelitySessionOutput, violations: list[str]): None&lt;br/&gt;+ action(action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None = None): None&lt;br/&gt;+ guidance_action(action: str, worked: list[FidelitySessionOutput]): None&lt;br/&gt;+ tool(tool_name: str, paths: list[str] | None = None): None&lt;br/&gt;+ note(message: str, paths: list[Path] | None = None): None&lt;br/&gt;+ append_note(note: str, loop: int | None = None, paths: list[str] | None = None): str&lt;br/&gt;+ failure(failure: BaseException, tool: str = &amp;#x27;&amp;#x27;): None&lt;br/&gt;+ next_loop(): Loop&lt;br/&gt;+ mark_loop(): int&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="5040" y="2470" width="560" height="238" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--logline" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LogLine&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ verb: str&lt;br/&gt;+ time: str&lt;br/&gt;+ subject: str&lt;br/&gt;+ detail: str&lt;br/&gt;+ paths: list[str]&lt;br/&gt;+ practices: list[str]&lt;br/&gt;+ fidelities: list[str]&lt;br/&gt;+ formats: list[str]&lt;br/&gt;+ rules: str&lt;br/&gt;+ chat: ChatPointer | None&lt;br/&gt;+ written: str&lt;br/&gt;+ text: str&lt;br/&gt;+ words: list[str]&lt;br/&gt;+ stage: str&lt;br/&gt;+ loop_number: int | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LogLine(verb: str, subject: str = &amp;#x27;&amp;#x27;, paths: Iterable[str | Path] = (), practices: Iterable[str] = (), fidelities: Iterable[str] = (), formats: Iterable[str] = (), detail: str = &amp;#x27;&amp;#x27;, rules: str = &amp;#x27;&amp;#x27;, chat: ChatPointer | None = None, time: str = &amp;#x27;&amp;#x27;)&lt;br/&gt;+ read(text: str): LogLine&lt;br/&gt;+ names(fidelity: FidelityGuidance): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1620" y="4160" width="1400" height="334" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--hooklog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HookLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ path: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HookLog(path: Path)&lt;br/&gt;+ append(text: str): None&lt;br/&gt;+ stamped(line: str): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="2900" y="1960" width="200" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--mainstaysopenerror" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;MainStaysOpenError&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ action: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ MainStaysOpenError(action: str)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="900" y="4854" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--unknownsessionerror" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;UnknownSessionError&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ name: str&lt;br/&gt;+ there: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ UnknownSessionError(name: str, there: list[str])&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="4854" width="300" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--sessionfolderhelderror" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFolderHeldError&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionFolderHeldError(folder: Path)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="4006" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="70" value="opened «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5965;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--opensessions" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3950" y="810" />
+              <mxPoint x="4210" y="810" />
+              <mxPoint x="4210" y="250" />
+              <mxPoint x="850" y="250" />
+              <mxPoint x="850" y="1710" />
+              <mxPoint x="590" y="1710" />
+              <mxPoint x="590" y="1940" />
+              <mxPoint x="610" y="1940" />
+              <mxPoint x="610" y="2660" />
+              <mxPoint x="590" y="2660" />
+              <mxPoint x="590" y="3420" />
+              <mxPoint x="830" y="3420" />
+              <mxPoint x="830" y="3410" />
+              <mxPoint x="840" y="3410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="71" value="listing «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.193;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--sessionlisting" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3720" y="740" />
+              <mxPoint x="870" y="740" />
+              <mxPoint x="870" y="1690" />
+              <mxPoint x="290" y="1690" />
+              <mxPoint x="290" y="1900" />
+              <mxPoint x="310" y="1900" />
+              <mxPoint x="310" y="2740" />
+              <mxPoint x="170" y="2740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="72" value="held «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.4035;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--heldsessions" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3840" y="830" />
+              <mxPoint x="3910" y="830" />
+              <mxPoint x="3910" y="850" />
+              <mxPoint x="4230" y="850" />
+              <mxPoint x="4230" y="230" />
+              <mxPoint x="540" y="230" />
+              <mxPoint x="540" y="1900" />
+              <mxPoint x="370" y="1900" />
+              <mxPoint x="370" y="1930" />
+              <mxPoint x="350" y="1930" />
+              <mxPoint x="350" y="2700" />
+              <mxPoint x="540" y="2700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6" value="«creates» «keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.0577;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--session" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3640" y="790" />
+              <mxPoint x="3340" y="790" />
+              <mxPoint x="3340" y="300" />
+              <mxPoint x="2090" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="74" value="«creates» «keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.3333;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1467;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--heldsessions" target="space-session--session" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="440" y="3420" />
+              <mxPoint x="310" y="3420" />
+              <mxPoint x="310" y="3880" />
+              <mxPoint x="1380" y="3880" />
+              <mxPoint x="1380" y="3570" />
+              <mxPoint x="1410" y="3570" />
+              <mxPoint x="1410" y="2640" />
+              <mxPoint x="1830" y="2640" />
+              <mxPoint x="1830" y="1880" />
+              <mxPoint x="2010" y="1880" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="83" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3286;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--opensessions" target="space-session--switchedsession" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="940" y="3740" />
+              <mxPoint x="780" y="3740" />
+              <mxPoint x="780" y="4120" />
+              <mxPoint x="1090" y="4120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="89" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.9107;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--opensessions" target="space-session--unknownsessionerror" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1210" y="3710" />
+              <mxPoint x="520" y="3710" />
+              <mxPoint x="520" y="4520" />
+              <mxPoint x="910" y="4520" />
+              <mxPoint x="910" y="4800" />
+              <mxPoint x="1210" y="4800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="84" value="session" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=session;exitX=0.6714;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3951;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--switchedsession" target="space-session--session" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1330" y="4110" />
+              <mxPoint x="1400" y="4110" />
+              <mxPoint x="1400" y="3590" />
+              <mxPoint x="1360" y="3590" />
+              <mxPoint x="1360" y="2660" />
+              <mxPoint x="1810" y="2660" />
+              <mxPoint x="1810" y="1900" />
+              <mxPoint x="2090" y="1900" />
+              <mxPoint x="2090" y="1840" />
+              <mxPoint x="2220" y="1840" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="16" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.25;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--callsessions" target="space-session--sessions" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3530" y="310" />
+              <mxPoint x="3870" y="310" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="19" value="sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1346;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessions" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2280" y="880" />
+              <mxPoint x="2720" y="880" />
+              <mxPoint x="2720" y="1050" />
+              <mxPoint x="3500" y="1050" />
+              <mxPoint x="3500" y="810" />
+              <mxPoint x="3680" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="90" value="filter" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.675;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionfilter" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2170" y="1880" />
+              <mxPoint x="2060" y="1880" />
+              <mxPoint x="2060" y="4130" />
+              <mxPoint x="1590" y="4130" />
+              <mxPoint x="1590" y="4520" />
+              <mxPoint x="1210" y="4520" />
+              <mxPoint x="1210" y="4510" />
+              <mxPoint x="1200" y="4510" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="24" value="log «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.8772;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionlog" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2400" y="1850" />
+              <mxPoint x="2500" y="1850" />
+              <mxPoint x="2500" y="1800" />
+              <mxPoint x="3250" y="1800" />
+              <mxPoint x="3250" y="2330" />
+              <mxPoint x="3420" y="2330" />
+              <mxPoint x="3420" y="2450" />
+              <mxPoint x="3540" y="2450" />
+              <mxPoint x="3540" y="2100" />
+              <mxPoint x="5170" y="2100" />
+              <mxPoint x="5170" y="1930" />
+              <mxPoint x="5350" y="1930" />
+              <mxPoint x="5350" y="1920" />
+              <mxPoint x="5360" y="1920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="91" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.325;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--mainstaysopenerror" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2030" y="1910" />
+              <mxPoint x="1890" y="1910" />
+              <mxPoint x="1890" y="3390" />
+              <mxPoint x="670" y="3390" />
+              <mxPoint x="670" y="3690" />
+              <mxPoint x="500" y="3690" />
+              <mxPoint x="500" y="4520" />
+              <mxPoint x="290" y="4520" />
+              <mxPoint x="290" y="4820" />
+              <mxPoint x="1130" y="4820" />
+              <mxPoint x="1130" y="4970" />
+              <mxPoint x="1490" y="4970" />
+              <mxPoint x="1490" y="4820" />
+              <mxPoint x="1230" y="4820" />
+              <mxPoint x="1230" y="4780" />
+              <mxPoint x="1000" y="4780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="76" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.72;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionfiletools" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2440" y="1810" />
+              <mxPoint x="2040" y="1810" />
+              <mxPoint x="2040" y="1920" />
+              <mxPoint x="1870" y="1920" />
+              <mxPoint x="1870" y="1960" />
+              <mxPoint x="1850" y="1960" />
+              <mxPoint x="1850" y="2320" />
+              <mxPoint x="1870" y="2320" />
+              <mxPoint x="1870" y="3410" />
+              <mxPoint x="1680" y="3410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="78" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.28;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionguidancetools" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2110" y="1860" />
+              <mxPoint x="2260" y="1860" />
+              <mxPoint x="2260" y="1880" />
+              <mxPoint x="2680" y="1880" />
+              <mxPoint x="2680" y="860" />
+              <mxPoint x="1630" y="860" />
+              <mxPoint x="1630" y="1750" />
+              <mxPoint x="650" y="1750" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="79" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4267;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionlogtools" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2220" y="1770" />
+              <mxPoint x="2130" y="1770" />
+              <mxPoint x="2130" y="1750" />
+              <mxPoint x="2090" y="1750" />
+              <mxPoint x="2090" y="1770" />
+              <mxPoint x="2030" y="1770" />
+              <mxPoint x="2030" y="1750" />
+              <mxPoint x="1990" y="1750" />
+              <mxPoint x="1990" y="1770" />
+              <mxPoint x="830" y="1770" />
+              <mxPoint x="830" y="3350" />
+              <mxPoint x="670" y="3350" />
+              <mxPoint x="670" y="3730" />
+              <mxPoint x="950" y="3730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="80" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5733;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessiondecisiontools" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2330" y="1790" />
+              <mxPoint x="1410" y="1790" />
+              <mxPoint x="1410" y="2410" />
+              <mxPoint x="1090" y="2410" />
+              <mxPoint x="1090" y="3420" />
+              <mxPoint x="1150" y="3420" />
+              <mxPoint x="1150" y="3730" />
+              <mxPoint x="1250" y="3730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="27" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4737;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--hooklog" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2170" y="1900" />
+              <mxPoint x="3000" y="1900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="92" value="area_files" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=area_files;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionfilter" target="space-session--areafiles" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="4800" />
+              <mxPoint x="930" y="4800" />
+              <mxPoint x="930" y="4820" />
+              <mxPoint x="420" y="4820" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="88" value="entries «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6562;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7544;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionlog" target="space-session--logline" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="5410" y="2410" />
+              <mxPoint x="4530" y="2410" />
+              <mxPoint x="4530" y="4070" />
+              <mxPoint x="2480" y="4070" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="37" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4062;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3269;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionlog" target="space-session--chatlog" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="5330" y="2430" />
+              <mxPoint x="5210" y="2430" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="40" value="«records lines in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.6731;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5938;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--chatlog" target="space-session--sessionlog" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      <mxCell id="harness-annotations--name" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/annotations»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;Name&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ words: list[str]&lt;br/&gt;+ snake: str&lt;br/&gt;+ kebab: str&lt;br/&gt;+ camel: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="4430" y="910" width="200" height="142" as="geometry" />
         </mxCell>
         <mxCell id="harness-process--servedanswers" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/process»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;ServedAnswers&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ current: int | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
@@ -73,57 +449,6 @@
         <mxCell id="space-repo--repo" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: space/repo»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;Repo&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ root: Path&lt;br/&gt;+ checkout: Checkout&lt;br/&gt;+ default_branch: Branch&lt;br/&gt;+ git: Git&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="5740" y="1960" width="420" height="142" as="geometry" />
         </mxCell>
-        <mxCell id="space-session--sessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Sessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ repo: Repo&lt;br/&gt;+ root: Path&lt;br/&gt;+ folder: Path&lt;br/&gt;+ backlog_folder: Path&lt;br/&gt;+ opened: OpenSessions&lt;br/&gt;+ listing: SessionListing&lt;br/&gt;+ held: HeldSessions&lt;br/&gt;+ answers: ServedAnswers&lt;br/&gt;+ file_manager: FileManager&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Sessions(project: Path | str)&lt;br/&gt;+ of_project(project: Path): Sessions&lt;br/&gt;+ folder_of(name: str): Path&lt;br/&gt;+ all(): list[Session]&lt;br/&gt;+ read_apart(): SessionsRead&lt;br/&gt;+ named(name: str): Session | None&lt;br/&gt;+ with_file(session_file: str): Session&lt;br/&gt;+ create(name: str, workpath: Path | None, title: str, scope: str, parent: str): Session&lt;br/&gt;+ current(call: ToolCall | None): Session&lt;br/&gt;+ switch(name: str, workpath: Path | None, call: ToolCall | None): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="3610" y="350" width="570" height="350" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionsread" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionsRead&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ sessions: list[Session]&lt;br/&gt;+ failures: list[JsonFileUnreadable]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionsRead()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="60" y="4006" width="220" height="94" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionlisting" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionListing&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionListing(sessions: Sessions)&lt;br/&gt;+ work_folders(): list[Path]&lt;br/&gt;+ is_work_session(name: str): bool&lt;br/&gt;+ is_open(folder: Path): bool&lt;br/&gt;+ is_left_behind(folder: Path): bool&lt;br/&gt;+ open_names(): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="60" y="3452" width="220" height="142" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--heldsessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HeldSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HeldSessions(sessions: Sessions)&lt;br/&gt;+ load(folder: Path): Session&lt;br/&gt;+ at(folder: Path): Session&lt;br/&gt;+ moved(session: Session, moved_from: Path): None&lt;br/&gt;+ removed(session: Session): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="340" y="3452" width="300" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--opensessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;OpenSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ OpenSessions(sessions: Sessions)&lt;br/&gt;+ state(chat: str): WorkState&lt;br/&gt;+ name_for(chat: str): str&lt;br/&gt;+ open(session: Session, chat: str): Session&lt;br/&gt;+ current(chat: str): Session&lt;br/&gt;+ close(session: Session, chat: str): None&lt;br/&gt;+ ticket_of_worktree(): Session | None&lt;br/&gt;+ switch(name: str, workpath: Path | None, call: ToolCall | None): SwitchedSession&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="700" y="3452" width="480" height="174" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--switchedsession" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SwitchedSession&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ session: Session&lt;br/&gt;+ told_on_opening: str&lt;br/&gt;+ opened_in_worktree_of: str&lt;br/&gt;+ outside_worktree: Path | None&lt;br/&gt;+ default_roots: list[str]&lt;br/&gt;+ instructions: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SwitchedSession(session: Session, told_on_opening: str, asked_in_ticket_worktree: str | None, chat_works_in: Path | None)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="860" y="4160" width="700" height="158" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--callsessions" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CallSessions&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CallSessions()&lt;br/&gt;+ of_project(project: Path | str): Sessions&lt;br/&gt;+ saved_in(project: Path): Session&lt;br/&gt;+ open_in(call: ToolCall): Session&lt;br/&gt;+ of_chat(call: ToolCall): Sessions&lt;br/&gt;+ named_in(session_file: str, call: ToolCall): Session&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="3450" y="60" width="320" height="142" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--session" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Session&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ name: str&lt;br/&gt;+ sessions: Sessions&lt;br/&gt;+ repo: Repo&lt;br/&gt;+ checkout: SessionCheckout&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; record: SessionRecord&lt;br/&gt;+ context_config: ContextConfig&lt;br/&gt;+ workpath: Path | None&lt;br/&gt;+ record_folder: Path&lt;br/&gt;+ work_folder: Path | None&lt;br/&gt;+ is_closed: bool&lt;br/&gt;+ is_repository: bool&lt;br/&gt;+ session_file: Path&lt;br/&gt;+ session_file_from_project: str&lt;br/&gt;+ work_root: Path&lt;br/&gt;+ graph: Graph&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_practices: SessionPractices&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_graph: SessionGraph&lt;br/&gt;+ workpath_from_checkout: str&lt;br/&gt;+ title: str&lt;br/&gt;+ scope: str&lt;br/&gt;+ parent: str&lt;br/&gt;+ fields: dict&lt;br/&gt;+ reports_folder: Path&lt;br/&gt;+ practices: dict[str, PracticeSessionOutput]&lt;br/&gt;+ latest_handoff: str&lt;br/&gt;+ log: SessionLog&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; session_files: SessionFiles&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; handoffs: Handoffs | None&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; decision_records: DecisionRecords&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; chat_injections: ChatInjections&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Session(sessions: Sessions, record_folder: Path)&lt;br/&gt;+ from_file(session: str, call: ToolCall): Session&lt;br/&gt;+ placed(): Session&lt;br/&gt;+ context_folder(module: str): Path&lt;br/&gt;+ path_named(named: str | Path): Path&lt;br/&gt;+ document_named(content: str, paths: list[str] | str | None): str&lt;br/&gt;+ from_project(path: Path | str): str&lt;br/&gt;+ update(change: Callable[[SessionFields], object], said: str): None&lt;br/&gt;+ extra(owner: str): OwnedFields&lt;br/&gt;+ save(): None&lt;br/&gt;+ hook_log(filename: str): HookLog&lt;br/&gt;+ keep_file(file: Path): Path&lt;br/&gt;+ move_to_closed(): Session&lt;br/&gt;+ move_to_archive(): Session&lt;br/&gt;+ move_to_backlog(): Session&lt;br/&gt;+ reopen(): Session&lt;br/&gt;+ practice(name: str): PracticeSessionOutput&lt;br/&gt;+ close(call: ToolCall): None&lt;br/&gt;+ choose_workpath(path: str): Session&lt;br/&gt;+ show(): Session&lt;br/&gt;+ add_tag(word: str): None&lt;br/&gt;+ keep_text(text: str): None&lt;br/&gt;+ choose_overlays(overlays: list[str]): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1900" y="910" width="810" height="894" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionfiletools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFileTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ add_to_chat_context(chat: str, path: str, start_line: int, end_line: int): Chat&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1440" y="3452" width="480" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionguidancetools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionGuidanceTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="550" y="3772" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionlogtools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionLogTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ debug_session(choice: str, details: str): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="810" y="3772" width="280" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessiondecisiontools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionDecisionTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ record_decisions_session(): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1150" y="3772" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionlog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ session: Session&lt;br/&gt;+ path: Path | None&lt;br/&gt;+ error_path: Path | None&lt;br/&gt;+ entries: list[LogLine]&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; injected_rules: InjectedRules&lt;br/&gt;+ last_loop_number: int&lt;br/&gt;+ latest_loop_with_entries: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionLog(session: Session)&lt;br/&gt;+ latest(*verbs: str, stage: str): LogLine | None&lt;br/&gt;+ record(line: str): None&lt;br/&gt;+ by(chat: ChatPointer | None): ChatLog&lt;br/&gt;+ append_trace(failure: BaseException, tool: str): int&lt;br/&gt;+ seed_first_loop(): None&lt;br/&gt;+ loop_at(number: int): Loop&lt;br/&gt;+ read_loop(number: int | None): str&lt;br/&gt;+ loop_to_note(loop: int | None): int&lt;br/&gt;+ instructions(): str&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="5200" y="1960" width="320" height="318" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--chatlog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ chat: ChatPointer&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatLog(log: SessionLog, chat: ChatPointer | None)&lt;br/&gt;+ line(line: str): None&lt;br/&gt;+ validation(worked: FidelitySessionOutput, violations: list[str]): None&lt;br/&gt;+ action(action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None): None&lt;br/&gt;+ guidance_action(action: str, worked: list[FidelitySessionOutput]): None&lt;br/&gt;+ tool(tool_name: str, paths: list[str] | None): None&lt;br/&gt;+ note(message: str, paths: list[Path] | None): None&lt;br/&gt;+ append_note(note: str, loop: int | None, paths: list[str] | None): str&lt;br/&gt;+ failure(failure: BaseException, tool: str): None&lt;br/&gt;+ next_loop(): Loop&lt;br/&gt;+ mark_loop(): int&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="5040" y="2470" width="520" height="238" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--logline" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LogLine&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ verb: str&lt;br/&gt;+ time: str&lt;br/&gt;+ subject: str&lt;br/&gt;+ detail: str&lt;br/&gt;+ paths: list[str]&lt;br/&gt;+ practices: list[str]&lt;br/&gt;+ fidelities: list[str]&lt;br/&gt;+ formats: list[str]&lt;br/&gt;+ rules: str&lt;br/&gt;+ chat: ChatPointer | None&lt;br/&gt;+ written: str&lt;br/&gt;+ text: str&lt;br/&gt;+ words: list[str]&lt;br/&gt;+ stage: str&lt;br/&gt;+ loop_number: int | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LogLine(verb: str, subject: str, paths: Iterable[str | Path], practices: Iterable[str], fidelities: Iterable[str], formats: Iterable[str], detail: str, rules: str, chat: ChatPointer | None, time: str)&lt;br/&gt;+ read(text: str): LogLine&lt;br/&gt;+ names(fidelity: FidelityGuidance): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1620" y="4160" width="1140" height="334" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--hooklog" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HookLog&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ path: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HookLog(path: Path)&lt;br/&gt;+ append(text: str): None&lt;br/&gt;+ stamped(line: str): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="2900" y="1960" width="200" height="110" as="geometry" />
-        </mxCell>
-        <mxCell id="space-session--sessionfolderhelderror" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFolderHeldError&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SessionFolderHeldError(folder: Path)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1080" y="4006" width="240" height="80" as="geometry" />
-        </mxCell>
         <mxCell id="space-session-practices--practicesessionoutput" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: space/session/practices»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;PracticeSessionOutput&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ name: str&lt;br/&gt;+ session: Session&lt;br/&gt;+ session_file: str&lt;br/&gt;+ guidance: PracticeGuidance&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="1240" y="4640" width="440" height="142" as="geometry" />
         </mxCell>
@@ -147,133 +472,11 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="70" value="opened «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5965;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--opensessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3950" y="810" />
-              <mxPoint x="4210" y="810" />
-              <mxPoint x="4210" y="250" />
-              <mxPoint x="850" y="250" />
-              <mxPoint x="850" y="1710" />
-              <mxPoint x="590" y="1710" />
-              <mxPoint x="590" y="1940" />
-              <mxPoint x="610" y="1940" />
-              <mxPoint x="610" y="2660" />
-              <mxPoint x="590" y="2660" />
-              <mxPoint x="590" y="3420" />
-              <mxPoint x="830" y="3420" />
-              <mxPoint x="830" y="3410" />
-              <mxPoint x="840" y="3410" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="71" value="listing «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.193;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--sessionlisting" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3720" y="740" />
-              <mxPoint x="870" y="740" />
-              <mxPoint x="870" y="1690" />
-              <mxPoint x="290" y="1690" />
-              <mxPoint x="290" y="1900" />
-              <mxPoint x="310" y="1900" />
-              <mxPoint x="310" y="2740" />
-              <mxPoint x="170" y="2740" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="72" value="held «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.4035;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--heldsessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3840" y="830" />
-              <mxPoint x="3910" y="830" />
-              <mxPoint x="3910" y="850" />
-              <mxPoint x="4230" y="850" />
-              <mxPoint x="4230" y="230" />
-              <mxPoint x="540" y="230" />
-              <mxPoint x="540" y="1900" />
-              <mxPoint x="370" y="1900" />
-              <mxPoint x="370" y="1930" />
-              <mxPoint x="350" y="1930" />
-              <mxPoint x="350" y="2700" />
-              <mxPoint x="540" y="2700" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="5" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5385;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="harness-annotations--name" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3890" y="850" />
               <mxPoint x="4530" y="850" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="2" value="repo «calls of_project on»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.8077;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7619;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-repo--repo" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="4030" y="1840" />
-              <mxPoint x="6060" y="1840" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="6" value="«creates» «keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.0577;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--session" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3640" y="790" />
-              <mxPoint x="3340" y="790" />
-              <mxPoint x="3340" y="300" />
-              <mxPoint x="2090" y="300" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="71" value="listing «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.193;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--sessionlisting" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3720" y="740" />
-              <mxPoint x="870" y="740" />
-              <mxPoint x="870" y="1690" />
-              <mxPoint x="290" y="1690" />
-              <mxPoint x="290" y="1900" />
-              <mxPoint x="310" y="1900" />
-              <mxPoint x="310" y="2740" />
-              <mxPoint x="170" y="2740" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="72" value="held «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.4035;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--heldsessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3840" y="830" />
-              <mxPoint x="3910" y="830" />
-              <mxPoint x="3910" y="850" />
-              <mxPoint x="4230" y="850" />
-              <mxPoint x="4230" y="230" />
-              <mxPoint x="540" y="230" />
-              <mxPoint x="540" y="1900" />
-              <mxPoint x="370" y="1900" />
-              <mxPoint x="370" y="1930" />
-              <mxPoint x="350" y="1930" />
-              <mxPoint x="350" y="2700" />
-              <mxPoint x="540" y="2700" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="70" value="opened «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5965;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="space-session--opensessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3950" y="810" />
-              <mxPoint x="4210" y="810" />
-              <mxPoint x="4210" y="250" />
-              <mxPoint x="850" y="250" />
-              <mxPoint x="850" y="1710" />
-              <mxPoint x="590" y="1710" />
-              <mxPoint x="590" y="1940" />
-              <mxPoint x="610" y="1940" />
-              <mxPoint x="610" y="2660" />
-              <mxPoint x="590" y="2660" />
-              <mxPoint x="590" y="3420" />
-              <mxPoint x="830" y="3420" />
-              <mxPoint x="830" y="3410" />
-              <mxPoint x="840" y="3410" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -353,22 +556,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="74" value="«creates» «keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.3333;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1467;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--heldsessions" target="space-session--session" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="440" y="3420" />
-              <mxPoint x="310" y="3420" />
-              <mxPoint x="310" y="3880" />
-              <mxPoint x="1380" y="3880" />
-              <mxPoint x="1380" y="3570" />
-              <mxPoint x="1410" y="3570" />
-              <mxPoint x="1410" y="2640" />
-              <mxPoint x="1830" y="2640" />
-              <mxPoint x="1830" y="1880" />
-              <mxPoint x="2010" y="1880" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="75" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--opensessions" target="space-work-state--workstate" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -380,14 +567,6 @@
               <mxPoint x="2740" y="830" />
               <mxPoint x="2740" y="1090" />
               <mxPoint x="5380" y="1090" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="16" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.25;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--callsessions" target="space-session--sessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="3530" y="310" />
-              <mxPoint x="3870" y="310" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -414,18 +593,6 @@
               <mxPoint x="5680" y="1080" />
               <mxPoint x="5680" y="870" />
               <mxPoint x="5990" y="870" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="19" value="sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1346;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessions" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2280" y="880" />
-              <mxPoint x="2720" y="880" />
-              <mxPoint x="2720" y="1050" />
-              <mxPoint x="3500" y="1050" />
-              <mxPoint x="3500" y="810" />
-              <mxPoint x="3680" y="810" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -467,90 +634,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="24" value="log «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.8772;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionlog" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2400" y="1850" />
-              <mxPoint x="2500" y="1850" />
-              <mxPoint x="2500" y="1800" />
-              <mxPoint x="3250" y="1800" />
-              <mxPoint x="3250" y="2330" />
-              <mxPoint x="3420" y="2330" />
-              <mxPoint x="3420" y="2450" />
-              <mxPoint x="3540" y="2450" />
-              <mxPoint x="3540" y="2100" />
-              <mxPoint x="5170" y="2100" />
-              <mxPoint x="5170" y="1930" />
-              <mxPoint x="5350" y="1930" />
-              <mxPoint x="5350" y="1920" />
-              <mxPoint x="5360" y="1920" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="76" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.72;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionfiletools" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2440" y="1810" />
-              <mxPoint x="2040" y="1810" />
-              <mxPoint x="2040" y="1920" />
-              <mxPoint x="1870" y="1920" />
-              <mxPoint x="1870" y="1960" />
-              <mxPoint x="1850" y="1960" />
-              <mxPoint x="1850" y="2320" />
-              <mxPoint x="1870" y="2320" />
-              <mxPoint x="1870" y="3410" />
-              <mxPoint x="1680" y="3410" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="78" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.28;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionguidancetools" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2110" y="1860" />
-              <mxPoint x="2260" y="1860" />
-              <mxPoint x="2260" y="1880" />
-              <mxPoint x="2680" y="1880" />
-              <mxPoint x="2680" y="860" />
-              <mxPoint x="1630" y="860" />
-              <mxPoint x="1630" y="1750" />
-              <mxPoint x="650" y="1750" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="79" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4267;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionlogtools" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2220" y="1770" />
-              <mxPoint x="2130" y="1770" />
-              <mxPoint x="2130" y="1750" />
-              <mxPoint x="2090" y="1750" />
-              <mxPoint x="2090" y="1770" />
-              <mxPoint x="2030" y="1770" />
-              <mxPoint x="2030" y="1750" />
-              <mxPoint x="1990" y="1750" />
-              <mxPoint x="1990" y="1770" />
-              <mxPoint x="830" y="1770" />
-              <mxPoint x="830" y="3350" />
-              <mxPoint x="670" y="3350" />
-              <mxPoint x="670" y="3730" />
-              <mxPoint x="950" y="3730" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="80" value="«mixes in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5733;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessiondecisiontools" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2330" y="1790" />
-              <mxPoint x="1410" y="1790" />
-              <mxPoint x="1410" y="2410" />
-              <mxPoint x="1090" y="2410" />
-              <mxPoint x="1090" y="3420" />
-              <mxPoint x="1150" y="3420" />
-              <mxPoint x="1150" y="3730" />
-              <mxPoint x="1250" y="3730" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="25" value="«creates all practices from»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.8246;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="harness-guidance--practicecatalogue" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -576,42 +659,6 @@
               <mxPoint x="1530" y="1880" />
               <mxPoint x="1530" y="2430" />
               <mxPoint x="1610" y="2430" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="22" value="graph «creates and opens saved»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.4035;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="harness-graph--graph" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2130" y="1920" />
-              <mxPoint x="2330" y="1920" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="24" value="log «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.8772;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--sessionlog" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2400" y="1850" />
-              <mxPoint x="2500" y="1850" />
-              <mxPoint x="2500" y="1800" />
-              <mxPoint x="3250" y="1800" />
-              <mxPoint x="3250" y="2330" />
-              <mxPoint x="3420" y="2330" />
-              <mxPoint x="3420" y="2450" />
-              <mxPoint x="3540" y="2450" />
-              <mxPoint x="3540" y="2100" />
-              <mxPoint x="5170" y="2100" />
-              <mxPoint x="5170" y="1930" />
-              <mxPoint x="5350" y="1930" />
-              <mxPoint x="5350" y="1920" />
-              <mxPoint x="5360" y="1920" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="27" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4737;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--session" target="space-session--hooklog" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2170" y="1900" />
-              <mxPoint x="3000" y="1900" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -713,14 +760,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="37" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.4062;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3269;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionlog" target="space-session--chatlog" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="5330" y="2430" />
-              <mxPoint x="5210" y="2430" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="39" value="chat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.3269;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--chatlog" target="harness-agent-tools--chatpointer" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -730,9 +769,6 @@
               <mxPoint x="3230" y="2790" />
             </Array>
           </mxGeometry>
-        </mxCell>
-        <mxCell id="40" value="«records lines in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.6731;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5938;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--chatlog" target="space-session--sessionlog" parent="1">
-          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="81" value="answers «holds»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.2456;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessions" target="harness-process--servedanswers" parent="1">
           <mxGeometry relative="1" as="geometry">
@@ -769,32 +805,6 @@
               <mxPoint x="2790" y="4300" />
               <mxPoint x="2790" y="4090" />
               <mxPoint x="3260" y="4090" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="83" value="«creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3286;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--opensessions" target="space-session--switchedsession" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="940" y="3740" />
-              <mxPoint x="780" y="3740" />
-              <mxPoint x="780" y="4120" />
-              <mxPoint x="1090" y="4120" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="84" value="session" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=session;exitX=0.6714;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3951;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--switchedsession" target="space-session--session" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1330" y="4110" />
-              <mxPoint x="1400" y="4110" />
-              <mxPoint x="1400" y="3590" />
-              <mxPoint x="1360" y="3590" />
-              <mxPoint x="1360" y="2660" />
-              <mxPoint x="1810" y="2660" />
-              <mxPoint x="1810" y="1900" />
-              <mxPoint x="2090" y="1900" />
-              <mxPoint x="2090" y="1840" />
-              <mxPoint x="2220" y="1840" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -852,60 +862,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="88" value="entries «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6562;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7544;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionlog" target="space-session--logline" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="5410" y="2410" />
-              <mxPoint x="4530" y="2410" />
-              <mxPoint x="4530" y="4070" />
-              <mxPoint x="2480" y="4070" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="89" value="«stamps lines with»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.3438;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.65;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionlog" target="harness-process--logtimestamp" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="5310" y="2300" />
-              <mxPoint x="5150" y="2300" />
-              <mxPoint x="5150" y="1900" />
-              <mxPoint x="5590" y="1900" />
-              <mxPoint x="5590" y="4630" />
-              <mxPoint x="2290" y="4630" />
-              <mxPoint x="2290" y="4810" />
-              <mxPoint x="530" y="4810" />
-              <mxPoint x="530" y="4150" />
-              <mxPoint x="500" y="4150" />
-              <mxPoint x="500" y="4120" />
-              <mxPoint x="450" y="4120" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="90" value="«names practice and fidelity of»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--chatlog" target="space-session-practices--fidelitysessionoutput" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="5300" y="4610" />
-              <mxPoint x="2010" y="4610" />
-              <mxPoint x="2010" y="4600" />
-              <mxPoint x="2000" y="4600" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="91" value="chat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=chat;exitX=0.2456;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--logline" target="harness-agent-tools--chatpointer" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1900" y="3560" />
-              <mxPoint x="3230" y="3560" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="92" value="«reads practice guidance of» «reads name of»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--logline" target="harness-guidance--fidelityguidance" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2190" y="3580" />
-              <mxPoint x="3860" y="3580" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="93" value="«stamps lines with»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.35;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--hooklog" target="harness-process--logtimestamp" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -936,4 +892,5 @@
         </mxCell>
       </root>
     </mxGraphModel>
-  </diagram></mxfile>
+  </diagram>
+</mxfile>

@@ -53,9 +53,10 @@ WRITTEN_IN_FACT = "written_in"
 # on a class that reached no member (``looked_up_unreached``), which a refresh follows to the files a new member changes,
 # and which a graph of shape 10 lacks for every member; shape 12 keeps the types a member answers whatever member a read
 # asked first (*AnswerGroups*) and the edges a refresh carried to the nodes it read again, where a graph of shape 11 may
-# keep an answer read in another order. A node is named by its path, so an ``identity`` key an older
+# keep an answer read in another order; shape 13 keeps a node of its own for each source file that does not parse
+# (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``). A node is named by its path, so an ``identity`` key an older
 # graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 12
+SAVED_SHAPE_VERSION = 13
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
@@ -493,9 +494,9 @@ class SavedGraph:
     def from_read(cls, read: JsonPartsRead | None, source: str = "") -> SavedGraph:
         """The graph read holds, as ``from_text`` reads a checked graph's text; none holds no practices. The document is
         read a part at a time (*JsonPartsRead*), never in one call that holds the interpreter of every thread, and the
-        collector waits while it is made (``SETTLED_HEAP.paused``): a saved graph of 214 MB decoded whole held every
+        collector waits while it is made (``SETTLED_HEAP.paused_while_decoding``): a saved graph of 214 MB decoded whole held every
         call of the cdd server for seconds (#210)."""
-        with SETTLED_HEAP.paused():
+        with SETTLED_HEAP.paused_while_decoding():
             document = read.document() if read is not None else {"version": SAVED_SHAPE_VERSION}
         if isinstance(document, list):
             return cls.from_violations([
@@ -926,10 +927,10 @@ class SavedGraphFile:
 
     def _parsed(self, data: bytes) -> SavedGraph:
         """The saved graph data holds, as ``read`` answers it, read a part at a time (*JsonPartsRead*), giving way to the
-        calls beside a run in the background, with the collector waiting (``SETTLED_HEAP.paused``): ``json.loads`` of a
+        calls beside a run in the background, with the collector waiting (``SETTLED_HEAP.paused_while_decoding``): ``json.loads`` of a
         214 MB graph held every call of the cdd server for seconds (#210)."""
         try:
-            with SETTLED_HEAP.paused():
+            with SETTLED_HEAP.paused_while_decoding():
                 document = JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
@@ -1252,7 +1253,7 @@ class GraphChanges:
     @classmethod
     def from_text(cls, text: str) -> GraphChanges:
         """The changes text holds, read a part at a time (*JsonPartsRead*), as a saved graph's are (#210)."""
-        with SETTLED_HEAP.paused():
+        with SETTLED_HEAP.paused_while_decoding():
             document = JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
         return cls({key: PracticeChanges.from_record(record) for key, record in (document.get("practices") or {}).items()})
 

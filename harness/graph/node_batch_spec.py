@@ -18,6 +18,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.node_batch import NodeBatch
 from harness.graph.persistent_node import PersistentNode
+from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -76,21 +77,36 @@ class _EditedGraph:
         self.changes = ChangeLog(None)
         self.reads = _Reads(self.changes)
         self.file_texts = FileTexts()
+        self.files_waiting = NoFilesWait()
+        self.edits_taken_out = NothingTakenOut()
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False
         # The practices the graph holds, Stories and Clean Engineering, none of them open.
         self.practices = GraphPractices(self, _HELD)
+        self.active_fidelity_formats = [_MARKDOWN, _DRAWIO]
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
         return {"map.md": [_MARKDOWN], "map.drawio": [_DRAWIO]}.get(path, [])
 
 
+class _NodeLeavingLines(PersistentNode):
+    """A node whose edit left lines as they were, which it tells with its answer."""
+
+    def __init__(self, left: list[str]) -> None:
+        self._left = left
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        return {"lines_left": self._left}
+
+
 class _Toolsets:
     """The checkout's toolsets as the MCP host answers each tool: an edit keeps one change in the log, adds its name as
     a line of the markdown file and of the drawing beside it, and passes each format; it answers whether its answer was
     put off. A tool named "missing" fails, one named "by hand" changes the markdown file by hand first, and one named
-    "drawn only" changes the markdown file by hand and writes only the drawing. A screen's tool fails as a node tool
+    "drawn only" changes the markdown file by hand and writes only the drawing. One named "leaves lines" notes a node
+    that tells the lines its edit left. A screen's tool fails as a node tool
     does whose practice the graph does not hold."""
 
     def __init__(self, graph: _EditedGraph, root: Path) -> None:
@@ -120,7 +136,7 @@ class _Toolsets:
             self._graph.changes.passed(written, position)
         # As a node tool notes the node it changed on the call being answered (PersistentNode.persist).
         if CALLS_BEING_ANSWERED.current is not None:
-            CALLS_BEING_ANSWERED.current.edited = {"story": call.arguments["name"]}
+            CALLS_BEING_ANSWERED.current.edited = _NodeLeavingLines([call.arguments["name"]]) if tool == "leaves lines" else {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
 
 
@@ -140,15 +156,15 @@ class _MarkdownUnwritable(FileSwap):
     """The whole-file write of a system that will not write the markdown file, as Windows refuses one another process
     maps into memory: every other file is written."""
 
-    def write_text(self, text: str, newline: str | None = None) -> None:
+    def write_bytes(self, data: bytes) -> None:
         if self._target.name == "map.md":
             raise OSError(22, "Invalid argument")
-        super().write_text(text, newline)
+        super().write_bytes(data)
 
 
 def _node_telling_its_unwritten_formats(graph: _EditedGraph) -> SimpleNamespace:
     """A node on graph that tells a failed write of the markdown format as a persistent node does after an edit's
-    answer (PersistentNode._told_unwritten_after_answer), the format being behind each change."""
+    answer (PersistentNode._told_unwritten), the format being behind each change."""
     node = SimpleNamespace(persisted_on=graph, _other_formats=lambda drawings: ["markdown"], fidelity_formats_on=lambda format: [_MARKDOWN], file_in=lambda format: "map.md")
     node._told_failed = lambda failure, log: PersistentNode._told_failed(node, failure, log)
     return node
@@ -223,6 +239,17 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep the last edit's whole answer for a view"):
             expect(self.answer.answer).to(equal({"named": "Two", "put_off": False}))
+
+    with context("that a chat's call makes, an edit before the last leaving lines its node tells"):
+        with before.each:
+            with CALLS_BEING_ANSWERED.answering(self.call):
+                self.answer = NodeBatch(self.graph, self.call).answered([_edit("One", "leaves lines"), _edit("Two")])
+
+        with it("should tell with each edit what its node tells"):
+            expect([edit.told for edit in self.answer.edits]).to(equal([{"lines_left": ["One"]}, {}]))
+
+        with it("should send a chat the same"):
+            expect([edit.told for edit in self.answer.for_chat(self.call).edits]).to(equal([{"lines_left": ["One"]}, {}]))
 
     with context("that an edit fails part way"):
         with before.each:
@@ -323,7 +350,7 @@ with description("a batch of node edits made in one call"):
         with it("should tell the chat the failed write once, when each change of the batch then reaches the write after its answer"):
             node = _node_telling_its_unwritten_formats(self.graph)
             for change in self.graph.changes.after(0):
-                PersistentNode._told_unwritten_after_answer(node, change, True, KeyError("the drawing cannot be drawn"))
+                PersistentNode._told_unwritten(node, change, True, KeyError("the drawing cannot be drawn"))
             expect([(failed.format, failed.change.position) for failed in self.graph.failures_told.failed_writes]).to(equal([("markdown", 1)]))
 
         with it("should not hold the failure told for a change after the batch"):
@@ -346,15 +373,15 @@ with description("a batch of node edits made in one call"):
             expect(self.graph.changes.position_of(_DRAWIO)).to(equal(2))
 
     # GitHub #193: a UX batch answered a Clean Engineering drawing among its files written, and held a server thread
-    # for over a minute: an earlier edit's writes, waiting to be made after its answer, were made inside the batch's
+    # for over a minute: an earlier edit's drawing, waiting to be drawn after its answer, was drawn inside the batch's
     # held writes, by the first edit the batch made.
-    with context("that comes while an earlier edit's writes still wait to be made after its answer"):
+    with context("that comes while an earlier edit's drawing still waits to be drawn after its answer"):
         with before.each:
             self.made: list[str] = []
             earlier = self.root / "earlier.drawio"
 
             def earlier_write() -> None:
-                self.made.append("earlier write")
+                self.made.append("earlier drawing")
                 self.graph.file_texts.write(earlier, ["Drawn\n"])
 
             original = self.toolsets.answer
@@ -367,14 +394,15 @@ with description("a batch of node edits made in one call"):
             with patch("harness.graph.writes_after_answer.threading.Thread"):
                 WRITES_AFTER_ANSWER.of(self.graph.changes).add(earlier_write)
             self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
-        with it("should make the earlier edit's writes before its own edits"):
-            expect(self.made).to(equal(["earlier write", "One", "Two"]))
+        with it("should make its own edits without waiting for the drawing"):
+            expect(self.made).to(equal(["One", "Two", "earlier drawing"]))
 
         with it("should name only the files its own edits wrote"):
             expect(self.answer.files_written).to(equal(["map.md", "map.drawio"]))
 
-        with it("should leave the earlier edit's file as its write left it"):
+        with it("should leave the earlier edit's drawing as it was drawn"):
             expect((self.root / "earlier.drawio").read_text(encoding="utf-8")).to(equal("Drawn\n"))
 
     with context("that no server answers"):

@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:26.245201+00:00",
+  "prompts": [
+    {
+      "id": "b874921af745",
+      "text": "context.new_observation of DDD tactical rules (python .examples)/exactly-one-root took 1.02 s and is still running; its limit is 1 s. What slowed it: the work of context.new_observation itself. It passed this limit once since the cdd server started. It ran Python for 1.0 s of 1.0 s. Running beside it: board.show (ran Python for 0.0 s). Its thread stood in: PracticeGuidance._session_roots_now (harness/guidance/guidance.py:614) < HeldForAnswer.get (harness/process/answer_reads.py:91) < PracticeGuidance.session_roots (harness/guidance/guidance.py:610) < PracticeReading.folders_read (harness/graph/practice_reading.py:327) < StoriesReading.folders_taken_from (cdd_guidance/practices/stories/model/graph_reading.py:243) < PracticeReading.reads (harness/graph/practice_reading.py:377) < StoriesReading._reads_a_file_of_its_own (cdd_guidance/practices/stories/model/graph_reading.py:416) < StoriesReading.may_read.<locals>.<genexpr> (cdd_guidance/practices/stories/model/graph_reading.py:406). Server process 20808. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of context.new_observation itself"
+    }
+  ]
+}

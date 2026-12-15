@@ -398,9 +398,11 @@ class RuleReach:
         return {fact for fact in held.keys() | now_held.keys() if held.get(fact) != now_held.get(fact)}
 
     def _record(self, node: Node) -> str:
-        """What a rule reads of the node itself: its place and its facts, as text."""
-        source = node.source
-        return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, node.facts])
+        """What a rule reads of the node itself: its place and its facts, as text, without those only the practice's own
+        reading reads (``PracticeReading.facts_of_the_reading``)."""
+        source, unread = node.source, node.practice.reading.facts_of_the_reading
+        facts = {name: fact for name, fact in node.facts.items() if name not in unread} if unread else node.facts
+        return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, facts])
 
 
 class ChangeSoFar:
@@ -431,6 +433,16 @@ class ChangeSoFar:
         # The kinds of the edges that came or went between other nodes, an edge whose facts alone changed left out; none
         # for every kind, as edge_kinds.
         self.joined_kinds = joined_kinds
+
+    def followed_by(self, later: ChangeSoFar) -> ChangeSoFar:
+        """This change and later, made after it, as one change, standing for this change's refresh: an after-edit check
+        reads its files in one build and runs their supplement overlays and rules in the builds after it (*RulesLeft*),
+        and a reading asking what the refresh changed then is asked of both, as one build that read and ran the rules
+        answered it."""
+        edge_kinds = None if self.edge_kinds is None or later.edge_kinds is None else self.edge_kinds | later.edge_kinds
+        joined_kinds = None if self.joined_kinds is None or later.joined_kinds is None else self.joined_kinds | later.joined_kinds
+        return ChangeSoFar([*self.pairs, *later.pairs], self.types | later.types, self.facts | later.facts, edge_kinds, joined_kinds,
+            self.dropped_files | later.dropped_files, refresh=self.refresh)
 
     def reaches(self, types: frozenset[str], facts: frozenset[str], joined_kinds: frozenset[str], edge_fact_kinds: frozenset[str] = frozenset()) -> bool:
         """Whether a node of one of types came or went, one of facts changed, an edge of one of joined_kinds came or went

@@ -104,7 +104,7 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
-            region.part_put_in("Control", "Checkout Now", control_type="button")
+            region.added("Control", "Checkout Now", fields={"control_type": "button"})
             self.written = self.map.drawn(region, _change(region, "new_control", {"name": "Checkout Now", "control_type": "button"}))
 
         with it("should be drawn"):

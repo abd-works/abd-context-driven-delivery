@@ -133,6 +133,13 @@ A path outside every root of the session, which a page may name but never reach.
 ------
 ----
 
+## PathOutsideAreasError
+
+A delete of a file none of the session's areas holds, or of a folder holding one: the session works on its areas alone, so what lies outside them is another's work. It names the path and the file in it that is outside them. A session with no areas, and what lies in the session's own folders, never raises it.
+
+------
++ path: str
+
 ## FileTooLongToShowError : ValueError
 
 The viewer asked for a file longer than it shows, `VIEWER_SHOWS_LINES` (30,000) lines: drawing it would freeze the page.

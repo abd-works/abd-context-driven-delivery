@@ -9,7 +9,7 @@ import time
 from types import SimpleNamespace
 
 from expects import be_below, be_empty, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -87,8 +87,7 @@ class _StoryMap:
 class _EveryStep:
     """A whole read, which links every step to the examples it observes."""
 
-    def links_observations_of(self, step) -> bool:
-        return True
+    links_every_observation = True
 
 
 _EVERY_STEP = _EveryStep()
@@ -103,6 +102,9 @@ def _each_step_and_its_example() -> list:
 
 
 with description("the examples the steps of a story map observe") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("whose markdown steps link each example's name to its path, linked again by a graph refresh"):
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} [paid order {n}](#shop/pay/pay-order/paid-order-{n})")
@@ -147,3 +149,8 @@ with description("the examples the steps of a story map observe") as self:
 
         with it("should have no step observe an example"):
             expect(self.story_map.stories.graph.edges.observed).to(be_empty)
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

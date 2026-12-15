@@ -12,7 +12,7 @@ from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.property import InvariantHolder
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES, OperationSourceFacts
 from cdd_guidance.practices.source_code import split_top_level
-from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type, parse_parameter
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type, parse_parameter
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.concept import Concept
@@ -32,11 +32,13 @@ _BASE_CONSTRUCTED = re.compile(r"^(?:super\(\)\.__init__|super)\((.*)\);?$")
 
 class Parameter(OoadNode):
     _semantic_type_name = "Parameter"
-    graph_facts = ("type_hint", "operation_name", "property_setter", "in_typed_language")
+    graph_facts = ("type_hint", "default", "operation_name", "property_setter", "in_typed_language")
 
-    def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "") -> None:
+    def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "", default: str = "") -> None:
         super().__init__(name, sequential_order)
         self.type_hint = type_hint
+        # The value a caller who leaves it out gets, as its code writes it (`None`, `""`, `false`); empty when it has none.
+        self.default = default
         # The operation that declares it, which it keeps after the graph places it in its explorer tree.
         self.operation: Operation | None = None
         # The line of its file its parser read it on, where its type is written; none when it read none, as a model
@@ -64,24 +66,27 @@ class Parameter(OoadNode):
         return operation.is_setter or operation.is_property
 
     def clone(self) -> "Parameter":
-        cloned = type(self)(self.name, self.sequential_order, self.type_hint)
+        cloned = type(self)(self.name, self.sequential_order, self.type_hint, self.default)
         cloned.line = self.line
         return cloned
 
     def save(self) -> str:
-        return name_with_type(self.name, self.type_hint)
+        """The parameter as a model line writes it: `note: str = ""`, its default after its type when it has one."""
+        written = name_with_type(self.name, self.type_hint)
+        return f"{written} = {self.default}" if self.default else written
 
     def __str__(self) -> str:
         return self.save()
 
     def as_record(self) -> dict:
-        return {"name": self.name, "sequential_order": self.sequential_order, "type_hint": self.type_hint}
+        return {"name": self.name, "sequential_order": self.sequential_order, "type_hint": self.type_hint, "default": self.default}
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Parameter)
         self.name = source.name
         self.sequential_order = source.sequential_order
         self.type_hint = source.type_hint
+        self.default = source.default
 
 
 class Operation(InvariantHolder, OoadNode):
@@ -191,6 +196,8 @@ class Operation(InvariantHolder, OoadNode):
         self._is_property = False
         # A property's setter, such as Python's `@total.setter`; a getter is `is_property`.
         self.is_setter = False
+        # A class card may mark it private by its `-` alone: `- words(): int` for the code's `_words`.
+        self.is_private_by_mark = False
         self.is_static = False
         # Declared private with the language's own keyword, such as TypeScript's `private`; a name starting with `_`
         # says the same in every language.
@@ -233,15 +240,13 @@ class Operation(InvariantHolder, OoadNode):
     @classmethod
     def from_signature(cls, text: str) -> "Operation | None":
         """The operation a model line such as `save(cart: Cart, note: str = ""): Receipt` writes, each parameter with
-        its type and without its default; none for a line that is no operation. Every format that writes members as
-        such lines reads them here."""
+        its type and its default; none for a line that is no operation. Every format that writes members as such lines
+        reads them here."""
         match = _SIGNATURE.match(text.strip())
         if match is None:
             return None
         operation = cls(match.group(1), return_type=(match.group(3) or "").strip())
-        for order, part in enumerate(split_top_level(match.group(2) or ""), start=1):
-            name, _, hint = part.partition(":")
-            operation.parameters.append(Parameter(name.strip(), order, hint.split("=")[0].strip()))
+        operation.take_parameters(split_top_level(match.group(2) or ""))
         return operation
 
     @property
@@ -286,14 +291,15 @@ class Operation(InvariantHolder, OoadNode):
         self._parameters.refill(parameters)
 
     def take_parameters(self, parameters: list) -> None:
-        """Take its parameters as written, each a `name: Type` line or a parameter to copy."""
+        """Take its parameters as written, each a `name: Type = default` line or a parameter to copy."""
         taken: List[Parameter] = []
         for index, item in enumerate(parameters, start=1):
             if isinstance(item, Parameter):
                 taken.append(item.clone())
                 continue
-            name, type_hint = parse_parameter(str(item))
-            taken.append(Parameter(name or f"arg{index}", index, type_hint=type_hint))
+            signature, default = default_apart(str(item))
+            name, type_hint = parse_parameter(signature)
+            taken.append(Parameter(name or f"arg{index}", index, type_hint=type_hint, default=default or ""))
         self.parameters = taken
 
     def place_parameters(self, lines: list[int]) -> None:
@@ -354,9 +360,9 @@ class Operation(InvariantHolder, OoadNode):
     @property
     def card_line(self) -> str:
         """Its line as its class card writes it, the line a class box shows for it."""
-        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import public_line
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import operation_line
 
-        return public_line(self.save())
+        return operation_line(self)
 
     @property
     def card_notes(self) -> List[str]:
@@ -390,9 +396,8 @@ class Operation(InvariantHolder, OoadNode):
         self._copy_from(source)
 
     def _load_parameter(self, source: Parameter) -> Parameter:
-        return type(self.parameters[0])(source.name, source.sequential_order, source.type_hint) if self.parameters else Parameter(
-            source.name, source.sequential_order, source.type_hint
-        )
+        kind = type(self.parameters[0]) if self.parameters else Parameter
+        return kind(source.name, source.sequential_order, source.type_hint, source.default)
 
     def reconcile_children(self, source: OoadNode) -> None:
         assert isinstance(source, Operation)

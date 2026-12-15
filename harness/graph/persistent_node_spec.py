@@ -8,16 +8,18 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import be, be_empty, contain, equal, expect, raise_error
-from mamba import before, context, description, included_context, it, shared_context
+from mamba import after, before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
-from harness.graph.file_texts import FileChangedOutside
+from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
+from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.graph.saved_graph import WRITTEN_IN_FACT
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.node_rename import NodeNotRenamable
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, NodeLeftAsItWas, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -102,9 +104,23 @@ class _Reads:
         finally:
             self.held = held
 
+    def unchanging_after_answer(self, practices):
+        return self.unchanging(practices)
+
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
         self.refreshed.append(paths)
         self.on_refresh()
+
+
+class _Practices:
+    """The practices of a graph, as a rename finds the nodes its practice holds at a path: none, until an example puts a
+    node at a path."""
+
+    def __init__(self) -> None:
+        self.at_paths: dict[str, list] = {}
+
+    def of(self, kind: type) -> SimpleNamespace:
+        return SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: list(self.at_paths.get(path, [])))))
 
 
 class _GraphKept:
@@ -116,10 +132,24 @@ class _GraphKept:
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
         self.reads = _Reads()
+        self.file_texts = FileTexts()
+        self.files_waiting = NoFilesWait()
+        self.edits_taken_out = NothingTakenOut()
         # Whether the graph replays its log as it loads, as Graph.replayed_from_log marks it.
         self.replaying_log = False
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
+        self.practices = _Practices()
+        # The file that still holds the node as it was once a format wrote an edit; none by default.
+        self.left_in_file = ""
+
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [FidelityFormat("cart", "model", format) for format in self.active_formats]
+
+    def refuse_left_in(self, change, format) -> None:
+        if self.left_in_file:
+            raise NodeLeftAsItWas(change, self.left_in_file)
 
     def node(self, node_id: str) -> None:
         """The node called node_id the graph holds: none, since this part of a graph holds no nodes, so a node edited
@@ -130,6 +160,13 @@ class _GraphKept:
         if self.held is None:
             raise LookupError(f"no node at {change.node_path} in {change.file}")
         return self.held
+
+
+def _names_a_practice(node) -> None:
+    """Have node's kind name a practice, as every kind a practice reads does: the source code base names none of its own,
+    so a rename of it has no practice's nodes to find a sibling among."""
+    if type(node).practice_class is None:
+        type(node).practice_class = _Practices
 
 
 def _failure(call) -> Exception | None:
@@ -414,6 +451,31 @@ with shared_context("a persistent node of a practice"):
         with it("should tell the chat the format failed once it is written after the answer"):
             expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
 
+    # Card e8ba6f4fecb3: code stopped being written after some edits' answers, and no failed write said so.
+    with context("that is renamed from a chat into a format that is not written and gives no reason"):
+        with before.each:
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.node.write_in = lambda format, change: None
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should tell the chat that the format was not written"):
+            expect([(each.format, "nothing said why" in each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", True)]))
+
+    # Card d8a4494eed73: a rename that found no line to write in a file still holding the old name passed as written.
+    with context("that is renamed into a format whose file holds it by its old name after the write"):
+        with before.each:
+            self.graph.left_in_file = "cart.drawio"
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should keep the change waiting for that format"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+        with it("should tell the chat which file still holds it"):
+            expect([(each.format, each.file) for each in self.graph.failures_told.told]).to(equal([("drawio", "cart.drawio")]))
+
     # Card 875265a2c6b8: a drawing's write after the answer that raised an error no write names was logged by the
     # thread drawing it and dropped, so no chat heard of it, though no caller was left to catch it.
     with context("that is renamed from a view, into a drawing whose write raises an error no write names"):
@@ -478,6 +540,36 @@ with shared_context("a persistent node of a practice"):
             with it("should keep the change waiting for the second drawing"):
                 expect(self.graph.changes.behind(WHITEBOARD)).to(equal(1))
 
+    # Card 8de08893cbec: a rename took a name a sibling had, which an add and a move refuse, so a later removal took the
+    # wrong one out of its file while the graph kept it.
+    with context("that is renamed to the name another node under its parent has, at the path that name gives it"):
+        with before.each:
+            _names_a_practice(self.node)
+            self.sibling = PRACTICE_NODES[self.practice][1](type(self.node))
+            self.sibling.name = "Basket"
+            self.graph.practices.at_paths[self.node.path_named("Basket")] = [self.sibling]
+            self.renaming = _failure(lambda: self.node.rename("Basket"))
+
+        with it("should refuse the rename, naming the node that has the name"):
+            expect(lambda: _again(self.renaming)).to(raise_error(NodeNotRenamable, contain(self.sibling.path)))
+
+        with it("should keep nothing of it in the log"):
+            expect(self.graph.changes.after(0)).to(equal([]))
+
+        with it("should leave its name as it was"):
+            expect(self.node.name).to(equal(self.first_name))
+
+    with context("that is renamed to the name a node under another parent has"):
+        with before.each:
+            _names_a_practice(self.node)
+            other = PRACTICE_NODES[self.practice][1](type(self.node))
+            other.name = "Basket"
+            self.graph.practices.at_paths[f"till/{self.node.path_named('Basket')}"] = [other]
+            self.node.rename("Basket")
+
+        with it("should rename it"):
+            expect(self.node.name).to(equal("Basket"))
+
     with context("that is renamed in a file changed by hand"):
         with before.each:
             self.outcome["written"] = FileChangedOutside
@@ -517,6 +609,19 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep its own format written up to the change"):
             expect(self.graph.changes.behind(MARKDOWN)).to(equal(0))
+
+    # Card 99d89c16ccf8: the chat was sent the node the call loaded, which the read of the file replaced, so it heard the
+    # old name, the old line and a path of the node's own name alone.
+    with context("that is renamed from a chat in a file changed by hand, the graph holding a new node of it once read again"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: self.outcome.__setitem__("written", True)
+            self.graph.held = PRACTICE_NODES[self.practice][1](type(self.node))
+            self.call = ToolCall(request=ToolRequest(answers_a_chat=True))
+            _renamed_in_a_call(self.node, "Basket", lambda: None, call=self.call)
+
+        with it("should answer the chat the node the graph holds then, under its new name"):
+            expect((self.call.edited is self.graph.held, self.call.edited.name)).to(equal((True, "Basket")))
 
     with context("that is replayed from the log, as its graph loads inside a chat's call, into a file changed by hand"):
         with before.each:
@@ -683,11 +788,17 @@ with shared_context("a persistent node of a practice"):
 
     with context("drawn in a drawing beside its file, that the graph places in no drawing, with drawio switched on for it"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             folder = Path(SPEC_FOLDERS.made(prefix="drawn-beside-"))
             (folder / "cart.md").write_text("# Cart\n", encoding="utf-8")
             (folder / "cart.drawio").write_text("<mxfile/>\n", encoding="utf-8")
             type(self.node).written_file = property(lambda node: folder / "cart.md")
             self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should name the drawing as the file a write in drawio fails on"):
             expect(self.node.file_in("drawio")).to(equal("cart.drawio"))
@@ -824,10 +935,16 @@ def _loaded(file: str, call: SimpleNamespace) -> Exception | None:
 with description("a node a tool loads from a file") as self:
     with context("outside the project the call's session graph reads"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = Path(SPEC_FOLDERS.made(prefix="own-project-"))
             self.outside = Path(SPEC_FOLDERS.made(prefix="other-project-")) / "cart.py"
             self.outside.write_text("class Cart:\n    pass\n", encoding="utf-8")
             self.failure = _loaded(str(self.outside), _session_reading(self.project))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should be refused, naming the file, the session's project and that a chat in the file's project calls it"):
             expect(str(self.failure)).to(contain(str(self.outside.resolve()), str(self.project.resolve()), "repos.open"))

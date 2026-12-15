@@ -12,7 +12,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
@@ -23,8 +23,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 class _CheckedGraph:
     """The graph a validate checked, as a report reads it: the session it was checked in, its violations, the files it
-    was read from, nothing held beside them, no named path it read no node from, and the violations a person accepted,
-    which it leaves out."""
+    was read from, nothing held beside them, no named path it read no node from, no changed file left to be read after
+    the answer, and the violations a person accepted, which it leaves out."""
 
     def __init__(self, session: Session, violations: list[Violation], accepted: list[Violation] | None = None) -> None:
         self.session = session
@@ -35,6 +35,8 @@ class _CheckedGraph:
         self.edited: list[str] = []
         self.files_built_from: list[str] = []
         self.unread: list[str] = []
+        self.files_left = 0
+        self.outside_areas: list = []
 
     def violations(self) -> list[Violation]:
         return list(self._violations)
@@ -46,6 +48,7 @@ class _CheckedGraph:
 with description("a validation report"):
     with context("with a session report folder under the workspace"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.temp = SPEC_FOLDERS.temporary()
             self.root = Path(self.temp.name)
             self.session_dir = self.root / ".sessions" / "LERN alignment"
@@ -60,6 +63,11 @@ with description("a validation report"):
                     Location("src/customer/account/account.ts", 287),
                 )
             ]
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should link each finding to its file by absolute path and line"):
             session = Sessions(self.root).named("main")
@@ -126,6 +134,19 @@ with description("a validation report"):
 
             with it("should not mark a violation inside the paths given"):
                 expect(self.report).to(contain("takes 4 parameters.\n"))
+
+        # The lead on 300fb6bcbc31: when changed files are left for after the answer, the answer says so in one plain line.
+        with context("with changed files left to be read after it"):
+            with before.each:
+                session = Sessions(self.root).named("main")
+                session.workpath = self.root
+                session.work_folder = self.session_dir
+                checked = _CheckedGraph(session, self.violations)
+                checked.files_left = 3
+                self.report = ReportText([], checked).for_saving()
+
+            with it("should say how many, so nobody reads it as a check of everything"):
+                expect(self.report).to(contain("**Not a check of everything:** 3 other files changed and are read after this answer."))
 
         # The answer to a validate of a whole repository's code named 7,300 hits in 2.4 million characters, more than a
         # chat holds: the judge is answered the counts and the first hits in full, and the saved report keeps every one.

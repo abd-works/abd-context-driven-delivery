@@ -23,7 +23,9 @@ _PROSE_TOKENS = 3
 _GENERIC_TYPE = re.compile(r"^([A-Za-z_][\w.]*)\s*[\[<](.+)[\]>]$")
 _ARRAY_TYPE = re.compile(r"^(.*[\w\]>])\s*\[\]$")
 _LIST_NAMES = frozenset({"list", "List", "Array"})
-_PLACEHOLDERS = frozenset({"...", "pass", "{}"})
+# What a body nobody has written holds, the comment a story test's step in a brace language held before it failed among
+# them: that step ran no code and passed.
+_PLACEHOLDERS = frozenset({"...", "pass", "{}", "// TODO: implement step"})
 
 
 @dataclass(frozen=True)
@@ -248,6 +250,8 @@ class CodeBody:
         notes = {language.translation_note(other): other for other in CODE_LANGUAGES if other is not language}
         other = notes.get(lines[0]) if lines else None
         sign = language.line_comment
+        if other is not None and lines[-1] == language.unfinished:
+            lines.pop()
         if other is None or not all(line.startswith(sign) for line in lines):
             return cls(text, language)
         return cls("\n".join(line[len(sign):].removeprefix(" ") for line in lines[1:]), other)
@@ -290,7 +294,7 @@ class BraceCall:
     skipped, so a brace or an arrow inside the name is not taken for the callback's."""
 
     def __init__(self, text: str, start: int, name: str) -> None:
-        source = BracketStructure(text)
+        source = BracketStructure.of_script(text)
         # The text of the file the call was read from, which its body is part of.
         self.text = text
         self.start = start

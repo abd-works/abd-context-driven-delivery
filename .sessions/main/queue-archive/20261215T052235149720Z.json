@@ -1,0 +1,41 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:35.149720+00:00",
+  "prompts": [
+    {
+      "id": "6f590c727536",
+      "text": "From card 9eb5fa46b8a1 step 3 (Graph robot). On today's code epic.move_story_tests of a whole top epic, 113 files, takes about 5 s (35 ms a moved file, plus about 1 s for every 300 other stories); 80% of it is reading every moved file again at its old and new place, with the story map. Move the nodes' places in the graph instead of reading 220 paths again. Repro: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\519784365297\\scratchpad\\graph-9eb5fa46b8a1\\move_timing.py (args: number of files to move, m followed by number of other stories, profile, rename). Failing budget example first. Normal priority: rare edit, just over the limit.",
+      "steps": [
+        {
+          "text": "Failing budget example for a 113-file move",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "performance"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Move nodes' places instead of reading files again",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        }
+      ],
+      "robot": "Graph",
+      "title": "Move a whole top epic's story tests under 5 s"
+    }
+  ]
+}

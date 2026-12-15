@@ -29,11 +29,13 @@ class ChangedArtifact:
     declares the file, so the graph rules run on it as they would on an explicit validate: a report is saved beside the
     graph it checked and the session's log gets the validate line the board and the chat bar count violations from. A
     file no shown fidelity declares, or one outside the session's roots, is checked by none of them: nothing is there to
-    check, so nothing is written."""
+    check, so nothing is written. Nor is one none of the session's areas holds, once it has areas, unless the person named
+    it, as the Files app's file menu does: the check after an edit follows the areas."""
 
-    def __init__(self, session: Session, path: str, call: ToolCall | None = None) -> None:
+    def __init__(self, session: Session, path: str, call: ToolCall | None = None, named_by_person: bool = False) -> None:
         self._session = session
         self._path = path
+        self._named_by_person = named_by_person
         # The call that asked for the check, which says where the graph build each validate starts runs: in a worker
         # process for a call that answers a chat, so the cdd server keeps answering every other chat; none in process.
         self._call = call
@@ -76,7 +78,7 @@ class ChangedArtifact:
             return self
         changing = self._session.graph.reads.changing
         if not changing.take_if_free():
-            self._session.put_off_checks.add(self._path, self._call)
+            self._session.put_off_checks.add(self._path, self._call, self._named_by_person)
             self._put_off = PUT_OFF if path.exists() else PUT_OFF_GONE
             return self
         try:
@@ -96,7 +98,8 @@ class ChangedArtifact:
 
     def _declaring(self) -> list[FidelityGuidance]:
         """Each fidelity the session shows, of a practice it works on, that declares the file, or for a folder any file
-        in it; none for a path outside the session's roots, or one that is gone, which Validate would refuse. A path
+        in it; none for a path outside the session's roots, one the session's areas do not hold that the person did not
+        name, or one that is gone, which Validate would refuse. A path
         gone from under the roots, deleted or renamed, is still read again first, so the session's graph drops what it
         read from it, and every edge to it, as a fresh read would."""
         path = self._in_roots()
@@ -105,7 +108,7 @@ class ChangedArtifact:
         self._read_as_edited(path)
         if not path.exists():
             return []
-        files = self._files_at(path)
+        files = self._to_check(self._files_at(path))
         shown = self._session.guidance.covered
         return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.session_output.written.checks_after_edit(file) for file in files)]
 
@@ -126,6 +129,14 @@ class ChangedArtifact:
         named = self._session.session_files.written_from_root(path)
         self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
 
+    def _to_check(self, files: list[Path]) -> list[Path]:
+        """Those of files the session's areas hold, asked once the graph has read the edit, so a file that now holds a
+        node of an area is in it; every one when the person named them."""
+        if self._named_by_person:
+            return files
+        areas, from_top = self._session.filter.area_files, self._session.repo.path_from_top
+        return [file for file in files if areas.holds(from_top(file))]
+
     def _files_at(self, path: Path) -> list[Path]:
         """The file path names, or every file in the folder it names."""
         return [path] if path.is_file() else [file for file in path.rglob("*") if file.is_file()]
@@ -141,8 +152,8 @@ class PutOffChecks:
     def __init__(self, session: Session) -> None:
         self._session = session
         self._guard = threading.Lock()
-        # Each path put off, with the call that asked for its check.
-        self._waiting: dict[str, ToolCall | None] = {}
+        # Each path put off, with the call that asked for its check last and whether the person named it in any.
+        self._waiting: dict[str, tuple[ToolCall | None, bool]] = {}
         self._running = False
 
     @property
@@ -151,10 +162,11 @@ class PutOffChecks:
         with self._guard:
             return self._running
 
-    def add(self, path: str, call: ToolCall | None) -> None:
+    def add(self, path: str, call: ToolCall | None, named_by_person: bool = False) -> None:
         """Check path once the session's graph is no longer changing."""
         with self._guard:
-            self._waiting[path] = call
+            _, was_named = self._waiting.get(path, (None, False))
+            self._waiting[path] = (call, named_by_person or was_named)
             if self._running:
                 return
             self._running = True
@@ -170,15 +182,15 @@ class PutOffChecks:
                 if not waiting:
                     self._running = False
                     return
-            checks = [threading.Thread(target=self._check, args=(path, call), name=f"put-off-check {path}", daemon=True) for path, call in waiting.items()]
+            checks = [threading.Thread(target=self._check, args=(path, call, named), name=f"put-off-check {path}", daemon=True) for path, (call, named) in waiting.items()]
             for check in checks:
                 check.start()
             for check in checks:
                 check.join()
 
-    def _check(self, path: str, call: ToolCall | None) -> None:
+    def _check(self, path: str, call: ToolCall | None, named_by_person: bool) -> None:
         try:
-            ChangedArtifact(self._session, path, call).check_now()
+            ChangedArtifact(self._session, path, call, named_by_person).check_now()
         except Exception as failure:  # Logged with its trace: no call is left to raise it to.
             chat = call.request.chat if call is not None else None
             self._session.log.by(chat).failure(failure, tool="session.check_changed_artifact")

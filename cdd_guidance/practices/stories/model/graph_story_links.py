@@ -1,7 +1,8 @@
 """GraphStoryLinks. The links each epic and story of the knowledge graph's Stories nodes gives the part a view makes of
 it (*NodeLinks*), read from the node alone: its own place (``Source``), the headings that name it in markdown scenarios
 files, the story tests in code that write its scenarios (``StoryTree.tests_and_scenarios_files``), and the screens its ``shownOn``
-edges lead to. Nothing is found by a name or by walking a folder."""
+edges lead to. Only a story whose files the graph, opened by names, has not read yet is looked for in the folder its path
+names (*StoryFilesNotRead*)."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from harness.design_canvas.versions import ported_project
 from harness.guidance.link_target import LinkTarget
 
 from cdd_guidance.practices.stories.model.node_links import NodeLinks
+from cdd_guidance.practices.stories.model.story_files_not_read import StoryFilesNotRead
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 if TYPE_CHECKING:
@@ -34,6 +36,7 @@ class GraphStoryLinks:
     def __init__(self, tree: StoryTree) -> None:
         self._tree = tree
         self._root = Path(tree.stories.root).resolve()
+        self._not_read = StoryFilesNotRead(tree.stories)
         # The anchor of each heading of each markdown file a link names, by its line, from the file's node.
         self._anchors: Dict[str, Dict[int, str]] = {}
         # How many stories have a heading in each markdown scenarios file, counted once from every story's headings.
@@ -68,14 +71,15 @@ class GraphStoryLinks:
     def _story_file(self, story: Node, tests: Sequence[str]) -> Optional[LinkTarget]:
         """The scenarios file whose heading names story, a markdown ``Story:`` heading or a story test's story call, at
         that heading's line, with its anchor when the file is markdown and holds other stories too; else the first story
-        test in code that writes its scenarios, of tests; none when no file but the map writes it."""
+        test in code that writes its scenarios, of tests; else the file that writes it when the graph has not read it yet;
+        none when no file but the map writes it."""
         headed = self._tree.stories.headings_of(story)
         if headed:
             place = headed[0]
             if place.file.lower().endswith(_MARKDOWN) and self._stories_headed_in(place.file) > 1:
                 return self._heading(place.file, place.line)
             return LinkTarget(self._root / place.file, line=place.line)
-        return LinkTarget(self._root / tests[0]) if tests else None
+        return LinkTarget(self._root / tests[0]) if tests else self._not_read.link_of(story)
 
     def _stories_headed_in(self, file: str) -> int:
         if self._stories_headed is None:

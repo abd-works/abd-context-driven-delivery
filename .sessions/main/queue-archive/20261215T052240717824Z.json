@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:40.717824+00:00",
+  "prompts": [
+    {
+      "id": "4ce2eea26c6a",
+      "text": "Follow-up of card fe0c8d50a974 (63b429915, harness/graph/declared_tools.py ordered_under). OoadClass still writes move_before and remove out by hand (cdd_guidance/practices/clean_engineering/model/base_class_model.py 162/170). Declare ordered_under on it and delete the copies. Failing example first; run touched unit specs only. Low priority: after the cards before it.",
+      "robot": "Class tools",
+      "title": "OoadClass gets move_before and remove from ordered_under"
+    }
+  ]
+}

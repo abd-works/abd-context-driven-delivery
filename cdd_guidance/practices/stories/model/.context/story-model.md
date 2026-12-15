@@ -54,6 +54,8 @@ Every epic, increment, story, background, scenario, step, and example. It keeps 
 + move_before(other: StoryNode): StoryMap
 	// refused (StoryMapEditRefused) when other is of another type, or under this node
 	-> ModelNode.move_before(other)
++ moved_to_end_of(parent: Epic): StoryMap
+	// this epic or story the last of its kind under parent; refused when parent is no epic, or is under it
 + remove(): StoryMap
 	// refused when it is the story map itself
 	-> ModelNode.remove()
@@ -240,7 +242,7 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 	-> ModelNode.add(story, "decomposedInto")
 + move_under(parent: Epic): StoryMap
 	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
-	-> parent.add_sub_epic(self)
+	-> StoryNode.moved_to_end_of(parent)
 
 ## CodeHeld : StoryNode, CodeReadWith
 
@@ -260,7 +262,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 ------
 ----
 + estimate_label(): str
-	// "* {estimate}". Load strips the star and any HTML
+	// "* {estimate}". Load strips the star and any HTML. The markdown line opens with approx (*EpicLines*)
 + has_estimate(): bool
 + span(): int
 + diagram_span(): int
@@ -313,6 +315,9 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + add_scenario(scenario: Scenario): None
 	// last among its scenarios
 	-> ModelNode.add(scenario, "decomposedInto")
++ move_under(parent: Epic): StoryMap
+	// tool: this story, with its scenarios and its story tests, the last story of parent, which need hold none yet
+	-> StoryNode.moved_to_end_of(parent)
 
 ## StoryType
 
@@ -358,6 +363,11 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + clone(): Scenario
 + new_step(step_type: str, text: str): StoryMap
 	// tool: a step of that type and text added (add_step)
++ new_column(name: str, cells: dict[str, str], before: str, table: str): StoryMap
++ rename_column(column: str, name: str, table: str): StoryMap
++ move_column(column: str, before: str, table: str): StoryMap
++ remove_column(column: str, table: str): StoryMap
+	// tools of Grounded, so of a story too: a column of its own Examples table, in the scenarios file and each story test
 + add_step(step: Step): None
 	// after the last step of its type, so a Given never follows a When
 	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)
@@ -413,6 +423,12 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// table_cells, each cell as text; the graph keeps it as the example's `row` fact
 ----
 + cells(): dict
++ edit_field(field: str, text: str): StoryMap
+	// of a row of an outline's or a story's table alike; saying another name in the cell that names it is its rename
++ rename(name: str): StoryMap
+	// each link to it, in a step or in a cell of another example, leads to its new path and says its new name, in the scenarios files and in the story tests
++ link(relation: str, target: str), relink(relation: str, old: str, new: str), unlink(relation: str, target: str): Example
+	// demonstrates: the class its table holds the examples of, linked by the heading of the table's group, else its first column's header; refersTo: the example one of its cells names. retrievedUsing is read from the example's code, and no tool writes it
 + clone(): Example
 
 ## Examples : dict
@@ -522,6 +538,10 @@ for each increment. Each format draws it on its own *ThinSliceSurface* (epic_hea
 + draw_on(surface: ThinSliceSurface): None
 	// each epic's header, then its sub-epics', column by column, then each lane
 
+## DrawnCells
+
+The cards, bars and lanes a render of a story map or thin slice drew over a drawing that held each in its box, each a *DrawnCell*. It says which bar's column and which lane each stands in, and whether the drawing it was drawn over stood as a layout alone draws it, so *DrawnPlaces* (harness/graph) can tell a card a person moved from one that moved with its bar.
+
 ## DiagramStoryNode
 ------
 + first_x, epic_spacing, story_pitch: int
@@ -603,12 +623,116 @@ The code a render into a language takes from the story tree already on disk: eac
 
 ## EpicFolders (code_story_map.py)
 
-Where each story file a code story map loads puts its stories: on the epic or sub-epic its folders under the tests root name, each made the first time it is named. A story's own file (one story, in a folder named as the file is) has the folders above it as its epic and sub-epics; any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its header names when it names one. A story a file writes again beside its story test, of the same name, gives that story its scenarios. Split from *CodeStoryMap*, whose load makes one and reads each file through it.
+Where each story file a code story map loads puts its stories: on the epic or sub-epic its folders under the tests root name, each made the first time it is named. A story's own file (one story, in a folder named as the file is) has the folders above it as its epic and sub-epics; any other story file, a shared one or a screen spec, is one sub-epic's. The folders give the path: a header that names that same epic says only how its name is written, and one that names another changes nothing. A story a file writes again beside its story test, of the same name, gives that story its scenarios. Split from *CodeStoryMap*, whose load makes one and reads each file through it.
 
 + EpicFolders(story_map: CodeStoryMap)
 ------
 ----
 + read(path: str, content: str): None
+
+## StoryNamesInCode
+
+How the story tests of one code format name the stories of a story map where they write no block of a story: a shared story file names a story in the decorator of each of its scenarios. A story's rename writes the new name in each, a new scenario of a story no story test writes a block of goes after the story's last one there, and graph.synch first writes the new name in each file a rename passed over, found by the path the change log's renames give it. An edit under a story a file still names as before is refused (*StoryNamedAsBefore*), so it waits rather than pass unwritten.
+
+## SectionInCode
+
+A story's or a scenario's Background on the lines of its block in a story test, in any language: given words, put in, or taken out, its givens found by *GivensInCode*. A Background is its givens and nothing else of its block. Where its scenarios stand in that block, as the scenario templates write them, taking it out leaves them, one level further out. A scenario's own Background is never taken for the story's: which one a given stands in is read from the code's structure (*StoryCall*). A story test that writes a Background as two blocks, its `all` and its `each`, where the scenarios file says one, has a given edited in the block that says it, and both blocks taken out together. Code a person wrote beside the givens keeps the Background in the file, and the chat is told its line (*StoryTestLeft*).
+
+------
+----
++ made(operation, arguments): list[str]
+	// the block's lines as the edit leaves them
++ code_taken(operation, arguments): list[tuple[int, str]]
+	// the code people wrote that the edit would take out, each line with its place
+
+## EpicLines (markdown/section_lines.py)
+
+The lines of a story map an epic's estimate is written among. An estimate is the line the sketch template writes, `* approx 4-5 more stories` (`estimate_line.py`): a `* ` bullet that says anything else is the person's own, read and edited as their words. The read (*OutlineMapReading*) and the edit look for it in the same lines: from the epic's heading to its first sub-epic, or to a heading or a rule of the person's own.
+
++ estimated(estimate: str): None
+	// over the estimate's line, else on a line of its own after what is said under the epic's heading; taken out when empty
+
+## DeliveredLines (markdown/thin_slice.py)
+
+The text of a thin slice with the bullets of the stories an increment delivers and retires changed, every other bullet and line as written. A bullet is its line and the lines set in under it; it moves with them when its story moves to another place or increment, and one that names no story of the map stays where it stands.
+
+------
++ taken: list[tuple[int, str]]
+	// the lines of the bullets the edit took out, which its answer names (`text_taken`): all of them for a story removed from its map, else those that say more than the story's name
+----
++ delivered(story, increment), undelivered(story, increment): str | None
++ ordered(increment, stories, known): str | None
++ retired(increment, taken, put): str | None
++ renamed(story, name): str | None
+	// in the bullets of the stories delivered and of those retired
++ removed(stories): str | None
+	// out of both, the label above the stories retired with its last
+
+## BackgroundInCode
+
+The Background of a story or a scenario in every block the story tests of a format write that one in: its own, and, for a Scenario Outline whose rows a story test writes as scenarios of their own (*OutlineRuns*), the scenario of each row, its givens saying the row's cells. An edit of an outline's Background is written in all of those or in none, and waits, told, for the one that cannot take it. A cell edited, or a column renamed, is said anew in each given that names the column.
+
++ BackgroundInCode(owner: Grounded)
+------
+----
++ written(format, operation, arguments): bool
+	// refused when a story test writes a row's scenario under a name no row gives it (*RunOfNoExample*)
++ cell_written(format, run, row, column): bool
++ column_written(format, was, column): bool
++ files: list[str]
++ code_taken(operation, arguments): list[tuple[str, list[tuple[int, str]]]]
+
+## CodeTaken
+
+What an edit takes out of story tests, read before it is made: each story test with the lines of code it would lose. The answer is asked for it once every story test is written, so a story test the edit could not be written in is never named as having lost code.
+
++ CodeTaken(texts, root, losing)
+------
+----
++ told_by(saved: StoryMap): StoryMap
++ said: str
+
+## GivensNotRun
+
+The Backgrounds of the story tests an edit of a Background is written in whose givens nothing runs, told in the edit's answer (`givens_not_run`) with what makes them run: those the project's own copy of `story_test.py` passes over or stops on, those of a story test whose project holds no copy, and those an older CDD wrote in comments.
+
++ GivensNotRun(texts, root, files)
+------
+----
++ said: str
+
+## StoryTestCopy
+
+A project's own copy of `story_test.py`, the module its Python story tests run through. What it runs is found by trying it: the shape of the story test, its Backgrounds and scenarios alone, is run through the copy in a process of its own (*StoryTestTrial*), since the copy is the project's code. A copy that is the template as shipped is not tried.
+
++ StoryTestCopy(path)
+------
+----
++ run_by(story_test, text, root): StoryTestCopy
++ left_out(shape, root): list[int]
+	// refused when the copy stops on the shape (*CopyStopped*) or cannot be loaded (*CopyNotTried*)
+
+## GivensInCode
+
+The givens of one Background on the lines of a story test, in any language: one said anew, put in or taken out, with the code people wrote for every other given kept. A given is found by the words it had before the edit (*SaidGiven*), which the change log keeps; its place decides only between two that say the same. One whose words are not there, or which the code names instead of writing, is refused, not guessed.
+
+## StoryCall
+
+One call a story test writes a story, a background, a scenario or a step with (`story_calls.py`): what it says, where it is written, and the calls inside it. Read from Python's syntax tree, and from the brackets of TypeScript and JavaScript, where a mark in a comment, a text or a pattern is none.
+
+## StoryTestKept
+
+The one check every edit of a story test passes before the file is written (`StoryTestBlock.rendered_keeping`): the file still reads as code, and every scenario and every line in it is still there but those the edit takes out or writes anew. An edit that would lose more is refused (*StoryTestLeft*), and the file is left as it was.
+
++ StoryTestKept(before, after, is_python)
+------
+----
++ still_reads: bool
++ refuse_lost(given_up, scenarios_given_up): None
+
+## StoryTestLeft : OwnLinesNotWritten
+
+What tells the chat that an edit left a story test as it was: the line in the way, when one is, and why. The edit stands in every other file, and waits in this one until it is made there.
 
 ## StoryWriting
 
@@ -765,6 +889,44 @@ sits in the files the map was read from (its *StorySources*), and how many stori
 	// the lines its reader named on the node (its source's start and end line), else the next line of file holding its text
 
 Each node's `record` is handed the node its parent was added as (and the file a background, scenario, or step sits in), not read from `parent`: a story test's scenarios are shared by every Story of that name in a merged map, and an example's graph parent is the scenario that uses it, not its scope (`stories/.context/cdr/0004-a-node-records-under-the-parent-that-walks-it.md`).
+
+## StoriesOffTheMap
+
+The stories only story tests in code hold, which the story map has no story for, as the knowledge graph holds them: each sits under the epics its test's folders name, some of them epics only such tests give. Those under one top epic are read again together, so the parts each epic counts and the order they stand in come out as a whole read gives them, and no other story file is read.
+
+------
+----
++ holds(node: Node): bool
++ read_with(files: set[str]): dict[int, Node]
++ beside(names: Iterable[str]): dict[int, Node]
++ top_epics_on_the_map(files: set[str]): list[Node]
+## StoriesReadAgain
+
+Which files a refresh of a few story files reads with them: every file a part of the stories they write was read from, so each of those stories is read whole and every other story keeps its nodes. A story off the map is read with the others under its top epic (*StoriesOffTheMap*).
+
+------
+----
++ files_with(files: list[Path]): list[Path] | None
+## StoryPartFiles
+
+The files the parts of a story were read from: the files of the nodes under it, each file it is headed in, and each file in code that writes one of its scenarios; and the stories with a part read from a file.
+
+------
+----
++ stories_in(files: Iterable[str]): dict[int, Node]
++ closed_over(stories: dict[int, Node]): set[str]
++ files_of(story: Node): set[str]
+## MapReadAlone
+
+The story maps among the files of one refresh, read by themselves: the map they hold, what the graph held of them that only story files give, and the nodes the refresh keeps, since each reads from the map just as the graph holds it but for its lines.
+
+## MapsParsed
+
+The story maps a refresh asks for, each parsed once while its file and the thin slices beside it stay as they were.
+
+## RecordedPart
+
+An epic, a sub-epic or a story as a recording writes it on the graph: its graph id, the lines it is written on, and the facts its node is given beside those the part itself holds.
 
 ## StoryMapLinks
 

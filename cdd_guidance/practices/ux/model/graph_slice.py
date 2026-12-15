@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
 from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, StaleStepLink, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
@@ -41,6 +42,8 @@ if TYPE_CHECKING:
 UX = "ux"
 # What tells a UX map's JSON file that it is the graph's slice, not the nested map the json format reads.
 PRACTICES = "practices"
+# The edges that hold a map's parts, whose order is the order a person sees them in.
+_PARTS_IN_ORDER = frozenset({"screens", "regions", "controls", "interactions"})
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
 _NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
@@ -48,8 +51,6 @@ _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
-# The edge each kind of link a screen or control shows is kept by, and the fact the formats write those links in.
-_SHOWN_LINKS = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
 
@@ -75,7 +76,7 @@ class UxGraphSlice:
         edges = [self._addressed(edge, form) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
         links = self.links_of(file)
         edges += [{**edge, "child": form.kept(edge["child"])} for edge in links.stale_edges if edge["parent"] in ids]
-        edges += [edge for edge in links.unpaired_edges if edge["parent"] in ids]
+        edges += [edge for edge in (*links.unpaired_edges, *links.waiting_edges) if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
             "overlays": [],
@@ -83,7 +84,7 @@ class UxGraphSlice:
                 "source_root": "",
                 "root_facts": {},
                 "nodes": [self._record(node) for node in sorted(nodes, key=_written_order)],
-                "edges": sorted(edges, key=lambda edge: (edge["parent"], edge["kind"], edge["child"])),
+                "edges": sorted(edges, key=_edge_order),
             }},
         }
 
@@ -139,15 +140,20 @@ class UxGraphSlice:
     def written(self, file: str, texts: FileTexts) -> None:
         """Write the slice of file, named from the UX practice's root, again from the graph once an edit of its map
         changed the graph, over the text the graph keeps of it (*FileTexts*, which refuses a file changed by hand since)
-        in the line ending it has, and place each node of it on the line that now names its id, as a read places it."""
+        in the line ending it has; a batch of edits writes it once, after the last (``FileTexts.write_drawn``)."""
         path = Path(self.part.source_root) / file
-        ending = texts.new_line(path) or "\n"
+        ending = next((line[len(line.rstrip("\r\n")):] for line in texts.kept(path)[:1]), "") or "\n"
+        texts.write_drawn(path, lambda: [line + ending for line in self._lines_placed(file)])
+
+    def _lines_placed(self, file: str) -> list[str]:
+        """The lines of the slice of file, each node of it placed on the line that names its id, as a read places it."""
         lines = self.text_of(file).splitlines()
-        texts.write(path, [line + ending for line in lines])
+        named = _lines_by_id(lines)
         for node in self.part.nodes():
             if node.source is not None and node.source.file == file:
-                line = _line_naming(lines, node.node_id)
+                line = named.get(node.node_id, 1)
                 node.place(Location(file, line, line))
+        return lines
 
     def part_recorded(self, part: Node, parent: Node, kind: str) -> None:
         """Hold part, a new screen, region, control or interaction of a map kept as a slice, under parent by an edge of
@@ -185,8 +191,8 @@ class UxGraphSlice:
         document = json.loads(text)
         lines = text.splitlines()
         record = dict(document[PRACTICES][UX])
-        record["nodes"] = [{**node, "file": file, "line": _line_naming(lines, node["node_id"]),
-                            "end_line": _line_naming(lines, node["node_id"])} for node in record.get("nodes") or []]
+        named = _lines_by_id(lines)
+        record["nodes"] = [{**node, "file": file, "line": (line := named.get(node["node_id"], 1)), "end_line": line} for node in record.get("nodes") or []]
         saved = SavedPractice.from_record(UX, record)
         saved.source_root = ""
         return saved
@@ -279,10 +285,12 @@ class UxGraphSlice:
             node = self.graph.node(kept.node_id)
             if node is None:
                 continue
-            for kind, edge_kind, fact in _SHOWN_LINKS:
-                links = [StoryLink.from_shown(kind, edge.child).written for edge in self.graph.edges.from_parent(edge_kind, node)]
-                if links:
-                    node.set_fact(fact, [*links, *(written for written in node.get_fact(fact) or [] if _names_no_path(kind, written))])
+            for served in SERVED_LINKS if node.type in SERVING_TYPES else ():
+                links = [served.text_of(edge.child) for edge in self.graph.edges.from_parent(served.relation, node)]
+                # Given even when it shows none: a fact a control does not hold is read from its screen, so the control
+                # would show what its screen does, and the next write of the slice would keep those links as its own.
+                own = node.get_fact(served.fact) or [] if node.has_fact(served.fact) else []
+                node.set_fact(served.fact, [*links, *(written for written in own if _names_no_path(served.kind, written))])
             self._pair_written(node)
 
     def _pair_written(self, node: "Node") -> None:
@@ -295,7 +303,7 @@ class UxGraphSlice:
 
     def _check_pairs(self, file: str, saved: SavedPractice, links: SliceLinks) -> None:
         """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
-        a step of it that its link reaches no more, or steps re-linked by their places that are no When→Then pair any
+        a step of it that its link reaches no more, unless it waits for a file the graph has not read yet, or steps re-linked by their places that are no When→Then pair any
         more, such as a When written between the When and its Then (*NoStepPair*, kept as ``step_pair_broken``, which a
         rule reports), each edge of it the read held kept in the slice as it was (``SliceLinks.unpaired_edges``). A pair
         is never dropped or kept broken quietly, and never stops the whole read."""
@@ -309,7 +317,7 @@ class UxGraphSlice:
                 kept.setdefault(edge.parent, {}).setdefault(edge.type.kind, []).append(edge.child)
         for interaction_id, written in kept.items():
             interaction = self.graph.node(interaction_id)
-            if interaction is not None:
+            if interaction is not None and not links.waiting_of(interaction_id):
                 self._pair_checked(file, interaction, written, links, fit)
 
     def _pair_checked(self, file: str, interaction: "Node", written: dict[str, list[str]], links: SliceLinks, fit: PairFit) -> None:
@@ -348,10 +356,20 @@ def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)
 
 
-def _line_naming(lines: list[str], node_id: str) -> int:
-    """The line of the slice that writes node_id as a node's id; the first line when none does."""
-    written = f'"node_id": {json.dumps(node_id, ensure_ascii=False)}'
-    return next((number for number, line in enumerate(lines, start=1) if written in line), 1)
+def _edge_order(edge: dict) -> tuple:
+    """Where the slice writes edge: by the node it leaves and its kind, then by the node it leads to, but for an edge to a
+    part, which stays in the order the graph holds its siblings, so a read of the slice gives them in that order."""
+    return edge["parent"], edge["kind"], "" if edge["kind"] in _PARTS_IN_ORDER else edge["child"]
+
+
+def _lines_by_id(lines: list[str]) -> dict[str, int]:
+    """The line of the slice that writes each node's id, by that id."""
+    named: dict[str, int] = {}
+    for number, line in enumerate(lines, start=1):
+        key, _, value = line.strip().partition(": ")
+        if key == '"node_id"':
+            named.setdefault(json.loads(value.rstrip(",")), number)
+    return named
 
 
 
@@ -370,10 +388,12 @@ class FollowedMap:
         node = self.map_node
         ux_map = JsonUxMap.create(name=node.name)
         ux_map.scope = node.get_fact("scope") or ""
-        ux_map.position_settings = list(node.get_fact("position_settings") or [])
+        for name in ("position_settings", "story_references", "object_references"):
+            setattr(ux_map, name, list(node.get_fact(name) or []))
         for name in _CANVAS_FACTS:
             setattr(ux_map, name, node.get_fact(name) or ({} if name not in ("theme", "theme_tokens") else ""))
         for context in self._children("context", node):
+            ux_map.context.name = context.name
             ux_map.context.notes = list(context.get_fact("notes") or [])
             ux_map.context.invariants = list(context.get_fact("invariants") or [])
         screen_nodes = self._children("screens", node)
@@ -404,7 +424,8 @@ class FollowedMap:
         for name in ("slug", "layout", "description", "image", "prototype", "view"):
             setattr(screen, name, node.get_fact(name) or "")
         screen.state = dict(node.get_fact("state") or {})
-        screen.domain_terms = list(node.get_fact("domain_terms") or [])
+        for name in ("domain_terms", "domain_concepts", "inactive_tabs"):
+            setattr(screen, name, list(node.get_fact(name) or []))
         screen.chrome_of = self._screen_at("chromeOf", node)
         self._show(screen, node)
         for order, region_node in enumerate(self._children("regions", node)):
@@ -414,7 +435,7 @@ class FollowedMap:
             for control_order, control_node in enumerate(self._children("controls", region_node)):
                 region.append_control(self._control(control_node, control_order, ux_map))
             screen.append_region(region)
-        self._interactions(screen, node)
+        self._interactions(screen, node, ux_map)
 
     def _control(self, node: Node, order: int, ux_map: "JsonUxMap") -> Control:
         control_type = ux_map.story_demo_control_type if node.type == StoryDemoControl._semantic_type_name else ux_map.control_type
@@ -422,14 +443,16 @@ class FollowedMap:
         control.control_type, control.label = node.get_fact("control_type") or "", node.get_fact("label") or ""
         control.bound_field, control.bound_property = node.get_fact("bound_field") or "", node.get_fact("bound_property") or ""
         control.states = list(node.get_fact("states") or [])
+        if isinstance(control, StoryDemoControl):
+            control.set_input, control.item_value, control.item_label = (node.get_fact(name) or "" for name in Control.STORY_DEMO_FIELDS)
         self._show(control, node)
-        self._interactions(control, node)
+        self._interactions(control, node, ux_map)
         return control
 
-    def _interactions(self, holder: Screen | Control, node: Node) -> None:
+    def _interactions(self, holder: Screen | Control, node: Node, ux_map: "JsonUxMap") -> None:
         """Carry out on holder each interaction node holds: its trigger, effect, destination, pair and states."""
         for interaction_order, interaction_node in enumerate(self._children("interactions", node)):
-            interaction = self._made(Interaction, interaction_node, interaction_order)
+            interaction = self._made(ux_map.interaction_type, interaction_node, interaction_order)
             interaction.trigger, interaction.effect = interaction_node.get_fact("trigger") or "", interaction_node.get_fact("effect") or ""
             interaction.destination = self._screen_at("destination", interaction_node)
             state = interaction_node.get_fact("state")

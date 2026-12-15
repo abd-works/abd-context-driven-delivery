@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:35.578542+00:00",
+  "prompts": [
+    {
+      "id": "51350f5acefe",
+      "text": "From the Story tests robot on card 05a75f405a6c (f8aafb7e9). PracticeReading.not_read_yet (harness/graph/practice_reading.py:277) drops all its kept answers whenever the graph reads a new file, so every open works out again which files stand behind each of the 102 stories UX links into: about 0.05 s of every file opened (cdd_guidance/practices/stories/model/graph_reading.py:449 files_behind; story_folder.py). Keep each node's files across reads; when the graph only gains files, re-check only the nodes not read yet. Failing example first. Small speed fix: bottom of the queue, Graph robot.",
+      "robot": "Graph",
+      "title": "Keep each story's files across graph reads instead of working them out again on every file opened"
+    }
+  ]
+}

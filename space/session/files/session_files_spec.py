@@ -4,17 +4,21 @@ import json
 import os
 import stat
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a session's file manager reads its roots from
+from harness.installation.context_config import ContextConfig
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from space.repo.mock_repo import MockGit
 from space.session import Session, Sessions
+from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
-from space.session.files.session_files import NamedPathNotFoundError, RootDeleteRefused
+from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
+from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -79,8 +83,7 @@ with description("SessionFiles") as self:
         _reading(_cart_project())()
         OPEN_PROJECTS.close_all()
 
-    # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
-    with before.all:
+        # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
         self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         (self.project / "board" / ".context").mkdir(parents=True)
@@ -548,11 +551,35 @@ with description("session.delete_file") as self:
             with it("should keep the file"):
                 expect(self.kept_outside).to(equal(True))
 
-    # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
-    with context("that names a folder holding a root a person added to a practice"):
+    # The person (2026-12-14): once a session has areas, what may be deleted follows them.
+    with context("in a session whose areas hold src/cart.py alone"):
         with before.all:
             self.deleting = _DeletingProject()
-            self.deleting.session().practice("clean_engineering").add_root("src/drafts/deep")
+            (self.deleting.folder / "notes.md").write_text("notes", encoding="utf-8")
+            with patch.object(SessionFilter, "area_files", AreaFiles(["src/cart.py"], [])):
+                self.refused = self.deleting.attempt("src/drafts/one.md")
+                self.refused_folder = self.deleting.attempt("src/drafts")
+                self.of_own = self.deleting.attempt(".sessions/checkout-flow/notes.md")
+                self.of_area = self.deleting.attempt("src/cart.py")
+
+        with it("should refuse a file none of them holds, saying to put it in an area first"):
+            expect(raised(self.refused)).to(raise_error(PathOutsideAreasError, contain("src/drafts/one.md", "put it in an area first")))
+
+        with it("should refuse a folder holding such a file, and keep it whole"):
+            expect(raised(self.refused_folder)).to(raise_error(PathOutsideAreasError))
+            expect((self.deleting.drafts / "one.md").is_file()).to(equal(True))
+
+        with it("should delete a file of the session's own folder"):
+            expect(self.of_own).to(equal(".sessions/checkout-flow/notes.md"))
+
+        with it("should delete the file they hold"):
+            expect(self.of_area).to(equal("src/cart.py"))
+
+    # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
+    with context("that names a folder holding the folder the repository's config names for a practice"):
+        with before.all:
+            self.deleting = _DeletingProject()
+            ContextConfig(self.deleting.root).update(practice_folders={"clean_engineering": "src/drafts/deep"})
             (self.deleting.drafts / "deep").mkdir()
             self.refused = self.deleting.attempt("src/drafts")
 
@@ -561,16 +588,6 @@ with description("session.delete_file") as self:
 
         with it("should keep the folder and every file in it"):
             expect((self.deleting.drafts / "one.md").is_file()).to(equal(True))
-
-    # Defect gizmo-6: the refusal of a file root told the person to delete the files and folders in it.
-    with context("that names a file a person added to a practice"):
-        with before.all:
-            self.deleting = _DeletingProject()
-            self.deleting.session().practice("clean_engineering").add_root("src/cart.py")
-            self.refused = self.deleting.attempt("src/cart.py")
-
-        with it("should refuse it, saying it is a file the practice reads as a root"):
-            expect(raised(self.refused)).to(raise_error(RootDeleteRefused, contain("src/cart.py is one of the session's roots, a file")))
 
     # Defect gizmo-8: a folder holding a nested repository's .git was deleted into a corrupt half.
     with context("that names a folder holding a nested repository's .git folder"):
@@ -620,7 +637,7 @@ def _listed(session: Session) -> list[str]:
 
 
 # The person's answer (2026-11-26): the Files app's All files button lists every file in the session's folders, the
-# folder it works in and each root a person added to its practices, whatever the stages, practices and formats selected.
+# folder it works in and each folder its practices write under, whatever the stages, practices and formats selected.
 # Each context lists its session's files once, in its before.all, and its examples read that listing.
 with description("session.all_files") as self:
     with after.all:
@@ -632,24 +649,6 @@ with description("session.all_files") as self:
 
         with it("should list every file in that folder, a file no fidelity declares among them"):
             expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
-
-    with context("with a folder outside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("story_tests/checkout")
-            self.listed = _listed(session)
-
-        with it("should list every file in that folder as well, and nothing beside it"):
-            expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt", "story_tests/checkout/checkout_story.test.md"]))
-
-    with context("with a file outside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("README.md")
-            self.listed = _listed(session)
-
-        with it("should list that file as well"):
-            expect(self.listed).to(contain("README.md"))
 
     # Defect gizmo-5: All files listed the lock file a change to session.json leaves beside it.
     with context("with a session.json under its folder that a change held"):
@@ -664,17 +663,8 @@ with description("session.all_files") as self:
         with it("should leave out the lock file the change left beside it"):
             expect(self.listed).not_to(contain("board/.sessions/old/session.json.lock"))
 
-    with context("with a folder inside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("board/.context")
-            self.listed = _listed(session)
-
-        with it("should list each file in it once"):
-            expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
-
     # The person (2026-12-05): All files is every file under the session's roots with no other filter; the practice,
-    # fidelity and format filters apply from Session files onwards (ticket.root_files), never to All files.
+    # fidelity and format filters apply from Session files onwards (ticket.files_under_workpath), never to All files.
     with context("with a practice selected"):
         with before.all:
             entries = _board_session().all_files()

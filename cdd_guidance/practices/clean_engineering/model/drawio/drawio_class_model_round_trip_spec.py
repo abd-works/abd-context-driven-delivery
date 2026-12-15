@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from expects import equal, expect, have_len
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model import DrawIOCleanEngineeringModel
@@ -59,6 +59,9 @@ def _entry_anchor(edge) -> str:
 
 
 with description("a class model drawn as a Draw.io class diagram"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that is read back"):
         with before.each:
             channel = DrawIOCleanEngineeringModel()
@@ -91,20 +94,40 @@ with description("a class model drawn as a Draw.io class diagram"):
 
     with context("that is loaded from a file"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.path = Path(SPEC_FOLDERS.made()) / "shop.drawio"
             self.path.write_text(DrawIOCleanEngineeringModel().render(_shop()), encoding="utf-8")
             self.loaded = DrawIOCleanEngineeringModel().parse(self.path.read_text(encoding="utf-8"))
 
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
+
         with it("should read the classes the file shows"):
             expect([oclass.name for oclass in self.loaded.modules[0].classes]).to(equal(["Order", "OrderLine"]))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a class model where several classes derive from one base"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that is drawn"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.rendered = DrawIOCleanEngineeringModel().render(_payments())
             self.path = Path(SPEC_FOLDERS.made()) / "billing.drawio"
             self.path.write_text(self.rendered, encoding="utf-8")
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should draw one inheritance arrow for each derived class"):
             expect(sorted(edge.get("source") for edge in _inheritance_edges(self.rendered))).to(
@@ -131,6 +154,11 @@ with description("a class model where several classes derive from one base"):
 
         with it("should give the base no base of its own"):
             expect(_class(self.parsed, "Payment").bases).to(equal([]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 _ORDERS_MODEL = """# Orders
@@ -225,6 +253,9 @@ def _linked_by_name(text: str) -> dict:
 
 
 with description("a class diagram drawn from the knowledge graph in the folder that holds its model document") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with before.all:
         from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
         from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
@@ -245,6 +276,11 @@ with description("a class diagram drawn from the knowledge graph in the folder t
     with it("should read a linked card back as its class"):
         read = DrawIOCleanEngineeringModel().parse(self.text)
         expect([oclass.name for module in read.modules for oclass in module.classes]).to(equal(["Order", "OrderLine"]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 # The shop's model with an order holding its lines, so its diagram draws an arrow between the two classes.
@@ -282,6 +318,29 @@ with description("a class diagram drawn from the knowledge graph again over itse
 
     with it("should say the nodes each kept arrow joins, as the render that routed it said them"):
         expect({arrow: self.said.get(arrow) for arrow in self.first_arrows}).to(equal({arrow: self.first_said[arrow] for arrow in self.first_arrows}))
+
+
+# Card 19075971dc24: render.render of space/session/practices/.context/practices-model.md over its drawing wrote the
+# arrows of PracticeSessionOutput, which holds its fidelity outputs and creates them, twice under one id.
+_SHOP_HOLDING_AND_CREATING_LINES = _SHOP_MODEL.replace("+ number: str\n", "+ number: str\n+ << composition >> lines: list[OrderLine]\n---<<creates>>--> OrderLine\n")
+
+
+with description("a class diagram drawn from the knowledge graph again over itself, where one class relates to another twice") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.rule_fixture import RuleFixture
+
+        fixture = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_HOLDING_AND_CREATING_LINES})
+        drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / ".context/shop-model.md"])
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        first = channel.render(drawn, Written(folder=fixture.root / ".context"))
+        self.first_arrows = _arrow_ids(first)
+        self.again = channel.render(drawn, Written(previous=first, folder=fixture.root / ".context"))
+
+    with it("should keep the arrow between the two once, under its id"):
+        expect(_arrow_ids(self.again)).to(equal(self.first_arrows))
 
 
 def _card_place(text: str, name: str) -> tuple:

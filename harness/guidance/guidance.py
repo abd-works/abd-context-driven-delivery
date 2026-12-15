@@ -18,7 +18,7 @@ from harness.guidance.guidance_instructions import GuidanceInstructions
 from harness.guidance.practice_formats import PracticeFormats, RenderContent, Rendered, RenderRequest
 from harness.guidance.rule import Rule, RulesCollection
 from harness.guidance.schema import Schema
-from harness.guidance.stages import STAGES, ApproachStage
+from harness.guidance.stages import HARDENING, IMPLEMENTATION, STAGES, ApproachStage
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, FidelityOutput, NamedPaths, PracticeOutput, WorkedSession
 from harness.guidance.working_set import COMPANION_PRACTICE, WorkingSet
 from harness.process.answer_reads import HeldForAnswer
@@ -38,7 +38,7 @@ from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
 from harness.installation.files import rules, skill
 from harness.installation.data_class import data_field, identity
 from harness.hooks.hooks import Hook, hook
-from harness.guidance.node_tools import HandEditRefusal, PracticeNodeTools
+from harness.guidance.node_tools import HandEditRefusal, NodeToolsSection, PracticeNodeTools
 from harness.mcp.mcp_annotations import mcp
 from harness.markdown import (
     FileFilter,
@@ -590,7 +590,7 @@ class PracticeGuidance(Guidance):
         reports itself."""
         self.session = session_output.session
         self._session_output = session_output
-        self._session_roots_held = HeldForAnswer()
+        self._session_folders_held = HeldForAnswer()
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
@@ -598,20 +598,20 @@ class PracticeGuidance(Guidance):
     _session_output: PracticeOutput | None = None
     # The folders the session names for it, worked out once for each answer the session gives, since every refresh and
     # view of the graph asks for them many times in one, and each folder is resolved on disk.
-    _session_roots_held: HeldForAnswer[list[Path]] | None = None
+    _session_folders_held: HeldForAnswer[list[Path]] | None = None
 
     @property
-    def session_roots(self) -> list[Path]:
+    def session_folders(self) -> list[Path]:
         """The folders the session this practice works in names for it, where it writes and the Graph app reads it
-        from: the practice's own folder, then each further folder a person added to one of its fidelities, such as a
-        second bounded context's folder added to DDD's tactics. None outside a session."""
+        from: the practice's own folder, the one the project's ``.context/config.json`` names for it or else its
+        default, then each folder its fidelities declare their outputs under. None outside a session."""
         if self._session_output is None:
             return []
-        return list(self._session_roots_held.get(getattr(self.session, "answer", None), self._session_roots_now))
+        return list(self._session_folders_held.get(getattr(self.session, "answer", None), self._session_folders_now))
 
-    def _session_roots_now(self) -> list[Path]:
-        roots = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
-        return [Path(root).resolve() for root in dict.fromkeys(Path(root) for root in roots)]
+    def _session_folders_now(self) -> list[Path]:
+        folders = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
+        return [Path(folder).resolve() for folder in dict.fromkeys(Path(folder) for folder in folders)]
 
     @agent_instructions
     def generate_output(self) -> str:
@@ -650,7 +650,24 @@ class PracticeGuidance(Guidance):
         """overview"""
         parent_text = Guidance.instructions.fget(self)
         extra = self.fidelities.instructions if self.fidelities.entries else ""
-        return "\n\n".join(part for part in (parent_text, extra, self.scoped_markdown) if part)
+        return "\n\n".join(part for part in (parent_text, extra, self.scoped_markdown, self.worked_node_tools) if part)
+
+    @property
+    def worked_practice_keys(self) -> tuple[str, ...]:
+        """The practices, by key, whose code and tests someone writes while following this guidance as an overlay laid
+        over them, such as TDD over the practices it supplements; none for a practice, whose own fidelities name its
+        node tools."""
+        return ()
+
+    @cached_property
+    def worked_node_tools(self) -> str:
+        """The Node tools section of an overlay's instructions: every node tool of each practice it works on
+        (``worked_practice_keys``), in catalogue order, to use first while its code and tests are written; empty for
+        guidance laid over no practice."""
+        worked = set(self.worked_practice_keys)
+        practices = [PRACTICE_CATALOGUE.create(key, fidelity=None) for key in PRACTICE_CATALOGUE.names if key in worked]
+        tools = [tool for practice in practices for tool in practice.node_tools.every()]
+        return NodeToolsSection(list(dict.fromkeys(tools)), "what the code and tests declare").markdown
 
     @toolset_collection
     @markdown_collection
@@ -1218,23 +1235,15 @@ class FidelityGuidance(Guidance):
 
     def _node_tools_part(self) -> str:
         """The node tools that change what this fidelity writes, which every action working at it uses in place of a
-        hand edit of its model files (``PracticeGuidance.node_tools``); none when its practice has no node toolsets."""
+        hand edit of its model files (``PracticeGuidance.node_tools``): every tool of its practice at a fidelity that
+        writes code, since its code declares every node type the fidelities before it designed; none when its practice
+        has no node toolsets."""
         practice = self.practice_guidance
-        tools = practice.node_tools.of_fidelity(self.name) if practice is not None else []
-        if not tools:
+        if practice is None:
             return ""
-        listed = "\n".join(f"- `{tool}`" for tool in tools)
-        return (
-            "#### Node tools\n\n"
-            "Change this fidelity's model through these MCP tools, one node at a time: each edit changes the node in "
-            "the knowledge graph and only its own lines in its file, and in every other active format.\n\n"
-            f"{listed}\n\n"
-            "To make more than one edit, send them together in one call of `graph.batch`, in the order they are to be "
-            'made: `edits` is a list of `{"tool": "<one of the tools above>", "arguments": {...}}`, each taking the '
-            "arguments its tool takes. Each file is written once, after the last edit, so fifty edits take about as long "
-            "as a few. A failed edit stops the batch there and keeps the edits before it: read its failure, fix that "
-            "edit, and send the edits from it on again."
-        )
+        if self.stage in (IMPLEMENTATION, HARDENING):
+            return NodeToolsSection(practice.node_tools.every(), "what this fidelity's code declares").markdown
+        return NodeToolsSection(practice.node_tools.of_fidelity(self.name)).markdown
 
     def _format_guidance_part(self, format: Format) -> str:
         """Its practice's documents for format (``PracticeGuidance.format_guidance``); none when it belongs to no

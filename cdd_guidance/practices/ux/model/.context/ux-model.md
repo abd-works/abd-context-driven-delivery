@@ -106,13 +106,13 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + append_region(region: Region): None
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
-	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); a map kept as the knowledge graph's slice also holds which steps of its interactions' pairs a screen or a control shows itself (*ShownSteps*, its showsSteps edges), which add_shown and remove_shown add and take out; an old map's fields of steps served alone are kept as read instead (steps_served_alone)
+	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); a map kept as the knowledge graph's slice also holds which steps of its interactions' pairs a screen or a control shows itself (*ShownSteps*, its showsSteps edges), which link, unlink and relink add, take out and change as they do a story's and a scenario's link (*ServedLinks*, *ShownStepLinks*); an old map's fields of steps served alone are kept as read instead (steps_served_alone)
 + append_interaction(interaction: Interaction): None
 + attach_domain_term(term: str): None
 
 ## ShownSteps
 
-The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*StepNotShowable*), and so is any step in a nested map, which holds a step only in an interaction's pair.
+The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*LinkNotWritable*, by *ShownStepLinks*), and so is any step in a nested map, which holds a step only in an interaction's pair.
 ------
 + links: list[str]
 	// each step by a markdown link to its path; a stale link by the old id the slice names it by
@@ -273,6 +273,8 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 + trigger: str
 + nav_type: NavType
 	// an action, a tab (drawn dashed on the site map), or a kind a sketch names; saved as the string it is written as
+----
++ kind_written_by(adapter: Any): type
 
 ## NavType : str
 
@@ -305,6 +307,8 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + hierarchy: str
 + key_actions: list[str]
+----
++ kind_written_by(adapter: Any): type
 
 ## NavComponent : UxComponent
 
@@ -312,6 +316,8 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + ux_type: str
 + destinations: list[Screen]
+----
++ kind_written_by(adapter: Any): type
 
 ## UxContext : UxNode
 
@@ -319,6 +325,9 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + notes: list[str]
 + invariants: list[str]
+----
++ remove(): UxContext
++ emptied(): UxContext
 
 ## UxComponentCollection
 
@@ -442,10 +451,24 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 ------
 ----
 + parse(content: str): UxMap
-	-> _read_context
-- _read_context(content: str): None
-	// any line outside the scope, or a bullet under any other heading, is a note
+	-> ContextFile
 + render(canonical: UxMap): str
++ context_written(text: str, invariants: list[str], notes: list[str]): str
++ context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]
+
+## MarkdownUxContext : UxContext
+
+The context of a map kept in its context file alone, as a project whose information architecture is kept in markdown keeps it. An edit of it writes the file once, only the lines of the notes and invariants it changes; a rename is refused, since the file writes no name for it.
+
+## ContextFile
+
+A UX context file's lines as a person writes them: each list item is an invariant under the Invariants heading and a note under any other, with the indented lines it goes on to; a paragraph, a sub heading and a block of code are text, no note. A file of plain lines alone has a note on each line. Writing it changes only the lines of the items that differ, each in its own form, and is refused, naming the lines, when other text would change.
+
+------
+----
++ with_context(invariants: list[str], notes: list[str]): list[str]
++ with_context_under_headings(invariants: list[str], notes: list[str]): list[str]
++ with_bullets(heading: str, items: list[str]): list[str]
 
 ## ClaudeDesignUxMap : UxMap
 

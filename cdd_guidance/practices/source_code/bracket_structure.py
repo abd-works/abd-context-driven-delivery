@@ -3,12 +3,26 @@ every bracket pair. Every reader of brace-language code asks it, and the rule me
 
 from __future__ import annotations
 
+import re
+from functools import lru_cache
+
+from cdd_guidance.practices.source_code.script_prose import ScriptProse
+
+_QUOTED = re.compile(r"""(?s)"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
+
 
 class BracketStructure:
     """<<Value Object>> A span of text read for its brackets."""
 
     def __init__(self, text: str) -> None:
         self._text = text
+
+    @classmethod
+    @lru_cache(maxsize=32)
+    def of_script(cls, text: str) -> BracketStructure:
+        """The brackets of the code text, a script's, writes: one in a comment, a string, a regular expression or a
+        template string is none (*ScriptProse*). Kept, since a reader finds each call of a file in the file's one text."""
+        return cls(ScriptProse(text).blanked)
 
     def closing_bracket(self, open_at: int, opener: str = "{", closer: str = "}") -> int | None:
         """The index of the bracket that closes the one at open_at; None when the text never closes it. It goes from
@@ -81,8 +95,15 @@ class BracketStructure:
         return self._text[open_at + 1 : close] if close is not None else None
 
 
+def quotes_filled(text: str) -> str:
+    """text with each quoted text in it, quotes and all, filled in with `_`, every place kept, so a bracket or a comma a
+    default writes, as `sep: str = ","` does, is read as none of the list's own. A quote nothing closes stays."""
+    return _QUOTED.sub(lambda found: "_" * len(found.group()), text) if any(mark in text for mark in "\"'`") else text
+
+
 def split_top_level(text: str) -> list[str]:
-    """The comma-separated parts of a parameter list, keeping commas inside brackets or generics; blanks dropped."""
-    starts = [0] + [index + 1 for index in BracketStructure(text).top_level_indexes(",")]
+    """The comma-separated parts of a parameter list, keeping commas inside brackets, generics or a quoted text;
+    blanks dropped."""
+    starts = [0] + [index + 1 for index in BracketStructure(quotes_filled(text)).top_level_indexes(",")]
     ends = [index - 1 for index in starts[1:]] + [len(text)]
     return [text[start:end].strip() for start, end in zip(starts, ends) if text[start:end].strip()]

@@ -1,95 +1,343 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="Graph" id="page-graph">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3320" pageHeight="1050" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3530" pageHeight="3110" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="graph--graph" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Graph&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ reads: GraphReads&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1220" y="770" width="200" height="80" as="geometry" />
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Graph&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practices: GraphPractices&lt;br/&gt;+ scope: LoadScope&lt;br/&gt;+ build: GraphBuild&lt;br/&gt;+ schema_edges: SchemaEdges&lt;br/&gt;+ applied_patterns: PatternOverlays&lt;br/&gt;+ overlays: list[str]&lt;br/&gt;+ folder: str&lt;br/&gt;+ file_texts: FileTexts&lt;br/&gt;+ format_settings: FormatSettings&lt;br/&gt;+ render_stamps: RenderStamps&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Graph(practices = None)&lt;br/&gt;+ for_call(call): Graph&lt;br/&gt;+ node(node_id): Node | None&lt;br/&gt;+ link(kind, parent, child, display = &amp;quot;direct&amp;quot;): None&lt;br/&gt;+ record(edge_type, parent, child): None&lt;br/&gt;+ edges_from(kind, parent): list[Edge]&lt;br/&gt;+ direct_parent(child): Node | None&lt;br/&gt;+ load_working_copy(folder, practices, database = None, overlays = None, force = False, call = None): GraphLoaded&lt;br/&gt;+ load_practice_roots(call = None): GraphLoaded&lt;br/&gt;+ load_files(folder, practices, files, overlays = None, call = None): GraphLoaded&lt;br/&gt;+ refresh(paths, call = None): GraphLoaded&lt;br/&gt;+ save_json(): GraphSaved&lt;br/&gt;+ set_overlays(overlays, call = None): AppliedOverlays&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graph-1" id="graph--graph">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1220" y="770" width="640" height="414" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphExplorer&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ overlay_of(folder): Overlay&lt;br/&gt;+ practice_names(): list[str]&lt;br/&gt;+ inventory(): Inventory&lt;br/&gt;+ filter_choices(practices, node_types, practices_before = None): FilterChoices&lt;br/&gt;+ source(node_id): NodeSource | None&lt;br/&gt;+ source_members(): list[NodeSource]&lt;br/&gt;+ return_nodes(filter: FilterRequest | None = None), explorer_trees(filter=None), explorer_branch(node_id, filter=None)&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphexplorer" id="graph--graphexplorer">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1212" width="680" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphReads&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ changing: RLock&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ GraphReads(graph)&lt;br/&gt;+ open(folder): None&lt;br/&gt;+ open_saved(folder): None&lt;br/&gt;+ load(force, apart): GraphLoaded&lt;br/&gt;+ edited_files(apart): GraphLoaded&lt;br/&gt;+ practice_roots(apart): GraphLoaded&lt;br/&gt;+ refresh(paths, apart): GraphLoaded&lt;br/&gt;+ hold_whole(apart = False): None&lt;br/&gt;+ current(apart, practices = None, files = None, drawn = None): GraphRebuilt&lt;br/&gt;+ shows_first(practices): bool&lt;br/&gt;+ after_rest(then): None&lt;br/&gt;- _read_views_first(rebuilt, manifest): None&lt;br/&gt;- _read_rest(manifest, since): None&lt;br/&gt;+ refreshed(paths, checked, apart = False): None&lt;br/&gt;+ apply_overlays(overlays, apart): Graph&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphreads-graph_readspy" id="graph--graphreads">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2240" width="440" height="302" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ViewsFirst&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ under_way: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ViewsFirst()&lt;br/&gt;+ began(keys), shown()&lt;br/&gt;+ ended(): list[Callable]&lt;br/&gt;+ after_rest(then): bool&lt;br/&gt;+ shows(practices): bool&lt;br/&gt;+ wait(practices = None): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#viewsfirst-views_firstpy" id="graph--viewsfirst">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="560" y="2240" width="200" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphPractices&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ held: dict[str, PracticeGuidance]&lt;br/&gt;+ sharing: dict[str, PracticeGuidance]&lt;br/&gt;+ opened: dict[str, PracticeGuidance]&lt;br/&gt;+ chosen: list[PracticeGuidance]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ named(key), of(kind), loaded(kind), part_of(practice)&lt;br/&gt;+ choose(roots), roots_by_key, open_chosen(), reopen(saved), restore(saved), hold(saved)&lt;br/&gt;+ rebuild_trees()&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphpractices-graph_practicespy" id="graph--graphpractices">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="820" y="2240" width="520" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LoadScope&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path | None&lt;br/&gt;+ named: list[Path] | None&lt;br/&gt;+ edited_files: list[Path] | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ of_paths(folder, paths, skipped = ()): LoadScope&lt;br/&gt;+ refreshing(paths): LoadScope&lt;br/&gt;+ source_files(root, suffixes): list[Path]&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#loadscope-load_scopepy" id="graph--loadscope">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1400" y="2240" width="300" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphBuild&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ run(task: BuildTask, state = None), carry_out(order), changed()&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphbuild-graph_buildpy" id="graph--graphbuild">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1760" y="2240" width="380" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LinksOwed&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#linksowed-links_owedpy" id="graph--linksowed">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1000" y="2690" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeNodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ edge_index: EdgeIndex&lt;br/&gt;+ rule_run: PracticeRuleRun&lt;br/&gt;+ loading: PracticeLoading&lt;br/&gt;+ restore: PracticeRestore&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#practicenodes" id="graph--practicenodes">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1610" y="60" width="200" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Inventory&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practices: dict[str, PracticeInventory]&lt;br/&gt;+ overlays: list[str]&lt;br/&gt;+ available_overlays: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#inventory" id="graph--inventory">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1870" y="60" width="260" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppliedOverlays&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ message: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#appliedoverlays" id="graph--appliedoverlays">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2130" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeInventory&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node_counts: dict[str, int]&lt;br/&gt;+ edge_count: int&lt;br/&gt;+ node_types: list[str]&lt;br/&gt;+ edge_types: list[str]&lt;br/&gt;+ rules: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#practiceinventory" id="graph--practiceinventory">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2390" y="60" width="200" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Node&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice: PracticeGuidance&lt;br/&gt;+ type: str&lt;br/&gt;+ node_id: str&lt;br/&gt;+ name: str&lt;br/&gt;+ source: Source&lt;br/&gt;+ stage: str&lt;br/&gt;+ data: dict&lt;br/&gt;+ graph_facts: tuple[str, ...]&lt;br/&gt;+ children: list[Node]&lt;br/&gt;+ parent: Node | None&lt;br/&gt;+ tree: NodeTree&lt;br/&gt;+ facts: dict&lt;br/&gt;+ rules: GraphRulesCollection&lt;br/&gt;+ file_language: str | None&lt;br/&gt;+ places: dict[str, Location]&lt;br/&gt;+ failed_rules: list[str]&lt;br/&gt;+ fidelity: FidelityGuidance | None&lt;br/&gt;+ fidelities: list[FidelityGuidance]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Node(practice, identity: NodeIdentity, source)&lt;br/&gt;+ get_fact(key, default = None): FactValue&lt;br/&gt;+ set_fact(key, fact): None&lt;br/&gt;+ set_facts(facts: NodeFacts): None&lt;br/&gt;+ merge_fact(key, values): None&lt;br/&gt;+ has_fact(key): bool&lt;br/&gt;+ place(file, start_line, end_line): None&lt;br/&gt;+ written_at(location: Location): None&lt;br/&gt;+ forget_rules(): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#node" id="graph--node">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2650" y="60" width="300" height="478" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;NodeTree&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ NodeTree(node)&lt;br/&gt;+ populate(parent = None): None&lt;br/&gt;+ leave(): None&lt;br/&gt;+ rebuild(): None&lt;br/&gt;+ serialize(seen, via, stack, label): ExplorerEntry&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodetree" id="graph--nodetree">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1960" y="1212" width="300" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelNode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice_class: type | None&lt;br/&gt;+ practice_kind: type&lt;br/&gt;+ _semantic_type_name: str&lt;br/&gt;+ _belongs: set[tuple[str, str]]&lt;br/&gt;+ sequential_order: int&lt;br/&gt;+ has_source_file: bool&lt;br/&gt;+ graph: Graph&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ batch_schema_sync(): contextmanager&lt;br/&gt;- _link(child, kind): None&lt;br/&gt;+ rename(name: str): None&lt;br/&gt;+ change(fact: str, value: FactValue): None&lt;br/&gt;+ remove(): None&lt;br/&gt;+ move_before(sibling: ModelNode): None&lt;br/&gt;+ add(child: ModelNode, kind: str, before: ModelNode | None = None): None&lt;br/&gt;+ written_lines(): list[str]&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#modelnode" id="graph--modelnode">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2910" y="60" width="420" height="286" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;NodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ text: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ NodeLines(node: Node, texts: FileTexts)&lt;br/&gt;+ write_over(lines: list[str]): None&lt;br/&gt;+ take_out(): None&lt;br/&gt;+ taken_back(): None&lt;br/&gt;+ put_after(above: NodeLines | None, lines: list[str]): None&lt;br/&gt;+ move_before(other: NodeLines): None&lt;br/&gt;- _moved(start: int, removed: int, added: int): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodelines" id="graph--nodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="780" y="1212" width="360" height="174" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;FileTexts&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ FileTexts()&lt;br/&gt;+ of(path: Path): list[str]&lt;br/&gt;+ write(path: Path, lines: list[str]): None&lt;br/&gt;+ write_drawn(path: Path, drawn: Callable[[], list[str]]): None&lt;br/&gt;+ kept(path: Path): list[str]&lt;br/&gt;+ new_line(path: Path): str&lt;br/&gt;+ forget(path: Path): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#filetexts" id="graph--filetexts">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1160" y="1932" width="380" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;EditPartlyTakenBack&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ failure: Exception&lt;br/&gt;+ files: list[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#editpartlytakenback" id="graph--editpartlytakenback">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="640" y="2830" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelChildren&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#modelchildren" id="graph--modelchildren">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="60" y="280" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ owner: ModelNode&lt;br/&gt;+ kind: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#modelreferences" id="graph--modelreferences">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="320" y="280" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;EdgeType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ kind: str&lt;br/&gt;+ order: int&lt;br/&gt;+ display: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_kind(kind, display = &amp;quot;direct&amp;quot;): EdgeType&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edgetype" id="graph--edgetype">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="580" y="280" width="280" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edge&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ kind: str&lt;br/&gt;+ order: int&lt;br/&gt;+ display: str&lt;br/&gt;+ parent: Node&lt;br/&gt;+ child: Node&lt;br/&gt;+ stage: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edge" id="graph--edge">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="920" y="280" width="200" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_EDGE_ORDER&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#_edge_order" id="graph--edge-order">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1180" y="280" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Source&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ file: str&lt;br/&gt;+ start_line: int&lt;br/&gt;+ end_line: int&lt;br/&gt;+ root: str&lt;br/&gt;+ calls: list[Call]&lt;br/&gt;+ language: str&lt;br/&gt;+ text: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ whole_file(relative, root): Source&lt;br/&gt;+ align_to_label(label): None&lt;br/&gt;+ widen_to_call_close(): None&lt;br/&gt;+ align_to_example_export(name, files): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#source" id="graph--source">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1980" y="280" width="260" height="222" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Call&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ line: int&lt;br/&gt;+ order: int&lt;br/&gt;+ operation: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#call" id="graph--call">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2300" y="280" width="200" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;FilterRequest, FilterChoices, Filter (node_filter.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ matches(node): bool&lt;br/&gt;+ lists(file): bool&lt;br/&gt;+ collect(roots): list[FilteredNode]&lt;br/&gt;+ FilterChoices(graph, practices, node_types, practices_before = None)&lt;br/&gt;+ Filter(graph, request: FilterRequest | None)&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#filterrequest-filterchoices-filter-node_filterpy" id="graph--filterrequest-filterchoices-filter-node-filter-py">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="860" y="1662" width="420" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;A practice in the graph (PracticeReading)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ graph: Graph | None&lt;br/&gt;+ in_graph: PracticeNodes | None&lt;br/&gt;+ package: str&lt;br/&gt;+ reads_after: tuple[type[PracticeGuidance], ...]&lt;br/&gt;+ reads_of_earlier: dict[type[PracticeGuidance], EarlierReads]&lt;br/&gt;+ node_types: tuple[str, ...]&lt;br/&gt;+ graph_checks: dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ held_in(graph, nodes): None&lt;br/&gt;+ checks(): dict[str, PracticeGraphRule]&lt;br/&gt;+ read(): None&lt;br/&gt;+ read_working_copy(): None&lt;br/&gt;+ own_graph_checks(): dict[str, PracticeGraphRule]&lt;br/&gt;+ rules_in(module_path: str): dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#a-practice-in-the-graph-practicereading" id="graph--a-practice-in-the-graph-practicereading">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2820" y="280" width="360" height="254" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphOverlay&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ pattern: PracticeGuidance&lt;br/&gt;+ name: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ GraphOverlay(pattern: PracticeGuidance)&lt;br/&gt;+ read(graph: Graph): None&lt;br/&gt;+ rules_for(practice: PracticeGuidance): dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphoverlay" id="graph--graphoverlay">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="280" width="400" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeGraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ slug: str&lt;br/&gt;+ node_types: tuple[str, ...]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ check(node, context: RuleCheckContext): list[Finding]&lt;br/&gt;+ check_practice(context: RuleCheckContext): list[Finding]&lt;br/&gt;+ applies_to(node_type): bool&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#practicegraphrule" id="graph--practicegraphrule">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2190" y="550" width="340" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SharedPracticeGraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node_types_by_practice: dict[type[PracticeGuidance], tuple[str, ...]]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ for_practice(practice: PracticeGuidance): PracticeGraphRule | None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#sharedpracticegraphrule--practicegraphrule" id="graph--sharedpracticegraphrule">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1540" y="770" width="420" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RuleCheckContext&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice: PracticeGuidance&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node_data(node): dict&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#rulecheckcontext" id="graph--rulecheckcontext">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="410" y="550" width="220" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Finding&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Finding(node: Node, message: str, lines: tuple[int, int] | None = None)&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#finding" id="graph--finding">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1320" y="1662" width="420" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphRulesCollection&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node: Node&lt;br/&gt;+ slugs: list[str]&lt;br/&gt;+ made: list[GraphRule]&lt;br/&gt;+ shown: list[GraphRule]&lt;br/&gt;+ violations: list[Violation]&lt;br/&gt;+ failed_slugs: list[str]&lt;br/&gt;+ passing_slugs: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ chosen(violations_only, selected): list[GraphRule]&lt;br/&gt;+ record(check: PracticeGraphRule, finding: Finding): None&lt;br/&gt;+ found(rule: GraphRule, finding: Finding): None&lt;br/&gt;+ keep_only_failing(): None&lt;br/&gt;+ restore(violation): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphrulescollection" id="graph--graphrulescollection">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="690" y="550" width="340" height="238" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node: Node&lt;br/&gt;+ slug: str&lt;br/&gt;+ body: str&lt;br/&gt;+ executable: bool&lt;br/&gt;+ runs: bool&lt;br/&gt;+ status: str&lt;br/&gt;+ violations: list[Violation]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ check(context): list[Finding]&lt;br/&gt;+ record(finding: Finding): None&lt;br/&gt;+ record(message): None&lt;br/&gt;+ restore(violation): None&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphrule" id="graph--graphrule">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="950" y="550" width="200" height="222" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Violation&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ rule: str&lt;br/&gt;+ practice: str&lt;br/&gt;+ node_id: str&lt;br/&gt;+ subject: str&lt;br/&gt;+ location: str&lt;br/&gt;+ line: int | None&lt;br/&gt;+ end_line: int | None&lt;br/&gt;+ message: str&lt;br/&gt;+ severity: str&lt;br/&gt;+ source: list[SourceLine]&lt;br/&gt;+ described: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_data(data): Violation&lt;br/&gt;+ is_under(prefixes): bool&lt;br/&gt;+ quoted_from(location, source): Violation&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#violation" id="graph--violation">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1210" y="550" width="380" height="270" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Explorer answers&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#explorer-answers" id="graph--explorer-answers">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1650" y="550" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;graph.json&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#graphjson" id="graph--graph-json">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="1910" y="550" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;What a practice declares on its PracticeGuidance&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#what-a-practice-declares-on-its-practiceguidance" id="graph--what-a-practice-declares-on-its-practiceguidance">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+            <mxGeometry x="2470" y="550" width="300" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: Formats: one current format read, every other format rendered»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;FormatSettings&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#formatsettings" id="formats-one-current-format-read-every-other-format-rendered--formatsettings">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2102" width="200" height="78" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: Formats: one current format read, every other format rendered»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;RenderStamps&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderstamps" id="formats-one-current-format-read-every-other-format-rendered--renderstamps">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+            <mxGeometry x="320" y="2102" width="640" height="78" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="17" value="practices" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=practices;exitX=0.25;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="graph--graphpractices" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1380" y="1610" />
+              <mxPoint x="830" y="1610" />
+              <mxPoint x="830" y="2200" />
+              <mxPoint x="1080" y="2200" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--graphpractices-graph-practices-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphPractices (graph_practices.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ forget(files), in_reading_order(), check(), rebuild_trees()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="70" y="60" width="360" height="80" as="geometry" />
+        <mxCell id="18" value="scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=scope;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="graph--loadscope" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1540" y="1590" />
+              <mxPoint x="1770" y="1590" />
+              <mxPoint x="1770" y="2200" />
+              <mxPoint x="1550" y="2200" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--loadscope-load-scope-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LoadScope (load_scope.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="490" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="19" value="build" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=build;exitX=0.75;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="graph--graphbuild" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1700" y="1570" />
+              <mxPoint x="1950" y="1570" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--graphbuild-graph-build-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphBuild (graph_build.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ load(force, call), refresh(paths, call, checked=None), run(step, call, state=None, saves=False, checked=None), carry_out(order), changed()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="750" y="60" width="800" height="80" as="geometry" />
+        <mxCell id="3" value="file_texts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6538;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="graph--filetexts" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1520" y="1180" />
+              <mxPoint x="1670" y="1180" />
+              <mxPoint x="1670" y="1630" />
+              <mxPoint x="1750" y="1630" />
+              <mxPoint x="1750" y="1890" />
+              <mxPoint x="1330" y="1890" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--practicenodes" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeNodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1610" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="15" value="format_settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.3333;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="formats-one-current-format-read-every-other-format-rendered--formatsettings" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1420" y="1200" />
+              <mxPoint x="1170" y="1200" />
+              <mxPoint x="1170" y="1590" />
+              <mxPoint x="160" y="1590" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--inventory" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Inventory&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1870" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="16" value="render_stamps" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6667;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graph" target="formats-one-current-format-read-every-other-format-rendered--renderstamps" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1620" y="1200" />
+              <mxPoint x="1670" y="1200" />
+              <mxPoint x="1670" y="1610" />
+              <mxPoint x="460" y="1610" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--appliedoverlays" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppliedOverlays&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2130" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="4" value="source" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=source;exitX=0.7;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--node" target="graph--source" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2860" y="700" />
+              <mxPoint x="2140" y="700" />
+              <mxPoint x="2140" y="540" />
+              <mxPoint x="2110" y="540" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--practiceinventory" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeInventory&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2390" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="5" value="tree" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=tree;exitX=0.8667;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--node" target="graph--nodetree" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2910" y="1170" />
+              <mxPoint x="2110" y="1170" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--node" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Node&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ tree: NodeTree&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2650" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="6" value="rules" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=rules;exitX=0.1333;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3235;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--node" target="graph--graphrulescollection" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2690" y="540" />
+              <mxPoint x="2620" y="540" />
+              <mxPoint x="2620" y="250" />
+              <mxPoint x="890" y="250" />
+              <mxPoint x="890" y="510" />
+              <mxPoint x="800" y="510" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--modelnode" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelNode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _link(child, kind): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2910" y="60" width="200" height="80" as="geometry" />
+        <mxCell id="7" value="graph" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=graph;exitX=0.675;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--modelnode" target="graph--graph" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3180" y="350" />
+              <mxPoint x="3210" y="350" />
+              <mxPoint x="3210" y="370" />
+              <mxPoint x="3360" y="370" />
+              <mxPoint x="3360" y="10" />
+              <mxPoint x="1450" y="10" />
+              <mxPoint x="1450" y="480" />
+              <mxPoint x="1620" y="480" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--modelchildren" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelChildren&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="60" y="280" width="200" height="80" as="geometry" />
+        <mxCell id="8" value="«writes the file through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3462;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--nodelines" target="graph--filetexts" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="1630" />
+              <mxPoint x="1290" y="1630" />
+              <mxPoint x="1290" y="1890" />
+              <mxPoint x="1250" y="1890" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--modelreferences" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="320" y="280" width="200" height="80" as="geometry" />
+        <mxCell id="9" value="owner" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=owner;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.325;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--modelreferences" target="graph--modelnode" parent="1">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="graph--edgetype" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;EdgeType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_kind(kind, display=&amp;quot;direct&amp;quot;): EdgeType&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="580" y="280" width="280" height="80" as="geometry" />
+        <mxCell id="10" value="parent, child" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=parent,child;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4333;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--edge" target="graph--node" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="500" />
+              <mxPoint x="1880" y="500" />
+              <mxPoint x="1880" y="720" />
+              <mxPoint x="2800" y="720" />
+              <mxPoint x="2800" y="570" />
+              <mxPoint x="2780" y="570" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="graph--edge" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edge&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="920" y="280" width="200" height="80" as="geometry" />
+        <mxCell id="11" value="graph" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=graph;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--a-practice-in-the-graph-practicereading" target="graph--graph" parent="1">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="graph--edge-order" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;EDGE_ORDER&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1180" y="280" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--source" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Source&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ align_to_example_export(root, name): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1980" y="280" width="260" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--call" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Call&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2300" y="280" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--filter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Filter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Filter(graph, request: FilterRequest | None)&lt;br/&gt;+ matches(node): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2560" y="280" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--a-practice-in-the-graph-practicereading" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;A practice in the graph (PracticeReading)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ graph_checks: dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ held_in(graph, nodes): None&lt;br/&gt;+ own_graph_checks(): dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2820" y="280" width="300" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--graphoverlay" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphOverlay&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ pattern: PracticeGuidance&lt;br/&gt;+ name: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ GraphOverlay(pattern: PracticeGuidance)&lt;br/&gt;+ read(graph: Graph): None&lt;br/&gt;+ rules_for(practice: PracticeGuidance): dict[str, PracticeGraphRule]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1480" y="280" width="400" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--practicegraphrule" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PracticeGraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ applies_to(node_type): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2190" y="550" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--sharedpracticegraphrule" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SharedPracticeGraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node_types_by_practice: dict[type[PracticeGuidance], tuple[str, ...]]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ for_practice(practice: PracticeGuidance): PracticeGraphRule | None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1540" y="770" width="420" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--rulecheckcontext" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RuleCheckContext&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="410" y="550" width="220" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--graphrulescollection" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphRulesCollection&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ clear_violations(): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="690" y="550" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--graphrule" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphRule&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ check(context): list[str]&lt;br/&gt;+ restore(violation): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="950" y="550" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--violation" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Violation&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ in_file(location, file, lines_before, lines_after): Violation&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1210" y="550" width="380" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--explorer-answers" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Explorer answers&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1650" y="550" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--graph-json" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;graph.json&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="1910" y="550" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="graph--what-a-practice-declares-on-its-practiceguidance" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;What a practice declares on its PracticeGuidance&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
-          <mxGeometry x="2470" y="550" width="300" height="80" as="geometry" />
+        <mxCell id="12" value="in_graph" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=in_graph;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--a-practice-in-the-graph-practicereading" target="graph--practicenodes" parent="1">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="2" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--sharedpracticegraphrule" target="graph--practicegraphrule" parent="1">
           <mxGeometry relative="1" as="geometry">
@@ -98,23 +346,143 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="3" value="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.325;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graphoverlay" target="graph--graph" parent="1">
+        <mxCell id="13" value="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=node;exitX=0.6765;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graphrulescollection" target="graph--node" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1610" y="510" />
-              <mxPoint x="1180" y="510" />
-              <mxPoint x="1180" y="730" />
-              <mxPoint x="1320" y="730" />
+              <mxPoint x="920" y="490" />
+              <mxPoint x="660" y="490" />
+              <mxPoint x="660" y="850" />
+              <mxPoint x="1190" y="850" />
+              <mxPoint x="1190" y="1540" />
+              <mxPoint x="1930" y="1540" />
+              <mxPoint x="1930" y="880" />
+              <mxPoint x="2880" y="880" />
+              <mxPoint x="2880" y="540" />
+              <mxPoint x="2740" y="540" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="4" value="rules_for" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.675;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graphoverlay" target="graph--sharedpracticegraphrule" parent="1">
+        <mxCell id="14" value="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=node;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5667;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--graphrule" target="graph--node" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1750" y="520" />
-              <mxPoint x="1620" y="520" />
-              <mxPoint x="1620" y="730" />
-              <mxPoint x="1680" y="730" />
+              <mxPoint x="1050" y="520" />
+              <mxPoint x="1600" y="520" />
+              <mxPoint x="1600" y="720" />
+              <mxPoint x="1860" y="720" />
+              <mxPoint x="1860" y="740" />
+              <mxPoint x="2820" y="740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      <mxCell id="graph--graphreads-graph-reads-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphReads (graph_reads.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ changing: RLock&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ GraphReads(graph)&lt;br/&gt;+ open(folder): None&lt;br/&gt;+ open_saved(folder): None&lt;br/&gt;+ load(force, apart): GraphLoaded&lt;br/&gt;+ edited_files(apart): GraphLoaded&lt;br/&gt;+ practice_roots(apart): GraphLoaded&lt;br/&gt;+ refresh(paths, apart): GraphLoaded&lt;br/&gt;+ hold_whole(apart = False): None&lt;br/&gt;+ current(apart, practices = None, files = None, drawn = None): GraphRebuilt&lt;br/&gt;+ shows_first(practices): bool&lt;br/&gt;+ after_rest(then): None&lt;br/&gt;- _read_views_first(rebuilt, manifest): None&lt;br/&gt;- _read_rest(manifest, since): None&lt;br/&gt;+ refreshed(paths, checked, apart = False): None&lt;br/&gt;+ apply_overlays(overlays, apart): Graph&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="1212" width="440" height="302" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--viewsfirst-views-first-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ViewsFirst (views_first.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ under_way: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ViewsFirst()&lt;br/&gt;+ began(keys), shown()&lt;br/&gt;+ ended(): list[Callable]&lt;br/&gt;+ after_rest(then): bool&lt;br/&gt;+ shows(practices): bool&lt;br/&gt;+ wait(practices = None): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="1212" width="200" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--graphpractices-graph-practices-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphPractices (graph_practices.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ held: dict[str, PracticeGuidance]&lt;br/&gt;+ sharing: dict[str, PracticeGuidance]&lt;br/&gt;+ opened: dict[str, PracticeGuidance]&lt;br/&gt;+ chosen: list[PracticeGuidance]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ named(key), of(kind), loaded(kind), part_of(practice)&lt;br/&gt;+ choose(roots), roots_by_key, open_chosen(), reopen(saved), restore(saved), hold(saved)&lt;br/&gt;+ rebuild_trees()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="70" y="60" width="520" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--loadscope-load-scope-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LoadScope (load_scope.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path | None&lt;br/&gt;+ named: list[Path] | None&lt;br/&gt;+ edited_files: list[Path] | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ of_paths(folder, paths, skipped = ()): LoadScope&lt;br/&gt;+ refreshing(paths): LoadScope&lt;br/&gt;+ source_files(root, suffixes): list[Path]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="490" y="60" width="300" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--graphbuild-graph-build-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphBuild (graph_build.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ run(task: BuildTask, state = None), carry_out(order), changed()&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="750" y="60" width="800" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--linksowed-links-owed-py" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LinksOwed (links_owed.py)&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="60" y="2240" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--formatsettings" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;FormatSettings&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="2320" y="1212" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="graph--filter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Filter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Filter(graph, request: FilterRequest | None)&lt;br/&gt;+ matches(node): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=Graph;" vertex="1" parent="1">
+          <mxGeometry x="2560" y="280" width="200" height="80" as="geometry" />
+        </mxCell>
+        </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Formats: one current format read, every other format rendered" id="page-formats-one-current-format-read-every-other-format-rendered">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="1612" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;FormatSettings&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#formatsettings" id="formats-one-current-format-read-every-other-format-rendered--formatsettings">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CurrentFormat&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ group: str&lt;br/&gt;+ formats: tuple[Format, ...]&lt;br/&gt;+ suffixes: frozenset[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])&lt;br/&gt;+ reads(file: Path): bool&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#currentformat" id="formats-one-current-format-read-every-other-format-rendered--currentformat">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="880" y="60" width="480" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RenderFormat&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ format: Format&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ RenderFormat(fidelity: FidelityGuidance, format: Format, stamps: RenderStamps)&lt;br/&gt;+ write(drawn: ObjectModel): RenderStamp&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderformat" id="formats-one-current-format-read-every-other-format-rendered--renderformat">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="340" y="60" width="460" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RenderStamps&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])&lt;br/&gt;+ read(file: Path): str&lt;br/&gt;+ as_it_is(file: Path): str&lt;br/&gt;+ write(file: Path, written: str, by: RenderedBy | None, over: str | None, ids: Mapping[str, str]): RenderStamp&lt;br/&gt;+ stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp&lt;br/&gt;+ rendered_by(practice: str): dict[Path, str]&lt;br/&gt;+ changed_by_hand(file: Path): bool&lt;br/&gt;+ saved(project: Path): SavedStamps | None&lt;br/&gt;+ kept(): dict[Path, RenderStamp]&lt;br/&gt;+ restored(stamps: dict[Path, RenderStamp])&lt;br/&gt;+ restored_still_matching(stamps: dict[Path, RenderStamp])&lt;br/&gt;+ opened_on(in_git: DrawingsInGit)&lt;br/&gt;+ let_go_of_deleted(): list[Path]&lt;br/&gt;+ holds_changes_by_hand(file: Path): bool&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderstamps" id="formats-one-current-format-read-every-other-format-rendered--renderstamps">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="430" y="330" width="640" height="270" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;DrawingsInGit&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ is_there: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ all(): list[Path]&lt;br/&gt;+ uncommitted(): list[Path]&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#drawingsingit" id="formats-one-current-format-read-every-other-format-rendered--drawingsingit">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1178" width="200" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RenderStampsFile&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ since_read(): dict[Path, RenderStamp | None]&lt;br/&gt;+ keep(drawing: Path, stamp: RenderStamp | None)&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderstampsfile" id="formats-one-current-format-read-every-other-format-rendered--renderstampsfile">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1038" width="300" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;DrawnPlaces&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#drawnplaces" id="formats-one-current-format-read-every-other-format-rendered--drawnplaces">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1332" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SavedStamps&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ project: Path&lt;br/&gt;+ stamps: dict[Path, RenderStamp]&lt;br/&gt;+ whole: bool&lt;br/&gt;+ let_go: frozenset[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_record(record: dict): SavedStamps&lt;br/&gt;+ rooted_at(project: Path): SavedStamps&lt;br/&gt;+ over(kept: SavedStamps | None): SavedStamps&lt;br/&gt;+ standing(): SavedStamps&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#savedstamps" id="formats-one-current-format-read-every-other-format-rendered--savedstamps">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="60" y="804" width="280" height="174" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RenderStamp&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ size: int&lt;br/&gt;+ modified: int&lt;br/&gt;+ written_hash: bytes&lt;br/&gt;+ unsure: bool&lt;br/&gt;+ by: RenderedBy | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_written(file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int]): RenderStamp&lt;br/&gt;+ matches(file: Path): bool&lt;br/&gt;+ from_record(record: dict): RenderStamp&lt;br/&gt;+ as_it_is(file: Path, clock: Callable[[], int]): RenderStamp&lt;br/&gt;+ of_no_known_text(): RenderStamp&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderstamp" id="formats-one-current-format-read-every-other-format-rendered--renderstamp">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="410" y="570" width="580" height="206" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RenderedBy&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice: str&lt;br/&gt;+ fidelity: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#renderedby" id="formats-one-current-format-read-every-other-format-rendered--renderedby">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Formats: one current format read, every other format rendered;" vertex="1" parent="1">
+            <mxGeometry x="400" y="804" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="2" value="«asks»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="formats-one-current-format-read-every-other-format-rendered--renderformat" target="formats-one-current-format-read-every-other-format-rendered--renderstamps" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="«keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="formats-one-current-format-read-every-other-format-rendered--renderstamps" target="formats-one-current-format-read-every-other-format-rendered--renderstamp" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="«keeps»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3276;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="formats-one-current-format-read-every-other-format-rendered--savedstamps" target="formats-one-current-format-read-every-other-format-rendered--renderstamp" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="200" y="770" />
+              <mxPoint x="30" y="770" />
+              <mxPoint x="30" y="1000" />
+              <mxPoint x="630" y="1000" />
+              <mxPoint x="630" y="780" />
+              <mxPoint x="600" y="780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="5" value="by" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=by;exitX=0.6724;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="formats-one-current-format-read-every-other-format-rendered--renderstamp" target="formats-one-current-format-read-every-other-format-rendered--renderedby" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="910" />
+              <mxPoint x="370" y="910" />
+              <mxPoint x="370" y="770" />
+              <mxPoint x="490" y="770" />
+              <mxPoint x="490" y="760" />
+              <mxPoint x="500" y="760" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -126,15 +494,21 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="clean-engineering--nodes" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="clean-engineering--edges" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
-          <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="clean-engineering--rules" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
-          <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodes" id="clean-engineering--nodes">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edges" id="clean-engineering--edges">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
+            <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#rules" id="clean-engineering--rules">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=Clean Engineering;" vertex="1" parent="1">
+            <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
       </root>
     </mxGraphModel>
   </diagram>
@@ -143,15 +517,21 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="ddd--nodes" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="ddd--edges" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
-          <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="ddd--rules" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
-          <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodes" id="ddd--nodes">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edges" id="ddd--edges">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
+            <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#rules" id="ddd--rules">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=DDD;" vertex="1" parent="1">
+            <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
       </root>
     </mxGraphModel>
   </diagram>
@@ -160,15 +540,21 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="stories--nodes" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="stories--edges" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
-          <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="stories--rules" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
-          <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodes" id="stories--nodes">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edges" id="stories--edges">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
+            <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#rules" id="stories--rules">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=Stories;" vertex="1" parent="1">
+            <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
       </root>
     </mxGraphModel>
   </diagram>
@@ -177,15 +563,21 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="bdd--nodes" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="bdd--edges" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
-          <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="bdd--rules" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
-          <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Nodes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#nodes" id="bdd--nodes">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Edges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#edges" id="bdd--edges">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
+            <mxGeometry x="320" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Rules&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="graph-populate-model.md#rules" id="bdd--rules">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#666666;module=BDD;" vertex="1" parent="1">
+            <mxGeometry x="580" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
       </root>
     </mxGraphModel>
   </diagram>

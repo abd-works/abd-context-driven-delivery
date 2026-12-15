@@ -1,7 +1,7 @@
 """The files CDD writes into a project as it works: never a person's work, so a commit leaves them out and closing a
 ticket never warns it loses them."""
 
-from expects import be_false, be_true, expect
+from expects import be_false, be_true, equal, expect
 from mamba import description, it
 
 from space.repo.cdd_written import CDD_WRITTEN
@@ -25,6 +25,9 @@ with description("the files CDD writes into a project as it works") as self:
 
     with it("should hold a session's violation history, which every validate writes again"):
         expect(CDD_WRITTEN.holds(".sessions/alpha/violation-history.jsonl")).to(be_true)
+
+    with it("should hold what CDD keeps of each drawing: its stamp, its text as last drawn, and where its cards were"):
+        expect([CDD_WRITTEN.holds(f".sessions/main/{kept}") for kept in ("render-stamps.jsonl", "last-drawn/story-map.drawio-0a1b2c3d4e5f.z", "drawn-places/story-map-0a1b2c3d4e5f.json")]).to(equal([True] * 3))
 
     with it("should hold the lock beside the project's own saved graph"):
         expect(CDD_WRITTEN.holds("cdd_guidance/.context/graph.json.lock")).to(be_true)

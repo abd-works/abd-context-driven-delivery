@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.catalog_generator.approach_copy import APPROACH_MARKDOWN, ApproachCopy
 from harness.catalog_generator.approach_page import ApproachGrids, ApproachPage, PrincipleBullets
@@ -43,9 +43,15 @@ HAND-EDITABLE-LIBRARY
 with description("the catalog board's stage columns"):
     with context("with approach copy for its stages"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             path = Path(SPEC_FOLDERS.made()) / "cdd-approach.md"
             path.write_text(_HAND_EDITED_MD, encoding="utf-8")
             self.html = HubBoard(ApproachGrids([], ApproachCopy.load(path).stages, CatalogExamples(None)), BoardTools()).html()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should show each stage's chips in its column"):
             expect("ZZ-CHIP" in self.html).to(equal(True))
@@ -63,9 +69,15 @@ with description("the catalog board's stage columns"):
 with description("the approach page"):
     with context("written from hand-edited copy"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             path = Path(SPEC_FOLDERS.made()) / "cdd-approach.md"
             path.write_text(_HAND_EDITED_MD, encoding="utf-8")
             self.html = ApproachPage(ApproachCopy.load(path), [], CatalogExamples(Path(SPEC_FOLDERS.made()))).body
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should show the stage copy"):
             expect("ZZ-PARA" in self.html).to(equal(True))
@@ -81,10 +93,16 @@ with description("the approach page"):
 
     with context("written from the catalog's own copy"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.out = Path(SPEC_FOLDERS.made())
             page = ApproachPage(ApproachCopy.load(APPROACH_MARKDOWN), CatalogPractice.load_all(), CatalogExamples(self.out))
             page.write_stage_example_pages()
             self.html = page.body
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should open each stage's Stories example under the Iterate and Learn diagram"):
             expect('id="approach-stage-examples"' in self.html and "approach-stage-column" in self.html).to(equal(True))

@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:35.710244+00:00",
+  "prompts": [
+    {
+      "id": "43baa856ae5e",
+      "text": "Review fix for card 000a78a7ea66 (ab69ae52d, cdd_guidance/practices/bdd/model/graph_reading.py spec_added, SpecNotRead). Failing examples first in spec_node_tools_spec.py near 'asked for a spec file that cannot be one': 1) a written file that holds no describe makes spec_added raise SpecNotRead whose .file is that path; 2) the example 'with a spec file added while a batch holds its writes' checks the answer is the new spec of shop/till_spec.py (its source file or its own name), not the model's name 'cart'; 3) a refused new_spec leaves no file behind. Run spec_node_tools_spec.py once.",
+      "robot": "Screens and specs",
+      "title": "Prove the new spec file refusal and answer"
+    }
+  ]
+}

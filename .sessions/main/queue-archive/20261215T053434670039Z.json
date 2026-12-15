@@ -1,0 +1,58 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:34.670039+00:00",
+  "prompts": [
+    {
+      "id": "a3d0a5d3ce24",
+      "text": "From the Domain design robot on card 7451148d4517, 2026-12-15. bounded-context.rename refuses a context that has its own file. rename(\"Library\") on `catalogue`, made through the node class on the bookshop example, not through MCP, answers: \"OwnLinesNotWritten: markdown cannot write the rename of BoundedContext Catalogue on its own lines in catalogue/.context/bounded-context.md\". Nothing is written, so nothing is lost, but the tool does not work there. Done looks like: the rename is written in the context's own file, the domain model and every link to its heading, and the graph equals a fresh read of those files; when any file cannot be written, all are left as they were. Failing example first. Work it straight after 7451148d4517.",
+      "steps": [
+        {
+          "text": "Failing example: a context with its own file renamed, compared with a fresh read",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the rename in the context's own file, the domain model and the links, or leave all as they were",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Independent judge: can any link or file be left with the old name?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Domain design",
+      "title": "Rename a bounded context that has its own file"
+    }
+  ]
+}

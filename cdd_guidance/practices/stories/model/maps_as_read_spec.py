@@ -5,7 +5,7 @@ changes only what the edit changes. The Story UI asks the reading for it; no vie
 from pathlib import Path
 
 from expects import be_none, be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
@@ -44,6 +44,8 @@ with story("Add Book To Cart"):
 
 with description("the maps as read the Stories reading keeps") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
         self.fixture = RuleFixture(Stories, {
             ".context/story-map.md": _STORY_MAP,
             "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS,
@@ -51,6 +53,9 @@ with description("the maps as read the Stories reading keeps") as self:
         })
         self.maps = self.fixture.practice.reading.maps_as_read
         self.root = self.fixture.root
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
 
     with context("of a markdown story map"):
         with before.all:
@@ -78,11 +83,27 @@ with description("the maps as read the Stories reading keeps") as self:
 
     with context("of a story map saved as a whiteboard file"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             story_map = StoryMap()
             story_map.epics.append(Epic("Move Work On Board", 1))
             board = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
             board.write_text(WhiteboardStoryMap().render(story_map), encoding="utf-8")
             self.read = self.maps.of(board, board.parent)
 
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
         with it("should hold the epics the whiteboard draws"):
             expect([epic.name for epic in self.read.epics]).to(equal(["Move Work On Board"]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

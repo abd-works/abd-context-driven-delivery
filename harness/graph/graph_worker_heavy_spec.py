@@ -19,8 +19,10 @@ from harness.graph.graph_worker import TAKING_CHANGES
 from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.spec_support import graph_state
-from harness.mcp import tool_calls
+from harness.mcp.server_watch import ServerWatch
 from harness.mcp.tool_calls import _StillRunning, _ToolCalls
+from harness.metrics.measure_types import SPEED
+from harness.metrics.target import Target
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.git.folder_deletion import FolderDeletion
@@ -463,9 +465,11 @@ with description("a render's call that waits past the budget on the worker proce
             return graph.refresh([str(self.root / "src" / "cart.ts")], call=call)
 
         self.told = []
-        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
-        calls = _ToolCalls(render, budget=_RENDER_BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, self.root, ToolRequest(tool="render.render", answers_a_chat=True))
+        watch = ServerWatch()
+        watch.tell_with(self.told.append)
+        watch.hold_to([Target(watch.thread_held(call).node_path, SPEED, _RENDER_BUDGET_SECONDS, "one-chat-call")])
+        calls = _ToolCalls(render, watch)
         # A warm worker can refresh a small graph inside the budget, so the worker waits past it first, as a worker
         # refreshing a project's graph does; the thread only waits on it, as it waits on the worker's lines.
         run = KeptWorkerProcess.run
@@ -487,7 +491,6 @@ with description("a render's call that waits past the budget on the worker proce
         try:
             self.refreshed = anyio.run(outlive_then_collect)
         finally:
-            tool_calls.SLOW_CALLS.tell_with(replaced)
             KeptWorkerProcess.run = run
 
     with after.all:

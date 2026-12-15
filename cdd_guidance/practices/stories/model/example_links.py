@@ -45,6 +45,20 @@ class ExampleLinks:
         """The examples written links by their paths, in its order."""
         return [example for found in EXAMPLE_LINK.finditer(written) for example in self.at_path(found.group("path"))]
 
+    def linking(self, paths: set[str], among: list["Node"] | None = None) -> dict[str, list["Node"]]:
+        """Each step whose words link an example at one of paths, and each example a cell of which does, by that path:
+        those of among, nodes of the Stories graph, or of the whole graph."""
+        found: dict[str, list["Node"]] = {}
+        if not paths:
+            return found
+        for node in among if among is not None else [*self.tree.every_step(), *self.tree.examples()]:
+            if node.type != EXAMPLE_TYPE and not self.tree.is_step(node):
+                continue
+            linked = node.get_fact("example_links") or [] if node.type == EXAMPLE_TYPE else [each.group("path") for each in EXAMPLE_LINK.finditer(written_by(node))]
+            for path in paths.intersection(linked):
+                found.setdefault(path, []).append(node)
+        return found
+
     def at_path(self, path: str) -> list["Node"]:
         """The example at path; none when no example is there."""
         node = self._in_graph.node_at_path(path)
@@ -84,7 +98,11 @@ class ExampleReferences:
         """Relate each example to the examples its cells link; a link to itself, or to a path no example is at, relates
         nothing."""
         for example in self.tree.examples():
-            for path in example.get_fact("example_links") or []:
-                for named in self._examples.at_path(path):
-                    if named.node_id != example.node_id:
-                        self._edges.relate("refersTo", example, named)
+            self.link_example(example)
+
+    def link_example(self, example: "Node") -> None:
+        """Relate example alone to the examples its cells link."""
+        for path in example.get_fact("example_links") or []:
+            for named in self._examples.at_path(path):
+                if named.node_id != example.node_id:
+                    self._edges.relate("refersTo", example, named)

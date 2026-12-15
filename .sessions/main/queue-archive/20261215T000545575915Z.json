@@ -1,0 +1,58 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:45.575915+00:00",
+  "prompts": [
+    {
+      "id": "ca75d1acdb0a",
+      "text": "UX: toolsets for the four kinds that have none (transition: from, to, trigger, nav type; content type: hierarchy, key actions; nav component: type, destinations; UX context: notes, invariants), each new, rename, edit_field, move and remove from the UX map, written in the UX map and its drawings. Mockup's area: ask the lead first. Failing specs first.",
+      "steps": [
+        {
+          "text": "Read how the four kinds are read. The lead has given the UX node files. Start: declare each as Interaction is in ux/model/nodes.py; ux/model/screen_links.py (ScreenLinks) already links a screen, many=True for a nav component's destinations, and needs an option that refuses to unlink a transition's from or to; UxNode._context_file_written writes ux-context.md for notes and invariants; add cases to EDITS in ux/model/json/map_edits_fixture.py",
+          "state": "pending"
+        },
+        {
+          "text": "Failing specs for each",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the four toolsets",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Screens and specs",
+      "title": "Transitions, content types, nav components and the UX context have tools"
+    }
+  ]
+}

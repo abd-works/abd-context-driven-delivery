@@ -1,15 +1,24 @@
 """The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
 
+import json
+import os
 import shutil
 import threading
+import time
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from expects import be_a, be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.edit_in_log import EditProcess, FileWrite
 from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, EditTurn, FidelityFormat, NodeChange
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
+
+# How long a spec waits at most for another thread, which answers at once unless the spec fails.
+_WAIT_SECONDS = 10
 
 MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 DRAWIO = FidelityFormat("stories", "story_map", "drawio")
@@ -33,6 +42,20 @@ def _from_another_thread(act):
     return outcome
 
 
+def _held_until(turn: EditTurn, held: threading.Event, let_go: threading.Event) -> None:
+    """Hold turn until let_go is set, saying it is held with held, as a synch holds it while it writes."""
+    with turn:
+        held.set()
+        let_go.wait(_WAIT_SECONDS)
+
+
+def _until(happened) -> None:
+    """Wait for happened to answer true, a tenth of a second at most."""
+    deadline = time.monotonic() + 0.1
+    while not happened() and time.monotonic() < deadline:
+        time.sleep(0.001)
+
+
 def _change(name: str, practice: str = "stories") -> NodeChange:
     return NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": name}, ChangeSource.UI, practice=practice)
 
@@ -45,6 +68,25 @@ with description("the change log a graph keeps its edits in"):
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with a node renamed, then the node above it moved, and renamed there"):
+        with before.each:
+            for path, operation, arguments in (("orders/pay", "rename", {"name": "Settle"}), ("orders", "move_under", {"parent": "sales"}), ("sales/orders", "rename", {"name": "Purchases"})):
+                self.log.append(NodeChange("stories.Epic", path, ".context/story-map.md", operation, arguments, practice="stories"))
+
+        with it("should give each path the node held before, the latest first"):
+            expect(self.log.former_paths("stories", "sales/purchases/settle")).to(equal(["sales/orders/settle", "orders/settle", "orders/pay"]))
+
+        with it("should give a node beside it the paths the node above them held alone"):
+            expect(self.log.former_paths("stories", "sales/purchases/ship")).to(equal(["sales/orders/ship", "orders/ship"]))
+
+        with it("should give none for a node of another practice, or one nothing renamed or moved"):
+            expect([self.log.former_paths("ddd", "sales/purchases"), self.log.former_paths("stories", "sales/returns")]).to(equal([[], []]))
+
+        with it("should follow a rename made since it was asked last"):
+            self.log.former_paths("stories", "sales/purchases")
+            self.log.append(NodeChange("stories.Epic", "sales/purchases", ".context/story-map.md", "rename", {"name": "Buying"}, practice="stories"))
+            expect(self.log.former_paths("stories", "sales/buying")).to(equal(["sales/purchases", "sales/orders", "orders"]))
 
     with it("should hold no change before an edit"):
         expect(self.log.last_position).to(equal(0))
@@ -108,6 +150,24 @@ with description("the change log a graph keeps its edits in"):
             with it("should hold it no more, read back too"):
                 expect(ChangeLog(self.file).after(0)).to(equal([]))
 
+            with it("should say so of it, read back too"):
+                read_back = ChangeLog(self.file)
+                read_back.after(0)
+                expect([log.is_withdrawn(self.logged) for log in (self.log, read_back)]).to(equal([True, True]))
+
+            with it("should say so of it still once the log was trimmed and its file read again"):
+                self.log.trim_to(0)
+                self.file.write_text(self.file.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="\n")
+                self.log.after(0)
+                expect(self.log.is_withdrawn(self.logged)).to(equal(True))
+
+            # A change of a log that replaced this one was taken for the withdrawn change of its position, so no format
+            # wrote it and nobody was told.
+            with it("should not say so of the change at its position in a log that replaced this one"):
+                self.file.unlink()
+                again = self.log.append(_change("Refunds"))
+                expect([again.position, self.log.is_withdrawn(again)]).to(equal([1, False]))
+
             with it("should give the next change a position never given"):
                 expect(self.log.append(_change("Payments")).position).to(equal(2))
 
@@ -119,8 +179,8 @@ with description("the change log a graph keeps its edits in"):
                 expect(self.log.state_of(DRAWIO, True).failure).to(equal("drawio cannot write it"))
 
             # Card 538f6faa5e6e: a format told failed at a change is told no second time for it.
-            with it("should say the change it failed at"):
-                expect(self.log.failed_at("drawio")).to(equal(1))
+            with it("should say the change it failed at, and the file"):
+                expect(self.log.failures_at("drawio")).to(equal({1: self.folder / "story-map.drawio"}))
 
             with it("should cover only the change it failed at"):
                 expect([self.log.failure_covers("drawio", position) for position in (1, 2)]).to(equal([True, False]))
@@ -144,12 +204,12 @@ with description("the change log a graph keeps its edits in"):
                 expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
             with it("should cover the same changes once the failure is recorded again at the batch's first change"):
-                self.log.failed("drawio", "drawio still cannot write it", self.drawing, self.log.failed_at("drawio"))
+                self.log.failed("drawio", "drawio still cannot write it", self.drawing, 1)
                 expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
-            with it("should cover only the new change once a failure is recorded after the batch's last change"):
+            with it("should cover the batch's changes still once a later change fails too, and say what failed first"):
                 self.log.failed("drawio", "drawio cannot write the next", self.drawing, 4)
-                expect(self.covered([1, 2, 3, 4])).to(equal([False, False, False, True]))
+                expect((self.covered([1, 2, 3, 4]), self.log.failure_of("drawio"))).to(equal(([True] * 4, "drawio cannot write it")))
 
         with context("that it is trimmed to a position every format holds"):
             with before.each:
@@ -255,7 +315,7 @@ with description("the change log a graph keeps its edits in"):
 
         with context("that put one back, as a file changed by hand from its second change"):
             with before.each:
-                self.passes.put_back(MARKDOWN, 1)
+                self.passes.put_back(MARKDOWN, [2])
                 self.held.__exit__(None, None, None)
 
             with it("should leave the format waiting for the changes after it"):
@@ -289,6 +349,25 @@ with description("the change log a graph keeps its edits in"):
 
         with it("should stand each fidelity of the format at that position"):
             expect(ChangeLog(self.file).position_of(SCENARIOS_DRAWIO)).to(equal(1))
+
+    # Issue #226: the Claude artifact format was named whiteboard before CDR 0006's rename. A log kept under that name
+    # held the story map's board at change 1901 and the board's cells for change 121's rename, so claude_artifact, found
+    # nowhere in it, stood at change 120 and refused change 121, "claude_artifact cannot write one Epic's own lines yet".
+    with context("that its file was kept while the Claude artifact format was named whiteboard"):
+        with before.each:
+            renamed = json.dumps({**json.loads(_change("Payments").at(2).line), "written_at": {"drawings": {"whiteboard": {"drawing": ".context/story-map.whiteboard", "ids": ["subepic.0.1"]}}}})
+            lines = [_change("Orders").at(1).line, renamed, '{"practice": "stories", "fidelity": "story_map", "format": "whiteboard", "passed": 2}', '{"practice": "stories", "fidelity": "story_map", "format": "claude_artifact", "passed": 1}', '{"format": "whiteboard", "passed": 2}', '{"practice": "ux", "fidelity": "mockup", "format": "whiteboard", "passed": 2}']
+            self.file.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+            self.read = ChangeLog(self.file)
+
+        with it("should stand the fidelity's Claude artifact where its whiteboard stood"):
+            expect(self.read.position_of(FidelityFormat("stories", "story_map", "claude_artifact"))).to(equal(2))
+
+        with it("should keep a change's board cells as its Claude artifact's"):
+            expect(list(self.read.after(1)[0].written_at.drawings)).to(equal(["claude_artifact"]))
+
+        with it("should leave out the whiteboard of a fidelity whose Claude artifact is the design canvas"):
+            expect(self.read.position_of(FidelityFormat("ux", "mockup", "claude_artifact"))).to(equal(0))
 
     with context("that a line of its file is not a change"):
         with before.each:
@@ -344,6 +423,95 @@ with description("the change log a graph keeps its edits in"):
         with it("should follow the node to the kebab case of its new name under the same parent"):
             expect(ChangeLog(self.file).path_since("orders/place-order", 0)).to(equal("customer-orders/place-order"))
 
+    with context("that moved a node under another at a path the graph worked out, as a module whose new parent's folder gives no level of it"):
+        with before.each:
+            self.edited = self.log.append(NodeChange("cart.Book", "shop/ledger/book", "shop/ledger/book.py", "edit_description", {"description": "Keeps sales"}))
+            self.log.append(NodeChange("cart.Ledger", "shop/ledger", "shop/ledger", "move_under", {"parent": "src/desk"}, new_path="desk/ledger"))
+            self.withdrawn = self.log.append(NodeChange("cart.Ledger", "desk/ledger", "src/desk/ledger", "move_under", {"parent": "src/till"}, new_path="till/ledger"))
+            self.log.withdraw(self.withdrawn)
+
+        with it("should find the node, and every node under it, at that path, also for an edit made before the move"):
+            expect([self.log.path_since(path, self.edited.position - 1) for path in ("shop/ledger", "shop/ledger/book")]).to(equal(["desk/ledger", "desk/ledger/book"]))
+
+        with it("should find it there in the log read again, a move withdrawn after it moving nothing"):
+            expect(ChangeLog(self.file).path_since("shop/ledger/book", 0)).to(equal("desk/ledger/book"))
+
+    with context("that moved a node under another and keeps no path, as every move logged before one was kept"):
+        with it("should find the node under the parent the move names, in the log as it was made and read again"):
+            self.log.append(NodeChange("cart.Ledger", "shop/ledger", "shop/ledger", "move_under", {"parent": "desk"}))
+            found = [log.path_since("shop/ledger/book", 0) for log in (self.log, ChangeLog(self.file))]
+            expect(["new_path" in self.file.read_text(encoding="utf-8"), *found]).to(equal([False, "desk/ledger/book", "desk/ledger/book"]))
+
+
+def _an_edit(log: ChangeLog, chat: str = "") -> AbstractContextManager:
+    # Mamba reads a `with` on an attribute's method as a context of its own.
+    return log.edit_whole(chat)
+
+
+def _of_process(log: Path, process: EditProcess) -> None:
+    """Have each edit the log's file holds be process's."""
+    lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    log.write_text("".join(json.dumps({**line, "process": [process.pid, process.started]} if "process" in line else line) + "\n" for line in lines), encoding="utf-8")
+
+
+# Card 9e638dacde0f: a server killed between two files of one edit left half of it made, with nobody told.
+with description("the files of an edit, kept in the change log before they are written"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.file = self.folder / "change-log.jsonl"
+        self.log = ChangeLog(self.file)
+        self.write = FileWrite("map.md", "one\ntwo\nthree\n", "one\n2\nthree\n")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("while the edit is made"):
+        with before.each:
+            with _an_edit(self.log, "a-chat"):
+                self.log.append(_change("Orders"))
+                self.log.wrote(MARKDOWN, 1)
+                self.log.write_kept(self.write)
+                self.halfway, self.passed = self.file.read_bytes(), self.log.position_of(MARKDOWN)
+
+        with it("should be read back by the next server as an edit left halfway, its process gone"):
+            self.file.write_bytes(self.halfway)
+            _of_process(self.file, EditProcess(1, "2001-01-01T00:00:00+00:00"))
+            [left] = ChangeLog(self.file).left_halfway
+            expect((left.chat, left.positions, left.writes)).to(equal(("a-chat", [1], [self.write])))
+
+        with it("should not be taken back while the process that makes it runs"):
+            self.file.write_bytes(self.halfway)
+            _of_process(self.file, EditProcess.of(os.getppid()))
+            expect(ChangeLog(self.file).left_halfway).to(equal([]))
+
+        with it("should have no format past its change on disk until it is answered"):
+            self.file.write_bytes(self.halfway)
+            expect([ChangeLog(self.file).position_of(MARKDOWN), self.passed]).to(equal([0, 1]))
+
+        with it("should leave nothing to take back once it is answered, its change kept and its format past it"):
+            read_back = ChangeLog(self.file)
+            expect([read_back.left_halfway, len(read_back.after(0)), read_back.position_of(MARKDOWN)]).to(equal([[], 1, 1]))
+
+        with it("should keep its files in a log trimmed while it is made"):
+            with _an_edit(self.log):
+                self.log.write_kept(self.write)
+                self.log.trim_to(0)
+                _of_process(self.file, EditProcess(1, "2001-01-01T00:00:00+00:00"))
+                expect([each.writes for each in ChangeLog(self.file).left_halfway]).to(equal([[self.write]]))
+
+    with context("with the line of one cut short as its server was killed"):
+        with before.each:
+            self.log.append(_change("Orders"))
+            with open(self.file, "ab") as cut:
+                cut.write(b'{"edit": "e1", "process": [1, ""], "chat": "", "file": "map.md", "bef')
+
+        with it("should leave that line out, the file not yet written"):
+            expect([len(ChangeLog(self.file).after(0)), ChangeLog(self.file).left_halfway]).to(equal([1, []]))
+
+        with it("should keep the next change on a line of its own"):
+            ChangeLog(self.file).append(_change("Refunds"))
+            expect([change.arguments["name"] for change in ChangeLog(self.file).after(0)]).to(equal(["Orders", "Refunds"]))
+
 
 with description("the turn the edits of one change log take"):
     with before.each:
@@ -397,3 +565,23 @@ with description("the turn the edits of one change log take"):
 
         with it("should be free for another thread"):
             expect(_from_another_thread(lambda: self.turn.acquire(blocking=False))["value"]).to(be_true)
+
+    # Issue #232: a graph.batch waiting for a synch to let go of the turn was told to the person as holding one of the cdd
+    # server's threads for over ten seconds.
+    with context("that another call holds, as a synch of the log does"):
+        with before.each:
+            self.held, self.let_go = threading.Event(), threading.Event()
+            self.holder = threading.Thread(target=_held_until, args=(self.turn, self.held, self.let_go), daemon=True)
+            self.holder.start()
+            self.held.wait(_WAIT_SECONDS)
+            self.edit = threading.Thread(target=lambda: self.turn.acquire() and self.turn.release(), daemon=True)
+            self.edit.start()
+            _until(lambda: THREAD_WAITS.is_waiting(self.edit.ident))
+
+        with after.each:
+            self.let_go.set()
+            self.holder.join(_WAIT_SECONDS)
+            self.edit.join(_WAIT_SECONDS)
+
+        with it("should count the time an edit waits for it as waiting, not as running Python"):
+            expect(THREAD_WAITS.is_waiting(self.edit.ident)).to(be_true)

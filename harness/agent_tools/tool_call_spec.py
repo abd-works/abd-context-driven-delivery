@@ -8,7 +8,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SessionOpening, SessionsNotLoaded, ToolCall
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -16,8 +16,14 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("a tool call a chat sent"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.connected_from = Path(SPEC_FOLDERS.made(prefix="spare-"))
         self.worktree = Path(SPEC_FOLDERS.made(prefix="worktree-"))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that names the folder its chat works in now"):
         with before.each:
@@ -36,6 +42,7 @@ with description("a tool call a chat sent"):
 
 with description("a tool call one lane's server hands the other's"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         from harness.agent_tools.chat_pointer import ChatPointer
         from harness.agent_tools.tool_call import ToolRequest
 
@@ -44,6 +51,11 @@ with description("a tool call one lane's server hands the other's"):
         self.host = object()
         self.sent = ToolCall({"path": "cart.py"}, self.project, ToolRequest(chat, "graph.refresh")).as_sent()
         self.received = ToolCall.from_sent(self.sent, self.host)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should arrive naming the same tool"):
         expect(self.received.request.tool).to(equal("graph.refresh"))

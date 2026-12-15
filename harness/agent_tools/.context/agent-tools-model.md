@@ -283,6 +283,8 @@ run(): RecipeExpansion
 
 ## RecipeSource                                                   <!-- Md -->
 
+What a recipe's source says, read without running it. @agent_instructions holds one on the function it annotates as its module loads, and every expansion reads that one, so an instruction runs from the source its server loaded whatever is written to its file later.
+
 RecipeSource(recipe: Callable)
 ------
 module: ast.Module
@@ -295,6 +297,10 @@ returned: ast.Return | None
 member_on_self(node): str | None
 provider_member(node, roots): tuple[str, str] | None
 loop_providers(): set[str]
+
+## RecipeFiles
+
+The lines of each Python file that declares a recipe, as the file was when its module was loaded, read once for each version of the file. A running server keeps the code it loaded, so it keeps that code's text too: an edit of the file would make its line numbers point at another function.
 
 ## RecipePlaceholders                                             <!-- Md -->
 
@@ -464,6 +470,10 @@ lineno: int
 ----
 
 ---
+
+## RecipeSourceNotRead
+
+The function at a recipe's lines of its file is not the recipe, or the file is gone: the call is refused, naming the operation and the file, and never answered with another function's steps or with none.
 
 ## Deploy boundary (installation)                                 <!-- Mu -->
 

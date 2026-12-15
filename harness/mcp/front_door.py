@@ -4,7 +4,9 @@ Every chat, the connect script, the board and the apps talk to the lane's port (
 the dev lane). The front door holds that port and forwards each request, unchanged, to the cdd server behind it, which
 listens on a private port of its own. A restart, for a repin or ``cdd.restart``, starts a new server, waits until it
 answers, and asks the front door to swap to it; requests that come during the swap wait for it, and the old server is
-then left to finish its calls and stop. No chat meets a moment when nothing answers.
+then left to finish its calls and stop. No chat meets a moment when nothing answers. A server the front door judged dead
+whose process still runs, a hung one, is ended once the door has taken its place, since it would never hear that stop
+and would go on holding the files it had open.
 
 The front door keeps what a chat would otherwise lose with the server: its MCP session. It records each session's first
 initialize request and the headers it came with, among them the project and the chat, and on a swap replays them to the
@@ -18,7 +20,7 @@ that ends and starts again loses nothing.
 It tells a busy server from a dead one by the heartbeat file the server writes every few seconds from a thread of its
 own, never by one slow ping: a server is dead only when its process ended, or when its heartbeat is stale and it does
 not answer a ping either. A dead server is replaced by running the lane's connect script, which starts a new one and
-swaps to it.
+swaps to it; only the server the door forwards to is replaced, never one it swapped away from.
 
 The installer copies this file into each lane's folder and the front door runs from that copy, so it uses the standard
 library only and imports nothing of the CDD code it forwards to, which a repin replaces under it. The cdd server and
@@ -36,6 +38,7 @@ import http.client
 import json
 import os
 import queue
+import signal
 import socket
 import subprocess
 import sys
@@ -118,6 +121,9 @@ _CLOSED_WHILE_KEPT = (http.client.RemoteDisconnected, ConnectionResetError, Conn
 # Windows: ask whether a process runs without signalling it, and start the connect script with no console window.
 _SYNCHRONIZE = 0x00100000
 _QUERY_LIMITED_INFORMATION = 0x1000
+_TERMINATE = 0x0001
+# The exit code a hung server the front door ends is given.
+_ENDED_EXIT_CODE = 1
 _WAIT_TIMEOUT = 0x102
 # What Windows answers for the exit code of a process still running.
 _STILL_ACTIVE = 259
@@ -259,6 +265,15 @@ class BackServer:
         server whose heartbeat is fresh is busy at worst, and is never taken for dead."""
         return not self._process.runs or (not self.heartbeat.is_fresh and self.ping() is None)
 
+    @property
+    def is_hung(self) -> bool:
+        """Whether the server is dead while its process still runs: its heartbeat is stale and it answers no ping."""
+        return self._process.runs and not self.heartbeat.is_fresh and self.ping() is None
+
+    def end(self) -> bool:
+        """End the server's process; answers whether it ended it."""
+        return self._process.end()
+
     def death(self, faults: FaultFile) -> str:
         """What the front door can say of why the server died: its process's exit code, which only a front door that
         held the process before it ended can read, and the Python fault it wrote to faults."""
@@ -358,6 +373,7 @@ class FrontDoor:
         self._log.write(f"forwarding to {back}" + (f" in place of {previous}" if previous else ""))
         if previous is not None:
             previous.kept.close()
+            self._end_when_hung(previous)
         self._streams.reattach()
         if tools_changed:
             self._streams.announce(TOOLS_CHANGED)
@@ -382,8 +398,10 @@ class FrontDoor:
 
     def _current(self, unreachable: BackServer | None = None) -> BackServer:
         """The server to forward to, other than unreachable, which refused a connection and is replaced when dead;
-        waiting while a swap runs or while none is there, up to ``WAIT_FOR_SERVER_SECONDS``."""
-        if unreachable is not None:
+        waiting while a swap runs or while none is there, up to ``WAIT_FOR_SERVER_SECONDS``. A server the door swapped
+        away from, which a request begun before the swap still named, is replaced by nothing: the door already forwards
+        to another."""
+        if unreachable is not None and unreachable is self._state.back:
             self._replace_when_dead(unreachable)
         deadline = time.monotonic() + WAIT_FOR_SERVER_SECONDS
         with self._switched:
@@ -435,6 +453,19 @@ class FrontDoor:
                 cwd=self.home, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0,
             )
+
+    def _end_when_hung(self, previous: BackServer) -> None:
+        """End previous, the server the door just swapped away from, when it is hung, and say so in the lane's log. A
+        server that answers is left to finish its calls and stop; a hung one never hears that, and went on holding a
+        chat's state file open for 11 minutes, so every check-in of that chat waited on the new server (card
+        b11a00a8e062)."""
+        if not previous.is_hung:
+            return
+        why = previous.death(self._faults)
+        if previous.end():
+            self._log.write(f"ended the process of {previous}, which it took the place of as dead: {why}")
+        else:
+            self._log.write(f"could not end the process of {previous}, which it took the place of as dead: {why}")
 
     def _set_swapping(self, swapping: bool) -> None:
         with self._switched:
@@ -969,6 +1000,26 @@ class _Process:
         except OSError:
             return False
         return True
+
+    def end(self) -> bool:
+        """End the process, when it still runs; answers whether it ended it. On Windows it is opened again to end it
+        while the handle held keeps its id from being given to another process."""
+        if not self.runs:
+            return False
+        if sys.platform != "win32":
+            try:
+                os.kill(self.pid, signal.SIGKILL)
+            except OSError:
+                return False
+            return True
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(_TERMINATE, False, self.pid)
+        if not handle:
+            return False
+        try:
+            return bool(kernel.TerminateProcess(handle, _ENDED_EXIT_CODE))
+        finally:
+            kernel.CloseHandle(handle)
 
     @property
     def exit_code(self) -> int | None:

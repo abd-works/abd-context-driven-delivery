@@ -1,0 +1,58 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:38.274765+00:00",
+  "prompts": [
+    {
+      "id": "7f34eab4da5d",
+      "text": "Follow-up of card d81405192281; it needs no decision, so work it now. board.show still takes about 1.1 s of Python in process on this repository (2.1 s on the live server), holding the interpreter while edits wait. Profile (cProfile, scratch CDD home, 2026-12-14, after 37b5d1748): 9,225 file stat calls (0.23 s); Ticket.commands > GuidanceSelection.commands_on (0.25 s, 378 calls); Ticket.progress > FidelityProgress.from_log (0.23 s) with allowed_actions > _has_files > PracticeSessionOutput.has_named_output; BacklogItem.parent_choices > _refusal_as_parent (0.20 s, 2,041 calls); PracticeSessionOutput.chosen_formats > FormatSettings.switched_on_of (0.19 s); pathlib str/drive parsing (0.15 s). Keep each answer for what it is read from, as the queue's whole answer is, so a board call with nothing changed costs a few stats. Include the validation reports the board parses (found on card 9605c9412c55: that parse held the interpreter while a graph.batch waited). Failing example first; time board.show before and after on this checkout in process.",
+      "steps": [
+        {
+          "text": "Profile board.show in process and list what each part reads",
+          "state": "pending"
+        },
+        {
+          "text": "Failing examples first: two board answers with nothing changed read each file once",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Keep each part's answer for the versions of the files it reads",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched kanban specs once; commit --only, push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Board answers in a fraction of the time it takes now"
+    }
+  ]
+}

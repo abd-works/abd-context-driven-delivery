@@ -85,6 +85,7 @@ story:
 scenario:
   fidelity: scenarios
   is_outline: boolean
+  note?: string
   background?: [background]
   steps: [step]
   examples?: [example]
@@ -184,7 +185,7 @@ background:
 example:
   fidelity: scenarios
   row: string
-  demonstrates: class
+  demonstrates: [class]
   retrievedUsing: [operation | property]
   refersTo?: [example]
   where:

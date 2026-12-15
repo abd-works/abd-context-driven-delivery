@@ -51,6 +51,7 @@ Every description, context, and observation. It knows its own source lines and t
 + contexts: ModelChildren[Context]
 + observations: ModelChildren[Observation]
 	// spec code often puts it straight under the outermost describe
++ ordered_under: tuple = ("Spec",)
 ----
 	// a copy with its contexts and observations
 
@@ -61,6 +62,7 @@ Every description, context, and observation. It knows its own source lines and t
 ------
 + contexts: ModelChildren[Context]
 + observations: ModelChildren[Observation]
++ ordered_under: tuple = ("Description", "Context")
 ----
 
 ## Observation : BehaviorNode
@@ -73,6 +75,7 @@ Every description, context, and observation. It knows its own source lines and t
 	// the realization: the calls this observation makes, written at realization fidelity
 + surface_lines: list[str]
 	// the `->` lines that name what the observation calls first
++ ordered_under: tuple = ("Description", "Context")
 ----
 	// also keeps body
 
@@ -156,6 +159,7 @@ A spec written as code. The walk and the rule for each body live here; a languag
 + empty_block(): list[str]
 + marker_line(): str
 	// a line that holds the comment "BDD: SIGNATURE" and is valid as the whole body of an it
++ blocks_imported(text: str): str
 
 ## PythonBddModel : CodeBddModel
 
@@ -169,6 +173,7 @@ The `python` format: Mamba `with description(...)`, `with context(...)`, `with i
 + parse_code(text: str): PythonBddModel
 + default_imports, top_level_gap, block_open, empty_block, marker_line
 	// Python spelling only. The marker is `pass  # BDD: SIGNATURE`
++ blocks_imported(text: str): str
 
 ## TypeScriptBddModel : CodeBddModel
 

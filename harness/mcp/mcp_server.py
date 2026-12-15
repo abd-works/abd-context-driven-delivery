@@ -12,7 +12,7 @@ import re
 import socket
 import sys
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +50,8 @@ from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
-from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line
+from harness.mcp.server_watch import SERVER_WATCH
+from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line, kept_hearing
 
 logger = logging.getLogger(__name__)
 BUILTIN_PING_TOOL = "cdd.ping"
@@ -537,8 +538,12 @@ class ProjectToolsets:
         ``@long_call``, and for a restart."""
         if name == BUILTIN_RESTART_TOOL:
             return LONG_CALL_SECONDS
+        return LONG_CALL_SECONDS if self.is_long_call(name) else CALL_SECONDS
+
+    def is_long_call(self, name: str) -> bool:
+        """Whether the tool published as name says it may take minutes (``@long_call``)."""
         tool = self.enrolled(name)
-        return LONG_CALL_SECONDS if tool is not None and LongCall.annotates(tool.callable) else CALL_SECONDS
+        return tool is not None and LongCall.annotates(tool.callable)
 
     def waits_for_news(self, name: str) -> bool:
         """Whether the tool published as name only waits for news (``@waits_for_news``), so a restart need not wait for
@@ -831,10 +836,11 @@ class McpHost:
         return self._checkout_toolsets
 
     def warm_open_sessions(self) -> None:
-        """Start making the graph of every session open in the checkout this host serves current, in a worker process,
-        as the server starts: after a restart the first view a chat opens there, and its first edit, find the whole
-        read under way, or done, instead of starting it. It is a run in the background (``BACKGROUND_RUNS``): a saved
-        graph it restores gives way to the calls beside it, and the slow-call watch names it (#207)."""
+        """Start making the graph of the session open in the checkout this host serves current, main's in the
+        repository's own folder, as the server starts: after a restart the first view a chat opens there, and its first
+        edit, find the read under way, or done, instead of starting it. Every other session's graph is read when a call
+        first asks for it. It is a run in the background (``BACKGROUND_RUNS``): a saved
+        graph it restores gives way to the calls beside it, and the server watch names it (#207)."""
         with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
             SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
 
@@ -1221,8 +1227,10 @@ class ChatProtocol:
         if call.request.tool == BUILTIN_PING_TOOL:
             return PONG
         seconds = self._host.checkout_toolsets.call_seconds(call.request.tool)
+        say = self._progress_said()
         try:
-            return await self._tool_calls.run(call, seconds, self._progress_reporter())
+            async with kept_hearing(say, call.request.tool):
+                return await self._tool_calls.run(call, seconds, self._progress_reporter(say))
         except ToolCallStopped:
             if not self._host.checkout_toolsets.is_idempotent(call.request.tool):
                 raise
@@ -1239,11 +1247,10 @@ class ChatProtocol:
         finally:
             self.answering_again -= 1
 
-    def _progress_reporter(self) -> Callable[[str], None] | None:
-        """Sends a tool's progress reports as notifications for its call, when the caller asked for them with a progress
-        token, on the stream that answers the call: a client that opens no stream of its own, as a page's connection
-        opens none, hears them there. The tool runs on a worker thread, so each report goes back through the event
-        loop, at most four a second (*ThrottledReporter*), however often the tool reports."""
+    def _progress_said(self) -> Callable[[str], Awaitable[None]] | None:
+        """Sends what it is given as a progress notification for the call being answered, when the caller asked for them
+        with a progress token, on the stream that answers the call: a client that opens no stream of its own, as a page's
+        connection opens none, hears it there. None when the caller asked for none."""
         context = self._request_context()
         if context is None:
             return None
@@ -1252,10 +1259,22 @@ class ChatProtocol:
             return None
         reported = iter(range(1, sys.maxsize))
 
+        async def said(message: str) -> None:
+            await context.session.send_progress_notification(token, next(reported), None, message, context.request_id)
+
+        return said
+
+    @staticmethod
+    def _progress_reporter(say: Callable[[str], Awaitable[None]] | None) -> Callable[[str], None] | None:
+        """Says a tool's progress reports: the tool runs on a worker thread, so each goes back through the event loop, at
+        most four a second (*ThrottledReporter*), however often the tool reports."""
+        if say is None:
+            return None
+
         def report(message: str) -> None:
             import anyio.from_thread
 
-            anyio.from_thread.run(context.session.send_progress_notification, token, next(reported), None, message, context.request_id)
+            anyio.from_thread.run(say, message)
 
         return ThrottledReporter(report)
 
@@ -1284,6 +1303,7 @@ class HttpEndpoints:
         if not daemon.this_process.belongs_to_a_run:
             # On a thread of its own, so finding the session never holds up the server answering.
             threading.Thread(target=self._host.warm_open_sessions, name="warm-open-sessions", daemon=True).start()
+            SERVER_WATCH.start()
             # A spec run's server leaves the person's folders alone, so only a lane's own server clears them.
             daemon.this_process.clear_left_behind_later()
         ended = "it stopped listening"

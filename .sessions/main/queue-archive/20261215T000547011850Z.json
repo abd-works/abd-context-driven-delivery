@@ -1,0 +1,83 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:47.011850+00:00",
+  "prompts": [
+    {
+      "id": "3612f27dce87",
+      "text": "Stories: an example table's columns (new, rename, move, remove) and its links (demonstrates, retrievedUsing, refersTo) through link/unlink; a step's domain term linked without retyping the step; move_under for story, scenario, step and example, into an empty parent or the last place; a story test file made for a story with none, and removed; an outline, a step keyword and an example value written to the story test code; and the story map drawio and whiteboard written for a story's kind and actor and an increment's stories, which writes_edit_in answers not_yet for today. A format writes only the nodes it holds (NodeToolCoverage.formats_of): the drawio and whiteboard hold epics, stories and increments, never a scenario, step or example, so no tool writes those into a drawing. Failing specs first.",
+      "steps": [
+        {
+          "text": "Read the example table render and the drawings' writes",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing specs for each",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build them",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "From the Guidance robot's move card (3cdc2a390), read in the code and not tested: an epic's move draws its map again without pairing cells, so it probably leaves the old cells behind, and it does one render whose result it does not use. Moving epics onto the base's moved_under and its drawing should fix both. Failing example first.",
+          "state": "pending",
+          "title": "An epic's move uses the base move and its drawing"
+        },
+        {
+          "text": "From the Story tests robot, 2026-12-14, two failures met in use. Failing example first for each. (1) example.edit_field finds only an outline's examples: for a story's own table it answers \"StoryNodeNotFound: no Example '.../set-operation-target-from-fixed-figure/rename-profile'\", file find_and_fix_performance_misses_story.test.md, field \"machine\". (2) step.rename refuses a second rename of the same step: \"StoryMapEditRefused: ... cannot write this edit on its own lines yet: the knowledge graph could not take the change on its nodes\". Seen on hold_work_to_performance_targets_story.test.md, .../record-speed-fact-on-each-commit/record-the-timed-figure-as-a-fact-on-the-current-commit/step-2, after the rename at position 2171; after graph.refresh of the scenarios file and its Python test the same call worked. When both and the column rename work, use the tools to take \"jeff-laptop\" and the column \"machine\" out of the example tables of find_and_fix_performance_misses_story.test.md and hold_nodes_to_measured_targets_story.test.md, and out of one domain term of the second (domain terms: card 2463e4ae1aea).",
+          "state": "pending",
+          "title": "An example in a story's own table is edited, and a step renamed twice keeps working"
+        }
+      ],
+      "is_done": false,
+      "robot": "Stories",
+      "title": "Examples' columns and links, and moving any story node anywhere, by tools"
+    }
+  ]
+}

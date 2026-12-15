@@ -13,7 +13,7 @@ from harness.agent_tools.agent_tools import agent_tool
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.files import skill
 from harness.markdown.front_matter import FrontMatter
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.installation.data_class import data_fields
 
 if TYPE_CHECKING:
@@ -266,6 +266,7 @@ class ContextIndex:
 
     # ── @tools — deterministic Python ────────────────────────────────────────
 
+    @long_call
     @mcp
     @skill
     @agent_tool

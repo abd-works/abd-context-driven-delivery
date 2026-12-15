@@ -73,8 +73,12 @@ with description("a class card headed with the file it is written in, in bracket
             "# shop/ledger\n\n## Ledger (ledger.py)\n\n+ Ledger(owner: str)\n------\n+ balance: int\n")
         self.card = _ledger(model)
 
-    with it("should keep the whole heading as the class's name"):
-        expect(self.card.name).to(equal("Ledger (ledger.py)"))
+    with it("should read the class by its name alone, as its code declares it"):
+        expect(self.card.name).to(equal("Ledger"))
+
+    with it("should write the file again in the heading of a card that changed"):
+        self.card.intent = "What the shop is owed."
+        expect(self.card.render()).to(contain("## Ledger (ledger.py)\n\nWhat the shop is owed.\n"))
 
     with it("should read the signature named after the class as its constructor"):
         expect(self.card.members_above_divider).to(equal([]))

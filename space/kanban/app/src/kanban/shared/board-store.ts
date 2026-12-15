@@ -3,7 +3,7 @@ import type { BacklogItemData } from '@cdd/space/kanban/backlog-item'
 import type { BoardData, HelpData } from '@cdd/space/kanban/board'
 import type { FormatChoiceData } from '@cdd/space/kanban/ticket'
 import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { SessionFileData } from '@cdd/space/session/session'
+import type { AreaNodeData, SessionFileData } from '@cdd/space/session/session'
 
 import type { ChatData, ChatMessageData } from '@cdd/harness/chat/chat'
 import type { FidelityProgressClient } from '../ticket/fidelity-progress-client'
@@ -37,12 +37,21 @@ export type Closing = {
   warning: string
 }
 
-// The roots dialog: the ticket's workpath on top and each practice's practice root under it. Starting a backlog item asks for its workpath
-// first, so until it starts there is no ticket yet, only the item.
+// The node a person looks for to put in an area: what they wrote, and the nodes it found; none before they look.
+export type FindingNode = { area: string; text: string; found: AreaNodeData[] | null; isLooking: boolean }
+
+// The three areas of the open dialog's ticket, each with its nodes; until the graph has named them, each node shows its
+// path alone, so a node with no name is gone from the graph only once the names are read.
+export type ShownAreas = { nodes: Record<string, AreaNodeData[]>; areNamesRead: boolean; finding: FindingNode | null }
+
+// The areas dialog: the ticket's workpath on top and the three areas its session narrows the repository's graph to under
+// it, none until they are read. Starting a backlog item asks for its workpath first, so until it starts there is no
+// ticket yet, only the item.
 export type RootChoice = {
   ticket: TicketClient | null
   startingItem: BacklogItemData | null
-  browsing: { target: string; path: string; folders: string[] } | null
+  browsing: { path: string; folders: string[] } | null
+  areas: ShownAreas | null
 }
 
 // A report panel holds the progress whose report it shows, or none for the violations of every fidelity of its ticket.

@@ -24,14 +24,14 @@ _STORY_MAP = (
 
 
 with description("a story map file as it reads now"):
-    with before.each:
+    with before.all:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
         self.parts = self.graph.practices.named("stories").reading.parts_as_read(_MAP_FILE)
 
-    with after.each:
+    with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
     with context("at the line a story's heading is on"):

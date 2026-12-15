@@ -1,7 +1,9 @@
 """The format group each fidelity's nodes are read from, its current format, and the formats each group is written in,
 from CDD's own settings, the fidelity's guidance and the project's .context/config.json (CDR 0006)."""
 
+import os
 import shutil
+import time
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -20,6 +22,9 @@ _PROJECT_FORMATS = {
     "ux": {"switched_on": ["current"]},
     "ux.mockup": {"switched_on": ["current", "diagram"], "diagram": ["claude_artifact"]},
 }
+
+
+_MINUTE_NS = 60 * 1_000_000_000
 
 
 def _fidelity(practice: str, name: str):
@@ -110,4 +115,24 @@ with description("the formats a fidelity is read and written in"):
 
         with it("should not read the drawing beside it"):
             expect(self.current.reads(Path("orders/.context/orders-model.drawio"))).to(equal(False))
+
+    # One board read asks the formats each fidelity switches on about a thousand times.
+    with context("asked again for the formats a fidelity switches on"):
+        with before.each:
+            self.config.save({"formats": _PROJECT_FORMATS})
+            # Written long enough ago that its time and size say it is unchanged.
+            os.utime(self.config.path, ns=(time.time_ns() - _MINUTE_NS, time.time_ns() - _MINUTE_NS))
+            self.story_map = _fidelity("stories", "story_map")
+            self.settings.switched_on_of(self.story_map)
+            self.asked = []
+            formats_of = self.config.formats_of
+            self.config.formats_of = lambda practice, fidelity: self.asked.append((practice, fidelity)) or formats_of(practice, fidelity)
+
+        with it("should work them out once while the config is unchanged"):
+            self.settings.switched_on_of(self.story_map)
+            expect(self.asked).to(equal([]))
+
+        with it("should switch on what the config says once it changes"):
+            self.config.save({"formats": {"*": {"switched_on": ["current"]}}})
+            expect(_names(self.settings.switched_on_of(self.story_map))).to(equal(["markdown"]))
 

@@ -1,0 +1,35 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T18:39:54.555908+00:00",
+  "prompts": [
+    {
+      "id": "73edc2627468",
+      "text": "The person asked (2026-12-14) for the final speed and memory figures since last Friday (2026-12-11), broken down by the part of the model an edit touches: an epic, a story, a scenario, a step, a class, a method, at each fidelity there is a figure for. Friday's figures are in .sessions/main/performance-audit-20261211.md, performance-plan-20261211.md, memory-breakdown.md and progress-since-first-run.md. Measure the same operations now on main, on a throwaway copy of the repository and a throwaway cdd server or in-process graph, never the live server on port 47800: for each kind of node, its node tool's edits (rename, add, move, remove, description) answer time and the drawing time; a hand edit of its file read again; a check of its file; validate of its fidelity with graph true; plus memory of the server and its worker held and at peak. Write .sessions/main/performance-since-friday.md: one table per kind of node (Friday, now, the budget where one exists), every metric named in plain English, each change marked \ud83d\udfe2 better, \ud83d\udd34 worse or \u26aa about the same, and 'not measured on Friday' where there is no baseline; then a memory table. Change no code.",
+      "steps": [
+        {
+          "text": "Read Friday's figures and the budget specs; collect baselines per kind of node",
+          "state": "in_progress"
+        },
+        {
+          "text": "Make a throwaway copy and in-process harness in my scratch folder; measure each edit 3 times",
+          "state": "pending"
+        },
+        {
+          "text": "Measure memory of server and worker, held and peak",
+          "state": "pending"
+        },
+        {
+          "text": "Write .sessions/main/performance-since-friday.md",
+          "state": "pending"
+        },
+        {
+          "text": "Remove scratch, commit only the report, push, verify",
+          "state": "pending"
+        }
+      ],
+      "robot": "Measure",
+      "title": "Performance since Friday, by kind of node and fidelity",
+      "is_open": true
+    }
+  ]
+}

@@ -15,6 +15,7 @@ from harness.graph.edge import Edge
 from harness.graph.explorer import GraphLoaded, NodeSource
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph, Node, Source
+from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
@@ -319,6 +320,8 @@ class SessionFile:
         or while the graph holds no practice that reads steps."""
         if not (self._reads_rules or self._cross_file):
             return []
+        if self._cross_file:
+            self._graph_current_with_this_file
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
@@ -333,17 +336,19 @@ class SessionFile:
         file the edge keeps, in line order; none while the viewer asks for no folds and no rules. With rules and no
         cross_file, the file is read on its own, as its rules are, so only what the file itself declares opens and the
         session's whole graph is never read for it; with folds alone, the session's graph reads this one file again;
-        with cross_file, the session's graph is made current first."""
+        with cross_file, the session's graph is made current first, with this file read into it."""
         if not self._reads_graph:
             return []
         last_line = self.text.count("\n") + 1
         if self._reads_rules and not self._cross_file:
             return self._session.session_graph.alone.reached_in(self._alone_folder, self._located, last_line)
         if self._cross_file:
-            self._session.session_graph.current()
+            self._graph_current_with_this_file
         else:
             self._graph_holds_this_file
-        held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
+        practices = self._session.graph.practices.opened.values()
+        members = {kind for practice in practices for kind in (*practice.reading.class_types, *practice.reading.member_types)}
+        held = [node for node in self._held_here() if node.type in members]
         reached = LinesReached(held)
         return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
 
@@ -452,8 +457,21 @@ class SessionFile:
         A file's own read reads every file its practices link it to, such as a story test's whole story map, so folds
         never make one."""
         self._graph_holds_this_file
+        return [SavedNode.from_node(node) for node in self._held_here()]
+
+    def _held_here(self) -> list[Node]:
+        """Each node the session's graph holds that is read from this file, found by the files each practice's nodes
+        name (*NodesByFile*), never by reading every node: a graph of the whole working copy holds tens of thousands,
+        and reading each practice's every one to find the few of one file was most of a view's time (card
+        2f59d5e59009)."""
         practices = self._session.graph.practices.opened.values()
-        return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
+        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(self._may_be_this_file))
+        return [node for node in named if node.source is not None and self._holds(node.source)]
+
+    def _may_be_this_file(self, named: str) -> bool:
+        """Whether named, a file as a practice names it from its root, ends in this file's own name, so its nodes are
+        worth comparing with this file (``_holds``)."""
+        return named.replace("\\", "/").rpartition("/")[2].lower() == self._located.name.lower()
 
     def _own_violations(self) -> list[Violation]:
         """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a
@@ -465,7 +483,7 @@ class SessionFile:
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
         alone = {self._key(violation) for violation in self._alone.violations()}
-        return [violation for violation in self._whole.violations() if self._is_this_file(violation.location) and self._key(violation) not in alone]
+        return [violation for violation in self._broken_over_all if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
         """Each broken rule once, however many reads found it on the same lines."""
@@ -503,7 +521,7 @@ class SessionFile:
         """The session's graph made to hold this file as it is now, once for this view of the file: as it is, when what
         the graph was read from keeps the file as it is now, else by reading this one file again, as the check after an
         edit does; none when nothing was read. Making the whole graph current instead reads the whole working copy
-        whenever the graph holds less, such as after the Graph app read only the practice roots, which takes many
+        whenever the graph holds less, such as after the Graph app read only the practices' folders, which takes many
         minutes on a large repository and holds every other call to the graph behind it (ryder-04)."""
         graph = self._session.graph
         if graph.manifest is not None and graph.manifest.file_key.keeps_as_is(self._located):
@@ -511,9 +529,18 @@ class SessionFile:
         return graph.refresh([str(self._located)])
 
     @cached_property
-    def _whole(self) -> SavedGraph:
-        """The session's whole graph, made current first, so this file is in it as it is now."""
-        return self._session.session_graph.as_saved()
+    def _graph_current_with_this_file(self) -> GraphRebuilt | None:
+        """The session's graph made current once for this view of the file, with this file read into it: a session's
+        graph opens by names, epics down to stories and modules, and reads a file only when something opens it
+        (``SessionGraph.current``, card ff6d88a35590)."""
+        return self._session.session_graph.current(files=[self._located])
+
+    @cached_property
+    def _broken_over_all(self) -> list[Violation]:
+        """What the whole working copy finds broken in this file and in each other of its name, with the session's graph
+        made current first, so this file is in it as it is now."""
+        self._graph_current_with_this_file
+        return self._session.session_graph.broken_over_all(self._located.name)
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:

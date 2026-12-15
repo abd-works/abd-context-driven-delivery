@@ -16,9 +16,13 @@ from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Node
+from harness.graph.graph_sources import GraphSources
+from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_reach import ChangeSoFar
 from harness.guidance.guidance import PracticeGuidance
+from harness.graph.load_scope import LoadScope
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
@@ -29,28 +33,30 @@ from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
-from cdd_guidance.practices.clean_engineering.measures.checked_measures import CheckedCodeMeasures
-from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
+from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURED_FACTS, MEASURES_TAKEN_FACT, CheckedCodeMeasures
+from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, MODULE, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools, NotMeasuredYet
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
-from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks, MemberNames
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
-from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses, FilesByFolder, KeptDocumentation
+from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, PUBLIC_SOURCES_READ, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
-from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
+from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, source_order
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile, KeptReads
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
+from cdd_guidance.practices.clean_engineering.reading.folder_files import FolderFiles, declaring
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
-from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ScriptImports
-from cdd_guidance.practices.source_code.script_imports import path_aliases
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ImportRoots, ScriptImports
+from cdd_guidance.practices.source_code.script_paths import path_aliases
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -58,6 +64,8 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 # The documents in a `.context` Clean Engineering reads besides class model documents: a module's card, whose words are
 # facts of its module, and a bounded context's document, whose presence is one.
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
+# The kinds of file a code measure is taken of.
+_MEASURED_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -67,6 +75,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     as a whole. Every practice that links to the code asks its code index; a realization asks its model documents."""
 
     class_types = ("OoadClass",)
+    # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.
+    facts_of_the_reading = frozenset({PUBLIC_SOURCES_READ})
     member_types = ("Operation", "Property")
     # A refresh makes each edge into a class or member it read again to the node read under the same identity, so the
     # files that call or name it keep their links (``PracticeLoading.carry_edges``).
@@ -101,25 +111,26 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         super().__init__(practice)
         self.code_index = CodeIndex(self)
         self.model_documents = ModelDocuments(self)
+        # The model documents whose classes a batch edited and whose links are still to be made, by their paths.
+        self.cards_unlinked: set[str] = set()
         # The tools a project's choices name, by that name; a spec stands its own in for an outside tool here.
         self.measuring_tools: dict[str, type[MeasuringTool]] = dict(TOOLS)
         # The choices read, with the session, or the folder the graph reads from, they were read for.
         self._chosen_tools: tuple[object, ChosenTools] | None = None
         # Each member the last refresh linked again that now calls other members than it did; none after a whole read.
         self.calls_changed: list[Node] | None = None
+        # What each member of the files the refresh under way reads again called before it dropped them, with the scope
+        # of that refresh (``refresh_begins``).
+        self._calls_before: tuple[object, dict[str, set[str]]] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
         # from, from the last read: a refresh works out only the classes read again or written since (``ClassLinks``).
         self.class_attributes: dict[int, tuple[Node, str, set[str]]] = {}
-        # The names of the members each class declares, kept from one read to the next.
-        self.member_names = MemberNames()
         # What the parts that compare the operations with each other keep of them, by the part (*KeptOperations*).
         self.kept_operations: dict[type, KeptOperations] = {}
         # The collections each code file assigned when *SecondRegistries* last compared them, by the file.
         self.collections_read: dict[str, tuple[tuple[str, frozenset[str]], ...]] = {}
-        # The documentation of each public source file a read parsed, kept for the refreshes after it.
-        self.kept_documentation = KeptDocumentation()
         # The code files under the source root by their folder, kept while a scan lists the same ones.
         self.files_by_folder = FilesByFolder()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
@@ -130,10 +141,30 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         else a code file (*CodeFileAsRead*)."""
         return ClassModelAsRead(self, file) if file.endswith(".md") else CodeFileAsRead(self, file)
 
+    def refresh_begins(self, files: list[Path]) -> None:
+        """Note what each operation and property read from files calls, by its identity and theirs, before the refresh
+        drops them: a member read again that calls what it called before drives what it drove, so the specs reaching
+        code through it need not be linked again (``CallLinks.link``)."""
+        read_from = self.in_graph.loading.from_root(files)
+        edges = self.in_graph.edge_index
+        calls = {
+            node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)}
+            for node in self.in_graph.naming_lines_where(read_from.__contains__)
+            if node.type in ("Operation", "Property") and node.source.file in read_from
+        }
+        self._calls_before = (self.graph.scope, calls)
+
+    def calls_before_refresh(self) -> dict[str, set[str]]:
+        """What each member the refresh under way reads again called before it, by the member's identity; none on any
+        other read."""
+        held = self._calls_before
+        return held[1] if held is not None and held[0] is self.graph.scope else {}
+
     def refresh_ends(self) -> None:
         """Have each part that compares the operations keep, of the nodes touched since it last read them, only those its
         next record reads (``KeptOperations.settle``), so the nodes the refresh replaced are freed now (card
         8ec20655334b)."""
+        self._calls_before = None
         for kept in self.kept_operations.values():
             kept.settle(self.in_graph)
 
@@ -153,7 +184,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     metric_node_types = tuple(node_type for node_types in NODE_TYPES.values() for node_type in node_types)
 
-    def metrics_of(self, node: Node) -> list[NodeMetric]:
+    def rule_metrics_of(self, node: Node) -> list[NodeMetric]:
         """The measures of production code a limit rule reads on node, each with its value and the project's limit:
         the one list the limit rules and the explorer tree's metrics group both read. After them come the measures
         shown for information (``SHOWN_WITHOUT_LIMIT``), each with its value and no limit. A project that holds its
@@ -163,15 +194,51 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return []
         limited = [(measure, chosen.limit(measure)) for measure in MEASURES if node.type in NODE_TYPES[measure.of]]
         held = [(measure, limit, measure.value_on(node)) for measure, limit in limited if limit is not None or measure in SHOWN_WITHOUT_LIMIT]
-        return [NodeMetric(measure.name, measure.label, value, limit, measure.least) for measure, limit, value in held if value is not None]
+        untaken = self._not_measured_yet(node) if any(value is None for _measure, _limit, value in held) else set()
+        return [
+            NotMeasuredYet(measure.name, measure.label, None, limit, measure.least) if value is None else NodeMetric(measure.name, measure.label, value, limit, measure.least)
+            for measure, limit, value in held
+            if value is not None or measure.name in untaken
+        ]
 
-    def keep_code_measures(self, files: list[Path]) -> None:
+    def _not_measured_yet(self, node: Node) -> set[str]:
+        """The names of the measures of the module node that nobody has taken since its files last changed
+        (``MEASURES_TAKEN_FACT``) and that no reason is kept for; none for any other node, and for a module that holds
+        no production code, which is never measured."""
+        taken = node.get_fact(MEASURES_TAKEN_FACT, None) or []
+        names = {measure.name for measure in MEASURES if measure.of == MODULE and self.chosen_tools.supplied_by_a_tool(measure) and measure.name not in taken and not node.has_fact(measure.not_taken_fact)}
+        return names if node.type == "Module" and names and self._holds_production_code(node) else set()
+
+    def _holds_production_code(self, module: Node) -> bool:
+        """Whether a file of the module's own folder, or of a package inside it, is production code."""
+        own = [module, *(folder for folder in self.in_graph.nodes("Package") if is_under(folder.source.file, module.source.file))]
+        return any(folder.get_fact(PRODUCTION_FACT, False) for folder in own)
+
+    def production_files_under(self, folder: str) -> dict[str, Path]:
+        """Each production code file on disk at or below folder, or every one when folder is empty, by its path from the
+        source root: those of the folders the practice takes its files from, whether or not the graph read them."""
+        root, suffixes = Path(self.in_graph.source_root), set(self.practice.formats.suffixes)
+        found: dict[str, Path] = {}
+        for top in self.scope.roots(root):
+            listed = self.files_by_folder.of(KeptScans.of(self.graph).files(self.scope, top, suffixes), root)
+            within = [path for name, paths in listed.items() if not folder or is_under(name, folder) for path in paths if path.suffix in _MEASURED_SUFFIXES]
+            found.update({path.relative_to(root).as_posix(): path for path in within})
+        return {relative: found[relative] for relative in sorted(found) if not self.test_code.is_test_code(relative)}
+
+    def keep_code_measures(self, files: list[Path], checking: bool = True) -> None:
         """Keep the code measures of files as facts on the functions, classes and modules read from them, each supplied
         by the tool the project chose for the measure in the file's language, so the limit rules read them as they read
-        any fact. A project whose config chooses no tools keeps none."""
+        any fact. checking says whether the rules run next: only then is every file of a module measured that nobody has
+        measured yet, since a body changed by hand runs none. A project whose config chooses no tools keeps none."""
         if files and self.chosen_tools.measures_code:
             report_progress("clean_engineering · code measures")
-            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again()).take()
+            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again(), checking).take()
+
+    def forget_measures(self) -> None:
+        """Keep no code measure, as after a read of every file: the next validate naming a file measures it again."""
+        for node in self.in_graph.nodes():
+            for fact in MEASURED_FACTS & node.data.keys():
+                node.forget_fact(fact)
 
     def _classes_linked_again(self) -> list[Node]:
         """The classes the refresh under way kept whose own edges, or their members' edges, came or went, as a class
@@ -209,13 +276,19 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         code both write is one node, holding the document's facts and relationships beside the code's, so a refresh of
         the document reads that code again too, and the node holds what the document says now, as a fresh read leaves
         it. A class whose card reads as the node's read of it (*DocumentCards*) keeps its code's node, which the read of
-        the document joins again at the card's place now. A refresh of no model document reads no other file."""
-        documents = self.in_graph.loading.from_root(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING))
+        the document joins again at the card's place now.
+
+        A refresh of code reads with it each model document above that code changed since the graph read it, since the
+        read joins the code's classes to their cards as the document is now: read unnamed, the document gave the class
+        its card's new line while the graph still said it held the old text, and the next edit of the card looked for
+        that line in the old text and was refused (card 9e638dacde0f). Any other refresh reads no other file."""
+        changed = self.model_documents.changed_above([path for path in files if not path.name.endswith(MODEL_DOCUMENT_ENDING)])
+        documents = self.in_graph.loading.from_root([*(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING)), *changed])
         if not documents:
             return []
         reads = {relative: self.model_documents.card_reads_now(relative) for relative in documents}
         joined = {node.source.file for node in self.in_graph.nodes("OoadClass") if node.source.file not in documents and self._card_changed(node, reads)}
-        return sorted(Path(self.in_graph.source_root) / file for file in joined)
+        return sorted([*changed, *(Path(self.in_graph.source_root) / file for file in joined)])
 
     def _card_changed(self, node: Node, reads: dict[str, dict[str, list[str]] | None]) -> bool:
         """Whether a document of reads, each document's reads of its classes now by name, joined to node, the code's
@@ -237,12 +310,13 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         ``.context``, it reads none of (#127)."""
         return any(self._may_read_file(Path(file)) for file in files)
 
-    def code_files_read_again(self, change: "ChangeSoFar") -> list[str] | None:
+    def code_files_read_again(self, change: "ChangeSoFar", with_cards: bool = False) -> list[str] | None:
         """The files the refresh under way names that the practice reads, each from its source root, when each is a
         code file or a class model document still there whose nodes the refresh dropped to read again, or one that gave
         no node before or now, as a module of values alone, or a document whose every card its code declares, does;
         none when the refresh names none, or names a module card, the project's config, or a file gone or read for the
-        first time, whose change a reading may read past what its nodes hold. What a document says of a class is facts
+        first time, whose change a reading may read past what its nodes hold; a module card counts with_cards, for a
+        reading that reads its words only as facts of its module. What a document says of a class is facts
         of the class's node, which a reading that reads them is asked about. A file the practice reads nothing of, such
         as a scenarios file Stories reads with its story tests, is left out: a step reworded in one worked out every
         compared fact and every test's reach again, and a card reworded by hand in a model document every compared
@@ -255,7 +329,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return None
         suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
         read_now = {node.source.file for node in self.in_graph.nodes_read_now()}
-        if any(not (Path(file).suffix in suffixes or self._is_model_document(file) or self.keeps_drawing(Path(file))) or (file not in change.dropped_files and file in read_now) for file in held):
+        if any(not (Path(file).suffix in suffixes or self._is_model_document(file) or self.keeps_drawing(Path(file)) or (with_cards and PurePosixPath(file).name == CARD_NAME)) or (file not in change.dropped_files and file in read_now) for file in held):
             return None
         return sorted(held)
 
@@ -321,6 +395,55 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         document = Path(file).with_suffix(".md")
         return is_drawing(Path(file)) and document.parent.name == ".context" and document.name.endswith(MODEL_DOCUMENT_ENDING)
 
+    def files_of_names(self) -> list[Path]:
+        """Each module's card, which names the module its folder is."""
+        return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
+
+    def files_behind(self, node: Node) -> list[Path]:
+        """A folder's own source files, and the model documents that describe its classes; any other node's are the file it
+        was read from."""
+        if node.type not in FOLDER_TYPES:
+            return super().files_behind(node)
+        files = self._folder_files(node)
+        return sorted([*files.own(), *files.described()])
+
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """Of a folder, the model documents that card its classes, and of its own files only those declaring a class at
+        the first part of below, or none when that part is a folder of its own; any other node's are its files behind.
+        An edit of a class card names the class by the path its code gives it, so the read joins the card to that code
+        without reading the module: reading every file of harness/graph made each edit of graph-populate-model.md take
+        25 to 78 s (card 9eb5fa46b8a1). A class the folder cards and none of its own files declares is looked for in the
+        folders under it, whose code gives the class another path, so an edit at the card's own path is refused naming
+        that one rather than written on the card alone (card e8ba6f4fecb3)."""
+        if node.type not in FOLDER_TYPES or not below:
+            return self.files_behind(node)
+        files = self._folder_files(node)
+        part = below.split("/")[0]
+        if any(each.type in FOLDER_TYPES for each in self.in_graph.nodes_at_path(f"{node.path}/{part}")):
+            return sorted(files.described())
+        own = files.declaring(part)
+        below_it = self.code_of_cards(Path(self.in_graph.source_root) / node.source.file, {part}) if not own and files.cards(part) else []
+        return sorted([*own, *files.described(), *below_it])
+
+    def code_of_cards(self, folder: Path, parts: set[str]) -> list[Path]:
+        """Each code file under folder the graph has not read yet that declares a class at one of parts, the last part
+        of the path of a class a model document of folder cards; only the text of each is searched."""
+        under, reads = folder.resolve(), self.graph.reads
+        files = [path for path in GraphSources(self.graph).files_of([self.practice.key]) if path.suffix in self.practice.formats.suffixes and path.is_relative_to(under)]
+        return declaring([path for path in files if not reads.has_read(path)], parts)
+
+    def _folder_files(self, folder: Node) -> FolderFiles:
+        return FolderFiles((Path(self.in_graph.source_root) / folder.source.file).resolve(), self.practice.formats.suffixes)
+
+    def read_names(self) -> None:
+        """Add each folder of code as its module or package, under the folder around it, with its card; no source file is
+        read."""
+        report_progress("clean_engineering · names")
+        self.code_index.forget()
+        folders = CodeFolders(self, LoadScope(self.graph.scope.folder).within(self.folders_taken_from))
+        folders.add()
+        folders.link()
+
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class
         model, adding the folders, classes, properties, operations, and parameters it parsed as nodes, and each class a
@@ -330,6 +453,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.code_index.forget()
         # A file the refresh names gone, or the old path of one renamed, is no longer kept.
         self.code_index.kept_files.forget_gone(self.scope.named or [])
+        self.code_index.outside_imports.forget_reaching(self.scope.named)
         self._drawn = None
         # The project's choices are read again with each read, so a limit changed in its config holds from the next one.
         self._chosen_tools = None
@@ -342,7 +466,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
-        self.keep_code_measures(list(self.scope.edited_files or []))
+        self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:
@@ -377,6 +501,7 @@ class CodeIndex:
         # The classes each production file imports, by its path, as its folder kept them.
         self._imports: dict[str, list[ClassReference]] | None = None
         self._files: dict[str, CodeFile] = {}
+        self._import_roots: ImportRoots | None = None
         # The classes that extend or satisfy each class, by its id, read once the inheritance edges are linked.
         self._extended_by: dict[int, list[Node]] | None = None
         # The classes each class extends, as the file it is written in names them, by the class's id with the class:
@@ -388,6 +513,11 @@ class CodeIndex:
         # the next: a refresh asks them of every file the graph holds, and a file is read again only when it changed since.
         self._own_kept_files = KeptCodeFiles()
         self._kept_imports = KeptReads(self._imports_read)
+        # What each file declares at its top, and the names it imports from outside the code, kept by its path from one
+        # read to the next while its text stays the same: each after-edit check worked them out again for every test
+        # file it walked (card e18e6bae477d).
+        self.declarations: KeptByFile[ModuleDeclarations] = KeptByFile(lambda text, _relative, is_script: ModuleDeclarations(text, is_script))
+        self.outside_imports = OutsideImports(lambda: self.import_roots)
 
     @property
     def kept_files(self) -> KeptCodeFiles:
@@ -397,11 +527,13 @@ class CodeIndex:
         return KeptCodeFiles.of(graph) if graph is not None else self._own_kept_files
 
     def forget(self) -> None:
-        """Drop the index, so the next question after a read indexes what the read added."""
+        """Drop the index, so the next question after a read indexes what the read added. What a file's text alone
+        answers is kept (``declarations``, ``outside_imports``), read again once the text changes."""
         self._classes.renew()
         self._members.renew()
         self._imports = None
         self._files = {}
+        self._import_roots = None
         self._extended_by = None
         self._bases = {}
         self.answers = MemberAnswers(self)
@@ -410,6 +542,13 @@ class CodeIndex:
     def source_root(self) -> str:
         """The folder the code read is read from, which each node's file is named from."""
         return str(self._reading.in_graph.source_root)
+
+    @property
+    def import_roots(self) -> ImportRoots:
+        """The folders the code's imports are read from, `src/` among them, as the project's folders are for this read."""
+        if self._import_roots is None:
+            self._import_roots = ImportRoots(Path(self.source_root))
+        return self._import_roots
 
     def class_declaring(self, member: Node) -> Node | None:
         """The class that declares member; none for a module's function."""
@@ -432,14 +571,19 @@ class CodeIndex:
         """The operations the class declared owns, in the order the read added them."""
         return [edge.child for edge in self._reading.graph.edges.from_parent("owns", declared) if edge.child.type == "Operation"]
 
-    def span_of(self, member: Node) -> CodeSpan:
-        """The member's own code, the class that declares it, the type hint of each of its parameters, and how an object
+    def span_of(self, member: Node, written: list[str] | None = None) -> CodeSpan:
+        """The member's own code, as its node read it, or written, the lines its file now holds of it, the class that declares it, the type hint of each of its parameters, and how an object
         it builds is reached: in the constructor for a constructor or a field, whose initializer runs as its object is
         built, else on each call."""
-        text = CodeSpan.code_of(member.source.text) if member.source.file else ""
+        text = CodeSpan.code_of("".join(written) if written is not None else member.source.text) if member.source.file else ""
         typed = {edge.child.name: str(edge.child.get_fact("type_hint") or "") for edge in self._reading.graph.edges.from_parent("hasParameter", member)}
         builds = member.name in CONSTRUCTOR_NAMES or (member.type == "Property" and not member.get_fact("is_property"))
         return CodeSpan(text, self.class_declaring(member), typed, creates=CREATED_IN_THE_CONSTRUCTOR if builds else CREATED_ON_EACH_CALL)
+
+    @staticmethod
+    def span_after(before: list[str], line: str) -> CodeSpan:
+        """line alone, written in no class, read after the lines before it, which make the locals it names."""
+        return CodeSpan(CodeSpan.code_of(line), before=CodeSpan.code_of("".join(before)))
 
     def file(self, relative: str, imports: list[ClassReference] | None = None) -> CodeFile:
         """The file at relative, from the source root, as its code names things. A production file's imports are those
@@ -466,6 +610,18 @@ class CodeIndex:
     def _imports_read(self, text: str, relative: str, source_root: str, _aliases: tuple) -> list[ClassReference]:
         root = Path(source_root)
         return ScriptImports(text).class_references(root / relative, root)
+
+    def imports_written(self, relative: str, text: str) -> None:
+        """Keep what the file at relative imports as an edit just left its text, text, so the next rename or move of a class
+        it now imports finds it; nothing for a file whose imports the read does not keep."""
+        for folder in folders_of(self._reading.in_graph):
+            kept = folder.get_fact("imported_classes_by_file") if folder.has_fact("imported_classes_by_file") else {}
+            if relative in kept:
+                root = Path(self.source_root)
+                references = ScriptImports(text).class_references(root / relative, root)
+                folder.set_fact("imported_classes_by_file", {**kept, relative: sorted(references)})
+                self._imports = None
+                self._files.pop(relative, None)
 
     def has_imports(self, relative: str) -> bool:
         """Whether the read keeps the imports of the file at relative, as it does for each production file it read."""
@@ -579,7 +735,7 @@ class CodeFileAsRead:
         reading.graph.file_texts.write_held()
         root = Path(reading.in_graph.source_root)
         file = root / relative
-        module = reading.practice.formats.for_file(file).parse(file.read_text(encoding=SOURCE_ENCODING)).file_module()
+        module = reading.practice.formats.for_file(file).parse(text_at(file, encoding=SOURCE_ENCODING)).file_module()
         module.source_facts.load(file, root)
         self._relative = relative
         self._classes = module.classes
@@ -619,6 +775,12 @@ class CodeFileAsRead:
     def _owner_of(self, member: Operation | Property) -> OoadClass:
         return next(oclass for oclass in self._classes if any(member is each for each in self._members_of(oclass)))
 
+    def shares_a_line(self, name: str) -> bool:
+        """Whether two members of the class called name stand on one line, as a script's constructor and each field one of
+        its parameters declares do, where ``part_at_line`` tells only the first."""
+        lines = [self._line_of(each) for oclass in self._classes if oclass.name == name for each in self._members_of(oclass)]
+        return len(set(lines)) < len(lines)
+
     def _line_of(self, member: Operation | Property) -> int:
         """The line a read places member at: an operation's first line, a field's own."""
         return member.source_lines[0] if isinstance(member, Operation) else (member.line or 1)
@@ -633,7 +795,7 @@ class ClassModelAsRead:
         # The document is read from disk, so a batch of edits holding its writes writes them first.
         reading.graph.file_texts.write_held()
         self._relative = relative
-        model = reading.model_documents.model_described_by((Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8"))
+        model = reading.model_documents.model_described_by(text_at(Path(reading.in_graph.source_root) / relative))
         self._classes = [oclass for module in model.modules for oclass in module.classes]
         self._nodes = ClassNodes(reading)
         self._described = DescribedClasses(reading, self._nodes)
@@ -752,7 +914,7 @@ class ModelDocuments:
 
     def _text_of(self, file: Path) -> str:
         """The text of one model document, as it is on disk now."""
-        return file.read_text(encoding="utf-8")
+        return text_at(file)
 
     def model_described_by(self, text: str) -> CleanEngineeringModel:
         """The class model a document's text describes, read in the practice's model document format, each class at its
@@ -788,8 +950,23 @@ class ModelDocuments:
         edited = scope.edited_files
         folders = self._every_folder() if edited is None else {folder for folder in (self._root, *(scope.folders or [])) if self._reading.reads(folder)}
         named = {path for path in (edited or []) if path.name.endswith(MODEL_DOCUMENT_ENDING)}
-        found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}")} | named
+        found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}") if self._is_opened(model)} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
+
+    def _is_opened(self, document: Path) -> bool:
+        """Whether a read of the folders around document reads it: always, but on a graph opened by names, where only a
+        document the graph has read is, so one waits until its folder is opened; opening one code file of harness/graph
+        read its folder's three model documents and added 1,311 nodes of classes whose code nobody opened (card
+        baf9af6cecfc)."""
+        reads = self._reading.graph.reads
+        return not reads.opened_by_names or reads.has_read(document)
+
+    def changed_above(self, files: list[Path]) -> list[Path]:
+        """Each model document of a folder that holds one of files, however deep, that changed since the graph read it."""
+        root = self._root.resolve()
+        folders = {folder for file in files for folder in Path(file).resolve().parents if folder.is_relative_to(root)}
+        documents = (document for folder in folders for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))
+        return [document for document in self._reading.changed_since_read(documents) if not self._read_by_another_practice(document)]
 
     def describes(self, folder: Path) -> bool:
         """Whether the ``.context`` of folder holds a model document of the practice's own."""

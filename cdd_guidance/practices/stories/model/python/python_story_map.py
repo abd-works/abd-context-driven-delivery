@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, Dict, List, Optional
 
 from cdd_guidance.practices.source_code import PYTHON
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
-from cdd_guidance.practices.stories.model.python.nodes import PythonEpic
+from cdd_guidance.practices.stories.model.python.nodes import FunctionDecorator, PythonEpic
+from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
 from cdd_guidance.practices.stories.model.python.shared_story_file import SHARED_SUFFIX, SharedStoryFile, is_shared_story_file
+from cdd_guidance.practices.stories.model.python.shared_story_moved import SharedStoryMoved
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
-from cdd_guidance.practices.stories.model.story_file import StoryFile, flat_steps
+from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import Background, Story
 from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, background_examples_line, example_names_of, story_description, story_notes_lines
 
@@ -50,17 +52,19 @@ class PythonStoryWriting(StoryWriting):
         return lines + background_examples_line(story, "# ") + [f"with story({self.quoted(story.name)}):"]
 
     def story_background_lines(self, background: "Background") -> List[str]:
-        scope = background.name if re.fullmatch(r"\w+", background.name or "") else "each"
-        lines = [f"{self.language.indent}with background.{scope}:"]
-        for step in background.steps:
-            lines.extend(self._step_lines(StepClause(step, "given"), self.language.indent * 2))
-        return lines
+        return self._background_lines(background, self.language.indent)
 
     def scenario_background_lines(self, background: "Background", indent: str) -> List[str]:
-        lines = [f"{indent}{self.language.comment('background: ' + background.name)}"]
-        for step in flat_steps(background.steps):
-            lines.append(f"{indent}{self.language.comment(f'background-step: {step.keyword} | {step.text}')}")
-        return lines
+        return self._background_lines(background, indent)
+
+    def _background_lines(self, background: "Background", indent: str) -> List[str]:
+        """background as steps the story test runs before the scenarios beside it, or before the givens after it in the
+        one scenario it is written in."""
+        scope = background.name if re.fullmatch(r"\w+", background.name or "") else "each"
+        lines = [f"{indent}with background.{scope}:"]
+        for step in background.steps:
+            lines.extend(self._step_lines(StepClause(step, "given"), indent + self.language.indent))
+        return lines if background.steps else [*lines, *(f"{indent}{self.language.indent}{line}" for line in self.empty_block)]
 
 
 class PythonStoryMap(CodeStoryMap):
@@ -69,6 +73,32 @@ class PythonStoryMap(CodeStoryMap):
     epic_class = PythonEpic
     language = PYTHON
     writing_class = PythonStoryWriting
+
+    @classmethod
+    def replay_lists_beside(cls, file: Path, text_of: Callable[[Path], str]) -> Dict[Path, ReplayLists]:
+        """The lists of each Python file beside file, a shared story file, that replays it on a tier (*ReplayLists*)."""
+        if not file.name.endswith(SHARED_SUFFIX):
+            return {}
+        slug = file.name.removesuffix(SHARED_SUFFIX)
+        texts = {beside: text_of(beside) for beside in sorted(file.parent.glob(f"*{Path(SHARED_SUFFIX).suffix}")) if beside != file}
+        return {beside: ReplayLists(text, slug) for beside, text in texts.items() if slug in text}
+
+    @classmethod
+    def story_parted(cls, shared: Path, own: Path, story: str, text_of: Callable[[Path], str]) -> Dict[Path, str]:
+        """shared, a shared story file, without story's scenarios, own holding them alone (*SharedStoryMoved*), and each
+        file that replays shared on a tier beside one that replays own, its lists each naming the scenarios its own
+        shared file holds (*ReplayLists*)."""
+        moved = SharedStoryMoved(text_of(shared), story)
+        slug, own_slug = (file.name.removesuffix(SHARED_SUFFIX) for file in (shared, own))
+        parted = {shared: moved.left, own: moved.taken}
+        taken, left = (FunctionDecorator.scenarios_in(text) for text in (moved.taken, moved.left))
+        for file, lists in cls.replay_lists_beside(shared, text_of).items():
+            if not lists.replays:
+                continue
+            parted[file] = lists.naming_only(left) if moved.left else ""
+            own_name = f"{own_slug}{file.name.removeprefix(slug)}" if file.name.startswith(slug) else f"{own_slug}.{file.name}"
+            parted[own.parent / own_name] = ReplayLists(lists.naming_only(taken), slug).replaying(own_slug)
+        return parted
 
     def story_file(self, path: str, content: str, project: Optional[Path] = None) -> StoryFile:
         """The story file at path: a shared story file, read from its scenario and step functions, or a story test,

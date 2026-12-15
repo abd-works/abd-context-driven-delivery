@@ -84,24 +84,18 @@ with description("a new building block's card"):
         expect(MarkdownBoundedContextMap().card_rendered(MarkdownBoundedContextMap().card_read(lines))).to(equal(lines))
 
 
-with description("a building block's card typing a member by a class renamed"):
+with description("a building block's card naming an event renamed"):
     with before.each:
         model = (Path(__file__).resolve().parent / "_examples" / "trip" / "domain-model.md").read_text(encoding="utf-8").splitlines()
         start = model.index("#### Order <<Aggregate Root>> <<Entity>>")
         end = next(at for at in range(start + 1, len(model)) if model[at].startswith("####"))
-        self.card = DomainClass("Order", 1)
         self.read = MarkdownBoundedContextMap().card_read(model[start:end])
         self.before = MarkdownBoundedContextMap().card_rendered(self.read)
 
-    with it("should write the new name as the type of the member the graph links to the class, every other line as it was"):
-        self.card.span_edited(self.read, "reference_renamed", {"members": ["lines"], "old": "OrderLine", "name": "Line"})
+    with it("should write the new name in each type and call that names the class, every other line as it was"):
+        self.read.reference_renamed("OrderLine", "Line")
         changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
-        expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")]))
-
-    with it("should write the new name in the call of the operation the graph links to the class, every other line as it was"):
-        self.card.span_edited(self.read, "reference_renamed", {"members": ["total"], "old": "OrderLine", "name": "Line"})
-        changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
-        expect(changed).to(equal([("\t-> OrderLine.price", "\t-> Line.price")]))
+        expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line"), ("\t-> OrderLine.price", "\t-> Line.price")]))
 
 
 with description("a DDD class"):
@@ -171,20 +165,21 @@ with description("a module holding a value object"):
             expect([item.name for item in self.cloned.operations]).to(equal(["add"]))
 
 
-# DDD relates its contexts by mappings and its aggregates by integrations, in its own model, so neither publishes the
-# module card's dependencies edit it inherits; what a context or an aggregate keeps true is still edited (card
-# 7022039e02d6).
+# The tools a context and an aggregate publish of what a module card says: what it keeps true, and what it depends on.
 with description("the tools of a DDD section"):
     with context("that is an aggregate"):
-        with it("should offer no edit of a module card's dependencies"):
-            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("set_dependencies"))
+        with it("should edit the aggregates it depends on"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("set_dependencies"))
 
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("edit_description"))
 
+        with it("should add no module card in it"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("new_module"))
+
     with context("that is a bounded context"):
-        with it("should offer no edit of a module card's dependencies"):
-            expect(ToolsetMembers.of(BoundedContext).tool_names).not_to(contain("set_dependencies"))
+        with it("should edit the contexts it depends on"):
+            expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("set_dependencies"))
 
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("edit_description"))

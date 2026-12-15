@@ -14,6 +14,7 @@ from cdd_guidance.practices.tdd.rules import BY_SLUG
 from cdd_guidance.practices.tdd.rules.rule_examples import SPEC_REACHING_A_PROCESS, assert_tdd_example_pair
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.rule_fixture import RuleFixture, RulePair
 
 _STORY_EXAMPLES = Path(__file__).resolve().parent / "practices" / "stories" / "model" / "typescript" / "_examples"
@@ -75,18 +76,13 @@ with description("a test file TDD checks in the graph") as self:
         with before.all:
             fixture = RuleFixture(Bdd, {"widget_spec.py": _SPEC_OPENING_WITH_A_DEEPER_EXAMPLE.strip() + "\n", "gadget_spec.py": "with description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n"})
             (fixture.root / "gadget_spec.py").write_text("import subprocess\n\nwith description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n", encoding="utf-8")
-            read: list[str] = []
-            kept = Path.read_text
-            Path.read_text = lambda path, *args, **kwargs: (read.append(path.name), kept(path, *args, **kwargs))[1]
-            try:
+            with files_read() as read:
                 fixture.practice.reading.graph.refresh([str(fixture.root / "gadget_spec.py")])
-            finally:
-                Path.read_text = kept
-            self.read = read
+            self.read = {path.name for path in read}
             self.gadget = next(spec for spec in fixture.practice.reading.in_graph.nodes("Spec") if spec.source.file == "gadget_spec.py")
 
         with it("should not be read again"):
-            expect("widget_spec.py" in self.read).to(equal(False))
+            expect([file in self.read for file in ("gadget_spec.py", "widget_spec.py")]).to(equal([True, False]))
 
         with it("should leave the spec that changed with what it imports now"):
             expect([module for _file, _line, module in self.gadget.get_fact("real_resources")]).to(equal(["subprocess"]))

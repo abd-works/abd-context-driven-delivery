@@ -19,15 +19,19 @@ class InMemoryJsonFile(JsonFile):
 
     STORE: dict[str, str] = {}
     _LOCKS: dict[str, threading.RLock] = {}
+    # How many times each path's text was put in memory: its version, as a file's identity, time and size are.
+    _WRITES: dict[str, int] = {}
 
     @classmethod
     def forget_all(cls) -> None:
         cls.STORE.clear()
         cls._LOCKS.clear()
+        cls._WRITES.clear()
 
     @classmethod
     def put_text(cls, path: Path, text: str) -> None:
         cls.STORE[str(path)] = text
+        cls._WRITES[str(path)] = cls._WRITES.get(str(path), 0) + 1
 
     @classmethod
     def text_of(cls, path: Path) -> str:
@@ -40,6 +44,12 @@ class InMemoryJsonFile(JsonFile):
 
     def exists(self) -> bool:
         return str(self.path) in self.STORE or self.path.is_file()
+
+    @property
+    def version(self) -> tuple[int, ...] | None:
+        if str(self.path) in self.STORE:
+            return (self._WRITES.get(str(self.path), 0),)
+        return super().version
 
     def _text(self) -> str:
         kept = self.STORE.get(str(self.path))
@@ -63,7 +73,7 @@ class InMemoryJsonFile(JsonFile):
 
     def write(self, json_object: Mapping[str, Any]) -> Path:
         text = (json.dumps(dict(json_object), separators=(",", ":")) if self._compact else json.dumps(dict(json_object), indent=2)) + "\n"
-        self.STORE[str(self.path)] = text
+        self.put_text(self.path, text)
         return self.path
 
     @contextmanager

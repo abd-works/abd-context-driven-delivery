@@ -52,6 +52,9 @@ class _ChatWithoutAnAgent(CursorCli):
 
 
 with description("the Agent BDD practice"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with it("should be a BDD practice"):
         expect(issubclass(AgentBdd, Bdd)).to(be_true)
 
@@ -127,6 +130,11 @@ with description("the Agent BDD practice"):
             expect([path for path in self.written if path.startswith("bdd/")]).to(
                 equal(sorted(f"bdd/bdd-{fidelity}.md" for fidelity in Bdd(fidelity=None).fidelities.entries))
             )
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 with description("an agent spec file"):

@@ -87,3 +87,10 @@ Observed.
 *When* Claude Code generates with the guidance mapping ++{foo: bar}++
 *Then* ++{foo: bar}++ is refused, saying a mapping names its practice in toolset
   *And* the refusal lists ++stories-story-map++ among the slugs there are
+
+#### Scenario: Name the areas the session works in
+
+*Given* the session's primary area of change holds the sub-epic Take Orders, at ++sell-books/take-orders++  
+*When* Claude Code generates with guidance ++stories-story-map++  
+*Then* the answer names ++sell-books/take-orders++ as the primary area of change, where the work is written  
+  *And* the answer says to put a node written outside the areas in one with session.add_to_area

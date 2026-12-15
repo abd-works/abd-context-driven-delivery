@@ -534,3 +534,66 @@ with description("a spec rendered to code"):
     with context("that was read from a python spec that does not parse"):
         with it("should refuse to read it as an empty spec"):
             expect(lambda: _render("markdown", _UNFINISHED_PYTHON, "python")).to(raise_error(UnreadableSpec))
+
+    with context("whose blocks open a mamba name the file does not import"):
+        with it("should add the name to the mamba import in the order its names are in"):
+            spec = 'from mamba import description, it\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("description, it", "context, description, it")))
+
+        with it("should add the name last to a mamba import whose names are in no order"):
+            spec = 'from mamba import it, description\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("it, description", "it, description, context")))
+
+        with it("should add the name on a line of its own to a mamba import written over several lines"):
+            spec = 'from mamba import (\n    description,\n    it,\n)\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("(\n    description,", "(\n    context,\n    description,")))
+
+        with it("should import it from mamba after the file's other imports when it imports nothing from mamba"):
+            spec = '"""A cart."""\n\nfrom expects import expect\n\n\nwith description("a cart"):\n    pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("expect\n", "expect\nfrom mamba import description\n", 1)))
+
+        with it("should leave a file that imports every name it opens as it was"):
+            expect(PythonBddModel().blocks_imported(_CART_PYTHON)).to(equal(_CART_PYTHON))
+
+        with it("should leave a file that imports everything from mamba as it was"):
+            spec = 'from mamba import *\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec))
+
+        with it("should keep the line endings of a file written with carriage returns"):
+            spec = 'from mamba import description, it\r\n\r\n\r\nwith description("a cart"):\r\n    with context("that is new"):\r\n        pass\r\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("description, it", "context, description, it")))
+
+        with it("should keep a name imported under another name as it is written"):
+            spec = 'from mamba import description as subject, it\n\n\nwith subject("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("description as subject, it", "context, description as subject, it")))
+
+        with it("should keep the parentheses of a mamba import written on one line"):
+            spec = 'from mamba import (description, it)\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("(description, it)", "(context, description, it)")))
+
+        with it("should keep the comments inside a mamba import written over several lines"):
+            spec = 'from mamba import (  # the blocks it opens\n    description,  # the subject\n    it\n)\n\n\nwith description("a cart"):\n    with context("that is new"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("opens\n", "opens\n    context,\n")))
+
+        with it("should put a name after the last one written over several lines, giving that one its comma"):
+            spec = 'from mamba import (\n    description\n)\n\n\nwith description("a cart"):\n    with context("that is new"):\n        with it("should be empty"):\n            pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("(\n    description\n)", "(\n    context,\n    description,\n    it,\n)")))
+
+        with it("should import it first in a file that imports nothing and has no doc comment"):
+            spec = 'with description("a cart"):\n    pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal('from mamba import description\n\n' + spec))
+
+        with it("should import it after the doc comment of a file that imports nothing"):
+            spec = '"""A cart."""\n\n\nwith description("a cart"):\n    pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace('."""\n', '."""\n\nfrom mamba import description\n', 1)))
+
+        with it("should import it after a from __future__ import, which stays first"):
+            spec = 'from __future__ import annotations\n\n\nwith description("a cart"):\n    pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec.replace("annotations\n", "annotations\nfrom mamba import description\n", 1)))
+
+        with it("should leave a file that does not parse as it was"):
+            expect(PythonBddModel().blocks_imported(_UNFINISHED_PYTHON)).to(equal(_UNFINISHED_PYTHON))
+
+        with it("should import no name another library opens a block with"):
+            spec = 'from mamba import description\n\n\nwith description("a cart"):\n    with open("cart.json"):\n        pass\n'
+            expect(PythonBddModel().blocks_imported(spec)).to(equal(spec))

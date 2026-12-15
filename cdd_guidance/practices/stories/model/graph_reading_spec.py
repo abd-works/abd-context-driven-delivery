@@ -3,11 +3,12 @@
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import NodeTree
 from harness.graph.rule_fixture import RuleFixture
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
-from cdd_guidance.practices.stories.model.story_tree import StoryTree
+from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.stories.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import MAP, MAP_TEXT, PYTHON_PAY, PYTHON_STORY_TEST, SUB_EPIC_FILE, SUB_EPIC_FILE_HOLDING_BOTH
@@ -133,8 +134,10 @@ with description("a story map read into the graph with two scenarios files, one 
     with it("should hold one Background, in the scenarios file that writes it"):
         expect([node.source.file for node in self.backgrounds]).to(equal([_ADD_BOOK]))
 
-    with it("should place the Background where its steps begin, since its reader names no line for its heading"):
-        expect(self.backgrounds[0].source.start_line).to(equal(37))
+    # Card 2463e4ae1aea: a background's own tools (scenario.new_background, background.remove) find its lines by its
+    # heading, the line its reader names, which a copy of the read map now keeps where it took the first step's.
+    with it("should place the Background at its heading, the line its reader names"):
+        expect(self.backgrounds[0].source.start_line).to(equal(35))
 
     with it("should give the Background only to the story whose scenarios file writes it"):
         expect([parent for parent, _child in self.project.edges("background")]).to(equal(["stories:Story:.context/story-map.md:Add Book To Cart"]))
@@ -328,17 +331,10 @@ def _map_refreshed_alone(map_text: str):
     """The files read, the story test's path, and the story test each scenario keeps as its own fact, once a project
     holding the story map, a scenarios file and a story test writing one of its scenarios refreshed its map alone,
     written as map_text."""
-    from pathlib import Path
-
     fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
     (fixture.root / MAP).write_text(map_text, encoding="utf-8")
-    read: list[Path] = []
-    kept = Path.read_text
-    Path.read_text = lambda path, *arguments, **named: (read.append(Path(path).resolve()), kept(path, *arguments, **named))[1]
-    try:
+    with files_read() as read:
         fixture.practice.reading.graph.refresh([str(fixture.root / MAP)])
-    finally:
-        Path.read_text = kept
     code_files = [node.get_fact(CODE_FILE_FACT) for node in fixture.practice.reading.in_graph.nodes("Scenario") if node.has_fact(CODE_FILE_FACT)]
     return read, (fixture.root / PYTHON_STORY_TEST).resolve(), code_files
 
@@ -387,15 +383,15 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
     # written on this repository's story map by hand.
     with context("with a description written on the story map by hand, refreshed alone"):
         with before.all:
-            from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+            from cdd_guidance.practices.stories.model.story_part_files import StoryPartFiles
 
             worked_out = []
-            kept = StoriesReadAgain._parts_by_story
-            StoriesReadAgain._parts_by_story = lambda reading_again: (worked_out.append(True), kept(reading_again))[1]
+            kept = StoryPartFiles.files_of
+            StoryPartFiles.files_of = lambda parts, story: (worked_out.append(story), kept(parts, story))[1]
             try:
                 self.read, self.map_story_test, _code_files = _map_refreshed_alone(MAP_TEXT + "\nKept for the shop, by hand.\n")
             finally:
-                StoriesReadAgain._parts_by_story = kept
+                StoryPartFiles.files_of = kept
             self.parts_worked_out = len(worked_out)
 
         with it("should read no story test again"):
@@ -403,3 +399,148 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
 
         with it("should work out no story's parts"):
             expect(self.parts_worked_out).to(equal(0))
+
+
+_ONE_SCENARIO_NAME_TWICE = (
+    "# Sub-epic: Take Orders\n\n"
+    f"{_story_heading('Place Order')}\n\n"
+    "#### Scenario: On its shelf\n\n"
+    "*Given* a book on its shelf\n"
+    "*When* the Customer places an order for the book\n"
+    "*Then* the order holds one line\n\n"
+    "#### Scenario: Order one book\n\n"
+    "*Given* a Customer with an empty basket\n"
+    "*When* the Customer places an order for one book\n"
+    "*Then* the order holds one line\n\n"
+    f"{_story_heading('Cancel Order')}\n\n"
+    "#### Scenario: On its shelf\n\n"
+    "*Given* a book on its shelf\n"
+    "*When* the Customer cancels the order for the book\n"
+    "*Then* the book is back on sale\n"
+)
+
+
+_ONE_OUTLINE_NAME_TWICE = (
+    "# Sub-epic: Take Orders\n\n"
+    f"{_story_heading('Place Order')}\n\n"
+    "#### Scenario Outline: On its shelf\n\n"
+    "*Given* <count> books on their shelf\n"
+    "*When* the Customer places an order for them\n"
+    "*Then* the order holds <count> lines\n\n"
+    "#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 1 |\n\n"
+    f"{_story_heading('Cancel Order')}\n\n"
+    "#### Scenario Outline: On its shelf\n\n"
+    "*Given* <count> books on their shelf\n"
+    "*When* the Customer cancels the order for them\n"
+    "*Then* the books are back on sale\n\n"
+    "#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
+)
+
+_ONE_EXAMPLE_NAME_TWICE = (
+    "# Sub-epic: Take Orders\n\n"
+    f"{_story_heading('Place Order')}\n\n"
+    "### Examples\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
+    "#### Scenario: Order one book\n\n*When* the Customer orders it\n*Then* it is sold\n\n"
+    f"{_story_heading('Cancel Order')}\n\n"
+    "### Examples\n\n| book | reason |\n| --- | --- |\n| Tiny Tales | torn |\n\n"
+    "#### Scenario: On its shelf\n\n*When* the Customer cancels it\n*Then* it is back\n"
+)
+
+# The story test in code of the Take Orders sub-epic, writing Place Order's On its shelf again.
+_STORY_TEST_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.py"
+_PLACE_ORDER_ON_ITS_SHELF = '''\
+from story_test import given, scenario, story, then, when
+
+with story("Place Order"):
+    with scenario("On its shelf"):
+        with given("a book on its shelf"):
+            book = Book()
+        with when("the Customer places an order for the book"):
+            order = book.ordered()
+        with then("the order holds one line"):
+            assert len(order.lines) == 1
+'''
+
+# What each step of the two On its shelf scenarios names the scenario it sits in by, in its graph id.
+_STEPS_OWNED_BY_THEIR_STORIES = [
+    *((f"sell-books/take-orders/cancel-order/on-its-shelf/step-{place}", "Cancel Order/On its shelf") for place in (1, 2, 3)),
+    *((f"sell-books/take-orders/place-order/on-its-shelf/step-{place}", "Place Order/On its shelf") for place in (1, 2, 3)),
+]
+
+
+def _step_owners(read) -> list[tuple[str, str]]:
+    """The path of each step of a scenario called On its shelf read holds, beside what its id names its scenario by."""
+    steps = [node for node in read.nodes() if node.type in ("Given", "When", "Then") and "/on-its-shelf/" in node.path]
+    return sorted((node.path, StepId.parse(node.node_id).scenario) for node in steps)
+
+
+# Card d18279df00df: a scenario's id named its file and its own name only, so the second story's scenario of one name
+# joined the first story's node, and only the first story's was on the graph.
+with description("a scenarios file whose two stories each have a scenario of one name, read into the graph") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: _ONE_SCENARIO_NAME_TWICE})
+        self.read = self.fixture.practice.reading.in_graph
+
+    with it("should hold a scenario node for each story"):
+        expect(sorted(node.path for node in self.read.nodes("Scenario"))).to(equal([
+            "sell-books/take-orders/cancel-order/on-its-shelf",
+            "sell-books/take-orders/place-order/on-its-shelf",
+            "sell-books/take-orders/place-order/order-one-book",
+        ]))
+
+    with it("should place each scenario under its own story, with its own steps"):
+        expect(sorted(node.path for node in self.read.nodes() if node.type in ("Given", "When", "Then") and "/on-its-shelf/" in node.path)).to(equal([
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-1",
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-2",
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-3",
+            "sell-books/take-orders/place-order/on-its-shelf/step-1",
+            "sell-books/take-orders/place-order/on-its-shelf/step-2",
+            "sell-books/take-orders/place-order/on-its-shelf/step-3",
+        ]))
+
+    with it("should keep the id of a scenario whose name no other story of its file has"):
+        expect([node.node_id for node in self.read.nodes("Scenario") if node.name == "Order one book"]).to(equal([f"stories:Scenario:{_SCENARIOS_FILE}:Order one book"]))
+
+    with it("should name each scenario's story in the ids of its steps"):
+        expect(_step_owners(self.read)).to(equal(_STEPS_OWNED_BY_THEIR_STORIES))
+
+    # Card 260305b8af37: an outline's own example row was called by its outline's name alone, so two outlines of one name
+    # under two stories of one file shared one example node, holding the cells of the one read last.
+    with context("with an outline of that name under each story, each with its own examples"):
+        with before.all:
+            self.read = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: _ONE_OUTLINE_NAME_TWICE}).practice.reading.in_graph
+
+        with it("should give each outline its own examples, with its own cells"):
+            expect(sorted((node.path, node.get_fact("row")) for node in self.read.nodes("Example"))).to(equal([
+                ("sell-books/take-orders/cancel-order/on-its-shelf/one-book", {"scenario": "one book", "count": "3"}),
+                ("sell-books/take-orders/place-order/on-its-shelf/one-book", {"scenario": "one book", "count": "1"}),
+            ]))
+
+    with context("with a story test in code and the thin slice naming the first story"):
+        with before.all:
+            self.read = RuleFixture(Stories, {
+                "story-map.md": _STORY_MAP, "thin-slice.md": _THIN_SLICE, _SCENARIOS_FILE: _ONE_SCENARIO_NAME_TWICE, _STORY_TEST_FILE: _PLACE_ORDER_ON_ITS_SHELF,
+            }).practice.reading.in_graph
+
+        with it("should hold a scenario node for each story"):
+            expect(sorted(node.path for node in self.read.nodes("Scenario"))).to(equal([
+                "sell-books/take-orders/cancel-order/on-its-shelf",
+                "sell-books/take-orders/place-order/on-its-shelf",
+                "sell-books/take-orders/place-order/order-one-book",
+            ]))
+
+        with it("should name each scenario's story in the ids of its steps"):
+            expect(_step_owners(self.read)).to(equal(_STEPS_OWNED_BY_THEIR_STORIES))
+
+    # Card 74c5be121f19 (was 2944b1d6112c): the same of the examples two stories share with their own scenarios.
+    with context("with an example of one name in the own table of each story"):
+        with before.all:
+            self.read = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: _ONE_EXAMPLE_NAME_TWICE}).practice.reading.in_graph
+
+        with it("should give each story its own example, with its own row"):
+            expect(sorted((node.path, node.get_fact("row"), node.source.start_line) for node in self.read.nodes("Example"))).to(equal([
+                ("sell-books/take-orders/cancel-order/tiny-tales", {"example": "Tiny Tales", "book": "Tiny Tales", "reason": "torn"}, 22),
+                ("sell-books/take-orders/place-order/tiny-tales", {"example": "Tiny Tales", "book": "Tiny Tales", "price": "5"}, 9),
+            ]))

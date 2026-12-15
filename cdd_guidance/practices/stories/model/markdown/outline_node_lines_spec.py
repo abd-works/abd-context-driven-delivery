@@ -21,7 +21,7 @@ _STORY_MAP = (
     "\n"
     "# (E) Move Work On Board\n"
     "\n"
-    "* 3 increments\n"
+    "* approx 3 increments\n"
     "\n"
     "## (E) Display Board\n"
     "\n"
@@ -140,7 +140,7 @@ with description("the heading and description an outline story map writes a node
             Epic("Move Work On Board").rendered_on(self.nodes["Move Work On Board"], None, "edit_description", {"description": "Work moves across the board."})
 
         with it("should keep the estimate line and write the paragraph after it"):
-            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* 3 increments\n\n", "* 3 increments\n\nWork moves across the board.\n\n")))
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* approx 3 increments\n\n", "* approx 3 increments\n\nWork moves across the board.\n\n")))
 
     with context("of an epic taken out with every node under it"):
         with before.each:
@@ -148,6 +148,27 @@ with description("the heading and description an outline story map writes a node
 
         with it("should take out its heading and every story under it, up to the document's own sections"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace(_STORY_MAP[_STORY_MAP.index("## (E) Display Board"):_STORY_MAP.index("---")], "")))
+
+    with context("followed by a section a person wrote beside it (card 9b99bbcde8f2)"):
+        with before.each:
+            self.beside = "### Open questions\n\nWho closes it?\n\n"
+            self.written = _STORY_MAP.replace("### (S) Person --> Close", f"{self.beside}### (S) Person --> Close").replace("---\n", f"{self.beside}---\n")
+            self.path.write_text(self.written, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+            self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+        with it("should leave that section when the story is taken out, between two stories and after the last"):
+            for name in ("Close Board", "Draw Columns"):
+                OutlineNodeLines(self.nodes[name], self.graph.file_texts).taken_out_with_under()
+            expect(self.path.read_text(encoding="utf-8")).to(equal(self.written.replace("### (S) Person --> Close Board\n\n", "").replace("### (S) Board Pane --> Draw Columns\n\n", "")))
+
+        with it("should leave it where it stands when the story moves"):
+            OutlineNodeLines(self.nodes["Close Board"], self.graph.file_texts).moved_before(self.nodes["Open Board"])
+            expect(self.path.read_text(encoding="utf-8")).to(equal(self.written.replace("### (S) Person --> Close Board\n\n", "").replace("### (S) Person --> [Open", "### (S) Person --> Close Board\n\n### (S) Person --> [Open")))
+
+        with it("should not take that section as the story's description"):
+            expect(self.nodes["Draw Columns"].description_text).to(equal(""))
 
     with context("of a story taken out"):
         with before.each:
@@ -303,3 +324,25 @@ with description("an epic just added on the last line of an outline story map, a
 
         with it("should give its heading's new line as where it is read from"):
             expect(self.nodes["Manage Comments"].source.start_line).to(equal(9))
+
+
+with description("an epic added with a story of its own, ending an outline story map that lists every other heading on the line after another's"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text("# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n\n## (E) Gift Wrap\n\n### (S) Clerk --> Wrap Book\n", encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("moved before an epic listed on the line after a story of the epic above it (card 9b99bbcde8f2)"):
+        with before.each:
+            OutlineNodeLines(self.nodes["Gift Wrap"], self.graph.file_texts).moved_before(self.nodes["Pay"])
+
+        with it("should put it and its story before that epic, every other line as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(
+                "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n\n## (E) Gift Wrap\n\n### (S) Clerk --> Wrap Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n"))

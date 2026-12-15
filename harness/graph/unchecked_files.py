@@ -1,0 +1,116 @@
+"""UncheckedFiles. The files a filter for broken rules reaches that no check has run the rules on, so an answer that names
+no broken rule there says it was not looked for."""
+
+from __future__ import annotations
+
+from functools import cached_property
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.graph.graph_sources import GraphSources
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Graph, Node
+    from harness.graph.node_filter import Filter
+    from harness.guidance.guidance import PracticeGuidance
+
+# How many of the files an answer names; it counts the rest.
+_NAMED = 5
+_NOT_CHECKED, _NOT_SHOWN, _NOT_READ = "not checked", "with broken rules not shown", "no graph rule ran on"
+
+
+def _counted(files: list[str], what: str) -> str:
+    return f"{len(files):,} {'file' if len(files) == 1 else 'files'} {what}"
+
+
+def _first_of(files: list[str]) -> str:
+    more = f" and {len(files) - _NAMED:,} more" if len(files) > _NAMED else ""
+    return f"{', '.join(files[:_NAMED])}{more}"
+
+
+class FilesNotRead:
+    """The files each practice reads that a graph opened by names has not read yet. Whether a practice reads a file is
+    told by the file's name and place, and is kept once asked: asking it of 3,300 files took 3 s of every answer."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+        self._reads_it: dict[tuple[str, Path], bool] = {}
+
+    def of(self, practice: PracticeGuidance) -> list[Path]:
+        reads = self._graph.reads
+        return [file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self._is_read_by(practice, file)]
+
+    def _is_read_by(self, practice: PracticeGuidance, file: Path) -> bool:
+        key = (practice.key, file)
+        if key not in self._reads_it:
+            self._reads_it[key] = practice.reading.may_read([file])
+        return self._reads_it[key]
+
+
+class UncheckedFiles:
+    """The files of each practice a filter reaches on a graph opened by names whose rules have not run there: a file the
+    graph has not read, or one it read for a view (``Node.rules_have_run``), unless a whole check read the file as it
+    stands (*WholeCheck*): that check found it clean, or found a broken rule the graph cannot show until it reads the
+    file. A file a validate named that the practice reads no node from, such as an empty one, is said apart, since no rule
+    ran on it and a validate runs none. None for a filter that does not ask for broken rules, nor on a graph read whole, whose rules all ran."""
+
+    def __init__(self, wanted: Filter) -> None:
+        self._wanted = wanted
+        self._graph = wanted.graph
+
+    def said(self, practice: PracticeGuidance) -> str:
+        """The files of practice not checked, and those found broken and not shown, each counted, the first few named, and
+        what to do about them; empty when the filter shows every broken rule it reaches."""
+        unchecked, broken, unread = self.of(practice)
+        said = []
+        if unchecked:
+            said.append(f"{_counted(unchecked, _NOT_CHECKED)}: {_first_of(unchecked)}. A rule broken there is not shown: call validate.validate on them.")
+        if broken:
+            said.append(f"{_counted(broken, _NOT_SHOWN)}: {_first_of(broken)}. Open them, or read the report of a validate that names them.")
+        if unread:
+            said.append(f"{_NOT_READ[:1].upper()}{_NOT_READ[1:]} {_counted(unread, '').strip()}: {_first_of(unread)}. The graph read no node from {'it' if len(unread) == 1 else 'them'}.")
+        return " ".join(said)
+
+    def counted(self, practice: PracticeGuidance) -> str:
+        """How many files of practice are not checked, and how many broken and not shown, as a tree's root says it; empty
+        for none."""
+        unchecked, broken, _unread = self.of(practice)
+        return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (broken, _NOT_SHOWN)) if files)
+
+    def of(self, practice: PracticeGuidance) -> tuple[list[str], list[str], list[str]]:
+        """The files of practice no check ran its rules on, then those a whole check found a rule broken in that the graph
+        has not read, then those a validate named that no node was read from, each named from the graph's folder, sorted."""
+        if not self._wanted.violations or not self._graph.reads.opened_by_names:
+            return [], [], []
+        if self._wanted.practices and practice.key not in self._wanted.practices:
+            return [], [], []
+        not_read = {file: named for file in self._graph.reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))}
+        found = self._graph.reads.whole_check.found_in(practice.key, list(not_read))
+        unchecked = {named for file, named in not_read.items() if file not in found}
+        return (
+            sorted(unchecked | self._read_for_a_view(practice)),
+            sorted(not_read[file] for file, judged in found.items() if judged.is_broken),
+            sorted(self._without_nodes(practice)),
+        )
+
+    def _without_nodes(self, practice: PracticeGuidance) -> set[str]:
+        """The files a validate named that practice reads by their name and place, and read no node from."""
+        files = self._graph.reads.whole_check.without_nodes(practice.key)
+        return {named for file in files if self._is_reached(named := self._named(file)) and practice.reading.may_read([file])}
+
+    def _read_for_a_view(self, practice: PracticeGuidance) -> set[str]:
+        """The files that hold a node of practice its rules have not run on."""
+        unchecked: list[Node] = [node for node in practice.reading.in_graph.nodes() if node.source is not None and node.source.file and not node.rules_have_run]
+        files = {Path(root, file) for root, file in {(node.source.root, node.source.file) for node in unchecked}}
+        return {named for file in files if file.is_file() and self._is_reached(named := self._named(file))}
+
+    def _is_reached(self, named: str) -> bool:
+        return not self._wanted.paths or self._wanted.lists(named)
+
+    def _named(self, file: Path) -> str:
+        """file named from the graph's folder, as the filter's paths are; whole when it is outside it."""
+        return file.as_posix().removeprefix(self._folder)
+
+    @cached_property
+    def _folder(self) -> str:
+        return f"{Path(self._graph.folder).resolve().as_posix()}/"

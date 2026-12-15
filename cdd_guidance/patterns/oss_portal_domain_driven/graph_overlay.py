@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.edge import EdgeType
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, Node
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.saved_graph import NodeFacts
@@ -108,7 +109,7 @@ class _OssReading:
             for file in sorted(migrations.iterdir()) if migrations.is_dir() else []:
                 if file.is_file():
                     migration = self._file_node(self.ddd, file.relative_to(self.root).as_posix(), "Migration", file.name)
-                    self._set_facts(migration, MigrationFile(file.name, file.read_text(encoding="utf-8")).facts())
+                    self._set_facts(migration, MigrationFile(file.name, text_at(file)).facts())
                     self._link("migrations", service, migration)
         return services
 

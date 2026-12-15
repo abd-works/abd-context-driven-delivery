@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
+    from space.session.area_files import AreaFiles
     from space.session.practices.guidance_selection import GuidanceSelection
+    from space.session.session_filter import SessionFilter
     from space.session.session_paths import SessionPaths
 
 
@@ -19,15 +21,17 @@ class FileListing:
     listed are those the selection covers once stages were chosen, else the ones the link names of the practices
     selected, in any stage, so a practice turned off hides its files then too, while the stage the selection shows
     for the ticket until someone chooses hides none a link names. A file is listed in the formats its own fidelity
-    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose. Each file it answers says ``is_listed`` and
+    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose. Once the session has areas,
+    a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
     ``is_session_work``, so a page draws what Python decided and restates no rule."""
 
-    def __init__(self, selection: GuidanceSelection, linked: list[str], is_repository: bool, paths: SessionPaths, *, is_main: bool = False) -> None:
+    def __init__(self, selection: GuidanceSelection, linked: list[str], is_repository: bool, paths: SessionPaths, session_filter: SessionFilter, *, is_main: bool = False) -> None:
         self._selection = selection
         self._linked = list(linked)
         self._is_repository = is_repository
         self._is_main = is_main
         self._paths = paths
+        self._filter = session_filter
         self._chosen_by_fidelity: dict[str, list] = {}
 
     @cached_property
@@ -38,17 +42,25 @@ class FileListing:
         of_practices = self._selection.fidelities_of_practices
         return [slug for slug in self._linked if slug in of_practices]
 
+    @cached_property
+    def _areas(self) -> AreaFiles:
+        """The files the session's areas hold, asked once for the listing, and only by a list that follows them: what asks
+        for it reads the session's knowledge graph, which All files never waits on."""
+        return self._filter.area_files
+
     def of_fidelity(self, slug: str, entry: FileEntry) -> FileEntry:
         """entry, a file fidelity slug declares: listed while slug is listed and the format entry is in is one slug chose,
-        or it is published to a link, such as a whiteboard, which opens in Claude whatever format is chosen. The format
-        is the file's own, never the name the fidelity keeps its files under, such as the story map's thin_slice."""
+        or it is published to a link, such as a whiteboard, which opens in Claude whatever format is chosen, and the
+        session's areas hold it or it is yet to be written. The format is the file's own, never the name the fidelity
+        keeps its files under, such as the story map's thin_slice."""
         in_format = self._in_formats(entry.format, entry, [slug])
-        is_of_listed = slug in self.listed
+        is_of_listed = slug in self.listed and (not entry.exists or self._areas.holds(entry.path))
         return entry.listed_as(is_of_listed and in_format, self._is_work(entry, is_declared=True), self._hiding([slug], is_of_listed and not in_format))
 
     def of_root(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's root: listed while it is in a format one of the fidelities listed that hold
-        it chose, or is published to a link, such as a design canvas, and belongs to a fidelity listed. A file no fidelity declares, such as a practice's
+        it chose, or is published to a link, such as a design canvas, and belongs to a fidelity listed, and the
+        session's areas hold it. A file no fidelity declares, such as a practice's
         example, belongs to no practice, so it is listed only while no practice is selected, which filters no practice.
         The session's sketch holds a section for every practice and is the next thing its person reviews, so it is
         listed whatever is selected, as a file of the session's own folder is."""
@@ -56,7 +68,7 @@ class FileListing:
             return self.of_folder(entry)
         of_listed = [slug for slug in entry.fidelities if slug in self.listed]
         in_format = self._in_formats(entry.format, entry, of_listed)
-        belongs = bool(of_listed) if entry.fidelities else self._is_no_practice_selected
+        belongs = (bool(of_listed) if entry.fidelities else self._is_no_practice_selected) and self._areas.holds(entry.path)
         return entry.listed_as(in_format and belongs, self._is_work(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
 
     def of_any(self, entry: FileEntry) -> FileEntry:

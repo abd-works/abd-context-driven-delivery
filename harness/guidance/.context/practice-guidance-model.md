@@ -128,8 +128,8 @@ answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 	// itself for its slug, the fidelity whose slug it is, else none
 work_in(session_output: PracticeSessionOutput): None
 	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
-session_roots: list[Path]
-	// the folders its session names for it: its own folder, then each folder added to one of its fidelities; none outside a session
+session_folders: list[Path]
+	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session
 generate_output(): str
 	// instruction-only by default; a practice that owns generation overrides it
 render(format: str, content: RenderContent, source: str | None, previous: str): Rendered
@@ -307,6 +307,10 @@ render(): Rendered
 
 The content of a render in the format it is written in: format, content; written as those two fields. It says why
 a render that draws links drew none (`unlinked`), and a worker process writes it back with that reason too (`answer`).
+
+## CellsPlaced
+
+What a render of a drawing says of the cells it placed (`Rendered.placed`): each card, bar or lane (*PlacedCell*) with the bar and the lane it stands in, and whether the drawing it was drawn over stood as a layout alone draws it. *DrawnPlaces* (harness/graph) reads it to name each place a person gave that the render did not keep; a practice that says nothing here has no places told.
 
 ## Reshaped (frozen)
 
@@ -712,6 +716,7 @@ references: tuple[str, ...]
 	// the schema types the value names, when it names only types
 is_required: bool
 	// not optional, naming only types, and not the belongsTo back-edge
++ leads_to_one: bool
 
 ## load_document
 

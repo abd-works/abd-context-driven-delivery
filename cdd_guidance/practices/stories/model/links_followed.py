@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from harness.graph.node_names import NodeNames
-from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
+from cdd_guidance.practices.stories.model.example_links import ExampleLinks
+from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, KEY_SEPARATOR
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -28,8 +29,6 @@ if TYPE_CHECKING:
 _LINK_TARGET = re.compile(r"(?:\[(?P<label>[^\[\]\n]*))?\]\(#(?P<path>[^)\s#]+)\)")
 # The separator between the names of a label, as written and as a JSON file escapes it.
 _LABEL_SEPARATOR = re.compile("( (?:{}|{}) )".format(re.escape(KEY_SEPARATOR.strip()), re.escape(json.dumps(KEY_SEPARATOR.strip())[1:-1])))
-# The edge from a step to the example it observes, which the step's file writes as a link to the example's path.
-_OBSERVES = "observes"
 
 
 class _HeldPath(NamedTuple):
@@ -126,7 +125,8 @@ class LinksFollowed:
         rewritten = [path for path in linking if self._rewritten(path, links)]
         if moved:
             self._session.idea_file.follow_story_links(lambda path: _followed(path, moved))
-        read_again = [path for path in rewritten if any(links.worked_out_by(node) for node in linking[path])]
+        # A cell's words and the paths it links are read from its row, so an example that links one is read again too.
+        read_again = [path for path in rewritten if any(node.type == EXAMPLE_TYPE or links.worked_out_by(node) for node in linking[path])]
         in_place = [path for path in rewritten if path not in read_again]
         if in_place:
             nodes = list({id(node): node for path in in_place for node in linking[path]}.values())
@@ -151,17 +151,19 @@ class LinksFollowed:
         """Each file another practice read a node from that links a node at a path in moved, or under one, with the
         nodes it writes that link one: a practice linking a Stories node records the edge back from it (a step
         ``pairedOn`` the interaction that carries it out), so the Stories edges leaving the node name every such node.
-        And each Stories file writing a step that observes an example at such a path, since the step links the example
-        by its path in the same file (``observes``)."""
+        And each Stories file writing a step or an example that links an example at such a path (*ExampleLinks*
+        ``linking``), whatever the step does with it, since a link is followed by its path."""
         files: Dict[Path, List["Node"]] = {}
         if not moved:
             return files
         stories = self._stories_nodes
         edges, practice = stories.edge_index, stories.root.practice
         # Only the edges of the nodes the edit moved are read, not every edge of Stories (card 2f5349326f11).
-        for linked in self._nodes_moved(moved):
+        nodes_moved = self._nodes_moved(moved)
+        linking_examples = ExampleLinks(practice.reading.story_tree).linking({node.path for node in nodes_moved if node.type == EXAMPLE_TYPE})
+        for linked in nodes_moved:
             linking = [edge.child for edge in edges.leaving(linked) if edge.child.practice is not None and edge.child.practice is not practice]
-            linking.extend(edge.parent for edge in edges.reaching(linked) if edge.kind == _OBSERVES)
+            linking.extend(linking_examples.get(linked.path, []))
             for node in linking:
                 for file in node.written_files:
                     files.setdefault(file, []).append(node)

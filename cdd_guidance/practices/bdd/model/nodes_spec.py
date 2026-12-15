@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from expects import equal, expect, raise_error
 from mamba import before, context, description, it
 
@@ -102,6 +104,16 @@ _SPEC_FILE = "harness/graph/cart_spec.py"
 _REALIZATION_FILE = ".context/cart-bdd-realization.md"
 
 
+# A fidelity that writes every file, with markdown switched on.
+_WITH_MARKDOWN = SimpleNamespace(declared=SimpleNamespace(includes=lambda file: True), session_output=SimpleNamespace(chosen_formats=("markdown", "python")))
+
+
+class _InMarkdownToo(Context):
+    """A context whose session has markdown on for the fidelity that writes its spec."""
+
+    fidelities_writing = (_WITH_MARKDOWN,)
+
+
 with description("a block of a spec a realization draws, on the knowledge graph"):
     with before.each:
         spec = BddModel(Graph())
@@ -137,3 +149,35 @@ with description("a block of a spec a realization draws, on the knowledge graph"
         with it("should read nothing there, refusing nothing, since only an edit of it is refused"):
             _placed(self.cart, _REALIZATION_FILE, 0, 0)
             expect(self.cart.lines_read_again(Location(_REALIZATION_FILE, 0, 0))).to(equal(None))
+
+
+with description("a context of a spec in code, markdown being on for the fidelity that writes it"):
+    with before.each:
+        self.spec = BddModel(Graph())
+        self.cart = Description("a cart")
+        self.created = _InMarkdownToo("that has been created")
+        self.cart.contexts.append(self.created)
+        self.spec.descriptions.append(self.cart)
+        self.spec.source = Source(_SPEC_FILE, 1, 9)
+        self.cart.source = Source(_SPEC_FILE, 4, 9)
+        self.created.source = Source(_SPEC_FILE, 5, 9)
+        self.renamed = NodeChange("Context", "cart-spec/a-cart/that-has-been-created", _SPEC_FILE, "rename", {"name": "that is full"})
+
+    with context("that no realization draws"):
+        # Change 2022 of 2026-12-14: an edit of a spec no realization draws failed in markdown, and every later spec
+        # edit waited behind it (issue #233).
+        with it("should leave markdown nothing to write of a context added to it"):
+            expect(self.created.written_in("markdown", "new_context", {"name": "with an item added"})).to(equal(True))
+
+        with it("should leave markdown nothing to write of its new name"):
+            expect(self.created.lines_written_in("markdown", self.renamed)).to(equal(True))
+
+    with context("whose describe a realization draws, and not yet the context"):
+        with before.each:
+            _placed(self.cart, _REALIZATION_FILE, 7, 13)
+
+        with it("should fail in markdown for a context added to it"):
+            expect(self.created.written_in("markdown", "new_context", {"name": "with an item added"})).to(equal(False))
+
+        with it("should fail in markdown for its new name"):
+            expect(self.created.lines_written_in("markdown", self.renamed)).to(equal(False))

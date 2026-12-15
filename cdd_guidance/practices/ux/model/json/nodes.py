@@ -24,11 +24,15 @@ from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_add import NodeAdd
+from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_links import LINK_EDITS
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.ux.model.nodes import (
+    EMPTIED_EDIT,
     SCREEN_REFERENCE_KINDS,
     ContentType,
     Control,
@@ -39,12 +43,12 @@ from cdd_guidance.practices.ux.model.nodes import (
     ServesStories,
     StoryDemoControl,
     Transition,
+    UxContext,
     screen_reference,
     when_path_of,
 )
-from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+from cdd_guidance.practices.ux.model.graph_slice import PRACTICES, UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.served import Served
-from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -57,9 +61,10 @@ _STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 _INDENT = 2
 # The list of its holder's record a new record of each kind is put in.
 _HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls",
-            "Interaction": "interactions"}
+            "Interaction": "interactions", "Transition": "transitions", "ContentType": "content_types",
+            "NavComponent": "nav_components"}
 # The operation of a record that puts a whole record of each kind a part moves as last among its kind (``moved_under``).
-_APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control"}
+_APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control", "Interaction": "append_interaction"}
 
 
 class RecordSpan:
@@ -68,7 +73,12 @@ class RecordSpan:
     inside a string opens nothing."""
 
     def __init__(self, lines: list[str]) -> None:
-        self._bare = [_STRING.sub('""', line) for line in lines]
+        self._lines = lines
+
+    def _bare(self, at: int) -> str:
+        """The line at at, counted from 0, with what its strings hold left out; worked out only for the lines of the
+        record and those just above it, however many the document has."""
+        return _STRING.sub('""', self._lines[at])
 
     def around(self, line: int) -> tuple[int, int] | None:
         """The first and last line, counted from 1, of the object that holds line; none when line is in no object, or
@@ -82,8 +92,8 @@ class RecordSpan:
     def _opening(self, line: int) -> tuple[int, int] | None:
         """The line and column of the brace that opens the object line is in, read back from the end of line."""
         depth = 0
-        for row in range(min(line, len(self._bare)) - 1, -1, -1):
-            text = self._bare[row]
+        for row in range(min(line, len(self._lines)) - 1, -1, -1):
+            text = self._bare(row)
             for column in range(len(text) - 1, -1, -1):
                 char = text[column]
                 if char in "}]":
@@ -97,8 +107,8 @@ class RecordSpan:
     def _closing(self, row: int, column: int) -> int | None:
         """The line that closes the object opened at row and column."""
         depth = 0
-        for at in range(row, len(self._bare)):
-            text = self._bare[at]
+        for at in range(row, len(self._lines)):
+            text = self._bare(at)
             for char in text[column if at == row else 0:]:
                 depth += char in "{["
                 depth -= char in "}]"
@@ -128,25 +138,26 @@ class JsonRecordNode:
         span = RecordSpan(lines).around(max(line or 1, self._adapter_of(file)().document_line(lines)))
         return None if span is None else NodeLines(node, texts, Location(file, *span))
 
-    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in its record (``_record_written``), then each part of the file the record's new lines
         change, as a page draws it (``_parts_drawn_again``)."""
-        return self._record_written(format, place, operation, arguments) and self._parts_drawn_again(format, place)
+        return self._record_written(format, place, operation, arguments, logged) and self._parts_drawn_again(format, place)
 
-    def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+    def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``);
         nothing in a slice, which is written again from the graph once the graph took the edit (``_placed_again``)."""
         if self._in_slice(place.file if place is not None else self._graph_node.source.file):
             return True
-        return super()._span_rendered(format, place, operation, arguments)
+        return super()._span_rendered(format, place, operation, arguments, logged)
 
     def _in_slice(self, file: str) -> bool:
         """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
-        text the graph keeps of it reads."""
+        text the graph keeps of it reads, whether or not an edit waits to be drawn in it."""
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
-        return _is_slice_text("".join(self.persisted_on.file_texts.of(path)))
+        return _is_slice_text("".join(self.persisted_on.file_texts.kept(path)))
 
-    def _holds_shown_steps(self) -> bool:
+    @property
+    def holds_shown_steps(self) -> bool:
         """Whether its map is kept as the knowledge graph's slice, which alone holds the steps a screen or a control shows
         on its own (*ShownSteps*)."""
         return self._in_slice(self.change_file)
@@ -174,7 +185,10 @@ class JsonRecordNode:
     def span_read(self, lines: list[str], adapter: type) -> Any:
         """What lines write, read by adapter, the class of its format's adapter (``record_read``): this node's record
         alone, or the whole map of a page."""
-        return adapter().record_read(lines)
+        read = adapter().record_read(lines)
+        if read is not None:
+            read.records_read.map_path = self._graph_node.path.split("/", 1)[0]
+        return read
 
     def span_render(self, read: Any) -> list[str]:
         """read rendered by the map that read it, as a render of the whole document writes it (``record_rendered``)."""
@@ -187,16 +201,17 @@ class JsonRecordNode:
         edits: dict[str, Callable[[], None]] = {
             "rename": lambda: setattr(record, "name", arguments["name"]),
             "edit_description": lambda: setattr(record, "description", arguments["description"].strip()),
-            "edit_field": lambda: setattr(record, arguments["field"], arguments["text"]),
+            "edit_field": lambda: self._field_written_on(record, arguments),
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(record, arguments["path"]),
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
-            "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
+            "put_in": lambda: self._part_put_in_record(record, read.records_read, arguments["add"]),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
             "set_interaction_example_states": lambda: setattr(self._interaction_in(record, arguments["interaction"], operation), "example_states",
                                                               dict(arguments["example_states"])),
-            "put_record_in": lambda: getattr(record, _APPENDED_BY[arguments["record"].type])(arguments["record"]),
+            "put_record_in": lambda: self._whole_record_put_in(record, arguments["record"], arguments["path"], arguments["before"]),
             "set_shown": lambda: self._shown_written(record, arguments),
+            **{edit: lambda: super(JsonRecordNode, self).span_edited(record, operation, arguments) for edit in (*LINK_EDITS, EMPTIED_EDIT)},
             "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }
@@ -219,16 +234,17 @@ class JsonRecordNode:
                 return
         raise OwnLinesNotWritten(self, "take_out")
 
-    def _part_put_in_record(self, read: Any, written_by: Any, arguments: dict[str, Any]) -> None:
-        """Put a new record of the kind arguments name, as written_by, the map that read it, writes that kind, called by
-        its name and with its other fields, last among the records of that kind read holds."""
-        node_type, name = arguments.pop("type"), arguments.pop("name")
-        held = getattr(read, _HELD_IN[node_type])
-        # An interaction is written inside the record of the screen or control it is carried out on, not as one of its own.
-        part = Interaction(name, len(held)) if node_type == "Interaction" else written_by.record_kind(node_type).named(name)
-        for field, value in arguments.items():
+    def _part_put_in_record(self, read: Any, written_by: Any, add: NodeAdd) -> None:
+        """Put the new record add names, as written_by, the map that read it, writes its kind, called by its name and
+        with its other fields, among the records of that kind read holds: just before the one it goes before, else
+        last."""
+        held = getattr(read, _HELD_IN[add.kind])
+        part = written_by.record_kind(add.kind).named(add.name)
+        for field, value in add.fields.items():
             setattr(part, field, value)
         held.append(part)
+        if add.sibling is not None:
+            self._held_put_before(read, add.path, add.sibling.path)
 
     def _interaction_pair_written(self, read: Any, arguments: dict[str, Any]) -> None:
         """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
@@ -238,12 +254,10 @@ class JsonRecordNode:
         found.state = arguments["state"]
 
     def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
-        """Write the story and scenario links arguments name as what read, the screen or control's record, shows, in
-        place of the links it showed, a link that names no path kept as written."""
-        read._story_links, read.links_without_path = [], {}
-        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
-            for written in arguments[fact]:
-                read.serve_as_read(kind, written)
+        """Write the links arguments name, by relation, as what read, the screen or control's record, shows, in place of
+        the links it showed, a link that names no path kept as written."""
+        for relation, links in arguments.items():
+            self.editable_links[relation].write_in(read, links)
 
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
@@ -257,31 +271,38 @@ class JsonRecordNode:
 
     def _held_put_before(self, read: Any, path: str, before: str) -> None:
         """Put the record at path just before the record at before, both held in one list of read, the record holding
-        them, each found by the last part of its path."""
+        them, each found by the last part of its path; last in its list when before is empty."""
         moved, other = path.rsplit("/", 1)[-1], before.rsplit("/", 1)[-1]
         for children in read._child_lists:
             found = next((child for child in children if child.local_name == moved), None)
-            target = next((child for child in children if child.local_name == other), None)
-            if found is not None and target is not None:
+            target = next((child for child in children if child.local_name == other), None) if before else None
+            if found is not None and (target is not None or not before):
                 children.remove(found)
-                children.insert(list(children).index(target), found)
+                children.insert(list(children).index(target) if target is not None else len(children), found)
                 return
         raise OwnLinesNotWritten(self, "put_before")
 
+    def _whole_record_put_in(self, read: Any, part: Any, path: str, before: str) -> None:
+        """Put part, the whole record of the node at path, in read, the record it moves to, where ``_held_put_before``
+        puts it among the records of its kind."""
+        getattr(read, _APPENDED_BY[part.type])(part)
+        self._held_put_before(read, path, before)
+
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take operation's edit (``_edit_taken``), then place the nodes of the map again at the
-        lines that name them once an interaction was taken out of its record, or write the slice again from the graph
-        when the map is kept as one (``_placed_again``)."""
+        """Have the knowledge graph take operation's edit (``_edit_taken``), link the node again to what a field of it
+        names in the domain model (``UxReading.model_links_followed``), then place what its record holds again at the
+        lines that name it once an interaction was taken out of it or it refers to another screen, or write the slice
+        again from the graph when the map is kept as one (``_placed_again``)."""
         self._edit_taken(moved, operation, arguments)
-        if operation == "take_interaction_out" or self._in_slice(self._graph_node.source.file):
-            self._placed_again(self._map_holding(self._graph_node))
+        if operation == "edit_field":
+            self._graph_node.practice.reading.model_links_followed(self._graph_node, arguments["field"])
+        refers = operation in LINK_EDITS and arguments["relation"] in SCREEN_REFERENCE_KINDS
+        if refers or operation == "take_interaction_out" or self._in_slice(self._graph_node.source.file):
+            self._placed_again(self._graph_node)
 
     def _edit_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take a field written as the fact a read of the record gives it; any other edit as
-        every node takes it."""
-        if operation == "edit_field":
-            moved.fact_given(self._graph_node, arguments["field"], arguments["text"])
-            return
+        """Have the knowledge graph take an edit of an interaction or of what a screen or control shows as the facts and
+        links a read of the record gives it; any other edit as every node takes it."""
         if operation == "set_interaction_pair":
             interaction = self.interaction_named(arguments["interaction"])
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])
@@ -298,17 +319,8 @@ class JsonRecordNode:
             self._graph_node.forget_rules()
             return
         if operation == "set_shown":
-            node = self._graph_node
-            # A parsed screen or control keeps what it shows as its links; a node a saved graph made, as its facts.
-            if isinstance(node, ServesStories):
-                self._shown_written(node, arguments)
-            else:
-                node.set_fact("story_keys", list(arguments["story_keys"]))
-                node.set_fact("scenario_keys", list(arguments["scenario_keys"]))
-            node.forget_rules()
-            node.practice.reading.shown_relinked(node)
-            if "step_links" in arguments and self._in_slice(node.source.file):
-                ShownSteps(node).set_to(arguments["step_links"])
+            for relation, links in arguments.items():
+                self.editable_links[relation].taken(moved, self, links)
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])
@@ -324,7 +336,7 @@ class JsonRecordNode:
         The parts of a page drawn from them are drawn again once every record names the new path."""
         if self._in_slice(self.change_file):
             NodeNames(self._graph_node.practice.reading.in_graph).call(self._graph_node, name)
-            self._placed_again(self._map_holding(self._graph_node))
+            self._placed_again(self._graph_node)
             return
         old, new = self._graph_node.local_name, Name(name).kebab
         if not self._record_written(self.lines_format, self._own_place, "rename", {"name": name}):
@@ -360,53 +372,32 @@ class JsonRecordNode:
         if not self._record_of(holder)._span_rendered(self.lines_format, None, "take_out", {"path": node.path}):
             raise OwnLinesNotWritten(self, "remove")
         MovedInGraph(in_graph, node.source.file).removed(node.path)
-        self._placed_again(self._map_holding(holder))
+        self._placed_again(holder)
         return self
 
-    def moved_under(self, holder: Any) -> Any:
-        """Move its record, whole, to be the last of its kind in holder's record, then take it out of the record holding
-        it, each rendered through the adapter; the knowledge graph takes it under holder as a read of the file takes a
-        new part (``_taken_in``), with the stories and scenarios each node under it shows and the pair each interaction
-        carries out linked again, and drops it where it was (*MovedInGraph*); answer it as the graph holds it under
-        holder. It is put in before it is taken out, so a write that fails leaves it in both records, never in neither.
-        A holder already holding a part of its kind and name (*PartNameTaken*), its own holder, a holder in another
-        file, or a map kept as the knowledge graph's slice (*PartNotMovable*), are refused before any line is written."""
-        node, target = self._graph_node, holder._graph_node
-        in_graph = node.practice.reading.in_graph
-        edges = in_graph.edge_index
-        self._move_checked(holder)
-        old_path, new_path = node.path, f"{target.path}/{node.local_name}"
-        record = self._own_record("move_under")
-        target_record = self._record_of(target)
-        if not target_record._span_rendered(self.lines_format, None, "put_record_in", {"record": record}):
-            raise OwnLinesNotWritten(self, "move_under")
-        target_record._taken_in(target, new_path, node.type)
-        moved = next(each for each in in_graph.nodes_at_path(new_path) if each.source is not None and each.source.file == self.change_file)
-        held_by = edges.direct_parent(node)
-        if not self._record_of(held_by)._span_rendered(self.lines_format, None, "take_out", {"path": old_path}):
-            raise OwnLinesNotWritten(self, "move_under")
-        MovedInGraph(in_graph, self.change_file).removed(old_path)
-        self._placed_again(self._map_holding(target))
-        self._links_given_again(moved)
-        return type(self).from_graph_node(moved, node.practice, self.change_file)
+    def moved_under(self, parent: Any, before: str = "") -> Any:
+        """Move its record, whole, under parent as every node moves (``PersistentNode.moved_under``), then place what
+        parent now holds again at the lines that name it (``_placed_again``), which for a map kept as the knowledge
+        graph's slice writes the slice again from the graph; answer it."""
+        super().moved_under(parent, before)
+        self._placed_again(parent._graph_node)
+        return self
 
-    def _move_checked(self, holder: Any) -> None:
-        """Refuse a move under holder before any line is written: one under its own holder or in another file, or of a map
-        kept as the knowledge graph's slice (*PartNotMovable*), and one under a holder already holding a part of its
-        kind and name (*PartNameTaken*)."""
-        from cdd_guidance.practices.ux.model.nodes import PartNameTaken, PartNotMovable
-
-        node, target = self._graph_node, holder._graph_node
-        edges = node.practice.reading.in_graph.edge_index
-        if edges.direct_parent(node) is target:
-            raise PartNotMovable(self, holder, "it is there already")
-        if target.source is None or {target.source.file, node.source.file} != {self.change_file}:
-            raise PartNotMovable(self, holder, f"it is not in {self.change_file}")
+    def lines_moved_under(self, move: NodeMove) -> bool:
+        """Put its record, whole, in the parent's record where move puts it, then take it out of the record holding it,
+        each rendered through the adapter; in the record holding it already, put it in its new place there. Whether each
+        was written. It is put in before it is taken out, so a write that fails leaves it in both records, never in
+        neither. A map kept as the knowledge graph's slice writes no record of its own."""
+        node = self._graph_node
         if self._in_slice(self.change_file):
-            raise PartNotMovable(self, holder, "a map kept as the knowledge graph's slice moves no part yet; take it out and add it again under the holder")
-        kind = _HELD_IN[node.type]
-        if any(_HELD_IN.get(each.type) == kind and each.local_name == node.local_name for each in edges.direct_children(target)):
-            raise PartNameTaken(self, holder)
+            return True
+        holder = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        place = {"path": node.path, "before": move.sibling.path if move.sibling is not None else ""}
+        if holder is move.parent:
+            return self._record_of(holder)._span_rendered(self.lines_format, None, "put_before", place)
+        put_in = {"record": self._own_record("move_under"), **place}
+        return (self._record_of(move.parent)._span_rendered(self.lines_format, None, "put_record_in", put_in)
+                and self._record_of(holder)._span_rendered(self.lines_format, None, "take_out", {"path": node.path}))
 
     def _own_record(self, operation: str) -> Any:
         """Its record as its format's adapter reads it from its own lines, with every record it holds."""
@@ -417,28 +408,8 @@ class JsonRecordNode:
             raise OwnLinesNotWritten(self, operation)
         return read
 
-    def _links_given_again(self, moved: Node) -> None:
-        """Link each node of moved, a part the graph just took, to what it shows and to the pair it carries out, as a read
-        of the file links them."""
-        reading = moved.practice.reading
-        for each in [moved, *self._held_under(moved)]:
-            if each.type == "Interaction":
-                reading.pair_linked(each)
-            elif each.type in ("Screen", "Control", "StoryDemoControl"):
-                reading.shown_relinked(each)
-
-    def _held_under(self, node: Node) -> list[Node]:
-        """Every node under node on the graph's edges of its own practice, read from its file."""
-        edges = node.practice.reading.in_graph.edge_index
-        held = []
-        for child in edges.direct_children(node):
-            if child.source is not None and child.source.file == node.source.file:
-                held += [child, *self._held_under(child)]
-        return held
-
     def _map_holding(self, node: Node) -> Node:
-        """The map node is under, or node itself when it is the map: every record after the one an edit took lines out
-        of now starts higher, and so do the references it makes."""
+        """The map node is under, or node itself when it is the map."""
         edges = node.practice.reading.in_graph.edge_index
         while node.type != "UxMap" and edges.direct_parent(node) is not None:
             node = edges.direct_parent(node)
@@ -447,7 +418,7 @@ class JsonRecordNode:
     def moved_before(self, other: Any) -> Any:
         """Put its record just before other's in the record holding both, rendered through the adapter with them in
         that order; the knowledge graph puts it before other (*MovedInGraph*) and places every node of the holder again
-        at the line that names it (``UxReading.placed_again``); answer it. Other under another holder, or in another
+        at the line that names it (``_placed_again``); answer it. Other under another holder, or in another
         file, is refused (*OwnLinesNotWritten*)."""
         node, before = self._graph_node, other._graph_node
         in_graph = node.practice.reading.in_graph
@@ -460,74 +431,93 @@ class JsonRecordNode:
         self._placed_again(holder)
         return self
 
-    def part_put_in(self, node_type: str, name: str, **fields: str) -> Any:
-        """Put a new node of node_type, called name and with fields, last among its kind in its record, rendered through
-        the adapter with it, and have the knowledge graph take it as a read of the file takes it, at the line that names
-        it (*MovedInGraph* ``added_from``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
-        node. A name a node of that kind under it already has, or a record the adapter cannot write it in, is refused
-        (*OwnLinesNotWritten*)."""
-        node = self._graph_node
-        in_graph = node.practice.reading.in_graph
-        path = f"{node.path}/{Name(name).kebab}"
-        if any(each.source is not None and each.source.file == self.change_file for each in in_graph.nodes_at_path(path)):
-            raise OwnLinesNotWritten(self, f"new {node_type}")
+    def child_written(self, add: NodeAdd) -> Node:
+        """Write the new node add puts under this one as a record in its record, among those of its kind: just before
+        the one it goes before, else last, rendered through the adapter with it; have the knowledge graph take it as a
+        read of the file takes it, at the line that names it (*MovedInGraph* ``added_from``, from *UxRecordAsRead*), every
+        other node of the file moved by the lines it put in; answer the graph's new node. A record of another kind
+        to go before, or a record the adapter cannot write it in, is refused (*OwnLinesNotWritten*)."""
+        node, sibling = self._graph_node, add.sibling
+        if sibling is not None and _HELD_IN.get(sibling.type) != _HELD_IN[add.kind]:
+            raise OwnLinesNotWritten(self, f"new {add.kind} before a {sibling.type}")
         if self._in_slice(self.change_file):
-            self._put_in_slice(node_type, name, fields)
-            return self
-        file = Path(in_graph.source_root) / node.source.file
+            return self._put_in_slice(add)
+        file = Path(node.practice.reading.in_graph.source_root) / node.source.file
         before = list(self.persisted_on.file_texts.of(file))
-        if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
-            raise OwnLinesNotWritten(self, f"new {node_type}")
+        if not self._span_rendered(self.lines_format, None, "put_in", {"add": add}):
+            raise OwnLinesNotWritten(self, f"new {add.kind}")
         try:
-            self._taken_in(node, path, node_type)
+            return self._taken_in(node, add.path, add.kind)
         except Exception:
             # The graph did not take the new part, so its lines come out again: a part written but never taken is
             # written twice by the next try, under one name.
             self.persisted_on.file_texts.write(file, before)
             raise
-        return self
 
-    def _put_in_slice(self, node_type: str, name: str, fields: dict[str, Any]) -> None:
-        """Put a new node of node_type, called name and with fields, last among its kind under this node on the graph,
-        an interaction linked to its When→Then pair as a read of the slice links it, and write the slice again from the
-        graph (*UxGraphSlice*)."""
+    def _put_in_slice(self, add: NodeAdd) -> Node:
+        """Put the new node add puts under this one on the graph, among its kind where add puts it, a transition joined
+        to its screens and an interaction linked to its When→Then pair as a read of the slice links them, and write the
+        slice again from the graph (*UxGraphSlice*); answer the graph's new node."""
         node = self._graph_node
-        kind = _HELD_IN[node_type]
-        held = len(node.practice.reading.in_graph.edge_index.from_parent(kind, node))
-        part = Interaction(name, held) if node_type == "Interaction" else self._adapter_of(self.change_file)().record_kind(node_type).named(name)
-        for field, value in fields.items():
-            setattr(part, field, value)
-        UxGraphSlice(node.practice.reading.graph).part_recorded(part, node, kind)
-        if node_type == "Interaction":
-            node.practice.reading.pair_linked(part)
-        self._placed_again(self._map_holding(node))
-
-    def _taken_in(self, node: Node, path: str, node_type: str) -> None:
-        """Have the graph take the part just written at path under node, at the line that names it, the file read as it
-        now reads once, which records and places only the new part (*UxPartsAsRead*), every other node of the file
-        moved by the lines it put in; then each node holding it placed on the line that names it, as a read of the file
-        places every node of a map, though taking the part in had each end on the part's lines. Refused when the file
-        names no part there (*OwnLinesNotWritten*)."""
         in_graph = node.practice.reading.in_graph
-        parts = node.practice.reading.parts_as_read(node.source.file)
-        line = parts.line_of(path) if parts is not None else 0
-        if not line or MovedInGraph(in_graph, node.source.file).added_from(parts, line, node) is None:
+        kind = _HELD_IN[add.kind]
+        part = self._adapter_of(self.change_file)().record_kind(add.kind).named(add.name)
+        for field, value in add.fields.items():
+            setattr(part, field, value)
+        sibling = add.sibling
+        UxGraphSlice(node.practice.reading.graph).part_recorded(part, node, kind)
+        if sibling is not None:
+            MovedInGraph(in_graph, node.source.file).made(part.path, sibling.path)
+        if add.kind == "Transition":
+            for links in part.editable_links.values():
+                links.recorded(MovedInGraph(in_graph, node.source.file), part)
+        if add.kind == "Interaction":
+            node.practice.reading.pair_linked(part)
+        self._placed_again(node)
+        return part
+
+    def _taken_in(self, node: Node, path: str, node_type: str) -> Node:
+        """Have the graph take the part just written at path under node, at the line that names it, node's record read as
+        it now reads, which records and places only the new part (*UxRecordAsRead*), every other node of the file moved
+        by the lines it put in; answer the graph's new node. Refused when the record names no part there
+        (*OwnLinesNotWritten*)."""
+        record = self._record_as_read(node)
+        line = record.line_of(path) if record is not None else 0
+        taken = MovedInGraph(node.practice.reading.in_graph, node.source.file).added_from(record, line, node) if line else None
+        if taken is None:
             raise OwnLinesNotWritten(self, f"new {node_type}")
-        holder, edges = node, in_graph.edge_index
-        while holder is not None and holder.type != "UxMap":
-            holder.place(Location(holder.source.file, holder.source.start_line, holder.source.start_line))
-            holder = edges.direct_parent(holder)
+        self._named_on_one_line(node)
+        return taken
 
     def _placed_again(self, holder: Node) -> None:
         """Place each node under holder, and each reference it makes, at the line of its file that now names it
-        (``UxReading.placed_again``), once an edit wrote holder's record again."""
-        reading = holder.practice.reading
-        relative = holder.source.file
-        if self._in_slice(relative):
-            UxGraphSlice(reading.graph).written(relative, self.persisted_on.file_texts)
+        (*UxRecordAsRead* ``placed_again``), once an edit wrote what holder's record holds again; a map kept as the
+        knowledge graph's slice is written again whole from the graph."""
+        if self._in_slice(holder.source.file):
+            UxGraphSlice(holder.practice.reading.graph).written(holder.source.file, self.persisted_on.file_texts)
             return
-        reading.placed_again(relative, "".join(self.persisted_on.file_texts.of(Path(reading.in_graph.source_root) / relative)), holder,
-                             self._adapter_of(relative)())
+        record = self._record_as_read(holder)
+        if record is not None:
+            record.placed_again()
+        self._named_on_one_line(holder)
+
+    def _record_as_read(self, holder: Node) -> Any:
+        """The record of holder as its file now writes it and its format now reads it (*UxRecordAsRead*); none when its
+        lines write no record."""
+        lines = self._record_of(holder).span_lines(self.persisted_on.file_texts, None)
+        if lines is None:
+            return None
+        written, adapter = lines.text, self._adapter_of(holder.source.file)()
+        read = adapter.record_read(written)
+        return None if read is None else holder.practice.reading.record_as_read(holder, read, written, lines.place.line, adapter)
+
+    def _named_on_one_line(self, holder: Node) -> None:
+        """Place holder, and each node holding it below the map, on the line that names it alone, as a read of the file
+        places every node of a map, though taking a part in had each end on the part's lines."""
+        edges = holder.practice.reading.in_graph.edge_index
+        while holder is not None and holder.type != "UxMap":
+            holder.place(Location(holder.source.file, holder.source.start_line, holder.source.start_line))
+            holder = edges.direct_parent(holder)
 
     def _record_of(self, node: Node) -> JsonRecordNode:
         """node as a record of this node's format: the graph's own object when the adapter read it, else the kind the
@@ -539,8 +529,9 @@ class JsonRecordNode:
 
 def _is_slice_text(text: str) -> bool:
     """Whether text is a UX map kept as the knowledge graph's slice."""
-    from cdd_guidance.practices.ux.model.graph_slice import is_graph_slice
-
+    # A nested map is told by its text alone: decoding it whole, several times for each edit, took a tenth of the edit.
+    if f'"{PRACTICES}"' not in text:
+        return False
     try:
         return is_graph_slice(json.loads(text))
     except json.JSONDecodeError:
@@ -572,27 +563,38 @@ class JsonServesStories(ServesStories):
         return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, **self.steps_served_alone}
 
     def read_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
-        """Each interaction the record writes: its destination the screen it names, its When→Then pair the steps it
-        links (``pair``), and the state the screen keeps while the pair runs."""
+        """Each interaction the record writes, read by its own record."""
         for index, written in enumerate(record.get("interactions", [])):
-            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
-            interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
-            interaction.destination = ux_map.screen_referenced(written.get("destination"))
-            interaction.step_pair = written.get("pair") or {}
-            interaction.state = dict(written["state"]) if written.get("state") is not None else None
-            interaction.example_states = {row: dict(kept) for row, kept in (written.get("examples") or {}).items()}
-            self.append_interaction(interaction)
+            self.append_interaction(ux_map.interaction_type.from_record(written, index, ux_map))
 
     def interactions_record(self) -> list[dict[str, Any]]:
-        return [
-            _named({"trigger": interaction.trigger, "effect": interaction.effect,
-                    "destination": screen_reference(interaction.destination),
-                    **({"pair": interaction.step_pair} if interaction.pair is not None else {}),
-                    **({"state": dict(interaction.state)} if interaction.state is not None else {}),
-                    **({"examples": {row: dict(kept) for row, kept in interaction.example_states.items()}}
-                       if interaction.example_states else {})}, interaction)
-            for interaction in self.interactions
-        ]
+        return [interaction.as_record() for interaction in self.interactions]
+
+
+class JsonInteraction(JsonRecordNode, Interaction):
+    """An interaction as the JSON document writes it, inside the record of the screen or control it is carried out on:
+    its trigger and effect, its destination a reference to a screen, its When→Then pair the steps it links (``pair``),
+    and the state the screen keeps while the pair runs, with each outline example's own (``examples``)."""
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonInteraction":
+        interaction = cls(record.get("name", f"Interaction {index}"), index)
+        interaction.trigger, interaction.effect = record.get("trigger", ""), record.get("effect", "")
+        interaction.destination = ux_map.screen_referenced(record.get("destination"))
+        interaction.step_pair = record.get("pair") or {}
+        interaction.state = dict(record["state"]) if record.get("state") is not None else None
+        interaction.example_states = {example: dict(kept) for example, kept in (record.get("examples") or {}).items()}
+        return interaction
+
+    def as_record(self) -> dict[str, Any]:
+        return _named({
+            "trigger": self.trigger,
+            "effect": self.effect,
+            "destination": screen_reference(self.destination),
+            **({"pair": self.step_pair} if self.pair is not None else {}),
+            **({"state": dict(self.state)} if self.state is not None else {}),
+            **({"examples": {example: dict(kept) for example, kept in self.example_states.items()}} if self.example_states else {}),
+        }, self)
 
 
 class JsonControl(JsonRecordNode, Control, JsonServesStories):
@@ -759,9 +761,31 @@ class JsonNavComponent(JsonRecordNode, NavComponent):
         return _named({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
+class JsonUxContext(JsonRecordNode, UxContext):
+    """The map's context as the JSON document writes it: one record, the map's ``context``, of its name, notes and
+    invariants. The knowledge graph places it on the whole document, as it places the map, so an edit of it reads the
+    document and writes only the lines of the context's record the edit changed."""
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> "JsonUxContext":
+        context = cls(record.get("name") or cls.DEFAULT_NAME)
+        context.notes = list(record.get("notes", []))
+        context.invariants = list(record.get("invariants", []))
+        return context
+
+    def as_record(self) -> dict[str, Any]:
+        return _named({"notes": list(self.notes), "invariants": list(self.invariants)}, self)
+
+    def _record_in(self, read: Any) -> Any:
+        """Its record as read, the whole document read as a map, holds it: the map's context."""
+        return read.context if isinstance(read, UxMap) else None
+
+
 class JsonUxMap(JsonRecordNode, UxMap):
     document_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
+
+    context_type = JsonUxContext
 
     def stale_step_relinked(self, link: str, place: str) -> "JsonUxMap":
         """Relink link, a stale step link of the map kept as the knowledge graph's slice, to the step at place on the
@@ -786,6 +810,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
     transition_type = JsonTransition
     content_type_type = JsonContentType
     nav_component_type = JsonNavComponent
+    interaction_type = JsonInteraction
 
     def parse(self, text: str | dict, file: str = "") -> UxMap:
         """A new map of this format read from a JSON document: its own fields, then each screen, each transition,
@@ -814,9 +839,8 @@ class JsonUxMap(JsonRecordNode, UxMap):
             self.production_views = dict(document.get("production_views") or {})
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
-            context = document.get("context") or {}
-            self.context.notes = list(context.get("notes", []))
-            self.context.invariants = list(context.get("invariants", []))
+            context = self.context_type.from_record(document.get("context") or {})
+            self.context.name, self.context.notes, self.context.invariants = context.name, context.notes, context.invariants
             screens = document.get("screens", [])
             for index, record in enumerate(screens):
                 self.append_screen(self.screen_type.from_record(record, index, self))
@@ -861,7 +885,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
             "scope": self.scope,
             "story_references": self.story_references.as_list(),
             "object_references": self.object_references.as_list(),
-            "context": _named({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
+            "context": self.context.as_record(),
             "position_settings": list(self.position_settings),
             "theme": self.theme,
             **({"theme_tokens": self.theme_tokens} if self.theme_tokens else {}),
@@ -911,7 +935,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
     def record_kind(self, node_type: str) -> type[JsonRecordNode]:
         """The class this format writes a record of node_type as: the map's own node types (``screen_type``)."""
         kinds = {"UxMap": type(self), "Screen": self.screen_type, "Region": self.region_type, "Control": self.control_type,
-                 "StoryDemoControl": self.story_demo_control_type, "Transition": self.transition_type,
+                 "StoryDemoControl": self.story_demo_control_type, "Interaction": self.interaction_type, "Transition": self.transition_type,
                  "ContentType": self.content_type_type, "NavComponent": self.nav_component_type}
         return kinds[node_type]
 
@@ -937,6 +961,8 @@ class RecordsRead(JsonUxMap):
     def __init__(self, name: str = "UxMap", sequential_order: int = 0, graph: Any = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.referenced: dict[str, _ReferencedScreen] = {}
+        # The path on the knowledge graph of the map the record is in, which the paths of its screens start with.
+        self.map_path = ""
         self._indent = ""
         self._comma = False
 
@@ -950,6 +976,7 @@ class RecordsRead(JsonUxMap):
             "Region": lambda: self.region_type.from_record(record, 0, self),
             "Control": lambda: self.control_type.from_record(record, 0, self),
             "StoryDemoControl": lambda: self.control_type.from_record(record, 0, self),
+            "Interaction": lambda: self.interaction_type.from_record(record, 0, self),
             "Transition": lambda: self.transition_type.from_record(record, 0, self),
             "ContentType": lambda: self.content_type_type.from_record(record, 0),
             "NavComponent": lambda: self.nav_component_type.from_record(record, 0, self),
@@ -975,6 +1002,10 @@ class RecordsRead(JsonUxMap):
         if not path:
             raise ScreenNotOnMap(f"{reference.get('name', '')} (named without a path)")
         return self.referenced.setdefault(path, _ReferencedScreen(path))
+
+    def path_on_map(self, screen: Screen) -> str:
+        """The path on the knowledge graph of screen, one the record refers to by its path on the map."""
+        return f"{self.map_path}/{screen.local_name}"
 
     def reference_renamed(self, old: str, new: str) -> None:
         """Have the record refer to the screen at path old by new, its path once renamed."""

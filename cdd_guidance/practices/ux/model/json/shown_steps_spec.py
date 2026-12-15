@@ -1,5 +1,5 @@
 """A screen of a UX map kept as the knowledge graph's slice, and the steps it shows on its own beside its stories and
-scenarios (its ``showsSteps`` edges), added and taken out by ``add_shown`` and ``remove_shown`` (card a5fe2dd2070c). The
+scenarios (its ``showsSteps`` edges), linked and taken out by ``link`` and ``unlink`` (card a5fe2dd2070c). The
 case is pml-web's: its pay-and-subscribe screen showed the When and the last step of the Then that answers it, and no
 link to the Then itself, which the interaction of the screen's button already carries out; no tool could add it."""
 
@@ -14,10 +14,10 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonScreen, JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import LinkNotShown, LinkReachesNothing, StepNotShowable, StepOnlyAddedOrRemoved
 from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from harness.graph.change_log import NodeChange
 from harness.graph.graph import Graph
+from harness.graph.node_links import LinkNotHeld, LinkNotWritable
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY = "place-order/pay-and-subscribe"
@@ -135,7 +135,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
         with before.all:
             self.shop = _Shop()
             self.before = self.shop.text
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
 
         with after.all:
             self.shop.close()
@@ -160,9 +160,10 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
     with context("that is given the Then twice, then read again and written again"):
         with before.all:
             self.shop = _Shop()
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED, _REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", f"{_DONE}/step-3")
             self.written = self.shop.text
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
             self.again = self.shop.text
             self.shop.read_again()
 
@@ -185,8 +186,8 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
         with before.all:
             self.shop = _Shop()
             self.before = self.shop.text
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])
-            self.shop.call(JsonScreen, _SCREEN, "remove_shown", [_REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
+            self.shop.call(JsonScreen, _SCREEN, "unlink", "showsSteps", _REJECTED)
 
         with after.all:
             self.shop.close()
@@ -197,10 +198,21 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
         with it("should show the steps it showed before"):
             expect(self.shop.shown_steps()).to(equal(["step-2", "step-3/step-1"]))
 
+    with context("whose link to the When is pointed at the Then"):
+        with before.all:
+            self.shop = _Shop()
+            self.shop.call(JsonScreen, _SCREEN, "relink", "showsSteps", f"{_DONE}/step-2", f"{_DONE}/step-3")
+
+        with after.all:
+            self.shop.close()
+
+        with it("should show the Then and no more the When"):
+            expect(self.shop.shown_steps()).to(equal(["step-3", "step-3/step-1"]))
+
     with context("with its Then reworded once it was added"):
         with before.all:
             self.shop = _Shop()
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
             self.shop.write(_STORY_FILE, _SCENARIOS.replace("rejected as already existing", "refused"))
             self.shop.read_again()
 
@@ -210,10 +222,11 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
         with it("should follow the step by its path to its new words"):
             expect(self.shop.shown_steps()).to(equal(["step-2", "step-3", "step-3/step-1"]))
 
-    with context("given its story's scenario and the Then in one call"):
+    with context("given its story's scenario and then the Then"):
         with before.all:
             self.shop = _Shop()
-            self.shop.call(JsonScreen, _SCREEN, "add_shown", [f"[{_KEY}](#{_DONE})", _REJECTED])
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsScenarios", _DONE)
+            self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
 
         with after.all:
             self.shop.close()
@@ -236,7 +249,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             self.shop.write(_STORY_FILE, _SCENARIOS.replace("the placed product order stays", "the first order stays"))
             self.shop.read_again()
             self.stale = SliceLinks.of_file(self.shop.graph, "ux.json").stale
-            self.shop.call(JsonScreen, _SCREEN, "remove_shown", [self.old])
+            self.shop.call(JsonScreen, _SCREEN, "unlink", "showsSteps", self.old)
 
         with after.all:
             self.shop.close()
@@ -262,25 +275,22 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             expect(self.shop.text).to(equal(self.before))
             self.shop.close()
 
-        with it("should refuse a path that names nothing, naming each kind of node it can show"):
-            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "add_shown", [_GONE])).to(raise_error(LinkReachesNothing, contain("story, scenario or step")))
+        with it("should refuse a path that names nothing, naming the path"):
+            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _GONE)).to(raise_error(LinkNotWritable, contain("no node is at")))
 
         with it("should refuse a step no interaction of the screen carries out, naming the tool that pairs it"):
-            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "add_shown", [_UNPAIRED])).to(raise_error(StepNotShowable, contain("screen.new_interaction")))
+            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _UNPAIRED)).to(raise_error(LinkNotWritable, contain("screen.new_interaction")))
 
         with it("should refuse to take out a step it does not show"):
-            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "remove_shown", [_REJECTED])).to(raise_error(LinkNotShown, contain(f"{_DONE}/step-3/step-1")))
-
-        with it("should refuse to relink a step it shows, saying to take it out and add the other"):
-            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "relink_shown", _PAYS, _REJECTED)).to(raise_error(StepOnlyAddedOrRemoved, contain("remove_shown")))
+            expect(lambda: self.shop.call(JsonScreen, _SCREEN, "unlink", "showsSteps", _REJECTED)).to(raise_error(LinkNotHeld, contain(f"{_DONE}/step-3/step-1")))
 
 with description("a control of a UX map kept as the knowledge graph's slice"):
     with context("that is given a step its own interaction carries out"):
         with before.all:
             self.shop = _Shop()
-            self.shop.call(JsonControl, _BUTTON, "add_shown", [_REJECTED])
+            self.shop.call(JsonControl, _BUTTON, "link", "showsSteps", _REJECTED)
             self.shown = self.shop.shown_steps(_BUTTON)
-            self.shop.call(JsonControl, _BUTTON, "remove_shown", [_REJECTED])
+            self.shop.call(JsonControl, _BUTTON, "unlink", "showsSteps", _REJECTED)
 
         with after.all:
             self.shop.close()
@@ -300,7 +310,7 @@ with description("a screen of a UX map kept as the nested JSON document"):
         self.shop.close()
 
     with it("should refuse a step, saying a nested map shows one only through an interaction's pair"):
-        expect(lambda: self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])).to(raise_error(StepNotShowable, contain("only in the When→Then pair")))
+        expect(lambda: self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)).to(raise_error(LinkNotWritable, contain("only in the When→Then pair")))
 
     with it("should write no line"):
         expect(self.shop.text).to(equal(self.before))
@@ -314,18 +324,18 @@ with description("a step added to a screen of a map kept as the graph's slice, i
         self.shop.close()
 
     with it("should be left out by the drawing, the board and the mockup's page, which hold no step on its own"):
-        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "add_shown", {"shown": json.dumps([_REJECTED])}, node_name=_SCREEN)
+        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "showsSteps", "target": _REJECTED}, node_name=_SCREEN)
         expect([self.screen.edit_left_out_by(format, added) for format in ("drawio", "claude_artifact", "html")]).to(equal([True, True, True]))
 
-    with it("should not be left out when the same call adds a scenario, which they draw"):
-        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "add_shown", {"shown": json.dumps([f"[{_KEY}](#{_DONE})", _REJECTED])}, node_name=_SCREEN)
+    with it("should not be left out when it is a scenario, which they draw"):
+        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "showsScenarios", "target": _DONE}, node_name=_SCREEN)
         expect(self.screen.edit_left_out_by("drawio", added)).to(equal(False))
 
 with description("a map kept as the graph's slice, drawn as the nested map every other format is written from"):
     with before.all:
         self.shop = _Shop()
         self.paired = UxGraphSlice(self.shop.graph).ux_map_of("ux.json").unwritten_links
-        self.shop.call(JsonScreen, _SCREEN, "add_shown", [_REJECTED])
+        self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
         self.shop.call(JsonControl, _BUTTON, "remove_interaction", "pays again")
         self.unpaired = UxGraphSlice(self.shop.graph).ux_map_of("ux.json").unwritten_links
 

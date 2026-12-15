@@ -4,7 +4,7 @@ with its new words, its indent, line break and line ending kept, and an example'
 from expects import be_none, equal, expect
 from mamba import context, description, it
 
-from cdd_guidance.practices.stories.model.markdown.markup import ExampleRowLine, MarkdownExample, MarkdownStep, table_cells
+from cdd_guidance.practices.stories.model.markdown.markup import ExampleRowLine, MarkdownExample, MarkdownStep, table_cells, table_line
 
 
 def _step_read_from(line: str, keyword: str, text: str) -> MarkdownStep:
@@ -19,6 +19,13 @@ with description("a line of a markdown table"):
     with context("holding cells"):
         with it("should be its cells, each without the spaces around it"):
             expect(table_cells("  | scenario | friend |  ")).to(equal(["scenario", "friend"]))
+
+    with context("holding a cell whose text has a pipe in it"):
+        with it("should write the pipe escaped"):
+            expect(table_line(["Tiny | Atlas", "20"])).to(equal("| Tiny \\| Atlas | 20 |"))
+
+        with it("should read the cell back as it was given"):
+            expect(table_cells(table_line(["Tiny | Atlas", "20"]))).to(equal(["Tiny | Atlas", "20"]))
 
     with context("that is no table line"):
         with it("should hold no cells"):

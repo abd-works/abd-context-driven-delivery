@@ -16,16 +16,18 @@ _TOUCHED_AT_MOST = 30_000
 
 class NodeLetGo:
     """What a reader needs of a node the practice let go of, kept in its place once nothing else holds the node: its id
-    in the graph and its type, and that it holds no violation. A reader that still holds the node itself is given the
-    node, so it finds it among what it keeps; one that does not holds nothing of it a stand-in could not answer."""
+    in the graph, its type and the file it was read from, and that it holds no violation. A reader that still holds the
+    node itself is given the node, so it finds it among what it keeps; one that does not holds nothing of it a stand-in
+    could not answer."""
 
-    __slots__ = ("node_id", "type", "_node")
+    __slots__ = ("node_id", "type", "source_file", "_node")
 
     holds_violation_over_all = False
 
     def __init__(self, node: Node) -> None:
         self.node_id = node.node_id
         self.type = node.type
+        self.source_file = node.source_file
         self._node = weakref.ref(node)
 
     def stands_for(self, node: Node) -> bool:
@@ -69,20 +71,29 @@ class NodesTouched:
                     touched[key] = node.node_or_itself()
         return touched
 
+    def stop_following(self, reader: str) -> None:
+        """Keep no more nodes for reader, which asks no more until it takes them again."""
+        self._since.pop(reader, None)
+        self._is_still_followed()
+
     def note(self, node: Node) -> None:
         """Keep, for every reader, that node was touched."""
         if not self.is_followed:
             return
         kept = node if self._holds is None or self._holds(node) else NodeLetGo(node)
         key = id(node)
-        for reader, touched in self._since.items():
+        # A copy, since an edit on another thread may begin or end following meanwhile.
+        for reader, touched in list(self._since.items()):
             if touched is None:
                 continue
             self._make_room(touched, key, node)
             touched[key] = kept
             if len(touched) > _TOUCHED_AT_MOST:
                 self._since[reader] = None
-                self.is_followed = any(nodes is not None for nodes in self._since.values())
+                self._is_still_followed()
+
+    def _is_still_followed(self) -> None:
+        self.is_followed = any(nodes is not None for nodes in self._since.values())
 
     def _make_room(self, touched: dict[int, Node | NodeLetGo], key: int, node: Node) -> None:
         """Move what is kept of a node let go of, and freed since, from under key, the id node now has: node took its

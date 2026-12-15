@@ -3,6 +3,23 @@
 What the robots of this session's run follow.
 
 
+## Big problems first; small speed and memory overruns wait, even over target
+
+- The person, 2026-12-15: "I don't care about small performance or memory improvements, even if they are above targets. Fix big problems first and leave optimizations for later." This comes before every line in the global and project instructions, and in `mcp-fail-loud.md`, that calls work over its target a hard failure or puts it ahead of other cards.
+- Work in this order: first what loses, breaks or wrongly shows the person's content, and tools that refuse, fail or write nothing without saying so; then broken tests and unfinished tools; then, last of all, speed and memory.
+- A speed or memory problem is big only when it stops work: a call that never ends or fails for lack of time, the server hanging or running out of memory, or a wait of about half a minute or more. An edit that takes 1 to 10 seconds, or memory a little over 500 MB, is small, whatever its target says.
+- The same goes for every small improvement, not only speed and memory: a tidy-up that changes no behaviour, or tests alone where no fault is known (the person, 2026-12-15, of every robot's queue: "don't keep items that are about small improvements").
+- For a small overrun, do not stop, profile, design a fix or send the lead a message. Name it in one line of your card's report and go on. File no card for it, and delete one you meet (the person, 2026-12-15: "if they are just over limits delete those cards").
+- Do not make anything slower on purpose, and keep the tests' own time limits as they are.
+
+## Back-end work is reviewed by an independent judge, not the person
+
+- The person, 2026-12-15, of the back-end fixes on this queue: "im not looking at any of them, don't send for review for me, send to independent judge". Back-end work is whatever changes no screen the person uses: node tools, the knowledge graph, readers and writers, the cdd server, specs and speed. This comes before every line below, and in the global and project instructions, that asks for a `[human review]` step.
+- End such a card with an ordinary step, `Independent judge: <the question the judge answers>`, never a `[human review]` step, and name in your report the commits, what done looks like, and what you could not prove. The lead hands it to the judge, a robot that wrote none of that code.
+- The judge reads the commits against the card, tries to break the change on the smallest example, and answers accept or send back, naming each fault and what shows it. The lead marks the step done on an accept; on a send back the faults go on the same card, which stays open until its robot has fixed them.
+- A back-end design question goes to the judge the same way, with the choices and the one you recommend, before you write the code it decides.
+- Only a change to a screen the person uses, or a choice that would lose their content, still goes to the person.
+
 ## The design canvas
 
 - The design canvas (`harness/.context/ux/design-canvas/version-<n>/`), the canvas render (`ux.render_story_canvas`) and its after-render scripts are Mockup's alone: another robot that needs a scene changed asks the lead, because two robots writing one canvas lose each other's work.
@@ -21,6 +38,7 @@ What the robots of this session's run follow.
 
 ## Queue-fixes run (chat "queue-fixes", a80651f3)
 
-- When a node tool fails, refuses or hangs (answers `still_running` past a minute or two), stop calling it and make the edit directly in the file, written exactly as the practice's templates and the fidelity's guidance and rules say: the story map line and its description in `.context/story-map.md`, the scenarios in the story's own `story_tests/<epic>/<sub-epic>/<story>/<story>_story.test.md`, the model in its model document. The person asked for this on 2026-12-11 ("stop using the tools if they don't work, use the templates and guidance and make edits directly"). Still report each failing tool, with the call's exact arguments and its answer, to the chat that fixes CDD's tools ("render tool defect fixing", 0a80d446), so it gets fixed; the direct edit is the work, the report is the fix.
+- When a node tool fails, refuses or hangs, report it to the lead and never make the edit by hand: the global robot instructions say what to report and how to go on.
 - Plan every card markdown first, then code, for each of the session's fidelities: Stories scenarios, Clean Engineering model, Stories acceptance tests, Clean Engineering code. Give each step its CDD direction, the practices, fidelities, formats and actions it uses, as the step's direction fields (item.set_steps, item.add_step), so the band shows its CDD marks; the band no longer reads them from the step's words.
 - Before generating anything, whether stories, scenarios, a model or code, read how the repository already does what the work touches, all three: the existing module (its `.context/module-context.md`, CDRs and the code of the operations involved), its existing stories (the story map and their scenarios files) and its existing tests (story tests and specs). Build the new work on what exists, in its terms, and name only what is new. The person asked for this on 2026-12-11, after a story invented a session window the chat bar's session list already provides.
+- Once card beaf0683a530 is done, and not before, a kind of node gets its tools by declaring them (until then the base node has no such declarations, so a card that adds node tools waits for it): `editable_fields` gives edit_field, `editable_links` gives link, unlink and relink, `child_kinds` (each child type with the fields an add takes) gives new_<type>, `movable_under` gives move_under. A format's code says only how it writes a child's lines. Write no edit_field, link, move_under or new_<type> method by hand: each hand-written one is a second way to keep right, and the person wants the node tool cards done far faster.

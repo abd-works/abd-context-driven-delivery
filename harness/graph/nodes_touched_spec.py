@@ -23,6 +23,7 @@ class _Node:
     def __init__(self, node_id: str, type: str) -> None:
         self.node_id = node_id
         self.type = type
+        self.source_file = "src/cart.py"
 
 
 with description("the nodes a change touched"):
@@ -50,6 +51,11 @@ with description("the nodes a change touched"):
             self.touched.note(self.cart)
             self.touched.take(_TREE)
             expect(self.touched.take(_TREE)).to(be_empty)
+
+        with it("should keep it none once it stopped following them, so no change is noted for nobody"):
+            self.touched.stop_following(_TREE)
+            self.touched.note(self.cart)
+            expect((self.touched.is_followed, self.touched.take(_TREE))).to(equal((False, None)))
 
         with it("should keep for another reader those that one took"):
             self.touched.take(_ORDER)

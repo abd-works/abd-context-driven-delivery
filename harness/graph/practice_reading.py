@@ -4,11 +4,12 @@ from __future__ import annotations
 import functools
 import importlib
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.file_node import FILE_NODE_TYPE
+from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT
@@ -21,7 +22,6 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
     from harness.graph.moved_in_graph import PartsAsRead
-    from harness.graph.node_metric import NodeMetric
     from harness.graph.practice_rule import PracticeGraphRule
 
 
@@ -107,6 +107,11 @@ class PracticeReading:
     facts_naming_lines: tuple[str, ...] = (WRITTEN_IN_FACT,)
     """The facts that name lines of files besides the one a node is read from, each place a file and its lines: an edit
     that moves a file's lines asks only the nodes read from it or named in one of these (*NodesByFile*)."""
+
+    facts_of_the_reading: frozenset[str] = frozenset()
+    """The facts the practice's own reading keeps for its next read and no rule reads, such as the digest of each file's
+    text a folder keeps: a refresh that changes one of them alone changes nothing a rule sees, so no rule runs again."""
+
     types: PracticeNodeTypes = PracticeNodeTypes()
     """What the practice says of its node types to the graph's shared tables (``NODE_TYPE_TABLES``): its schema keys,
     child lists and edge order, the relationships its nodes' evidence decides, and the types a session's stories
@@ -118,6 +123,8 @@ class PracticeReading:
         # *PracticeNodes*: its root node, its nodes, and its edges); none until a graph holds the practice.
         self.graph: Graph | None = None
         self.in_graph: PracticeNodes | None = None
+        # Whether each node is not read yet, by its id, as the graph's manifest it was asked of says (``not_read_yet``).
+        self._not_read: tuple[object, frozenset[str], dict[int, bool]] | None = None
         # The practice's files last worked out, with the revision of the graph's nodes they were worked out at.
         self._files: tuple[int | None, PracticeFiles] | None = None
 
@@ -130,6 +137,12 @@ class PracticeReading:
         """A refresh of files is about to drop the nodes read from them: note what the practice needs of them first,
         such as whether it ``carries_edges`` this time, which the refresh asks as it drops them. Most practices need
         nothing."""
+
+    def nodes_kept(self, files: list[Path]) -> list[Node]:
+        """The nodes read from files that a refresh of files, which has begun (``refresh_begins``), keeps with their
+        edges, since the practice's read of the files gives each again just as it is but for its lines, which that read
+        moves; none for a practice that reads every node of a file again."""
+        return []
 
     def refresh_ends(self) -> None:
         """The refresh just built is done: let go of what the practice kept of the nodes it replaced for its next read,
@@ -240,6 +253,76 @@ class PracticeReading:
         """Read this practice's nodes and edges into its graph, and link them to the nodes of the practices it reads
         after. A practice that reads no files from the working copy reads nothing."""
 
+    def files_of_names(self) -> list[Path]:
+        """The files that hold the names the graph's first read takes of this practice, each absolute and read whole by
+        it: the story map, the module cards, the domain documents, the UX maps. Every other file is read when a node it
+        holds is opened. A practice whose names wait for that names none."""
+        return []
+
+    def read_names(self) -> None:
+        """Read the names ``files_of_names`` holds into the practice's graph, whose scope names the files of every
+        practice's names: a read of the working copy kept to them, unless the practice has a shorter way."""
+        if self.files_of_names():
+            self.read_working_copy()
+
+    def files_behind(self, node: Node) -> list[Path]:
+        """The files that hold what node holds, each absolute: read when the node is opened (``GraphReads.open_node``). The
+        file it was read from, unless the practice says a node of its type is written in others, as a story's scenarios
+        are written beside the map that names the story."""
+        file = node.source.file if node.source is not None else ""
+        read_from = Path(self.in_graph.source_root) / file
+        return [read_from.resolve()] if file and read_from.is_file() else []
+
+    def files_drawn_with(self, file: Path) -> list[Path]:
+        """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from
+        the same model, as a story map's thin slice."""
+        return [file]
+
+    def draws_first(self, file: Path) -> bool:
+        """Whether a drawing format just chosen draws file where it has no drawing yet; otherwise only a render makes the
+        first one, and an edit has nothing to draw until then."""
+        return False
+
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """The files, each absolute, that hold what lies at below, a path under node: read when an edit names a node at
+        that path (``GraphReads.open_path``). What node holds (``files_behind``), unless the practice can name fewer, as
+        a folder of code names only the files declaring the class an edit names under it."""
+        return self.files_behind(node)
+
+    def files_read_with(self, path: Path) -> list[Path]:
+        """The files, each absolute, a read of the file at path needs read with it, on a graph opened by names: none,
+        unless the practice says one file is read as one with another, as a BDD realization is with the code spec its
+        spec comment names."""
+        return []
+
+    def not_read_yet(self, node: Node) -> bool:
+        """Whether a file behind node is one the graph has not read, so what the graph holds under node is not all the
+        files write: a view says so of it, and never that it holds none. Kept for each node while the graph reads no
+        file, since a read of UX asks it of every story each of its links leads into, and kept while the graph keeps the
+        same files: an edit reads its own file again, which gives the graph a new manifest, and listing the folders of
+        every story UX links into again took 0.7 s of a 1 s edit (card d28752e68380)."""
+        manifest = self.graph.manifest
+        if manifest is None:
+            return False
+        if self._not_read is None or self._not_read[0] is not manifest:
+            names = manifest.file_key.names
+            self._not_read = (manifest, names, {} if self._not_read is None or self._not_read[1] != names else self._not_read[2])
+        held = self._not_read[2]
+        if id(node) not in held:
+            held[id(node)] = any(not manifest.file_key.keeps(file) for file in self.files_behind(node))
+        return held[id(node)]
+
+    def waits_at(self, path: str) -> bool:
+        """Whether path, where no node of the practice is, lies under a node whose files the graph has not read yet, so
+        what is there is not known until that node is opened."""
+        above = path.rpartition("/")[0]
+        while above:
+            held = self.in_graph.nodes_at_path(above)
+            if held:
+                return any(self.not_read_yet(node) for node in held)
+            above = above.rpartition("/")[0]
+        return False
+
     def is_on_demand(self, node_type: str) -> bool:
         """Whether nodes of node_type are loaded only when asked for (``on_demand_types``)."""
         return node_type in self.on_demand_types
@@ -251,21 +334,29 @@ class PracticeReading:
     def read_with(self, files: list[Path]) -> list[Path]:
         """The other files a refresh of files reads again with them, because this practice reads them as one: a story
         map and the story tests that give its stories their scenarios, say. A refresh drops their nodes too and reads
-        them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
+        them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none. One
+        whose read of files takes lines from a document too, as a class takes its card's place, names that document once
+        it changed (``changed_since_read``): a document read and not named leaves the graph holding its new lines and its
+        old text."""
         return []
+
+    def changed_since_read(self, documents: Iterable[Path]) -> list[Path]:
+        """Those of documents the graph has read whose files hold another text now, or are gone, in order."""
+        manifest = self.graph.manifest if self.graph is not None else None
+        return sorted({path for path in documents if manifest.file_key.changed_since_read(path)}) if manifest is not None else []
 
     @property
     def folders_read(self) -> list[Path]:
         """The folders a read of this practice takes its files from, each absolute, so a session holds its own artifacts
         and not another session's kept in the same project: those a build order names, in a graph worker; else the
-        folders its session names for it (``PracticeGuidance.session_roots``), and those it names for each practice the
+        folders its session names for it (``PracticeGuidance.session_folders``), and those it names for each practice the
         graph reads that builds on this one's nodes, as DDD finds its building blocks among the classes Clean
         Engineering reads, so the code in DDD's folders is read. None for the whole folder, outside a session, or when
         one of those practices reads the whole folder."""
         named = self.in_graph.reads_under
         if named is not None:
             return named
-        each = [list(practice.session_roots) for practice in (self.practice, *self._built_on_by())]
+        each = [list(practice.session_folders) for practice in (self.practice, *self._built_on_by())]
         if not all(each):
             return []
         return list(dict.fromkeys(folder for folders in each for folder in folders))
@@ -324,6 +415,13 @@ class PracticeReading:
         candidates = self.candidate_files(root)
         return [path for path in candidates if lies_under(_absolute(path), folders)] if folders else candidates
 
+    def reads_apart(self, files: list[Path]) -> list[Path]:
+        """Those of files a refresh of them all reads first, in a refresh of their own, because this practice reads
+        them alone faster than with the rest: a story map with a few story tests, read together, has Stories read every
+        story file again, while the map alone and then the story tests alone read only the stories they change. None by
+        default: a practice that reads each file by itself reads them as fast together."""
+        return []
+
     def reads_whole_for(self, files: list[Path]) -> bool:
         """Whether a refresh of files has this practice read its whole working copy again, not just those files, so the
         refresh takes seconds however few they are. A practice that reads each file by itself never does."""
@@ -380,8 +478,18 @@ class PracticeReading:
     with no such rule."""
 
     def metrics_of(self, node: Node) -> list[NodeMetric]:
-        """The metrics node holds: each fact a limit rule of this practice reads on it, with its value and its limit,
-        which the explorer tree shows under one child of the node. A practice with no limit rule names none."""
+        """The metrics node holds: each fact a limit rule of this practice reads on it, then each figure measured of
+        it, with its value and its limit. The explorer tree shows them under one child of the node, and
+        ``graph.return_nodes`` answers them with it."""
+        return [*self.rule_metrics_of(node), *measured_metrics(node)]
+
+    def forget_measures(self) -> None:
+        """Forget every figure a tool took of the files a check named, which a read of them does not give: another version
+        of the tool, or of the code that asks it, gives another. Nothing for a practice that measures none."""
+
+    def rule_metrics_of(self, node: Node) -> list[NodeMetric]:
+        """Each fact a limit rule of this practice reads on node, with its value and its limit; none for a practice with
+        no limit rule."""
         return []
 
     def steps(self) -> list[Node]:

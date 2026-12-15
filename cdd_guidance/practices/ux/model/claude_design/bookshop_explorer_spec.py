@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from expects import be_above, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
@@ -46,11 +46,17 @@ def _line_of(root: Path, file: str, line: int) -> str:
 
 with description("the story explorer drawn from the bookshop's story tests in code") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
         self.root = self.project.root
         self.stories = {story["n"]: story for story in _stories(_drawn_tree(self.project))}
         self.code_scenarios = [(scenario, _place(scenario, self.root)) for story in self.stories.values() for scenario in story["c"]
                                if not scenario["b"] and not _place(scenario, self.root)[0].endswith(".md")]
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should open every scenario a story test in code writes at a line of its file"):
         expect(min(line for _scenario, (_file, line) in self.code_scenarios)).to(be_above(0))

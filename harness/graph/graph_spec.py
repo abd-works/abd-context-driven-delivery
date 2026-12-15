@@ -1626,7 +1626,7 @@ with description("the graph's toolset") as self:
     with it("should publish its own loads and the explorer's queries under the one toolset name graph"):
         expect(sorted(Graph().tools)).to(equal(sorted([
             "load_working_copy", "load_practice_roots", "load_files", "refresh", "save_json", "set_overlays",
-            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "batch",
+            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "discard", "batch",
         ])))
 
     with it("should publish a filter as an object whose keys a caller may leave out"):
@@ -1661,15 +1661,15 @@ class _HeldSynch:
         self.let_go = threading.Event()
         self.running = 0
         self.most_at_once = 0
-        graph._synched_all = self._synched_all
+        graph.synched_in_turn = self._synched_in_turn
 
-    def _synched_all(self, call) -> object:
+    def _synched_in_turn(self, synch) -> bool:
         self.running += 1
         self.most_at_once = max(self.most_at_once, self.running)
         self.started.set()
         self.let_go.wait(10)
         self.running -= 1
-        return "synched"
+        return True
 
 
 class _WaitingFormats:

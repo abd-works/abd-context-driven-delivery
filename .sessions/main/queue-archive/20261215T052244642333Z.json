@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:44.642333+00:00",
+  "prompts": [
+    {
+      "id": "015d8459ce3f",
+      "text": "cdd_guidance/actions/render/kept_document.py looks like an older copy of harness/guidance/kept_document.py that no code imports (reported by the Stories robot, 2026-12-15; not fully checked). Confirm nothing but its own spec uses it, including imports by name and the installer, then delete it and its spec, moving any example harness/guidance/kept_document_spec.py lacks, and correct cdd_guidance/actions/.context/module-context.md. If something uses it, say what. Low priority.",
+      "robot": "Stories",
+      "title": "Remove the old copy of the file that saves drawings"
+    }
+  ]
+}

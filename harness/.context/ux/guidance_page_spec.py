@@ -22,7 +22,7 @@ LOCK = RESTRICT + "lock-tickets-that-are-not-the-active-session"
 ROW_LAYOUT = {"panes on, left to right, with their share of the row": "Story UI 0.5, Content Viewer 0.5"}
 # A scenario whose Givens lay out no panes, of a story the page opens with the Board and the File Explorer on, and an act
 # of one of its steps; the one guidance page screen hands it no opening state of its own ('none')
-CHOOSE_ROOT = "interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root"
+CHOOSE_WORKPATH = "interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath"
 HEAL = "interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/"
 HEALTH = "move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/"
 RIGHT_PANEL = "interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/"
@@ -126,8 +126,8 @@ with description("the guidance page prototype's scripted states") as self:
             {"scenario": "", "paneLayout": ROW_LAYOUT, "states": [], "example": {}},
             {"scenario": "", "states": [], "act": "none", "example": {}},
             {"scenario": "", "states": [{"act": "none"}], "example": {}},
-            {"scenario": CHOOSE_ROOT, "states": [], "act": "none", "example": {}},
-            {"scenario": CHOOSE_ROOT, "states": [{"act": "ws-browse-src"}], "act": "ws-browse-src", "example": {}},
+            {"scenario": CHOOSE_WORKPATH, "states": [], "act": "none", "example": {}},
+            {"scenario": CHOOSE_WORKPATH, "states": [{"act": "ws-browse-src"}], "act": "ws-browse-src", "example": {}},
         ]
         asked.append({"scenario": "", "states": [], "example": {}})
         drawn = self.runs.drawn(asked)

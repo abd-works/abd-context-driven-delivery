@@ -88,6 +88,13 @@ with description("a graph manifest's file key"):
         with it("should keep each file's content hash, blake2b of 128 bits"):
             expect(self.key.state_of("src/cart.py").content_hash).to(equal(hashlib.blake2b(self.cart.read_bytes(), digest_size=16).hexdigest()))
 
+        with it("should know the text git holds of a file as the one it keeps, though the file ends its lines as Windows does"):
+            ended = _write(self.project / "desk.py", "")
+            ended.write_bytes(b"class Desk:\r\n    pass\r\n")
+            key = FileKey.of_files(self.project, [self.cart, ended])
+            expect([key.kept_text(name, text) for name, text in (("src/cart.py", "class Cart:\n    pass\n"), ("desk.py", "class Desk:\n    pass\n"), ("desk.py", "class Desk:\n    ...\n"))]).to(equal([True, True, False]))
+            ended.unlink()
+
         with it("should read back from its record as the same key"):
             expect(FileKey.from_record(self.project, self.key.record).record).to(equal(self.key.record))
 
@@ -352,7 +359,7 @@ with description("a graph key"):
             expect(_graph_key().differences_from(_graph_key(shape=7))).to(equal(["the saved graph is in shape 7, not 8"]))
 
     with context("compared with the key of a graph saved before a repin onto other code"):
-        with it("should give no reason to make the graph again, since the code that saved it has no bearing on it"):
+        with it("should give no reason to make the graph again, since what was read stands whatever code read it"):
             expect(_graph_key().differences_from(GraphKey.from_record(_record_saved_before_a_repin(_graph_key())))).to(be_empty)
 
     with context("compared with a key that read a practice from another folder"):

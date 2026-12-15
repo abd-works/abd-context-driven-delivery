@@ -1,13 +1,11 @@
-import { PracticeSessionOutputClientGenerated, type PracticeSessionOutputData } from '@cdd/space/session/practices/practice-session-output'
-
 import type { FileBrowser } from './file-browser'
 import type { FilesPage } from './files-page'
 import { reasonOf } from './reason'
 
 // The menu a right-click on a file or folder shows where the person clicked: add it to the chat's context, show it in the
-// system's file browser, delete it once the person confirms, validate it, display the rules broken in it, or add it to a
-// practice as a root. Each choice is one call to the session, which holds every rule of it (what may be deleted, what a
-// root is); the menu keeps what it is on in the page's store, so the view draws it.
+// system's file browser, add what it holds to one of the session's areas, delete it once the person confirms, validate
+// it, or display the rules broken in it. What each choice may do is the session's to say (what may be deleted, which
+// nodes a file holds); the menu keeps what it is on in the page's store, so the view draws it.
 export class FileMenu {
   constructor(
     private readonly page: FilesPage,
@@ -35,6 +33,12 @@ export class FileMenu {
     if (path) await this.fileBrowser.reveal(path)
   }
 
+  // What the file or folder the menu is on holds, added to area, by its key.
+  async addToArea(area: string): Promise<void> {
+    const path = this.closed()
+    if (path) await this.page.areas.add(path, area)
+  }
+
   // Delete asks first, in the menu, since nothing is kept to undo it.
   askToDelete(): void {
     this.page.store.change(({ menu }) => ({ menu: menu && { ...menu, isConfirmingDelete: true } }))
@@ -59,12 +63,13 @@ export class FileMenu {
     await this.page.forget(path)
   }
 
-  // The file or folder validated by each fidelity the session shows that declares it, or a file in it.
+  // The file or folder validated by each fidelity the session shows that declares it, or a file in it, whether or not
+  // the session's areas hold it, since the person named it.
   async validate(): Promise<void> {
     const path = this.closed()
     if (!path) return
     try {
-      const answer = await this.page.session.checkChangedArtifact(path)
+      const answer = await this.page.session.checkChangedArtifact(path, true)
       const checked = answer?.checked ?? []
       if (answer?.put_off) this.page.notices.toast(`${path} is validated later: ${answer.put_off}`)
       else this.page.notices.toast(checked.length ? `Validated ${path} with ${checked.join(', ')}` : `No fidelity the session shows declares ${path}`)
@@ -82,20 +87,6 @@ export class FileMenu {
       if (report) this.page.store.change(() => ({ violations: { path, report } }))
     } catch (failure) {
       this.page.notices.fail(`The violations of ${path} did not read: ${reasonOf(failure)}`, `Displaying the violations of ${path}, calling ticket.violations_of`)
-    }
-  }
-
-  // The file or folder added as a root of every fidelity of practice, kept in session.json; the page then shows it at
-  // the top of the folder tree, as the practice's answer says.
-  async addToPractice(practice: PracticeSessionOutputData): Promise<void> {
-    const path = this.closed()
-    if (!path) return
-    try {
-      const added = await new PracticeSessionOutputClientGenerated(this.page.api, practice).addRoot(path)
-      if (added) this.page.store.change(({ practices }) => ({ practices: practices.map(each => (each === practice ? added.toJSON() : each)) }))
-      this.page.notices.toast(`${path} added to ${practice.short_name}`)
-    } catch (failure) {
-      this.page.notices.fail(`${path} was not added to ${practice.short_name}: ${reasonOf(failure)}`, `Adding ${path} to ${practice.short_name} from the Files app's file menu, calling practice-session-output.add_root`)
     }
   }
 

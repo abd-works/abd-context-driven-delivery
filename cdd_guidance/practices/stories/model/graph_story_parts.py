@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypeVar
 
 from cdd_guidance.practices.source_code.call_graph import CallGraph
 from cdd_guidance.practices.stories.model.example_links import written_by
-from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Background, Example, Scenario, Step, StepType, Story, StoryNode
+from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, NOTE_FACT, Background, Example, Scenario, Step, StepType, Story, StoryNode
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -62,11 +62,22 @@ class GraphStoryParts:
         scenario_class = self._story_class.scenario_class
         scenario = self.made(scenario_class(node.name, order), node)
         scenario.is_outline = bool(node.facts.get("is_outline"))
+        scenario.note = str(node.facts.get(NOTE_FACT) or "")
+        scenario.backgrounds = self.backgrounds(node)
         scenario.steps = self._steps(scenario_class.step_class, node)
         for edge in self.tree.stories.graph.edges.from_parent("examples", node):
             if edge.child.facts.get("outline_row"):
                 scenario.examples[edge.child.name] = self._example(edge.child)
         return scenario
+
+    def shared_examples(self, node: Node) -> List[Example]:
+        """The examples the scenarios of the story node is share: the rows of the story's own Examples tables."""
+        index = self.tree.stories.graph.edges
+        return [self._example(edge.child) for edge in index.from_parent("examples", node) if index.direct_parent(edge.child) is node]
+
+    def backgrounds(self, node: Node) -> List[Background]:
+        """The backgrounds the story or scenario node is starts from, in their order."""
+        return [self.background(edge.child) for edge in self.tree.stories.graph.edges.from_parent("background", node)]
 
     def background(self, node: Node) -> Background:
         """The background node is, with its steps."""

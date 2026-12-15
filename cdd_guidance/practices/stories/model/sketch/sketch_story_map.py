@@ -23,6 +23,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     Story,
     StoryMap,
     StoryType,
+    actors_in,
 )
 from harness.guidance.practice_formats import Written
 
@@ -170,7 +171,7 @@ class SketchStory(Story):
         story = cls(match.group("name").strip(), order, StoryType.from_mark(match.group("kind")))
         actor = match.group("actor").strip()
         if actor:
-            story.actors = [actor]
+            story.actors = actors_in(actor)
         return story
 
     def read_lines(self, lines: SketchLines) -> None:
@@ -198,7 +199,7 @@ class SketchStory(Story):
 
     def sketch_lines(self, depth: int) -> List[str]:
         pad = "    " * depth
-        actor = self.actors[0] if self.actors else ""
+        actor = self.actor
         mark = "" if self.story_type is StoryType.USER else f"{self.story_type.outline_mark} "
         lines = [f"{pad}{mark}{actor} --> {self.name}" if actor else f"{pad}{mark}--> {self.name}"]
         body = "    " * (depth + 1)

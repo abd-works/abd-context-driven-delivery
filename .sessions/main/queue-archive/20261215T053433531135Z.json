@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.531135+00:00",
+  "prompts": [
+    {
+      "id": "3d9b1ed796bd",
+      "text": "From the Class tools robot on card 0b5d20ce528c. ooad-model.md headings such as \"## ClassCard (markdown/class_card.py)\" are read as classes at practices/clean-engineering/model/class-card-markdown-class-card-py (likewise sketch-fence-markdown-class-card-py and module-meta-module-context-files-py), not joined to the code's class-card: the bracketed file is not taken off the name in that document. Done: a card heading that names its file in brackets is read as the class of its name, joined to the code's class by path identity. Failing example first. Also add the sibling-name check to ooad-class.rename_member and rename_concept (a member name is unique among one class's members), as the Screens and specs robot does for renames on card 8de08893cbec.",
+      "robot": "Class tools",
+      "title": "Class headings naming their file join the code's class"
+    }
+  ]
+}

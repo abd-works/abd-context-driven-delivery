@@ -45,7 +45,7 @@ class BodyCopies:
     the next (*KeptOperations*), so a refresh compares again only the bodies it changed with the others."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads(("duplicate_of", "near_copy_of"), types=frozenset({"Operation"}), facts=frozenset({"body_fingerprint", "body_text", "line_count"}))
+    reads = FactReads(("duplicate_of", "near_copy_of"), types=frozenset({"Operation"}), facts=frozenset({"body_fingerprint", "body_text", "line_count"}), for_rules=True)
 
     def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
         self._in_graph = in_graph

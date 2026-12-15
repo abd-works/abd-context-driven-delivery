@@ -5,7 +5,7 @@ format but a drawing is not written here (cards 598d3cd7d4cb, 6c070de9e1fc, b3e7
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_ids import DrawnKeys
@@ -36,10 +36,16 @@ def _removal(drawings: dict) -> NodeChange:
 
 with description("a removal written in a drawing from what its change keeps") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "model.drawio").write_text(_DRAWING, encoding="utf-8")
         self.stamps = RenderStamps()
         self.kept = DrawnBefore("model.drawio", "model.md", _DRAWN, "m/order").said()
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("whose change kept what the drawing drew"):
         with before.each:

@@ -1,0 +1,56 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:34.858701+00:00",
+  "prompts": [
+    {
+      "id": "0993d1ce523d",
+      "text": "Left from card d01e04fa8975, whose question about context files was settled by 794d9f3a7 (card 64ab9e5c03e3). aggregate.move_under moves an aggregate on the documents, but the folder of its code stays under the old context, and its 'Module:' lines keep the old name. Find what the tool does today when code declares the aggregate's classes, with a failing example first on DomainOnGraph; then move the folder and rewrite its imports and Module lines, or refuse before any line is written. Share the class moving of card aca5a0f9c732. Check first that aggregate_edits_spec passes whole. Normal priority: after the review fixes.",
+      "steps": [
+        {
+          "text": "Find what happens today, as a failing example",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Move the code with the aggregate, or refuse before writing",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ddd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run aggregate_edits_spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Domain design",
+      "title": "An aggregate moved to another bounded context takes its code folder along"
+    }
+  ]
+}

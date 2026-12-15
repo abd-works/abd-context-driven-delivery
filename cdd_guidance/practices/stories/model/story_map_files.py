@@ -5,7 +5,7 @@ markdown format, its links, and a story test's reader all find the same files.""
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
-from typing import Iterator, List, Optional
+from typing import Iterable, Iterator, List, Optional
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import walk
@@ -33,9 +33,13 @@ CONTEXT_FOLDER = ".context"
 # A project keeps its story map in its `.context` and the map's scenarios and story tests in `story_tests` beside it,
 # one folder per epic and sub-epic.
 STORY_TESTS_FOLDER = "story_tests"
+# How a browser story test's name ends before its language's extension.
+SCREEN_SPEC_STEM = ".story.ui.spec"
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")
+# What the name of a file holding scenarios every tier runs says, in each language: `fill_cart.story.shared.py`.
+SHARED_STORY_FILE = ".story.shared."
 # The markdown a map's increments are written in, in the order a folder is searched for them.
 THIN_SLICING_FILES = ("thin-slicing.md", "thin-slice.md", "thin-slices.md", "increments.md")
 # The name a map's first thin slice is written under, in a folder that holds none yet.
@@ -148,7 +152,14 @@ class StoryMapFiles:
         """Each markdown file scenarios are written in, in this folder and the folders below it: in a `scenarios`, `md`
         or `stories` folder, a `scenarios.md` or `story-scenarios.md`, or a story's own file. Grouped by the kind of
         file in that order, then by path, so a folder's scenarios read in the same order every time."""
-        found = [(kind, path) for walked in self.story_folders() for path in self._markdown_in(walked) for kind in [_scenario_file_kind(PurePosixPath(path.relative_to(walked).as_posix()))] if kind is not None]
+        return self.scenario_files_among([path for walked in self.story_folders() for path in self._markdown_in(walked)])
+
+    def scenario_files_among(self, files: Iterable[Path]) -> List[Path]:
+        """Those of files, whole paths, that ``scenario_files_below`` reads, in the order it reads them, so a read of some
+        of them gives a story its scenarios and its headings in the order a read of them all does."""
+        walked = self.story_folders()
+        markdown = [(path, folder) for path in files if path.suffix.lower() == _MARKDOWN for folder in walked if folder in path.parents]
+        found = [(kind, path) for path, folder in markdown for kind in [_scenario_file_kind(PurePosixPath(path.relative_to(folder).as_posix()))] if kind is not None]
         return [path for _kind, path in sorted(found)]
 
     def story_folders(self) -> List[Path]:
@@ -186,9 +197,10 @@ class StoryMapFiles:
         return folders[: folders.index(top) + 1]
 
     def _maps_in(self, folder: Path) -> List[Path]:
-        context = folder / CONTEXT_FOLDER
-        beside = list(context.iterdir()) if context.is_dir() else []
-        return sorted(path.resolve() for path in [*folder.iterdir(), *beside] if path.is_file() and is_story_map_file(path))
+        """The story maps in folder and its `.context`; none in a folder that is not there, such as a ticket's worktree
+        before the ticket is opened."""
+        held = [path for place in (folder, folder / CONTEXT_FOLDER) if place.is_dir() for path in place.iterdir()]
+        return sorted(path.resolve() for path in held if path.is_file() and is_story_map_file(path))
 
     def _is_project(self, folder: Path) -> bool:
         return any((folder / mark).exists() for mark in _PROJECT_MARKS)

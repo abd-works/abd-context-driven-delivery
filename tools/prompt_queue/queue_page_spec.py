@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import contain, equal, expect
 
 from tools.prompt_queue.prompt_queue import Queue
@@ -16,12 +16,16 @@ def data_in(page: str) -> dict:
 
 with describe("Queue.display"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_bot("Gizmo", "saving", [{"text": "Save every format", "steps": ["Write it", "[review summary] Notes kept?"], "title": "Save every format"}], "strategic")
         self.queue.new_item("Warn on unsaved changes", title="Warn on unsaved changes")
         self.answer = self.queue.display()
         self.page = Path(self.answer["path"]).read_text(encoding="utf-8")
+
+    with after.each:
+        self.made.remove()
 
     with it("writes the queue as a page beside the queue's own file"):
         expect(Path(self.answer["path"]).parent).to(equal(self.folder))

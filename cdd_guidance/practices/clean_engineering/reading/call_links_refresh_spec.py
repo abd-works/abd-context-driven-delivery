@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.clean_engineering.reading import call_links
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from harness.graph.spec_support import graph_state, state_differences
 
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n"
 _TILL = "from shop.cart import Cart\n\n\nclass Till:\n    def charge(self, cart: Cart) -> int:\n        return cart.total()\n"
@@ -352,6 +353,34 @@ with description("the dependencies a refresh makes for a class it links again, w
 
     with it("should keep the dependency the documented property gives the class, as a fresh build of the files does"):
         expect(_depends(self.fixture.practice)).to(equal(_depends(self.fresh.practice)))
+
+
+# Card f872a04f3ef5 (graph_incremental_heavy_spec): a member or a class the code no longer declares is the model document's
+# alone from then on, a node the refresh adds without reading the document again; its calls were never linked, so it was
+# held to a call a fresh build exempts it from.
+_JOURNAL_MODEL = (
+    "# shop\n\nThe shop.\n\n## Journal\n\nKeeps entries.\n\n------\n----\n"
+    "+ record(entry: str, at: int): str\n+ close(on: str): None\n"
+)
+_JOURNAL = (
+    "class Journal:\n    def record(self, entry: str, at: int) -> str:\n        return entry\n\n"
+    "    def close(self, on: str) -> None:\n        self.record(on, 1)\n"
+)
+_JOURNAL_DOCUMENTED = {"shop/.context/shop-model.md": _JOURNAL_MODEL, "shop/journal.py": _JOURNAL}
+
+
+def _differences(documented: dict[str, str], file: str, text: str) -> dict:
+    """Where the graph of documented, refreshed once file holds text, differs from a fresh build of the same files."""
+    refreshed, fresh = _refreshed(documented, file, text)
+    return state_differences(graph_state(refreshed.practice.reading.graph), graph_state(fresh.practice.reading.graph))
+
+
+with description("the nodes of a model document a refresh adds once their code is renamed"):
+    with it("should be, for an operation, what a fresh build of the files holds"):
+        expect(_differences(_JOURNAL_DOCUMENTED, "shop/journal.py", _JOURNAL.replace("close", "shut"))).to(equal({}))
+
+    with it("should be, for a class with its operations, what a fresh build of the files holds"):
+        expect(_differences(_JOURNAL_DOCUMENTED, "shop/journal.py", _JOURNAL.replace("Journal", "Daybook"))).to(equal({}))
 
 
 # A protocol, a class that satisfies it and one that lacks a member of it, and a class extending one of another file.

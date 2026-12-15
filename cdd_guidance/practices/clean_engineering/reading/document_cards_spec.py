@@ -5,11 +5,13 @@ fresh build of the files leaves."""
 import shutil
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
+from harness.graph.waiting_shop_spec_support import CARD, FILES, Shop
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -152,3 +154,24 @@ with description("a model document describing two classes of the code, each in i
 
         with it("should read again the code of every class it described"):
             expect([path.name for path in self.shop.reading.read_with([self.shop.document])]).to(equal(["cart.ts", "till.ts"]))
+
+    with context("changed above the code of a class that is read again alone, as a push that changes both leaves them"):
+        with before.all:
+            self.shop = Shop()
+            self.document = self.shop.project.root / CARD
+            self.document.write_text(FILES[CARD].replace("# work\n", "# work\n\nWhat the shop does.\n"), encoding="utf-8", newline="\n")
+            self.read = self.shop.project.graph.practices.opened["clean_engineering"].reading.read_with([(self.shop.project.root / "work/job.py").resolve()])
+            self.shop.read_changed("work/job.py")
+
+        with after.all:
+            projects_closed()
+
+        with it("should be read again with that code, since the class takes its place on its card as the document is now"):
+            expect([path.name for path in self.read]).to(contain("work-model.md"))
+
+        with it("should take a class added after the card, the graph's lines of it and the text edited being of one read"):
+            self.shop.called("ooad-class.new_class_after", file=CARD, read_path="work/job", name="Extra")
+            expect(self.document.read_text(encoding="utf-8")).to(contain("What the shop does.\n\n## Job\n\n------\n----\n+ run(): None\n\n## Extra\n"))
+
+        with it("should not be read again with code once the graph holds it as it is"):
+            expect(self.shop.project.graph.practices.opened["clean_engineering"].reading.read_with([(self.shop.project.root / "work/job.py").resolve()])).to(equal([]))

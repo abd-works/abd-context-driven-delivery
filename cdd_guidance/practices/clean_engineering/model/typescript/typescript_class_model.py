@@ -44,9 +44,11 @@ class TypeScriptOperation(CodeOperation):
 
 
     def _parameter(self, parameter: Parameter) -> str:
-        """A parameter as TypeScript writes it: its name in camel case, then its type in TypeScript's spelling."""
+        """A parameter as TypeScript writes it: its name in camel case, then its type in TypeScript's spelling, then its
+        default when it has one."""
         name = self.language.identifier(parameter.name)
-        return f"{name}: {self.language.type_name(parameter.type_hint)}" if parameter.type_hint else name
+        written = f"{name}: {self.language.type_name(parameter.type_hint)}" if parameter.type_hint else name
+        return f"{written} = {parameter.default}" if parameter.default else written
 
 
 class TypeScriptClass(CodeClass):

@@ -9,7 +9,7 @@ The *Files app* shows the files a link names and turns a person's reading into w
 
 ### FilesPage (`files/files-page.ts`)
 
-- The page: the files its link names, read once and kept by fidelity; the session's practices; the one file open; and what went wrong. Holds its *FilesStore*, its session client, and the parts that each do one job on it: *FileBar*, *GuidanceSelector* (`guidance`), *FileCommentsActions* (`comments`), *FileMenu* (`menu`, with its *FileBrowser*), *ChatContext* (`chatContext`), *OpenFiles* (`openFiles`), *FilesFoldKeys* (`foldKeys`), and *FilesNotices* (`notices`). Its own operations are reading and showing the files: `start`, `showScope`, `toggleRules`, `toggleCrossFile`, `open`, and `attempt`.
+- The page: the files its link names, read once and kept by fidelity; the session's practices; the one file open; and what went wrong. Holds its *FilesStore*, its session client, and the parts that each do one job on it: *FileBar*, *GuidanceSelector* (`guidance`), *FileCommentsActions* (`comments`), *FileMenu* (`menu`, with its *FileBrowser*), *SessionAreas* (`areas`), *ChatContext* (`chatContext`), *OpenFiles* (`openFiles`), *FilesFoldKeys* (`foldKeys`), and *FilesNotices* (`notices`). Its own operations are reading and showing the files: `start`, `showScope`, `toggleRules`, `toggleCrossFile`, `open`, and `attempt`.
 - `start()` lists the files and reads the practices; it reads the practices and the selection again every second while the page shows, so a practice turned on or off on the chat bar or the board hides or shows its files here, and whenever the person comes back to the page it reads the open file and the practices again.
   - -> Session.folderFiles, or FidelityProgress.files for each fidelity the link names
   - -> Session.show
@@ -19,8 +19,8 @@ The *Files app* shows the files a link names and turns a person's reading into w
   - -> Chat.show (`selected_fidelities`: the one selection cdd holds for the chat; the chat bar's dots write it through `Chat.select` and draw it from `Chat.show` at each check-in)
 - `guidance` (*GuidanceSelector*, `files/guidance-selector.ts`) follows the session's guidance selection, the stages, practices, and format groups selected, which the chat bar's stage buttons, practice dots, and format chips show too. One waiting read (`Session.guidance_selection_after(version)`) answers as soon as a change anywhere raises the version. The page's stage, practice, and format buttons call it directly (`toggleStage`, `togglePractice`, `toggleFormat`). A press draws at once, then sends one `Session.update_guidance_selection`; an answer older than the version drawn is ignored, so a late read never undoes a press. The page lists the files of the selection's fidelities (before any stage is chosen, the link's), reading a stage's files the first time it shows, and only those in the format groups selected while any is.
   - -> Session.guidance_selection, Session.guidance_selection_after, Session.toggle_guidance (`toggle(part, name)`: one press, one tool; the session works out the selection)
-- `showScope(scope)`: All session files (▤) lists every file under the session's root, read once as the page opens (`Ticket.root_files`), with the files the fidelities listed declare but have not generated yet; This session (Δ with its count), the default, lists those the session's branch changed against main and any design canvas published at a link. The stages, practices and formats selected narrow both: a file shows in a format selected while any is, and when it belongs to a fidelity listed; a file of no fidelity shows only while no practice is selected (`rootFilesShown`). The two buttons sit first along the top, before the stages, orange while selected. Nothing is read again.
-  - -> Ticket.root_files (each file's format and the fidelities it belongs to come from Python)
+- `showScope(scope)`: All session files (▤) lists every file under the session's workpath, read once as the page opens (`Ticket.files_under_workpath`), with the files the fidelities listed declare but have not generated yet; This session (Δ with its count), the default, lists those the session's branch changed against main and any design canvas published at a link. The stages, practices and formats selected narrow both: a file shows in a format selected while any is, and when it belongs to a fidelity listed; a file of no fidelity shows only while no practice is selected (`rootFilesShown`). The two buttons sit first along the top, before the stages, orange while selected. Nothing is read again.
+  - -> Ticket.files_under_workpath (each file's format and the fidelities it belongs to come from Python)
 - `toggleRules()` and `toggleCrossFile()` each turn one read of the open file on or off, both off by default: Rules shows the file's own broken rules, read on its own under a second (`SessionGraph.alone`, a *DocumentGraph*); Cross-file shows only the rules the whole working copy finds beyond those, linking files and practices, which takes far longer (`SessionGraph.holding`). Every read asks for the file's folds, with or without them (*FileCallouts*, `folds` always true): its classes and members, and a markdown file's heading sections, which the source view folds by and a link's anchor opens at (`memberFoldLines`, `headingLineOf`).
   - -> Session.file(path, rules, cross_file, folds, paths, node_filter)
 - `refreshOpen()` (private) reads the open file again, and again every two seconds while a comment on it is sent.
@@ -51,6 +51,13 @@ The *Files app* shows the files a link names and turns a person's reading into w
 - The menu a right-click on a file or folder shows where the person clicked; it keeps what it is on in the page's *FilesStore* (`menu`). `open(path, left, top)` shows it and `close()` hides it.
 - `addToContext()` adds the file it is on, whole, to the chat's context through *ChatContext*.
 - `reveal()` shows the file or folder in the system's file browser through *FileBrowser*.
+- `addToArea(area)` adds what the file or folder holds to one of the session's three areas through *SessionAreas*.
+
+### SessionAreas (`files/session-areas.ts`)
+
+- The session's areas as the Files app changes them. `AREAS` names the three, primary area of change first, as the board's areas dialog names them. `add(path, area)` adds the nodes the session reads from the file or folder, a practice at a time, and tells the person in a toast what was added, what the area held already, or that the knowledge graph reads nothing from the file. The graph view is read again once a node is added, since the session shows only its areas there.
+  - -> Session.file_nodes, Session.areas, Session.add_to_area
+  - **Invariant:** it only adds. Taking a node out, or adding one that has no file, is done in the board's areas dialog.
 
 ### FileBrowser (`files/file-browser.ts`)
 
@@ -75,7 +82,7 @@ The *Files app* shows the files a link names and turns a person's reading into w
 - One fidelity's files as the link names them, kept apart so a practice turned off hides its own. A session folder is one *FidelityFiles* of no fidelity.
 - The files of a fidelity are the ones a person reviews for it (`FidelityProgress.files`): UX's front-end code lists its IA's and mockup's files, not its view code, which Clean Engineering's code lists with every other code file the branch changed. A design canvas's `canvas.json` comes with the link its version is published at, and the file bar shows it as a link that opens the canvas in Claude Design.
 - The page restates no rule of what it lists: each file the session answers says whether the page lists it for the stages, practices and formats selected and the fidelities the link names (`is_listed`), and whether it is the session's own work, which This session lists (`is_session_work`). The page asks for the files of the fidelities its link names and those the selection covers (`asked`), and reads them again whenever the selection changes.
-  - -> Ticket.fidelity_files(fidelities, linked), Ticket.root_files(linked), FileListing (space/session)
+  - -> Ticket.fidelity_files(fidelities, linked), Ticket.files_under_workpath(linked), FileListing (space/session)
 
 ### FilesStore (`files/files-state.ts`)
 

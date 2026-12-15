@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Work In A Session
 
-The guidance panel names the open session and lets the Person create, choose and hand off sessions once, for every pane under it. The other stories of this sub-epic keep their scenarios in their own folders: [choose_and_hand_off_session_story.test.md](choose-and-hand-off-session/choose_and_hand_off_session_story.test.md) and [list_session_files_story.test.md](list-session-files/list_session_files_story.test.md).
+The guidance panel names the open session and lets the Person create, choose and hand off sessions once, for every pane under it. Switch Session and Restrict Actions To Active Session keep their scenarios here, merged on 2026-12-14 from the file of the empty sub-epic Choose And Hand Off Session; List Session Files keeps its scenarios in its own folder: [list_session_files_story.test.md](list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 
@@ -36,7 +36,7 @@ The guidance panel names the open session and lets the Person create, choose and
 | Source | Note |
 |--------|------|
 | `.context/story-map.md`, Create Session | Requested 2026-12-07, "create also like the chat ui does"; replaces Create New Session, whose scenarios move here |
-| `.context/story-map.md` before 5a3313a68, Create New Session | Observed: the ▾ beside the session name opens the session list, whose field names a new session that `ticket.create` creates; requested 2026-11-06: choose the session root |
+| `.context/story-map.md` before 5a3313a68, Create New Session | Observed: the ▾ beside the session name opens the session list, whose field names a new session that `ticket.create` creates; requested 2026-11-06: choose the folder the session works in |
 | `harness/chat-ui/pane/hooks/chat-bar/session-client.ts` `createSession` | calls `ticket.create` with the title and the folder chosen, then opens the new ticket as one picked from the list; a refusal shows "<title> was not created" |
 | `space/kanban/ticket.py` `Ticket.create`, `space/kanban/board.py` `CardPlacement.open_ticket` | a new ticket in Discovery, its record committed on main and pushed; a folder outside the repository raises *FolderOutsideRepositoryError*, a taken name *TicketNameTakenError* |
 | `space/kanban/card_name.py` | *TitleNamesNothingError* and *TitleTooLongError* refuse a title before any folder, file or branch is made |
@@ -100,62 +100,62 @@ The guidance panel names the open session and lets the Person create, choose and
 | *ペットの訪問* | *the title 'ペットの訪問' gives no name: a title needs at least one letter a to z or one digit* |
 | a title whose name is 70 characters long | *the title ... makes a name of 70 characters; shorten it to 64 or fewer* |
 
-## Story: Choose Session Root And Practice Roots
+## Story: Choose Session Workpath And Areas
 
 ### Evidence
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md`, Choose Session Root And Practice Roots | Requested 2026-12-10 (design canvas comment): the panel chooses the session's root and each practice's root, as the CDD Kanban does today |
-| `space/kanban/app/src/kanban/ticket/root-choice-view.tsx` | Observed: the roots dialog shows the Session root and, under PRACTICES, each practice's root marked chosen or default, each with Change, a chosen one with Use default; Change browses folders with Up, Cancel and Use; Set up with the chat asks the chat to propose roots; Done closes it |
-| `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md`, Choose Ticket Workpath And Roots | the scenarios brought here, with the panel as the place they run |
-| `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md`, Choose Session And Practice Roots | the chat proposes roots for the pieces the session works on, set once the Person confirms; a file or an empty path is refused as the folder a practice writes under |
-| `.context/story-map.md`, Choose Session Folders From Chat Bar | requested 2026-11-10: a session created, or switched to, with its roots not set opens the roots dialog |
+| `.context/story-map.md`, Choose Session Workpath And Areas | Requested 2026-12-10 (design canvas comment): the panel chooses where the session works, as the CDD Kanban does today; changed on 2026-12-14 by the person: "session now has a filter property remove all roots", so it chooses the workpath and the three areas (`harness/graph/.context/cdr/0007`) |
+| `space/kanban/app/src/kanban/ticket/root-choice-view.tsx` | Observed, with `areas-view.tsx` beside it: the areas dialog shows the folder the session works in, with Change, then its three areas, each with Add and Take out; Change browses folders with Up, Cancel and Use; Set up with the chat asks the chat to work out the areas; Done closes it |
+| `story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md`, Choose Ticket Workpath And Areas | the scenarios brought here, with the panel as the place they run |
+| `story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md`, Work Out Session Areas From Graph | the chat works out the areas from the graph's links, set once the Person confirms; a file's path and an empty name find no node to add |
+| `.context/story-map.md`, Choose Session Folders From Chat Bar | requested 2026-11-10: a session created, or switched to, with its areas not set opens the areas dialog |
 
-#### Scenario: Choose the session's root
+#### Scenario: Choose the session's workpath
 
 *Given* the [session](../../../space/session/.context/session-model.md#session) *pet-visits* works on the whole repository shop  
   *And* the repository shop has *src/billing* and *src/visits* under *src*  
-*When* the **Person** browses *src* for *pet-visits*' root in the guidance panel  
-*Then* the roots dialog lists *src/billing* and *src/visits*  
-*When* the **Person** chooses *src/visits* as *pet-visits*' root  
-*Then* the roots dialog shows *pet-visits*' root as *src/visits*  
-  *And* each practice's root is its default under *src/visits*
+*When* the **Person** browses *src* for *pet-visits*' workpath in the guidance panel  
+*Then* the areas dialog lists *src/billing* and *src/visits*  
+*When* the **Person** chooses *src/visits* as *pet-visits*' workpath  
+*Then* the areas dialog shows *pet-visits*' workpath as *src/visits*  
+  *And* *pet-visits*' three areas hold the same nodes as before
 
-#### Scenario: Choose one practice's root and go back to its default
+#### Scenario: Add a node to an area and take it out again
 
-*Given* the [session](../../../space/session/.context/session-model.md#session) *pet-visits* works on *src/visits*  
-  *And* its Stories practice writes under its default root  
-*When* the **Person** chooses *story_tests/visits* as Stories' root in the guidance panel  
-*Then* the roots dialog shows Stories' root as *story_tests/visits*, chosen  
-  *And* every other practice stays on its default root  
-*When* the **Person** puts Stories back on its default root  
-*Then* the roots dialog shows Stories' root as its default again
+*Given* the [session](../../../space/session/.context/session-model.md#session) *pet-visits* holds the story *Book Visit*, at *run-clinic/book-visit*, in its areas impacted  
+  *And* the knowledge graph holds the story *Send Reminder*, at *run-clinic/send-reminder*  
+*When* the **Person** adds *Send Reminder* to *pet-visits*' areas impacted in the guidance panel  
+*Then* the areas dialog shows *Book Visit*, then *Send Reminder* at *run-clinic/send-reminder*, under areas impacted  
+  *And* the primary area of change and the areas depended on hold the same nodes as before  
+*When* the **Person** takes *Send Reminder* out of the areas impacted  
+*Then* the areas dialog shows only *Book Visit* under areas impacted
 
-#### Scenario: Open the roots dialog for a session whose roots are not set
+#### Scenario: Open the areas dialog for a session whose areas are not set
 
-*Given* the repository shop has the [session](../../../space/session/.context/session-model.md#session) *gift-cards*, whose root and practice roots are not set  
+*Given* the repository shop has the [session](../../../space/session/.context/session-model.md#session) *gift-cards*, whose workpath and three areas are not set  
 *When* the **Person** switches to *gift-cards* in the guidance panel  
-*Then* the roots dialog opens on *gift-cards*, its root the whole repository and each practice on its default  
-  *But* no pane shows *gift-cards*' files until the Person closes the dialog
+*Then* the areas dialog opens on *gift-cards*, its workpath the whole repository and nothing yet in its three areas  
+  *But* no pane shows *gift-cards*' files until the Person closes the areas dialog
 
-#### Scenario: Have the session's chat propose the roots, then confirm them
+#### Scenario: Have the session's chat work out the areas, then confirm them
 
 *Given* the [session](../../../space/session/.context/session-model.md#session) *refund-order* names the Refund aggregate  
   *And* its branch changed *domain/orders/refund/refund.py* and *story_tests/manage-orders/refund-order/refund-order.story.shared.py*  
-*When* the **Person** asks the session's chat to set up the roots from the guidance panel  
-*Then* the chat shows DDD rooted at *domain/orders/refund* and Stories at *story_tests/manage-orders/refund-order* for the Person to confirm  
+*When* the **Person** asks the session's chat to set up the areas from the guidance panel  
+*Then* the chat shows *Refund* and *Refund Order* as the primary area of change, with the areas impacted and the areas depended on that the graph's links give, for the Person to confirm  
 *When* the **Person** confirms them  
-*Then* the roots dialog shows those roots, each chosen
+*Then* the areas dialog shows those nodes in *refund-order*'s three areas
 
-#### Scenario: Refuse a file or an empty path as the folder a practice writes under
+#### Scenario: Find no node for a file's path or an empty name
 
-*Given* the [session](../../../space/session/.context/session-model.md#session) *refund-order*'s Stories practice is rooted at *story_tests/manage-orders/refund-order*  
-*When* the **Person** chooses the file *domain/orders/refund/refund.py* as the folder Stories writes under  
-*Then* the roots dialog refuses it, saying *domain/orders/refund/refund.py is a file*  
-*When* the **Person** chooses an empty path as Stories' root  
-*Then* the roots dialog refuses it, saying *an empty path names no folder*  
-  *And* Stories stays rooted at *story_tests/manage-orders/refund-order*
+*Given* the [session](../../../space/session/.context/session-model.md#session) *refund-order* holds the story *Return Parcel*, at *ship-orders/return-parcel*, in its areas impacted  
+*When* the **Person** looks for the file *domain/orders/refund/refund.py* as a node to add to the areas impacted  
+*Then* the areas dialog says *No other node has that in its name.*  
+*When* the **Person** leaves the name to look for empty  
+*Then* the areas dialog's *Find* cannot be pressed  
+  *And* the areas impacted still hold only *Return Parcel*
 
 ## Story: Select Session Branch And Worktree
 
@@ -221,6 +221,54 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 *Then* *harness* is listed once, beside the first fidelity  
   *And* every fidelity of Discovery is still listed
 
+## Story: Switch Session
+
+#### Scenario: Work on the ticket from a chat in its worktree
+
+*Given* billing-report is open in its own worktree
+*When* a chat in that worktree asks which session it works on
+*Then* the answer is billing-report
+
+#### Scenario: Start the ticket's new chat on the ticket's session
+
+*Given* billing-report is open in its own worktree and no chat works on it
+*When* the main chat starts a new chat for billing-report in that worktree
+*Then* the new chat's first step is to switch to the session billing-report
+*And* its chat bar shows billing-report, not main
+
+#### Scenario: Switching a chat in a ticket's worktree always opens that ticket's session
+
+*Given* billing-report is open in its own worktree
+*When* a chat in that worktree switches session, naming no session, main, or another ticket
+*Then* the session it opens is billing-report
+*And* when it named another session, it is told that its worktree belongs to billing-report
+
+#### Scenario: Refuse to switch a chat to a session nobody has
+
+> Test: unit: space/session/current_session_spec.py 'that a chat switches to a name no session has'.
+
+> Evidence: exploratory-testing question gizmo-10, answered 2026-11-23: a switch to an unknown name is refused unless the person asked for a new session.
+
+*Given* the repository has the sessions main and billing-report
+*When* a chat switches to billng-report
+*Then* the switch is refused, naming main and billing-report as the sessions there are
+*And* no session folder or card is made for billng-report
+*And* the chat keeps the session it had open
+*When* the chat switches to billng-report, asking for a new session
+*Then* billng-report is made and is the chat's open session
+
+#### Scenario: Make a session asked for by a name nobody has
+
+> Test: unit: space/session/current_session_spec.py 'that asks for it to be made'.
+
+> Evidence: `OpenSessions.switch` (space/session/open_sessions.py): with create, a name no session has is made by `Sessions.create`, which writes its session.json, and opened for the chat; the board shows every work session as a ticket (Display Ticket Card).
+
+*Given* the [repository](../../../space/kanban/.context/kanban-model.md#repo) has the [sessions](../../../space/kanban/.context/kanban-model.md#session) main and billing-report
+*When* a chat switches to pet-visits, asking for a new session (sessions.switch name=pet-visits create=true)
+*Then* .sessions/pet-visits holds pet-visits' session.json
+*And* the board shows pet-visits as a [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card)
+*And* pet-visits is the chat's open session
+
 ## Story: Hand Off Session
 
 ### Evidence
@@ -229,7 +277,7 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 |--------|------|
 | `.context/story-map.md`, Hand Off Session | replaces Write Session Handoff, Display Latest Session Handoff and Write Ticket Handoff, whose scenarios move here |
 | `.context/story-map.md` before 5a3313a68, Write Session Handoff | Observed: the ⇥ handoff icon adds the handoff request to the prompt (`chat-bar-client.ts` `runHandoff`) |
-| `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md`, Write Ticket Handoff and Display Latest Handoff | the request in the prompt, its toast, the hold until the chat's turn ends, Handoff off with no chat; the latest handoff named in the details, No handoff yet |
+| `story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md`, Write Ticket Handoff and Display Latest Handoff | the request in the prompt, its toast, the hold until the chat's turn ends, Handoff off with no chat; the latest handoff named in the details, No handoff yet |
 | `story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md`, Display Latest Session Handoff | opening a session shows its latest handoff's next step and open violations, and offers Open handoff; none with no handoff |
 | `space/session/session.py` `Session.handoff_session`, `Session.latest_handoff` | the handoff is written in the session's work folder, committed and pushed; the latest is named from the project |
 | `space/guidance_panel/.context/guidance-panel-model.md`, SessionView | the panel draws Hand off beside the open session |
@@ -271,3 +319,69 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 *When* the **Person** opens ++billing-report++ in the guidance panel  
 *Then* the guidance panel says *No handoff yet*  
   *But* it offers no handoff to open
+
+## Story: Restrict Actions To Active Session
+
+#### Scenario: Lock tickets that are not the active session
+
+> From `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/restrict_actions_to_active_session_story.test.py`, generated 2026-11-16 from the story test's code.
+
+*Given* Active session only is on  
+  *And* checkout-flow is the active [ticket](../../../.context/kanban-model.md#ticket--card)  
+*When* the session board draws billing-report's card and tiles  
+*Then* billing-report's Run next, Run, practice switches, Split, and Handoff are off  
+  *And* billing-report's Run next says Activate this session to run its next step  
+  *And* checkout-flow's actions stay on
+
+#### Scenario: Keep information and moves open on a locked ticket
+
+> From `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/restrict_actions_to_active_session_story.test.py`, generated 2026-11-16 from the story test's code.
+
+*Given* Active session only is on  
+  *And* billing-report is not the active [ticket](../../../.context/kanban-model.md#ticket--card)  
+*When* the Person opens billing-report's files  
+*Then* the Files app opens on billing-report's files  
+*When* the Person moves billing-report to Specification  
+*Then* billing-report moves to Specification  
+  *And* Activate stays on for billing-report
+
+#### Scenario: Unlock every ticket
+
+> From `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/restrict_actions_to_active_session_story.test.py`, generated 2026-11-16 from the story test's code.
+
+*Given* Active session only is on  
+*When* the Person turns Active session only off  
+*Then* billing-report's actions are on like the active ticket's
+
+#### Scenario Outline: Every pane shows the active session while Active session only is on
+
+Intended (the person, 2026-12-10, "they now are rendering according to that session if session filter is on"): today Active session only locks the board's commands only.
+
+*Given* checkout-flow is the active session, in its worktree *C:\dev\shop-checkout-flow*  
+  *And* Active session only is on in the guidance panel  
+*When* the Person opens the {pane}  
+*Then* the {pane} shows {content} of checkout-flow
+
+##### Examples
+
+| pane | content |
+| --- | --- |
+| File Explorer | the files checkout-flow works with, read from its worktree |
+| Content Viewer | the files of checkout-flow's worktree |
+| Knowledge Graph app | the graph of checkout-flow's worktree |
+| Story UI | the story map in checkout-flow's worktree |
+| Story Explorer | the stories and scenarios in checkout-flow's worktree |
+| CDD Kanban | checkout-flow's ticket, its actions on, every other ticket's locked |
+
+#### Scenario: Every pane follows the session the Person switches to
+
+*Given* Active session only is on, and every pane shows checkout-flow  
+*When* the Person switches to the session billing-report in the guidance panel  
+*Then* within a second every open pane shows billing-report, read from *C:\dev\shop-billing-report*
+
+#### Scenario: Every pane shows the main checkout while Active session only is off
+
+*Given* checkout-flow is the active session  
+*When* the Person turns Active session only off in the guidance panel  
+*Then* the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout *C:\dev\shop*  
+  *And* the CDD Kanban's actions are on for every ticket

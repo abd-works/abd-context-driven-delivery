@@ -13,6 +13,10 @@
 # Stubs for `with story / background / scenario / given / when / then / and_ / but_` blocks.
 # StoryNodeTransformer (below) compiles them into Mamba example groups at load time.
 #
+# A background's givens run before each scenario's own: written around scenarios, before those in its block; written beside
+# them, before every scenario of its story; written among a scenario's steps, before the givens after it. Those of
+# `background.all` run once, before the story's first scenario.
+#
 # A story test tree's shared fixtures go in a `story_fixtures.py` in the story file's folder or any folder above it, as
 # pytest's conftest.py does. Each one that defines `around_scenario()`, returning a context manager, has it entered
 # before every scenario's givens and left after its last then, so what a scenario opens, such as a throwaway project, is
@@ -158,14 +162,15 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
         node = super().visit_Module(node)
+        beside = self._givens_beside(node.body)
         expanded: list[ast.stmt] = []
         for stmt in node.body:
             if isinstance(stmt, ast.With) and self._is_background_with(stmt):
-                _story_givens, scenarios = self._expand_background(stmt)
+                _story_givens, scenarios = self._expand_background(stmt, beside)
                 expanded.extend(scenarios)
                 continue
             if isinstance(stmt, ast.With) and self._get_name(stmt) == "scenario":
-                expanded.append(self._transform_scenario(stmt, []))
+                expanded.append(self._transform_scenario(stmt, beside))
                 continue
             expanded.append(stmt)
         # Mamba puts its own import at the top, and Python refuses anything before `from __future__`.
@@ -178,16 +183,15 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
         story_name = self._human_readable_context_expr(context_expr)
         body: list[ast.stmt] = []
         story_givens: list[list[ast.stmt]] = []
+        beside = self._givens_beside(node.body)
 
         for stmt in node.body:
             if isinstance(stmt, ast.With) and self._is_background_with(stmt):
-                scope = self._background_scope(stmt)
-                bg_story_givens, scenarios = self._expand_background(stmt)
-                if scope == "all":
-                    story_givens.extend(bg_story_givens)
+                bg_story_givens, scenarios = self._expand_background(stmt, beside)
+                story_givens.extend(bg_story_givens)
                 body.extend(scenarios)
             elif isinstance(stmt, ast.With) and self._get_name(stmt) == "scenario":
-                body.append(self._transform_scenario(stmt, []))
+                body.append(self._transform_scenario(stmt, beside))
             else:
                 transformed = self.visit(stmt)
                 if isinstance(transformed, ast.stmt):
@@ -215,28 +219,41 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
         )
 
     def _expand_background(
-        self, node: ast.With
+        self, node: ast.With, before: list[list[ast.stmt]] | None = None
     ) -> tuple[list[list[ast.stmt]], list[ast.ClassDef]]:
-        scope = self._background_scope(node)
-        background_givens: list[list[ast.stmt]] = []
+        """The givens of the background node that run once for its story, and the scenarios inside its block, each
+        starting from before, the givens shared by what the block is in, then from the block's own."""
+        own = self._givens_of(node)
+        once = self._background_scope(node) == "all"
+        shared = [*(before or []), *([] if once else own), *self._givens_beside(node.body)]
+        story_givens = list(own) if once else []
         scenarios: list[ast.ClassDef] = []
 
         for stmt in node.body:
             if not isinstance(stmt, ast.With):
                 continue
             step = self._get_name(stmt)
-            if step == "given" or step in self.CONTINUATIONS:
-                background_givens.append(stmt.body)
+            if step == "background":
+                inner_givens, inner_scenarios = self._expand_background(stmt, shared)
+                story_givens.extend(inner_givens)
+                scenarios.extend(inner_scenarios)
             elif step == "scenario":
-                per_scenario_givens = (
-                    background_givens if scope == "each" else []
-                )
-                scenarios.append(
-                    self._transform_scenario(stmt, per_scenario_givens)
-                )
-
-        story_givens = background_givens if scope == "all" else []
+                scenarios.append(self._transform_scenario(stmt, shared))
         return story_givens, scenarios
+
+    def _givens_of(self, node: ast.With) -> list[list[ast.stmt]]:
+        """The body of each given of the background node, in order."""
+        return [stmt.body for stmt in node.body if isinstance(stmt, ast.With) and self._get_name(stmt) in ("given", *self.CONTINUATIONS)]
+
+    def _givens_beside(self, body: list[ast.stmt]) -> list[list[ast.stmt]]:
+        """The givens every scenario of body starts from: those of each background written beside the scenarios there,
+        holding none of its own, which a Background the CDD tools write is, unless it runs once (``background.all``)."""
+        backgrounds = [stmt for stmt in body if isinstance(stmt, ast.With) and self._is_background_with(stmt)]
+        beside = [each for each in backgrounds if self._background_scope(each) == "each" and not self._holds_scenarios(each)]
+        return [given for each in beside for given in self._givens_of(each)]
+
+    def _holds_scenarios(self, node: ast.With) -> bool:
+        return any(isinstance(stmt, ast.With) and self._get_name(stmt) in self.STRUCTURE for stmt in node.body)
 
     def _inject_story_givens(
         self,
@@ -289,17 +306,20 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
             if not isinstance(stmt, ast.With):
                 continue
             step = self._get_name(stmt)
-            label = self._human_readable_context_expr(self._context_expr_for(stmt))
             if step in self.CONTINUATIONS:
                 step = last_kind or "when"
-            if step == "given":
+            if step == "background":
+                # One written among a scenario's own steps runs before the givens after it, for that scenario alone.
+                scenario_givens.extend(self._givens_of(stmt))
+                last_kind = "given"
+            elif step == "given":
                 scenario_givens.append(stmt.body)
                 last_kind = "given"
             elif step == "when":
                 whens.append(stmt.body)
                 last_kind = "when"
             elif step == "then":
-                thens.append((label, stmt.body))
+                thens.append((self._human_readable_context_expr(self._context_expr_for(stmt)), stmt.body))
                 last_kind = "then"
 
         setup_body: list[ast.stmt] = self._fixture_statements(_ENTER_FIXTURES, node)

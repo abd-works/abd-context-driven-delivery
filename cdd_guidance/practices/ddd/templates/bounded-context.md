@@ -14,7 +14,7 @@
 
 `##` is a bounded context. The text after `|` is the **owner** (`custom`, `bespoke`, or the vendor name). `###` is an aggregate inside that context. The first line of the aggregate is its root entity. Indented lines under the root are members — the sub-objects that change with the root.
 
-A nested context is another `##` written inside its parent, before that parent's aggregates. It is a context whose parent is a context, the same way a nested epic sits inside an epic.
+A nested context is another `##` whose first line names the context it is part of, `**Part of:** [{{ContextName}}](#{{context-anchor}})`, as `bounded-context.new_bounded_context` writes it. It is a context whose parent is a context, the same way a nested epic sits inside an epic.
 
 Order the contexts you are building first. Systems of record and vendor systems come after them.
 
@@ -77,6 +77,8 @@ emits events:
   - {{EventName}}
 
 ## {{NestedContextName}} | {{owner}}
+
+**Part of:** [{{ContextName}}](#{{context-anchor}})
 
 ### {{Aggregate}}
 

@@ -2,8 +2,9 @@
 as a ``.whiteboard`` file and reads one back.
 
 A whiteboard reads at a zoom like a Miro board's, so its cards and columns are the Miro sizes. Each element's id names
-the node it draws (``epic.<key>``, ``subepic.<depth>.<key>``, ``story.<kind>.<key>``, ``actor.<key>``, and ``screen.<key>``
-for a screen a story is shown on, drawn under its card), where the key is
+the node it draws (``epic.<key>``, ``subepic.<depth>.<key>``, ``story.<kind>.<key>``, ``actor.<key>``, ``estimate.epic.<key>`` or
+``estimate.subepic.<key>`` for an epic's or a sub-epic's estimate, and ``screen.<key>`` for a screen a story is shown on,
+drawn under its card), where the key is
 a hash of the node's path, so the same node keeps its id from one render to the next. A board is read back by where
 its elements sit, as a drawio map is (``DiagramStoryMap.place_cells``), because people move and restack elements on
 a shared board.
@@ -11,32 +12,42 @@ a shared board.
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Collection
+from dataclasses import replace
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, Iterator, List, Optional, Tuple
 
 from harness.graph.drawn_ids import DrawnPaths
-from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
+from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, OtherElement, Section, Shape, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
     DiagramIncrement,
-    DiagramStory,
     DiagramStoryCell,
     DiagramStoryMap,
     LaidOutEpic,
     LaidOutStory,
     ThinSliceColumn,
     ThinSliceLane,
+    BarsInColumns,
     CardSpacing,
+    KeptSlice,
     ThinSliceLayout,
     ThinSliceSurface,
     drawn_shape,
 )
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
+from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, RoomMade, StoryMapDrawnAgain, WordsDrawn
+from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.catalog_generator.git_citation import GitCitation
-from harness.guidance.practice_formats import PartDrawnWhole, Written
+from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
+
+# How high a board draws a line of words and how wide a letter, at the most.
+_LINE_HEIGHT, _LETTER_WIDTH = 24, 10
 
 class _BoardStoryNode(WhiteboardNode):
     """A story-map node drawn on a board, keyed by its path from the map's root."""
@@ -81,6 +92,17 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
     screen_gap = 8
     """A screen the story is shown on is a small card under its card; reading the board back passes over it."""
 
+    @property
+    def drawn_id(self) -> str:
+        return str(self.element_id("story", self.story_type.value))
+
+    @property
+    def drawn_ids(self) -> List[str]:
+        return [str(element.id) for element in self.board_elements()]
+
+    def reach_at(self, card: Box) -> Box:
+        return Box(card.x, card.y, card.w, card.h + len(self.screen_links) * (self.screen_height + self.screen_gap))
+
     def board_box(self) -> Box:
         return Box(self.x, self.y, self.card_width, self.size)
 
@@ -88,7 +110,7 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
     def card_text(self) -> str:
         """The card's words: its actor in italics on the first line, when it has one, then its name, linked to its own
         file when it has one."""
-        actor = self.actors[0].strip() if self.actors else ""
+        actor = self.actor
         name = f"[{self.name}]({self.file_link})" if self.file_link else self.name
         return f"*{actor}*\n{name}" if actor else name
 
@@ -120,14 +142,17 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
         """Whether an increment of its story map retires this story."""
         return any(retired.name == self.name for increment in self.story_map.increments for retired in increment.retires)
 
-    def lane_card(self, lane: ElementId, left: float, top: float) -> BoardElement:
-        """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map,
-        and in the retired colour when a later increment retires it."""
-        card = ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
-        # The card draws this story, at its path (*DrawnPaths*), so a rename or removal finds it by path.
-        DrawnPaths.drawn(str(card), self.read_path, part="lane-card")
-        color = self.RETIRED_COLOR if self.retired else "yellow"
-        return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color=color, size="small", text=self.card_text)
+    def lane_card_id(self, lane: ElementId) -> ElementId:
+        """The id of this story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes
+        beside the map."""
+        return ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
+
+    def lane_card(self, card: ElementId, increment: Increment, box: Box) -> BoardElement:
+        """This story's card in increment's lane of a thin slice, at box, in the retired colour when a later increment
+        retires it."""
+        # The card draws this story in the increment, at their paths (*DrawnPaths*), so a rename or removal finds it.
+        DrawnPaths.drawn(str(card), self.read_path, increment.read_path, part="lane-card")
+        return Shape(card, box=box, kind="rounded", color=self.RETIRED_COLOR if self.retired else "yellow", size="small", text=self.card_text)
 
 
 class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
@@ -138,12 +163,26 @@ class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
     tighten = 0
     bar_gap = 8
     """The space left between two bars side by side, so each sub-epic reads as its own."""
+    estimate_height = 48
+    """A top epic's estimate is a strip above its bar, one line of small text high."""
     first_x = DiagramEpic.left_margin
     epic_spacing = DiagramEpic.gap
     story_pitch = WhiteboardStory.pitch
 
-    def board_box(self) -> Box:
+    @property
+    def drawn_id(self) -> str:
+        return str(self.element_id("subepic", str(self.depth)) if isinstance(self.parent, Epic) else self.element_id("epic"))
+
+    @property
+    def estimate_id(self) -> str:
+        return str(self.element_id("estimate", "subepic" if isinstance(self.parent, Epic) else "epic"))
+
+    @property
+    def laid_bar(self) -> Box:
         return Box(self.x, self.y, self.width - self.bar_gap, self.height)
+
+    def board_box(self) -> Box:
+        return self.bar_box
 
     def board_elements(self) -> List[BoardElement]:
         drawn: List[BoardElement] = [self.bar()]
@@ -151,22 +190,92 @@ class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
             drawn.extend(story.board_elements())
         for child in self.epics:
             drawn.extend(child.board_elements())
+        if (self.estimate or "").strip():
+            drawn.append(self._estimate_card())
         return drawn
+
+    def elements_taken_off(self) -> Iterator[str]:
+        """The id the estimate of the epic, and of each epic under it, has on a board while it gives one, when it gives
+        none."""
+        if not (self.estimate or "").strip():
+            yield self.estimate_id
+        for child in self.epics:
+            yield from child.elements_taken_off()
+
+    @property
+    def estimate_box(self) -> Box:
+        """Above its bar, or, for a sub-epic, on the story line after its last story and sub-epic."""
+        if isinstance(self.parent, Epic):
+            left, width = self.x + self.columns.filled() * self.story_pitch, (self.columns.diagram_span() - self.columns.filled()) * self.story_pitch
+            return Box(left + WhiteboardStory.column_pad, self._story_line_y(), width - (self.story_pitch - WhiteboardStory.card_width), WhiteboardStory.size)
+        return Box(self.x, self.y - self.bar_gap - self.estimate_height, min(self.board_box().w, 2 * self.story_pitch), self.estimate_height)
+
+    def _estimate_card(self) -> BoardElement:
+        return Shape(ElementId.read(self.estimate_id), box=self.placed_estimate or self.estimate_box, kind="rect", color="white", size="small", text=self.columns.estimate_label())
 
     def bar(self) -> BoardElement:
         """This epic's bar, or a sub-epic's, over the stories it holds."""
         nested = isinstance(self.parent, Epic)
-        element_id = self.element_id("subepic", str(self.depth)) if nested else self.element_id("epic")
-        return self.board_shape(element_id, kind="rounded", color="green" if nested else "purple", size="body", text=self.name)
+        return self.board_shape(ElementId.read(self.drawn_id), kind="rounded", color="green" if nested else "purple", size="body", text=self.name)
+
+
+class _RoomOnBoard:
+    """A board people laid out, with the room made on it for new bars: every element where the room puts it, a person's
+    own and those an earlier render kept too."""
+
+    def __init__(self, board: str, room: RoomMade, taken_off: FrozenSet[str]) -> None:
+        self._saved = json.loads(board)
+        self._room = room
+        self._taken_off = taken_off
+
+    def text(self) -> str:
+        """The board with the room made, every other fact of it as it was."""
+        board = Whiteboard.from_text(json.dumps(self._saved))
+        changed = {str(element.id): element for element in board.whole_elements if str(element.id) in self._room.changed}
+        elements: Dict[str, dict] = {}
+        for name in board.order:
+            whole = str(board.element(name).whole_id)
+            if whole not in changed:
+                elements[name] = self._saved["elements"][name]
+            elif name == whole:
+                elements.update(self._with_room(changed[whole], whole))
+        return json.dumps({**self._saved, "order": list(elements), "elements": elements})
+
+    def own_kept(self, drawn: str) -> str:
+        """drawn, a board a render drew over this one, with each element that is none of the map's after its own, where
+        the room puts it; drawn as it is when none of them moved or grew, since the save puts those back. One the save
+        leaves out is left to it: an element the render takes off, and an earlier render's card that the render draws
+        again under another id."""
+        board, after = json.loads(self.text()), json.loads(drawn)
+        again = {element.get("text") for name, element in after["elements"].items() if name not in self._saved["elements"]} - {"", None}
+        own = [name for name in board["order"] if self._is_left(ElementId.read(name), after["elements"]) and not (ElementId.read(name).is_given_by_a_render and board["elements"][name].get("text") in again)]
+        if not any(str(ElementId.read(name).whole) in self._room.changed for name in own):
+            return drawn
+        after["elements"].update({name: board["elements"][name] for name in own})
+        after["order"] = [*after["order"], *own]
+        return json.dumps(after)
+
+    def _is_left(self, name: ElementId, drawn: Dict[str, dict]) -> bool:
+        """Whether the render neither drew nor takes off the element called name, or the one it is a piece of."""
+        return not {str(name), str(name.whole)} & (drawn.keys() | self._taken_off)
+
+    def _with_room(self, element: BoardElement, whole: str) -> Dict[str, dict]:
+        """The records of element, one for each piece a board cuts it in, once the room moved and grew it."""
+        rightward, wider = self._room.of(whole)
+        if isinstance(element, (Shape, Section)):
+            grown = replace(element, box=Box(element.box.x + rightward, element.box.y, element.box.w + wider, element.box.h))
+            return {str(piece.id): piece.record for piece in grown.pieces()}
+        return {whole: {**element.record, "x": element.record["x"] + rightward, **({"w": element.record["w"] + wider} if wider else {})}}
 
 
 class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
     """Whiteboard story-map I/O. IS the format-typed tree root: render draws it on a board, parse reads one back."""
 
     suffixes = (Whiteboard.SUFFIX,)
-    # Its story map keeps each element where people put it while the board still reads back as the map, and lays an
-    # epic out afresh where it would not (``render``), so a story moved is drawn where the map now puts it.
+    # Its story map keeps each element where people put it, and places a card new to the board, or one the map moved,
+    # among them (*StoryMapDrawnAgain*).
     keeps_story_map_layout = True
+    keeps_thin_slice_layout = True
     epic_class = WhiteboardEpic
     increment_class = DiagramIncrement
 
@@ -197,30 +306,66 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
             links = StoryMapLinks(written.folder)
             for story in (story for epic in drawn.drawn_epics for story in epic.descendants.stories()):
                 story.take_links(links, citation)
-        previous = str(written.previous)
-        board = drawn.board().drawn_over(previous)
         if not written.previous:
-            return board
-        misread = drawn._epics_read_otherwise(board)
-        if not misread:
-            return board
-        board = drawn.board().drawn_over(previous, fresh=drawn._element_keys(misread))
-        if not drawn._epics_read_otherwise(board):
-            return board
-        if alone:
-            raise PartDrawnWhole(f"the epic at {alone} reads back otherwise once laid out afresh")
-        return drawn.board().drawn_over(previous, fresh=frozenset(drawn.board().order))
+            return drawn.board().drawn_over("")
+        drawn.previous = str(written.previous)
+        held = self.held_in(drawn.previous)
+        # An estimate taken out leaves no element to draw, and the save would put its old one back.
+        drawn.taken_off = frozenset(element_id for epic in drawn.drawn_epics for element_id in epic.elements_taken_off() if element_id in held.boxes)
+        for element_id in sorted(drawn.taken_off):
+            RewrittenLines.note(element_id)
+        return StoryMapDrawnAgain(drawn, held).text() if held.cells else drawn.drawn_keeping(frozenset())[0]
 
-    def _epics_read_otherwise(self, drawn: str) -> List[Epic]:
-        """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order or actors, as
-        when a story moved was kept where it stood; every top epic when drawn reads back with other top epics."""
-        read, epics = self.parse(drawn).epics, self.drawn_epics
+    previous = ""
+    """The board this map is drawn over, as it stood; empty for none."""
+    taken_off: FrozenSet[str] = frozenset()
+    """The elements of that board this map takes off, such as the estimate of an epic that has none now."""
+
+    @classmethod
+    def held_in(cls, text: str) -> HeldStoryMap:
+        """The story map the board text holds, as a render drawn over it finds it; no cell for a board with no epic, such
+        as one a person emptied, which is drawn on as a new board is, its other elements kept."""
+        board = Whiteboard.from_text(text)
+        cells = {str(shape.id): cell for shape in board.shapes if (cell := _BoardCell(shape)).role}
+        cells = cells if any(cell.role == "epic" for cell in cells.values()) else {}
+        boxes = {str(element.id): place for element in board.whole_elements if (place := _place_seen(element)) is not None}
+        words = {str(element.id): said for element in board.whole_elements if str(element.id) not in cells and (said := _words_drawn(element)) is not None}
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), words=words)
+
+    room: Optional[RoomMade] = None
+    """The room made on that board for new bars; none while it stands as it was."""
+
+    def take_room(self, room: Optional[RoomMade]) -> None:
+        self.room = room
+
+    def drawn_keeping(self, fresh: Collection[str]) -> Tuple[str, List[Epic]]:
+        roomed = _RoomOnBoard(self.previous, self.room, self.taken_off) if self.room is not None and self.room.changed else None
+        board = self.board().drawn_over(roomed.text() if roomed else self.previous, fresh=frozenset(fresh))
+        # Read back before what is none of the map's is put on it, since a card the map no longer has is no story of it.
+        misplaced = self._epics_misplaced(board, frozenset(Whiteboard.from_text(self.previous).order) - frozenset(fresh))
+        return roomed.own_kept(board) if roomed else board, misplaced
+
+    def _epics_misplaced(self, drawn: str, kept: frozenset[str]) -> List[Epic]:
+        """Each top epic of this map that has to be laid out afresh on the board drawn: one it reads back otherwise, or
+        one of whose cards new to the board, none of the elements kept, stands over another."""
+        board = Whiteboard.from_text(drawn)
+        otherwise, cards = self._epics_read_otherwise(board), {}
+        for epic in self.drawn_epics:
+            elements = (board.element(key) for key in self.element_ids([epic]))
+            cards[epic.read_path or epic.name] = {str(element.id): element.box for element in elements if isinstance(element, Shape) and _BoardCell(element).is_card}
+        overlaid = self._epics_overlaid(cards, kept.__contains__)
+        return [epic for epic in self.drawn_epics if epic in otherwise or (epic.read_path or epic.name) in overlaid]
+
+    def _epics_read_otherwise(self, drawn: Whiteboard) -> List[Epic]:
+        """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order, actors or
+        estimates, as when a story moved was kept where it stood; every top epic when drawn reads back with other top
+        epics."""
+        read, epics = self.take_board(drawn).epics, self.drawn_epics
         if len(read) != len(epics):
             return list(epics)
         return [epic for epic, back in zip(epics, read) if drawn_shape(epic) != drawn_shape(back)]
 
-    def _element_keys(self, epics: List[Epic]) -> frozenset[str]:
-        """The key of every element epics draw, laid out afresh rather than kept where they stood."""
+    def element_ids(self, epics: List[Epic]) -> frozenset[str]:
         keys: set[str] = set()
         for epic in epics:
             board = Whiteboard()
@@ -245,14 +390,30 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         """The story map board draws, read by where its elements sit."""
         cells = [cell for cell in (_BoardCell(element) for element in board.holding({"epic"}, "story-map epic").shapes) if cell.role]
         story_map = WhiteboardStoryMap()
-        story_map.place_cells(cells)
+        owners = BarsInColumns(story_map.place_cells(cells))
+        for cell in (cell for cell in cells if cell.role == "estimate"):
+            owner = cell.estimate_owner(owners)
+            if owner is not None:
+                owner.node.estimate = cell.estimate
         return story_map
 
     def save_thin_slice(self) -> str:
         """This map's increments as a board, laid out as drawio lays out its thin slice: one column per sub-epic under
         the epic and sub-epic bars, each column as wide as the most stories any one increment puts in it, and one lane
         per increment stacked below each other, each a single row of its stories under the sub-epic that holds each."""
-        return _ThinSliceBoard(self, Whiteboard()).board().save()
+        return self.render_thin_slice()
+
+    def render_thin_slice(self, written: Written = Written()) -> str:
+        """This map's increments drawn as its thin slice over the board written holds, each lane and card where people
+        put it while its increment still has it there (*ThinSlicePlaces*), the board in Claude it was published to still
+        its board. A lane or card that board held and the increments no longer have is noted as taken off, so the save
+        leaves it out."""
+        previous = str(written.previous or "")
+        before = Whiteboard.from_text(previous) if previous else Whiteboard()
+        drawing = _ThinSliceBoard(self, Whiteboard(), before)
+        drawing.places.note_placed(lambda headed_as_held: _ThinSliceBoard(headed_as_held(self.copy_of(self).load_thin_slice(previous)), Whiteboard(), Whiteboard()).places)
+        board = drawing.board()
+        return board.drawn_over(previous, fresh=frozenset(board.order))
 
     def load_thin_slice(self, text: str) -> "WhiteboardStoryMap":
         """Read a thin-slice board into this map's increments, top lane first, each delivering the map's own stories
@@ -267,6 +428,23 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
             increments.append(self.increment_class(_lane_name(lane, labels), len(increments) + 1, self.descendants.stories_named(names)))
         self.increments.refill(increments)
         return self
+
+
+def _place_seen(element: BoardElement) -> Optional[Box]:
+    """Where a person sees element, a note or any other record no practice draws too; none for one with no place."""
+    if not isinstance(element, OtherElement):
+        return element.place
+    edges = [element.record.get(edge, 0) for edge in ("x", "y", "w", "h")]
+    return Box(*edges) if "x" in element.record and all(isinstance(edge, (int, float)) for edge in edges) else None
+
+
+def _words_drawn(element: BoardElement) -> Optional[WordsDrawn]:
+    """How the board sets the words of an element a person drew: a container's at its top; any other's at its top or in
+    its middle, since the board's records do not say which. None for an element with no words."""
+    lines = [line for line in str(element.record.get("text") or "").splitlines() if line.strip()]
+    if not lines:
+        return None
+    return WordsDrawn(len(lines) * _LINE_HEIGHT, max(map(len, lines)) * _LETTER_WIDTH, ("top",) if element.HOLDS_OTHERS else ("top", "middle"))
 
 
 def _names_in_lane(lane: BoardElement, cards: List[BoardElement]) -> List[str]:
@@ -288,60 +466,87 @@ class _ThinSliceBoard(ThinSliceSurface):
     LANE_GAP = 24
     LABEL_WIDTH = 200
     """The increment's name sits in a label at the left of its lane, as drawio draws it, and the columns start after it."""
+    LANE_ROLES = ("lane", "increment", "story")
+    """What a lane's elements draw: the lane, its label and its cards."""
+    card_size = WhiteboardStory.size
+    lanes_left = WhiteboardEpic.first_x
+    lane_height = WhiteboardStory.size + 2 * LANE_INSET
+    lane_gap = LANE_GAP
+    header_gap = LANE_GAP
+    header_inset = WhiteboardEpic.bar_gap
 
-    def __init__(self, story_map: WhiteboardStoryMap, drawing: Whiteboard) -> None:
+    def __init__(self, story_map: WhiteboardStoryMap, drawing: Whiteboard, before: Whiteboard) -> None:
         self.story_map = story_map
         self.drawing = drawing
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
         self.layout = ThinSliceLayout(story_map, CardSpacing(WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left))
-        self._top = self.layout.headers_bottom + self.LANE_GAP
         # The map's own story of each name, the first in map order, found once for every lane card rather than by a
         # search of the whole map for each (card 2f5349326f11).
         self._stories_by_name = story_map.descendants.stories_by_name()
+        self._kept = self._held_on(before)
+        self.places = ThinSlicePlaces(self.layout, self._kept, self)
+        self._lanes_drawn = 0
+
+    def _held_on(self, before: Whiteboard) -> KeptSlice:
+        """The headers, lanes and cards before, the board drawn over, held; a lane wider than a board draws one block is
+        held in pieces, each an element of its own."""
+        lanes = [name for name in before.order if ElementId.read(name).role in self.LANE_ROLES]
+        return KeptSlice({str(element.id): element.box for element in [*before.sections, *before.shapes]}, lanes, [name for name in lanes if ElementId.read(name).role == "story"])
+
+    def header_cell(self, epic: Epic) -> str:
+        return str(epic.element_id("subepic", str(epic.depth)) if isinstance(epic.parent, Epic) else epic.element_id("epic"))
+
+    def lane_cell(self, increment: Increment) -> str:
+        return str(self._lane_id(increment))
+
+    def card_cell(self, increment: Increment, story: Story) -> str:
+        own = self._map_story(story)
+        return str(own.lane_card_id(self._lane_id(increment))) if isinstance(own, WhiteboardStory) else f"story.{story.name}"
+
+    def _lane_id(self, increment: Increment) -> ElementId:
+        return ElementId.of("lane", f"lane:{increment.name}", length=WhiteboardNode.KEY_LENGTH)
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
+        self._kept.note_taken_off(frozenset(self.drawing.order))
         return self.drawing
 
     def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
-        x, width = _span(columns)
-        self.drawing.add(Shape(epic.element_id("epic"), box=Box(x, DiagramEpic.row_y, width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
-                               kind="rounded", color="purple", size="body", text=epic.name))
+        self._header(epic, self.places.header(columns, DiagramEpic.row_y), "purple")
 
     def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
-        x, width = _span(columns)
-        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(x, self.layout.header_y(sub.depth), width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
-                               kind="rounded", color="green", size="body", text=sub.name))
+        self._header(sub, self.places.header(columns, self.layout.header_y(sub.depth)), "green")
+
+    def _header(self, epic: Epic, box: Box, color: str) -> None:
+        self.drawing.add(Shape(ElementId.read(self.header_cell(epic)), box=box, kind="rounded", color=color, size="body", text=epic.name))
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:
-        board, increment, top = self.drawing, lane.increment, self._top
-        lane_id = ElementId.of("lane", f"lane:{increment.name}", length=WhiteboardNode.KEY_LENGTH)
-        height = WhiteboardStory.size + 2 * self.LANE_INSET
-        board.add(Section(lane_id, box=Box(WhiteboardEpic.first_x, top, self.left - WhiteboardEpic.first_x + layout.width, height), color="white"))
-        board.add(Shape(ElementId("increment", lane_id.key), box=Box(WhiteboardEpic.first_x + self.LANE_INSET, top + self.LANE_INSET, self.LABEL_WIDTH - self.LANE_INSET, WhiteboardStory.size),
+        index = self._lanes_drawn
+        self._lanes_drawn += 1
+        board, increment, box = self.drawing, lane.increment, self.places.lanes[index]
+        lane_id = self._lane_id(increment)
+        label = ElementId("increment", lane_id.key)
+        # A lane and its label draw the increment, at its path (*DrawnPaths*), so a rename keeps them where people put them.
+        DrawnPaths.drawn(str(lane_id), increment.read_path, part="lane")
+        DrawnPaths.drawn(str(label), increment.read_path, part="lane-label")
+        board.add(Section(lane_id, box=Box(box.x, box.y, self.places.right - box.x, box.h), color="white"))
+        board.add(Shape(label, box=Box(box.x + self.LANE_INSET, box.y + self.LANE_INSET, self.LABEL_WIDTH - self.LANE_INSET, WhiteboardStory.size),
                         kind="rounded", color="white", size="body", text=increment.name))
-        for column, stories in lane.stories.items():
-            column_left = layout.columns[column].x + WhiteboardStory.column_pad
-            for place, story in enumerate(self._map_story(story) for story in stories):
-                if isinstance(story, WhiteboardStory):
-                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET))
-        self._top = top + height + self.LANE_GAP
+        for card_id, story, card in self.places.cards[index]:
+            own = self._map_story(story)
+            if isinstance(own, WhiteboardStory):
+                board.add(own.lane_card(ElementId.read(card_id), increment, card))
 
     def _map_story(self, story: Story) -> Story:
         """The map's own whiteboard story of this name, which carries the card's actor and size."""
         return self._stories_by_name.get(story.name, story)
 
 
-def _span(columns: List[ThinSliceColumn]) -> tuple:
-    """Where the first of columns starts and how wide they are together."""
-    return columns[0].x, sum(column.width for column in columns)
-
-
 class _BoardCell(DiagramStoryCell):
     """A board shape as a story-map cell: its role, bar depth and story kind from its id, its text, and its box. A
     shape no story map draws has no role."""
 
-    ROLES = ("epic", "subepic", "story", "actor")
+    ROLES = ("epic", "subepic", "story", "actor", "estimate")
 
     def __init__(self, element: BoardElement) -> None:
         super().__init__()
@@ -349,9 +554,24 @@ class _BoardCell(DiagramStoryCell):
             return
         self.role = element.role
         self.depth = int(element.id.parts[0]) if self.role == "subepic" else -1
-        self.kind = element.id.parts[0] if self.role == "story" else ""
+        self.kind = element.id.parts[0] if self.role in ("story", "estimate") else ""
+        # A bar is named by its key, and an estimate by the key of its epic's bar, the same on both elements.
+        self.cell_id = {"epic": element.id.key, "subepic": element.id.key, "estimate": f"{element.id.key}/estimate"}.get(self.role, "")
         lines = [line.strip() for line in element.text.strip().splitlines() if line.strip()]
         actor = re.match(r"^\*([^*].*)\*$", lines[0]) if self.role == "story" and len(lines) > 1 else None
         self.actor = actor.group(1).strip() if actor else ""
         self.text = unlink(" ".join(lines[1:] if actor else lines))
         self.x, self.y, self.width, self.height = element.box.x, element.box.y, element.box.w, element.box.h
+
+    @property
+    def is_card(self) -> bool:
+        """Whether this is a story's card or a sub-epic's estimate, which stand side by side on the story line."""
+        return self.role == "story" or (self.role == "estimate" and self.kind != "epic")
+
+    def estimate_owner(self, owners: BarsInColumns) -> Optional[DiagramStoryCell]:
+        """The epic or sub-epic among owners whose estimate this cell is: for the strip above a top epic's bar, the top
+        epic its id names, else the one it stands over."""
+        if self.kind != "epic":
+            return self.owner_among(owners, across=self.x)
+        epics = [owner for owner in owners.cells if owner.depth < 0]
+        return next((epic for epic in epics if self.cell_id == f"{epic.cell_id}/estimate"), None) or self.beneath(epics, across=self.x)

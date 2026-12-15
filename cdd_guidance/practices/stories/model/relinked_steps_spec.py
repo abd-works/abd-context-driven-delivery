@@ -3,6 +3,7 @@ those whose code names what Clean Engineering read again or dropped, and those w
 document it read again. A refresh of one code file in the Bookshop project links a handful of steps, not all 70, and
 leaves the graph a whole read of the same files leaves: the same nodes, edges, and rule results."""
 
+import re
 import sys
 from pathlib import PurePath
 
@@ -11,9 +12,11 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
-from cdd_guidance.practices.stories.model.graph_reading import StoryLinks
+from cdd_guidance.practices.stories.model.graph_reading import StoryLinks, story_file_of
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations
-from cdd_guidance.practices.stories.model.term_links import TermLinks
+from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 
@@ -156,6 +159,87 @@ class _ObservationsLinked:
         ExampleObservations._link_step = self._kept
 
 
+class _Counted:
+    """How many times a method of a class is called while it holds, such as each step whose term links are read."""
+
+    def __init__(self, owner: type, name: str) -> None:
+        self.calls = 0
+        self._owner, self._name = owner, name
+        self._kept = getattr(owner, name)
+
+    def __enter__(self) -> "_Counted":
+        counted, kept = self, self._kept
+
+        def counting(*arguments, **named):
+            counted.calls += 1
+            return kept(*arguments, **named)
+
+        setattr(self._owner, self._name, counting)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        setattr(self._owner, self._name, self._kept)
+
+
+class _Asked:
+    """The steps and the examples whose links to the code a refresh weighed, while it holds: each one asked whether its
+    change reaches it, linked again or not."""
+
+    def __init__(self) -> None:
+        self.steps: list[str] = []
+        self.examples: list[str] = []
+        self._kept = StoryLinks._links_step
+        self._kept_code = RelinkedSteps.links_code_of
+
+    def __enter__(self) -> "_Asked":
+        asked, kept, kept_code = self, self._kept, self._kept_code
+
+        def counting(links, step):
+            asked.steps.append(step.node_id)
+            return kept(links, step)
+
+        def counting_code(relinked, node, code, may_name=None):
+            if node.type == "Example":
+                asked.examples.append(node.node_id)
+            return kept_code(relinked, node, code, may_name)
+
+        StoryLinks._links_step = counting
+        RelinkedSteps.links_code_of = counting_code
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        StoryLinks._links_step = self._kept
+        RelinkedSteps.links_code_of = self._kept_code
+
+
+def _writing(project: BookshopWorkingCopy, files: list, names: tuple) -> bool:
+    """Whether one of files, named from project's root, writes one of names as a word."""
+    for file in files:
+        path = project.root / file
+        if file and path.is_file() and not set(names).isdisjoint(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", path.read_text(encoding="utf-8"))):
+            return True
+    return False
+
+
+def _steps_of_files_writing(project: BookshopWorkingCopy, names: tuple) -> set[str]:
+    """The steps of each story one of whose files writes one of names: its scenarios file, its story test, or the story
+    test that gives its steps their code."""
+    tree = StoryTree.of_graph(project.graph)
+    found = set()
+    for story in project.stories.nodes("Story"):
+        files = [*tree.files_writing(story)]
+        steps = [step for scenario in [*tree.scenarios(story)] for step in tree.written_steps(scenario)] + tree.background_steps(story)
+        files += [story_file_of(step) for step in steps]
+        if _writing(project, files, names):
+            found |= {step.node_id for step in steps}
+    return found
+
+
+def _examples_of_files_writing(project: BookshopWorkingCopy, names: tuple) -> set[str]:
+    """The examples read from a file that writes one of names."""
+    return {example.node_id for example in project.stories.nodes("Example") if _writing(project, [example.source.file], names)}
+
+
 def _whole_read(project: BookshopWorkingCopy) -> dict:
     """The state a whole read of project's files as they are now leaves, from nothing."""
     graph = Graph()
@@ -169,6 +253,11 @@ def _story_tests_reaching(project: BookshopWorkingCopy, file: str) -> set[str]:
     steps = [node for kind in ("Given", "When", "Then") for node in project.stories.nodes(kind)]
     tests = {step.source.file for step in steps for edge in project.graph.edges.from_parent("invokes", step) if (edge.child.source.file or "").replace("\\", "/") == file}
     return {step.node_id for step in steps if step.source.file in tests}
+
+
+def _thens_of(project: BookshopWorkingCopy, file: str) -> int:
+    """How many Thens Stories holds read from file."""
+    return len([node for node in project.stories.nodes("Then") if node.source.file == file])
 
 
 def _steps(project: BookshopWorkingCopy) -> int:
@@ -187,7 +276,8 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
     with context("that adds a field to a class no step names"):
         with before.all:
-            self.counted = _edited(self.project, _ORDER_PAID, "    deliveryAddress: Address\n", "    deliveryAddress: Address\n    paidAt: Instant\n")
+            with _Counted(ModelHeadings, "links_of") as self.term_links_read:
+                self.counted = _edited(self.project, _ORDER_PAID, "    deliveryAddress: Address\n", "    deliveryAddress: Address\n    paidAt: Instant\n")
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should link no step to the code again"):
@@ -195,6 +285,11 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link no step to the model documents again"):
             expect(self.counted.terms).to(equal([]))
+
+        # Card 6a49c46a2354: every step's domain-term links were read on every refresh of Stories to learn none leads to
+        # a model document the refresh read, 18,164 links and about 0.07 s of a code file or story map edited by hand.
+        with it("should read no step's domain-term links when it read no model document"):
+            expect(self.term_links_read.calls).to(equal(0))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
@@ -275,12 +370,17 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
     # and about a second of a story test edited by hand, though a kept step observes what it observed.
     with context("that rewords a Then of one story test"):
         with before.all:
-            with _ObservationsLinked() as self.observing, _FoldersAsked(self.project) as self.folders:
+            with _ObservationsLinked() as self.observing, _FoldersAsked(self.project) as self.folders, _Counted(ExampleObservations, "_givens_of") as self.givens_found:
                 self.counted = _edited(self.project, _SUBMIT_ORDER, 'with then("the Bookshop refuses with \\"the cart is empty\\"")', 'with then("the Bookshop refuses, saying \\"the cart is empty\\"")')
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should link only that story test's steps to the examples they observe"):
             expect(sorted(set(self.observing))).to(equal([_SUBMIT_ORDER]))
+
+        # Card 6a49c46a2354: the Givens of every Then of every story were found to learn none was read again, about
+        # 0.04 s of every refresh of Stories on this repository.
+        with it("should find the Givens only of the Thens of the story test it read again"):
+            expect(self.givens_found.calls).to(be_below(_thens_of(self.project, _SUBMIT_ORDER) + 1))
 
         # Card a9d45fb6a011: whether the refresh read a step's model document again was worked out from the document's
         # folders for every link of every step, about 0.1 s of a story test edited by hand on this repository.
@@ -329,6 +429,44 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
             self.project = BookshopWorkingCopy()
             _edited(self.project, _CHANGE_QUANTITY, "*Then* the Cart total is <total>", "*Then* the Cart totals <total>")
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card b1c079246c8a: a refresh after a code change asked every step of every story whether its code named a name the
+    # change declared a different number of times, 8,301 steps and 0.04 to 0.33 s on this repository, to link the few
+    # that do. Only a step whose texts, its scenario's or its story test's write such a name can name it.
+    with context("that renames an operation steps invoke, counting the steps it asks"):
+        with before.all:
+            with _Asked() as self.asked:
+                _edited(self.project, _ORDER, "    def pack_up(self) -> None:", "    def pack(self) -> None:")
+            self.writing = _steps_of_files_writing(self.project, ("pack", "pack_up"))
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should ask only the steps of files that write the old name or the new one"):
+            expect(set(self.asked.steps) - self.writing).to(equal(set()))
+
+        with it("should ask fewer steps than Stories holds"):
+            expect(len(set(self.asked.steps))).to(be_below(_steps(self.project)))
+
+        with it("should ask only the examples of files that write the old name or the new one"):
+            expect(set(self.asked.examples) - _examples_of_files_writing(self.project, ("pack", "pack_up"))).to(equal(set()))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card b1c079246c8a: the names each step writes are kept from one refresh to the next, so a step reworded since must
+    # be found under the names it writes now.
+    with context("that writes in a story test a call no class declares, then adds the operation it calls"):
+        with before.all:
+            _edited(self.project, _PACK_ORDER, '            orders.load("1001").pack()\n', '            orders.load("1001").pack()\n            orders.load("1001").seal()\n')
+            with _Asked() as self.asked:
+                _edited(self.project, _ORDER, "    def pack(self) -> None:", "    def seal(self) -> None:\n        return None\n\n    def pack(self) -> None:")
+            self.sealing = [node.node_id for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if ".seal()" in str(node.get_fact("body_text") or "")]
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should ask the step that writes the call"):
+            expect(bool(self.sealing) and set(self.sealing) <= set(self.asked.steps)).to(equal(True))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))

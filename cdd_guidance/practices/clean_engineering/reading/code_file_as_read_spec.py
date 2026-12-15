@@ -56,6 +56,18 @@ with description("a class's members read again from the code that declares it"):
         with it("should hold the members a read of the code holds now, in its order"):
             expect(_members(self.fixture)).to(equal(_members(practice_from_files({**_FILES, _CODE: self.code}))))
 
+    # A class whose own line came to stand further down was taken as a part of itself, so a walk up its parents never
+    # ended (card 33c0429ed024).
+    with description("that a person wrote lines above, the graph not told"):
+        with before.all:
+            self.fixture = _read_again_after(f"import os\n\n\n{_LEDGER}")
+
+        with it("should not be taken"):
+            expect(self.fixture.taken).to(equal(False))
+
+        with it("should hold the members it held"):
+            expect(_members(self.fixture)).to(equal(_members(practice_from_files({**_FILES, _CODE: _LEDGER}))))
+
     with description("that renamed an operation"):
         with before.all:
             self.code = _LEDGER.replace("def settle(", "def pay(")

@@ -1,4 +1,4 @@
-"""ThreadWaits: the seconds each thread has spent waiting, rather than running Python, so the cdd server's slow-call watch
+"""ThreadWaits: the seconds each thread has spent waiting, rather than running Python, so the cdd server's server watch
 tells a call that holds the interpreter every chat shares from one that only waits.
 
 A call that answers a chat runs a graph build in a worker process (*WorkerProcess*) and waits for it, or waits for the
@@ -7,10 +7,15 @@ the watch counts only the time a call's thread was not waiting (defect #125)."""
 
 from __future__ import annotations
 
+import ctypes
+import sys
 import threading
 import time
 from contextlib import contextmanager
 from typing import Callable, Iterable, Iterator, TypeVar
+
+if sys.platform == "win32":
+    from ctypes import wintypes
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -50,11 +55,43 @@ TURN_LOOK_SECONDS = 0.05
 
 Item = TypeVar("Item")
 
+# The right Windows asks for to read a thread's times, and how many of the units it counts them in make a second.
+_THREAD_QUERY_LIMITED_INFORMATION = 0x0800
+_FILETIMES_PER_SECOND = 10_000_000
+
+
+def _windows_processor_seconds(thread: int) -> float | None:
+    """The processor time Windows counts for thread, in its own code and in the system's; none once it has ended."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenThread.restype = wintypes.HANDLE
+    handle = kernel.OpenThread(_THREAD_QUERY_LIMITED_INFORMATION, False, thread)
+    if not handle:
+        return None
+    try:
+        created, exited, in_system, in_code = (wintypes.FILETIME() for _ in range(4))
+        times = (ctypes.byref(each) for each in (created, exited, in_system, in_code))
+        if not kernel.GetThreadTimes(wintypes.HANDLE(handle), *times):
+            return None
+    finally:
+        kernel.CloseHandle(wintypes.HANDLE(handle))
+    return sum((each.dwHighDateTime << 32) + each.dwLowDateTime for each in (in_system, in_code)) / _FILETIMES_PER_SECOND
+
+
+def _processor_seconds(thread: int) -> float | None:
+    """The seconds thread, one of this process, has had the processor; none on a system that does not tell one thread's
+    time to another, such as macOS."""
+    if sys.platform == "win32":
+        return _windows_processor_seconds(thread)
+    if hasattr(time, "pthread_getcpuclockid"):
+        return time.clock_gettime(time.pthread_getcpuclockid(thread))
+    return None
+
 
 class ThreadWaits:
     """The seconds each thread has waited, over its whole life, and the wait it is in now. The process keeps one
-    (``THREAD_WAITS``): the code that waits marks the wait (``waiting``), and the slow-call watch reads how long the
-    thread running a call has waited (``seconds_waited``). A wait inside another is counted once."""
+    (``THREAD_WAITS``): the code that waits marks the wait (``waiting``), and the server watch reads how long the
+    thread running a call has waited (``seconds_waited``) and which tool's call it waits behind (``waits_behind``). A
+    wait inside another is counted once."""
 
     def __init__(self) -> None:
         self._guard = threading.Lock()
@@ -62,18 +99,25 @@ class ThreadWaits:
         self._ended: dict[int, float] = {}
         # The wait each thread is in now: when it began, and how many waits deep the thread is.
         self._now: dict[int, tuple[float, int]] = {}
+        # What answers, for each thread waiting for a lock, the tool whose call holds that lock.
+        self._held_by: dict[int, Callable[[], str]] = {}
 
     @contextmanager
-    def waiting(self) -> Iterator[None]:
-        """Count the time this thread spends inside as waiting."""
+    def waiting(self, held_by: Callable[[], str] | None = None) -> Iterator[None]:
+        """Count the time this thread spends inside as waiting; for a lock, held_by answers the tool whose call holds it
+        now, empty for none."""
         thread = threading.get_ident()
         with self._guard:
             began, depth = self._now.get(thread, (time.perf_counter(), 0))
             self._now[thread] = (began, depth + 1)
+            if held_by is not None:
+                self._held_by[thread] = held_by
         try:
             yield
         finally:
             with self._guard:
+                if held_by is not None:
+                    self._held_by.pop(thread, None)
                 began, depth = self._now.pop(thread)
                 if depth > 1:
                     self._now[thread] = (began, depth - 1)
@@ -85,6 +129,13 @@ class ThreadWaits:
         with self._guard:
             return thread in self._now
 
+    def waits_behind(self, thread: int | None) -> str:
+        """The tool whose call holds the lock thread waits for now; empty when it waits for no lock, or no call holds
+        it."""
+        with self._guard:
+            held_by = self._held_by.get(thread) if thread is not None else None
+        return held_by() if held_by is not None else ""
+
     def seconds_waited(self, thread: int) -> float:
         """The seconds thread has waited, counting the wait it is in now; compare two readings to time one call."""
         with self._guard:
@@ -93,32 +144,39 @@ class ThreadWaits:
                 waited += time.perf_counter() - self._now[thread][0]
             return waited
 
+    def seconds_running(self, thread: int) -> float:
+        """The seconds thread has run, as the system counts its processor time; compare two readings to time one call. A
+        thread queueing for the interpreter another call holds, or for the disk, has none, though no code marks that wait:
+        counted as running, it had chats sent a fix for a call that was only slowed (#136, #207). Where the system does
+        not tell, the time that passes less the waits marked."""
+        ran = _processor_seconds(thread)
+        return time.perf_counter() - self.seconds_waited(thread) if ran is None else ran
+
 
 THREAD_WAITS = ThreadWaits()
 
 
 class BackgroundRun:
     """One long run of Python on a thread that answers no call, such as the warm-up that restores the open sessions'
-    graphs as the server starts: what it is, its thread, and the seconds it has held that thread running Python, the
-    time since it began less the time the thread only waited; and whether it gives way only while a call is answered on
+    graphs as the server starts: what it is, its thread, and the seconds it has held that thread running Python
+    (``ThreadWaits.seconds_running``); and whether it gives way only while a call is answered on
     another thread, rather than to every thread alike (``gives_way_to_calls_alone``)."""
 
     def __init__(self, name: str, gives_way_to_calls_alone: bool = False) -> None:
         self.name = name
         self.gives_way_to_calls_alone = gives_way_to_calls_alone
         self.thread = threading.get_ident()
-        self._started = time.perf_counter()
-        self._waited_before = THREAD_WAITS.seconds_waited(self.thread)
+        self._ran_before = THREAD_WAITS.seconds_running(self.thread)
 
     @property
     def seconds_held(self) -> float:
-        return time.perf_counter() - self._started - (THREAD_WAITS.seconds_waited(self.thread) - self._waited_before)
+        return THREAD_WAITS.seconds_running(self.thread) - self._ran_before
 
 
 class BackgroundRuns:
     """The long runs of Python the process makes in the background, on threads that answer no call. Every thread shares
     the one interpreter, so such a run slows every call beside it: it gives way to them between batches of what it
-    goes through (``through``), and the slow-call watch names it beside the calls running when it tells a chat its
+    goes through (``through``), and the server watch names it beside the calls running when it tells a chat its
     call was slow, since the run, not the call, may be what held the interpreter (#207); at each pause it also waits
     while a call begun less than a second ago runs Python (#211), and gives most of the interpreter to an older one still
 running Python (#213). Runs that restore a saved graph take turns
@@ -277,13 +335,14 @@ class LockWaiters:
             return frozenset(self._threads)
 
     @contextmanager
-    def waiting(self) -> Iterator[None]:
-        """Name this thread as waiting while inside, and count the time as waiting (``THREAD_WAITS``)."""
+    def waiting(self, held_by: Callable[[], str]) -> Iterator[None]:
+        """Name this thread as waiting while inside, and count the time as waiting behind the tool held_by answers
+        (``THREAD_WAITS``)."""
         thread = threading.get_ident()
         with self._guard:
             self._threads[thread] = self._threads.get(thread, 0) + 1
         try:
-            with THREAD_WAITS.waiting():
+            with THREAD_WAITS.waiting(held_by):
                 yield
         finally:
             with self._guard:
@@ -292,32 +351,46 @@ class LockWaiters:
                     del self._threads[thread]
 
 
+def _tool_of(call: ToolCall | None) -> str:
+    """The tool call calls; empty for none."""
+    return call.request.tool if call is not None else ""
+
+
 class WaitedTurn:
     """A lock taken in turn, never twice by one thread, whose wait counts as the thread waiting: a call that waits its
     turn for a graph's worker, or for the server's turn another call holds while it writes an order or takes an answer,
-    holds no interpreter, so the slow-call watch counts the wait as waiting, not as the call running Python. A plain lock
+    holds no interpreter, so the server watch counts the wait as waiting, not as the call running Python. A plain lock
     there made calls that waited a minute for another call's worker read as holding every chat up (#197). It names the
     threads waiting for it (``waiters``)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._waiters = LockWaiters()
+        # The call the thread holding the turn was answering as it took it; none while it is free.
+        self._holder: ToolCall | None = None
 
     @property
     def waiters(self) -> frozenset[int]:
         """The threads waiting now to take the turn."""
         return self._waiters.now
 
+    @property
+    def held_by(self) -> str:
+        """The tool whose call holds the turn; empty when none does."""
+        return _tool_of(self._holder)
+
     def acquire(self, blocking: bool = True) -> bool:
         """Take the turn, waiting for another holder unless blocking is off; whether it was taken."""
-        if self._lock.acquire(blocking=False):
-            return True
-        if not blocking:
-            return False
-        with self._waiters.waiting():
-            return self._lock.acquire()
+        if not self._lock.acquire(blocking=False):
+            if not blocking:
+                return False
+            with self._waiters.waiting(lambda: self.held_by):
+                self._lock.acquire()
+        self._holder = CALLS_BEING_ANSWERED.current
+        return True
 
     def release(self) -> None:
+        self._holder = None
         self._lock.release()
 
     def locked(self) -> bool:
@@ -357,7 +430,7 @@ class WaitedLock:
         """Take the lock, waiting for another holder, told to this thread's caller on every report interval
         (``waited_for``). A caller that took it releases it (``release``)."""
         if not self._lock.acquire(blocking=False):
-            with self._waiters.waiting():
+            with self._waiters.waiting(lambda: self.held_by):
                 self._waited_for_holder()
         self._taken()
 
@@ -365,6 +438,11 @@ class WaitedLock:
     def waiters(self) -> frozenset[int]:
         """The threads waiting now to take the lock."""
         return self._waiters.now
+
+    @property
+    def held_by(self) -> str:
+        """The tool whose call holds the lock; empty when none does."""
+        return _tool_of(self._holder)
 
     def _waited_for_holder(self) -> None:
         """Wait for the lock until it is taken, telling the caller what it waits on every report interval."""
@@ -442,3 +520,14 @@ class WaitedLock:
             return True
         self._lock.release()
         return False
+
+    def give_way(self) -> None:
+        """Wait until each thread waiting now to take the lock has taken it, as a thread that lets go of the lock and
+        means to take it again at once does: a lock let go of and taken again goes to the thread running, and the
+        threads waiting would wait on. Called by a thread that does not hold the lock."""
+        waiting = self.waiters
+        if not waiting:
+            return
+        with THREAD_WAITS.waiting():
+            while waiting & self.waiters:
+                time.sleep(GIVE_WAY_SECONDS)

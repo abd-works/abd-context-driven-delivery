@@ -11,6 +11,7 @@ from harness.graph.violation import Finding
 
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.slice_links import RELINK_TOOL, STEP_PATH_FACT, SliceLinkRead, SliceLinks
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS
 from cdd_guidance.practices.ux.model.story_link import SHOWS_STEPS, StoryLink, StoryLinkWithoutTarget
 
 if TYPE_CHECKING:
@@ -90,7 +91,7 @@ class StepLinksReachAStep(PracticeGraphRule):
         why = read.unmatched(edge["child"], kept)
         place = ("name the step's place in its scenario now, such as step-2" if kept else
                  "it keeps no place of its step, so name the step's place in that scenario, such as step-2")
-        out = f" ({'screen' if node.type == 'Screen' else 'control'}.remove_shown)" if edge["kind"] == SHOWS_STEPS else ""
+        out = f" ({'screen' if node.type == 'Screen' else 'control'}.unlink, relation {SHOWS_STEPS})" if edge["kind"] == SHOWS_STEPS else ""
         return (f"{node.type} {node.name!r} links {edge['child']} by its {edge['kind']} edge, which names no step the graph holds: "
                 f"{why}. Point it at the step now at its place ({RELINK_TOOL}, link {edge['child']}; {place}), or take it out{out}.")
 
@@ -157,19 +158,19 @@ class ShownLinksNameANode(PracticeGraphRule):
             return []
         tool = "screen" if node.type == "Screen" else "control"
         findings = []
-        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
-            for written in node.get_fact(fact) or []:
+        for links in SERVED_LINKS:
+            kind = links.kind
+            mended = f"{tool}.relink, relation {links.relation}), or take it out ({tool}.unlink)."
+            for written in node.get_fact(links.fact) or []:
                 try:
                     found = StoryLink.from_shown(kind, written).found_in(story_tree)
                 except StoryLinkWithoutTarget:
                     findings.append(Finding(node, f"{node.type} {node.name!r} shows {written}, which names no path: write it as a markdown "
-                                                  f"link to the {kind.lower()}'s path, [key](#epic/story{_BELOW_STORY[kind]}) "
-                                                  f"({tool}.relink_shown), or take it out ({tool}.remove_shown)."))
+                                                  f"link to the {kind.lower()}'s path, [key](#epic/story{_BELOW_STORY[kind]}) ({mended}"))
                     continue
                 if found is None:
                     findings.append(Finding(node, f"{node.type} {node.name!r} shows {written}, whose path names no {kind.lower()} on the "
-                                                  f"story map: point it at the {kind.lower()}'s path ({tool}.relink_shown) or take it "
-                                                  f"out ({tool}.remove_shown)."))
+                                                  f"story map: point it at the {kind.lower()}'s path ({mended}"))
         return findings
 
 

@@ -233,8 +233,12 @@ class ProjectTools:
         finally:
             project.close()
 
+    def read_into_graph(self, ticket: str, files: list[str]) -> None:
+        """Have the graph of ticket's session read files, by their paths from the project."""
+        SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.refresh([str(self.root / file) for file in files], apart=False, checks=False)
+
     def put_off_reads(self, ticket: str) -> PutOffReads:
-        """The reads the graph of ticket's session put off, such as the code a first file listing found it had not read."""
+        """The reads the graph of ticket's session put off until a call was answered."""
         return SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.put_off
 
     def ticket(self, name: str, *log_lines: str, **fields) -> Path:
@@ -314,8 +318,8 @@ def sign_up(project: ProjectTools, *log_lines: str) -> None:
     project.ticket("sign-up", *log_lines, title="Sign up")
 
 
-def root_files_listed(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
-    """ticket.root_files asked twice from sign-up's chat, on a root holding modules folders of code, each with
+def files_listed_under_workpath(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
+    """ticket.files_under_workpath asked twice from sign-up's chat, on a workpath holding modules folders of code, each with
     parts_per_module parts, each part with its spec, and a module card: how many files the second listing named, the
     seconds each listing took, and how many reads of code the graph put off."""
     def listed(project: ProjectTools) -> tuple[int, float, float, int]:
@@ -327,14 +331,14 @@ def root_files_listed(modules: int, parts_per_module: int) -> tuple[int, float, 
             for number in range(parts_per_module):
                 (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
                 (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
-        # Listed as a chat's call, which the cdd server answers. The read the graph puts off, in a worker process, is
-        # stood in for, so only the listings are timed and no process starts.
+        # Listed as a chat's call, which the cdd server answers. A read the graph puts off, in a worker process, is stood
+        # in for, so only the listings are timed and no process starts.
         with patch.object(PutOffReads, "_start", lambda reads: None):
             started = time.perf_counter()
-            project.call_from_chat("ticket.root_files", ticket="sign-up")
+            project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
             first = time.perf_counter() - started
             started = time.perf_counter()
-            entries = project.call_from_chat("ticket.root_files", ticket="sign-up")
+            entries = project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
             again = time.perf_counter() - started
             put_off = len(project.put_off_reads("sign-up").waiting)
         return len(entries), first, again, put_off

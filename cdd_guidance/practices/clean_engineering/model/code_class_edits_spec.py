@@ -7,10 +7,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect, raise_error
-from mamba import description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
+from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -34,6 +37,40 @@ TYPESCRIPT = [
     "}",
 ]
 
+# A class whose doc comment runs over several lines, as DddReading's does.
+PYTHON_DOCUMENTED = [
+    "class ChangeLog(Journal):",
+    '    """The session\'s record of every edit, in the order the session made them, kept with',
+    "    the formats each edit is written in, so a format switched off writes it later.\"\"\"",
+    "",
+    "    def append(self, change: NodeChange) -> NodeChange:",
+    "        return change",
+]
+
+# A class that writes each of its properties as a getter, as SessionFilter does.
+PYTHON_GETTERS = [
+    "class SessionFilter:",
+    '    """The areas one session narrows its graph to."""',
+    "",
+    "    def __init__(self, session: Session) -> None:",
+    "        self._session = session",
+    "",
+    "    @property",
+    "    def areas(self) -> dict[str, Area]:",
+    "        return {}",
+]
+
+# A dataclass whose fields are annotations, beside a getter of its own.
+PYTHON_ANNOTATED = [
+    "@dataclass",
+    "class ChangeLog:",
+    "    file: Path",
+    "",
+    "    @property",
+    "    def name(self) -> str:",
+    "        return self.file.name",
+]
+
 # A class whose constructor sets each property it declares from the parameter of that name, as a rendered
 # constructor sets it.
 PYTHON_FIELDS = [
@@ -41,6 +78,23 @@ PYTHON_FIELDS = [
     "    file: Path",
     "    count: int",
     "",
+    "    def __init__(self, file: Path, count: int) -> None:",
+    "        self.file = file",
+    "        self.count = count",
+]
+# A TypeScript class whose constructor sets its fields.
+TYPESCRIPT_CONSTRUCTED = [
+    "export class ChangeLog {",
+    "  file: string;",
+    "",
+    "  constructor(file: string) {",
+    "    this.file = file;",
+    "  }",
+    "}",
+]
+# A class whose constructor assigns its fields and declares none of them.
+PYTHON_FIELDS_ASSIGNED = [
+    "class ChangeLog:",
     "    def __init__(self, file: Path, count: int) -> None:",
     "        self.file = file",
     "        self.count = count",
@@ -68,6 +122,30 @@ def _edited(language: str, lines: list[str], operation: str, **arguments: str) -
     return before, read.declared_in.render_class(read, [], read.declared_in)
 
 
+def _member_added(lines: list[str], declaration: str) -> list[str]:
+    """The declaration's own lines with the member declaration writes put in among them, as a node edit writes a member
+    added through the code (*MemberLines* ``added``)."""
+    adapter = CleanEngineering().formats.adapter_class("python")
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return MemberLines(read, lines).added(read.member_of(declaration))
+
+
+def _redeclared(lines: list[str], name: str, declaration: str, language: str = "python") -> list[str]:
+    """The lines of the declaration that change when the member called name is declared again as declaration says, as a
+    class card declares it, each without its indent."""
+    adapter = CleanEngineering().formats.adapter_class(language)
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return _changed(lines, MemberLines(read, lines).redeclared(name, MemberDeclaration.read(declaration)))
+
+
+def _card_member_added(lines: list[str], declaration: str) -> list[str]:
+    """The declaration's own lines with the member a class card's declaration writes put in among them, as a node edit
+    made on the class's card writes it in the code."""
+    adapter = CleanEngineering().formats.adapter_class("python")
+    read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+    return MemberLines(read, lines).added(member_declared(f"+ {declaration}"))
+
+
 def _changed(before: list[str], after: list[str]) -> list[str]:
     """The lines after writes in place of before's, or puts in among them, each without its indent."""
     opcodes = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
@@ -84,6 +162,9 @@ def _spanned(language: str, lines: list[str], line: int) -> list[str]:
 
 
 with description("a class's declaration rendered again for one edit of its class"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in Python"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its bases kept"):
@@ -97,9 +178,51 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should declare the property in the class"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="position: int"))).to(contain("position: int"))
 
+        # Card 1d714c1b67d9: ooad-class.new_member of `nodes` on SessionFilter, whose properties are all written with
+        # @property, wrote it as a bare annotation.
+        with context("that adds a property to a class whose properties are written with @property"):
+            with it("should write the property with @property and a body still to write"):
+                expect(_changed(PYTHON_GETTERS, _member_added(PYTHON_GETTERS, "nodes: dict[str, list[AreaNode]]"))).to(
+                    equal(["", "@property", "def nodes(self) -> dict[str, list[AreaNode]]:", "raise NotImplementedError"])
+                )
+
+        with context("that adds a property to a dataclass whose fields are annotations"):
+            with it("should declare the property as an annotation"):
+                expect(_changed(PYTHON_ANNOTATED, _member_added(PYTHON_ANNOTATED, "position: int"))).to(equal(["position: int"]))
+
+        # Card 1d714c1b67d9: ooad-class.new_member of `default: str` on Parameter's card failed to write operation.py:
+        # "AttributeError: 'Property' object has no attribute 'note_lines'", the card's own property handed to the
+        # Python render; and Parameter's constructor already assigns self.default.
+        with context("that adds a property its card declares"):
+            with it("should declare the property in the class"):
+                expect(_changed(PYTHON_ANNOTATED, _card_member_added(PYTHON_ANNOTATED, "position: int"))).to(equal(["position: int"]))
+
+        with context("that adds a property its constructor already assigns"):
+            with it("should leave the class as it is"):
+                expect(_card_member_added(PYTHON_FIELDS_ASSIGNED, "count: int")).to(equal(PYTHON_FIELDS_ASSIGNED))
+
         with description("that adds an operation"):
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "def undo(self, change: NodeChange) -> bool:", "raise NotImplementedError"]))
+
+        # Card 1d714c1b67d9: ooad-class.new_member of area_nodes(call: ToolCall | None = None) on Session wrote the
+        # parameter without its default.
+        with context("that adds an operation whose parameter has a default"):
+            with it("should declare the parameter with its default"):
+                expect(_changed(*_edited("python", PYTHON, "new_member", declaration="area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]"))).to(
+                    contain("def area_nodes(self, call: ToolCall | None = None) -> dict[str, list[AreaNode]]:")
+                )
+
+        # Card 1d714c1b67d9: ooad-class.new_member on DddReading, whose doc comment runs over four lines, answered
+        # "IndexError: list index out of range": the render wrote the doc comment as one line holding line breaks, so the
+        # lines a member was read at stood past the end of the rendered lines.
+        with description("whose doc comment runs over several lines"):
+            with it("should render each line of the doc comment as a line of its own"):
+                rendered, _after = _edited("python", PYTHON_DOCUMENTED, "new_member", declaration="undo(): bool")
+                expect([line for line in rendered if "\n" in line]).to(equal([]))
+
+            with it("should declare an operation added through its own lines after its members"):
+                expect(_member_added(PYTHON_DOCUMENTED, "undo(): bool")[-2:]).to(equal(["    def undo(self) -> bool:", "        raise NotImplementedError"]))
 
         with description("that renames a member"):
             with it("should write the member's new name on its declaration"):
@@ -125,6 +248,14 @@ with description("a class's declaration rendered again for one edit of its class
                 _before, after = _edited("python", PYTHON_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
                 expect([line for line in after if "count" in line]).to(equal([]))
 
+        # Card 1d714c1b67d9: ooad-class.edit_member of Parameter's constructor, declared as its card writes it,
+        # "Parameter(name: str, ..., default: str = \"\")", renamed the code's __init__ to Parameter.
+        with context("that declares its constructor again as a card names it, after its class"):
+            with it("should keep the constructor's own name, its parameters as declared"):
+                expect(_redeclared(PYTHON_FIELDS, "__init__", "ChangeLog(file: Path, count: int = 0)")).to(
+                    equal(["def __init__(self, file: Path, count: int = 0) -> None:"])
+                )
+
     with description("in TypeScript"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its export and base kept"):
@@ -138,6 +269,12 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "undo(change: NodeChange): boolean {", 'throw new Error("not implemented");', "}"]))
 
+        with context("that adds an operation whose parameter has a default"):
+            with it("should declare the parameter with its default"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange, quiet: bool = false): bool"))).to(
+                    contain("undo(change: NodeChange, quiet: boolean = false): boolean {")
+                )
+
         with description("that renames a property its constructor sets"):
             with it("should set the field of the new name from the parameter of the new name"):
                 expect(_changed(*_edited("typescript", TYPESCRIPT_FIELDS, "rename_member", member="change-log/count", name="size", named_before={"member": "count"}))).to(
@@ -149,7 +286,21 @@ with description("a class's declaration rendered again for one edit of its class
                 _before, after = _edited("typescript", TYPESCRIPT_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
                 expect([line for line in after if "count" in line]).to(equal([]))
 
+        with context("that declares its constructor again as a card names it, after its class"):
+            with it("should keep the constructor's own name, its parameters as declared"):
+                expect(_redeclared(TYPESCRIPT_CONSTRUCTED, "constructor", "ChangeLog(file: string, count: number = 0)", "typescript")).to(
+                    equal(["constructor(file: string, count: number = 0) {"])
+                )
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 with description("the lines a class's declaration spans in its file"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in TypeScript, with a doc comment above the class"):
         with it("should begin with the doc comment"):
             expect(_spanned("typescript", TYPESCRIPT, 4)).to(equal(TYPESCRIPT))
@@ -157,6 +308,11 @@ with description("the lines a class's declaration spans in its file"):
     with description("in Python, under a decorator"):
         with it("should begin with the decorator"):
             expect(_spanned("python", PYTHON, 2)).to(equal(PYTHON))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
 
 def _read_alone(language: str, lines: list[str]) -> object:
@@ -166,9 +322,21 @@ def _read_alone(language: str, lines: list[str]) -> object:
 
 
 with description("a class's declaration read on its own"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("that declares the class"):
         with it("should be read as the class it declares"):
             expect(_read_alone("python", PYTHON).name).to(equal("ChangeLog"))
+
+    with context("that declares an operation whose parameter has a default"):
+        with it("should read the default in Python"):
+            read = _read_alone("python", [*PYTHON, "", "    def undo(self, change: NodeChange, quiet: bool = False) -> bool:", "        return quiet"])
+            expect([(each.name, each.default) for each in read.operations[-1].parameters]).to(equal([("change", ""), ("quiet", "False")]))
+
+        with it("should read the default in TypeScript"):
+            read = _read_alone("typescript", [*TYPESCRIPT[:-1], "  undo(change: NodeChange, quiet: boolean = false): boolean {", "    return quiet;", "  }", "}"])
+            expect([(each.name, each.default) for each in read.operations[-1].parameters]).to(equal([("change", ""), ("quiet", "false")]))
 
     with description("that declares no class"):
         with it("should be read as no class"):
@@ -177,6 +345,11 @@ with description("a class's declaration read on its own"):
     with description("that does not parse"):
         with it("should be refused, naming where it does not parse"):
             expect(lambda: _read_alone("python", ["class ChangeLog(:", "    pass"])).to(raise_error(UnreadableSource, contain("line 1")))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
 
 def _named_by(file: str) -> object:
@@ -188,6 +361,9 @@ def _named_by(file: str) -> object:
 
 
 with description("a class its tools name by the code that declares it"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in Python"):
         with it("should take a new member"):
             expect(_named_by("harness/graph/change_log.py").takes_new_member).to(equal(True))
@@ -198,3 +374,8 @@ with description("a class its tools name by the code that declares it"):
     with description("in TypeScript"):
         with it("should write the new member on the code's own lines as the edit is made"):
             expect(_named_by("harness/graph/change-log.ts")._writes_own_lines("new_member")).to(equal(True))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

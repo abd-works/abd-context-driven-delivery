@@ -36,6 +36,16 @@ class CallSession(Protocol):
         """Log that call failed with failure, its trace kept beside the session's log."""
 
 
+@dataclass(frozen=True)
+class OpenGraph:
+    """A knowledge graph this process holds for a session: the main clone of the repository it reads, the session's name,
+    and what counts the nodes it holds now."""
+
+    repository: Path
+    session: str
+    count_nodes: Callable[[], int]
+
+
 class SessionOpener(Protocol):
     """How a call finds the sessions it works in. The framework keeps no sessions of its own: the module that does
     registers its opener with ``SESSION_OPENING.open_with`` when it is imported, so the framework never imports it."""
@@ -51,9 +61,12 @@ class SessionOpener(Protocol):
         """The session whose session.json is session_file, a path from the call's project or an absolute one."""
 
     def warm_open_in(self, call: ToolCall) -> None:
-        """Start making the graph of every session open in the call's project current in the background, the one open
-        for no chat and the one each chat working there has open, so a chat's first view or edit after a restart finds
-        its session's graph read, or its read under way."""
+        """Start making the graph of the session the call's chat has open in its project current in the background, so
+        the first view or edit after a restart finds it read, or its read under way. Every other session's graph is made
+        when a call first asks for it."""
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph held now for a session, of every checkout this process works in."""
 
 
 class AnsweringMcpHost(Protocol):
@@ -112,6 +125,8 @@ class CallsBeingAnswered:
         # When the last outermost call ended (``time.monotonic``), so a run in the background waits for a quiet moment
         # before it holds the interpreter in one piece (``BackgroundRuns.may_walk_heap``, #219).
         self._last_ended = float("-inf")
+        # What each thread does once its outermost call is answered (``once_answered``), by the thread.
+        self._following: dict[int, list[Callable[[], None]]] = {}
         self._guard = threading.Lock()
 
     @property
@@ -130,6 +145,16 @@ class CallsBeingAnswered:
         """When the last call answered on any thread ended (``time.monotonic``); minus infinity before any has."""
         with self._guard:
             return self._last_ended
+
+    def once_answered(self, follow: Callable[[], None]) -> None:
+        """Do follow once the outermost call this thread is answering has been, or at once when it answers none, so what
+        follows an edit never starts while the edit's tool is still at work."""
+        thread = threading.get_ident()
+        with self._guard:
+            if thread in self._began:
+                self._following.setdefault(thread, []).append(follow)
+                return
+        follow()
 
     @contextmanager
     def answering(self, call: ToolCall) -> Iterator[ToolCall]:
@@ -152,6 +177,9 @@ class CallsBeingAnswered:
                 with self._guard:
                     self._began.pop(thread, None)
                     self._last_ended = time.monotonic()
+                    following = self._following.pop(thread, [])
+                for follow in following:
+                    follow()
 
 
 CALLS_BEING_ANSWERED = CallsBeingAnswered()
@@ -188,10 +216,14 @@ class SessionOpening:
         return self._opener.named_in(session_file, call)
 
     def warm_open_in(self, call: ToolCall) -> None:
-        """Start making the graph of every session open in the call's project current in the background, as a cdd
-        server does for the checkout it serves when it starts; nothing when no sessions are registered."""
+        """Start making the graph of the session the call's chat has open in its project current in the background, as a
+        cdd server does for the checkout it serves when it starts, for main's; nothing when no sessions are registered."""
         if self._opener is not None:
             self._opener.warm_open_in(call)
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph this process holds now for a session; none when no sessions are registered."""
+        return self._opener.graphs_open() if self._opener is not None else []
 
 
 SESSION_OPENING = SessionOpening()
@@ -224,6 +256,8 @@ class ToolCall:
         self.edited: object | None = None
         """The node an edit tool changed for this call, which a chat is sent in place of the whole model the tool
         answers (``PersistentNode.for_chat``); none for a call that edited no node."""
+        self.files_not_written: list[str] = []
+        """Each file the call's edits changed whose text waits to be written, as its answer says it, with why."""
         self._session: CallSession | None = None
         self._made_while_loading: dict[str, Any] | None = None
 

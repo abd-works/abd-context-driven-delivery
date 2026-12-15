@@ -12,11 +12,13 @@ from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.guidance.documents import document_in
+from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.guidance.unjoined_nodes import UnjoinedNodes
 from harness.guidance.worked_session import NamedPaths, WorkedSession
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format, SourceDocument
+from harness.process.texts_waiting import read_as_text, text_waiting
 
 if TYPE_CHECKING:
     from harness.guidance.declared_outputs import DeclaredOutputs
@@ -114,7 +116,8 @@ class FormatAdapter:
         file = named_from(project, path)
         if on_file is not None:
             on_file(file)
-        text = Path(path).read_text(encoding="utf-8")
+        waiting = text_waiting(Path(path))
+        text = Path(path).read_text(encoding="utf-8") if waiting is None else read_as_text(waiting)
         return self.parse(text, file).placed_in(file, text)
 
     def reads_file(self, file: Path, text: str) -> bool:
@@ -182,12 +185,14 @@ UNLINKED_PARTS = "Drawn without links: {parts}. No node of the knowledge graph i
 class Rendered:
     """What a format's adapter and a fidelity answer for a render: the content in the format written. It writes itself
     as the two fields a render has always answered, ``format`` and ``content``. A render that placed the cells of the
-    drawing it is saved onto itself says so (``layout_kept``); only a render drawn in the server does, so it is not
-    written with the two fields a worker process answers. It names the nodes it wrote that joined no node of the file it
-    was written over (``unjoined``), and the lines of that file it wrote again in other words (``rewritten``)."""
+    drawing it is saved onto itself says so (``layout_kept``), drawn in the server or by a worker process (``answer``),
+    since a save not told puts every cell back where the drawing had it. It names the nodes it wrote that joined no node
+    of the file it was written over (``unjoined``), the lines of that file it wrote again in other words
+    (``rewritten``), and the cards, bars and lanes it placed on a drawing (``placed``)."""
 
-    def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "", unjoined: tuple[str, ...] = (), rewritten: tuple[str, ...] = ()) -> None:
+    def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "", unjoined: tuple[str, ...] = (), rewritten: tuple[str, ...] = (), placed: CellsPlaced | None = None) -> None:
         self._format = Format(format)
+        self._placed = placed
         self._content = content
         self._layout_kept = layout_kept
         self._unlinked = unlinked
@@ -195,9 +200,16 @@ class Rendered:
         self._rewritten = tuple(rewritten)
 
     @property
+    def placed(self) -> CellsPlaced | None:
+        """What the adapter says of the cards, bars and lanes it placed on a drawing, which tells whoever writes it what
+        of a person's places it did not keep (``harness.graph.drawn_places``); none for a format that says nothing."""
+        return self._placed
+
+    @property
     def rewritten(self) -> tuple[str, ...]:
         """Each line of the file it was written over that it wrote again in other words (``RewrittenLines``), such as
-        the heading of a story renamed in a drawing: the save keeps none of them apart, since a rename is a move."""
+        the heading of a story renamed in a drawing: the save keeps none of them apart, since a rename is a move; and, for a
+        draw.io drawing, the id of each cell it takes off."""
         return self._rewritten
 
     @property
@@ -231,15 +243,17 @@ class Rendered:
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> Rendered:
-        """A render as its two fields wrote it, with why it drew no links and the nodes it joined to nothing when the
-        answer a render's worker process writes (``answer``) says, and the lines it wrote again in other words."""
-        return cls(Format(data["format"]), data["content"], unlinked=str(data.get("unlinked") or ""), unjoined=tuple(data.get("unjoined") or ()), rewritten=tuple(data.get("rewritten") or ()))
+        """A render as its two fields wrote it, with what the answer a render's worker process writes (``answer``) says
+        beside them: whether it placed the drawing's cells itself, why it drew no links, the nodes it joined to nothing,
+        the lines it wrote again in other words, and the cells it placed."""
+        return cls(Format(data["format"]), data["content"], layout_kept=bool(data.get("layout_kept")), unlinked=str(data.get("unlinked") or ""), unjoined=tuple(data.get("unjoined") or ()), rewritten=tuple(data.get("rewritten") or ()), placed=CellsPlaced.from_data(data["placed"]) if data.get("placed") else None)
 
     @property
     def answer(self) -> dict[str, Any]:
-        """What a render's worker process writes back: its two fields, why it drew no links, the nodes it joined to
-        nothing, and the lines it wrote again in other words."""
-        return {**data_of(self), "unlinked": self._unlinked, "unjoined": list(self._unjoined), "rewritten": list(self._rewritten)}
+        """What a render's worker process writes back: its two fields, whether it placed the drawing's cells itself, why
+        it drew no links, the nodes it joined to nothing, the lines it wrote again in other words, and the cells it
+        placed."""
+        return {**data_of(self), "layout_kept": self._layout_kept, "unlinked": self._unlinked, "unjoined": list(self._unjoined), "rewritten": list(self._rewritten), "placed": self._placed.data if self._placed is not None else None}
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Rendered) and (self._format, self._content) == (other._format, other._content)
@@ -771,11 +785,11 @@ class PracticeFormats:
         written = request._keeping_sketch_wording().written
         if drawn_from is not None and drawn_from.format == request.format and not written.previous:
             written = replace(written, previous=drawn_from.text)
-        with UnjoinedNodes.gathering() as unjoined, RewrittenLines.gathering() as rewritten:
+        with UnjoinedNodes.gathering() as unjoined, RewrittenLines.gathering() as rewritten, PlacesGathered.gathering() as placed:
             rendered = target.render(self.model_for(target, model), written)
             kept = drawn_from or self._document_of(request.content, source)
             content = target.keeping(rendered, kept) if kept is not None else rendered
-        return Rendered(request.format, content, unlinked=self._unlinked(request, target, model), unjoined=tuple(unjoined), rewritten=tuple(rewritten))
+        return Rendered(request.format, content, unlinked=self._unlinked(request, target, model), unjoined=tuple(unjoined), rewritten=tuple(rewritten), placed=placed[-1] if placed else None)
 
     def _unlinked(self, request: RenderRequest, target: FormatAdapter, model: ObjectModel) -> str:
         """Why target, which drew model for request, drew links of none of it, or of some of its parts; empty when it

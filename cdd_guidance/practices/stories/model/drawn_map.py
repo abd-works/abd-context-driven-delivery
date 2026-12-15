@@ -31,7 +31,7 @@ class DrawnMap:
             self._epic_parts(epic, 0, parts)
         if self._with_slice:
             for increment in self._map.increments:
-                parts.append(DrawnPart("", increment.name))
+                parts.append(DrawnPart(increment.read_path, increment.name))
                 parts.extend(DrawnPart(story.read_path, story.name, (_DELIVERED,)) for story in increment.stories)
                 parts.extend(DrawnPart(story.read_path, story.name, (_RETIRED,)) for story in increment.retires)
         return tuple(parts)
@@ -49,12 +49,14 @@ class DrawnMap:
     def part_at(self, path: str) -> StoryMap:
         """A story map of only the node at path, every node under it and the epics above it, without their scenarios or
         prose, which no drawing shows, sliced by every increment when it is drawn as a thin slice, each delivering those
-        of its stories the part holds."""
+        of its stories the part holds; for an increment, the whole map sliced by it alone, whose lane holds its cards."""
         part, stories = StoryMap(), {}
-        part.epics.refill(self._held(self._map.epics, path, stories))
+        own = [increment for increment in self._map.increments if increment.read_path == path] if self._with_slice else []
+        part.epics.refill(self._held(self._map.epics, "" if own else path, stories))
         if self._with_slice:
-            for increment in self._map.increments:
+            for increment in own or self._map.increments:
                 copy = Increment(increment.name, increment.sequential_order, [stories[story.read_path] for story in increment.stories if story.read_path in stories])
+                copy.read_path = increment.read_path
                 copy.retires = [stories[story.read_path] for story in increment.retires if story.read_path in stories]
                 part.increments.append(copy)
         return part
@@ -83,5 +85,5 @@ class DrawnMap:
 
 
 def _in_line(held: str, path: str) -> bool:
-    """Whether held is path, the path of a node under it, or of one above it."""
-    return held == path or held.startswith(path + "/") or path.startswith(held + "/")
+    """Whether held is path, the path of a node under it, or of one above it; every path is under the map's own, empty."""
+    return not path or held == path or held.startswith(path + "/") or path.startswith(held + "/")

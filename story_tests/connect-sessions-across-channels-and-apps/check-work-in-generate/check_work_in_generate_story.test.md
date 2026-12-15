@@ -107,6 +107,34 @@ section: body
 *Then* nothing is generated and the graph is not reloaded  
   *And* the band says to pick at least one practice
 
+#### Scenario: One written Python story test is refreshed
+
+*Given* the graph holds the Stories of a project the size of this repository  
+*When* generate refreshes the graph with the one Python story test it wrote  
+*Then* the graph holds that story test as it is written now (target: speed at most 5 s on dataset cdd-stories-one-python-story-test)  
+  *And* the stories of every other file stay as they were
+
+#### Scenario: Five written files are refreshed together
+
+*Given* the graph holds the Stories of a project the size of this repository  
+*When* generate refreshes the graph with the five scenarios files and story tests it wrote  
+*Then* the graph holds the five files as they are written now (target: speed at most 9 s on dataset cdd-stories-five-written-files)  
+  *And* the stories of every other file stay as they were
+
+#### Scenario: The written story map is refreshed
+
+*Given* the graph holds the Stories of a project the size of this repository  
+*When* generate refreshes the graph with the story map it wrote  
+*Then* the graph holds the story map as it is written now (target: speed at most 2 s on dataset cdd-story-map)  
+  *And* each story the map still holds keeps its scenarios
+
+#### Scenario: The story map with one story renamed by hand is refreshed
+
+*Given* the graph holds the Stories of a project the size of this repository, one story renamed in the story map's file since the graph read it  
+*When* the graph is refreshed with the story map  
+*Then* the graph holds that story under its new name (target: speed at most 5 s on dataset cdd-story-map-one-story-renamed)  
+  *And* every other story keeps its scenarios
+
 ## Story: Attach Violations To Latest Graph
 
 ### Evidence
@@ -288,3 +316,11 @@ section: body
 *When* the Agent adds the story Split Order to Place New Order through its node tool  
 *Then* the rules of stories-story-map run on Place New Order and the stories under it  
   *But* no rule of Clean Engineering runs for that edit
+
+#### Scenario: An edit outside the session's areas is not checked
+
+*Given* checkout-flow's areas hold the class Cart, in shop/cart.py, and nothing of its story map  
+*When* the Agent edits .context/story-map.md into the ++one sub-epic map++  
+*Then* no graph rule runs on .context/story-map.md, and no validation report is written  
+*When* the Person chooses Validate on .context/story-map.md in the Files app's file menu  
+*Then* the graph rules run on it, since the Person named it

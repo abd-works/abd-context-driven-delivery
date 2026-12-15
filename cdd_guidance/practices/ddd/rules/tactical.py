@@ -12,6 +12,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
 if TYPE_CHECKING:
+    from harness.graph.edge import EdgeIndex
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
 
@@ -20,6 +21,10 @@ _AGENT_NOUNS = frozenset({"manager", "helper", "processor", "handler", "controll
 _CAMEL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 # DDD's code fidelity: a rule only it holds judges a building block whose class has a body, never one at the model.
 _TACTICS = "tactics"
+# What a block refers to another by, in the domain model and through the class it is.
+_REFERENCES = ("dependsOn", "associates")
+# What an operation returns: the class its code's return type names, or the block a model card's return names.
+_RETURNS = ("returns", "returnType")
 
 
 class PrivateMethodNaming(PracticeGraphRule):
@@ -114,6 +119,85 @@ class RepositoryIsCollectionLifecycle(PracticeGraphRule):
         if len(public) == 1 and public[0].lower() in {"persist", "save", "store"}:
             return [Finding(node, f"Repository '{node.name}' only '{public[0]}'; model find/add/remove for the aggregate collection.")]
         return []
+
+
+class ExactlyOneRoot(PracticeGraphRule):
+    """An aggregate is entered by one root: an aggregate that holds two, or holds building blocks and no root, is
+    reported, naming them. One that holds nothing yet, as a bounded-context map draws it, waits for the model."""
+
+    slug = "exactly-one-root"
+    node_types = ("Aggregate",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        parts = [each for each in context.held_by(node) if each.type in BUILDING_BLOCK_KINDS and each.type != "DomainEvent"]
+        roots = sorted({each.name for each in parts if each.type == "EntityRoot"})
+        if len(roots) > 1:
+            return [Finding(node, f"Aggregate '{node.name}' has {len(roots)} roots, {', '.join(roots)}; an aggregate is entered by one root, so keep one with aggregate.change_root, which makes the others entities it holds, or make them aggregates of their own.")]
+        if parts and not roots:
+            held = sorted({each.name for each in parts})
+            return [Finding(node, f"Aggregate '{node.name}' holds {', '.join(held)} and no root; make the one they are reached through its <<Aggregate Root>>.")]
+        return []
+
+
+class MembersComposedByRoot(PracticeGraphRule):
+    """An aggregate is entered by its root alone: a building block that refers to an entity inside another aggregate, by a member's type, a return, a call or an association, in the domain model or in code, is reported, naming that aggregate's root. A value object is copied, not reached, so naming its type reaches nothing inside."""
+
+    slug: str = "members-composed-by-root"
+    node_types: tuple[str, ...] = BUILDING_BLOCK_KINDS
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """An entity no aggregate holds, such as a block kept with none, has no root to refer to, so it is passed over."""
+        edges = context.practice.reading.in_graph.edge_index
+        own = edges.direct_parent(node)
+        outside = [entity for entity in self._entities_referred(node, context) if edges.direct_parent(entity) not in (None, own)]
+        return [self._reached(node, entity, edges) for entity in outside]
+
+    def _entities_referred(self, node: Node, context: RuleCheckContext) -> list[Node]:
+        """The entities this block refers to: the targets of its own dependsOn and associates, and of the class it is
+        (``isA``), and the classes its operations return, each taken as the building block it is."""
+        classes = [node, *context.targets(node, "isA")]
+        referred = [target for each in classes for kind in _REFERENCES for target in context.targets(each, kind)]
+        operations = [each for holder in classes for each in context.targets(holder, "owns") if each.type == "Operation"]
+        returned = [target for operation in operations for kind in _RETURNS for target in context.targets(operation, kind)]
+        blocks = [self._block_of(target, context) for target in [*referred, *returned]]
+        return list(dict.fromkeys(block for block in blocks if block is not None and block.type == "Entity" and block is not node))
+
+    def _block_of(self, target: Node, context: RuleCheckContext) -> Node | None:
+        """A building block is itself; a class is the block that reaches it by ``isA``, or none."""
+        if target.type in BUILDING_BLOCK_KINDS:
+            return target
+        index = context.practice.reading.in_graph.edge_index
+        return next((edge.parent for edge in index.reaching(target) if edge.kind == "isA"), None)
+
+    def _reached(self, node: Node, entity: Node, edges: EdgeIndex) -> Finding:
+        aggregate = edges.direct_parent(entity)
+        root = next((each for each in edges.direct_children(aggregate) if each.type == "EntityRoot"), None)
+        through = f"its root, {root.name}" if root is not None else "its root"
+        refer_to = root.name if root is not None else "the root"
+        return Finding(node, f"'{node.name}' refers to {entity.name}, which is inside aggregate '{aggregate.name}' and reached only through {through}; refer to {refer_to} and hold {entity.name} by its identity, so the root's rules guard every change to it.")
+
+
+class OneRepositoryPerRoot(PracticeGraphRule):
+    """A repository keeps one aggregate root, and a root is kept by one repository: the graph links each repository to
+    what its operations load (``accesses``), so a repository that loads an entity inside an aggregate, or two
+    repositories that load one root, are reported on the repository and on the root."""
+
+    slug = "one-repository-per-root"
+    node_types = ("Repository", "EntityRoot")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        if node.type == "EntityRoot":
+            keeping = sorted(edge.parent.name for edge in context.edges("accesses") if edge.child is node)
+            if len(keeping) < 2:
+                return []
+            return [Finding(node, f"Root '{node.name}' is kept by {len(keeping)} repositories, {', '.join(keeping)}; a root has one repository, so keep one and remove the others.")]
+        kept = context.targets(node, "accesses")
+        inside = [each.name for each in kept if each.type != "EntityRoot"]
+        roots = [each.name for each in kept if each.type == "EntityRoot"]
+        found = [Finding(node, f"Repository '{node.name}' keeps {name}, which is inside its aggregate; a repository keeps only the aggregate's root, and the root reaches {name}.") for name in inside]
+        if len(roots) > 1:
+            found.append(Finding(node, f"Repository '{node.name}' keeps {len(roots)} roots, {', '.join(sorted(roots))}; a repository keeps one."))
+        return found
 
 
 class LoadWithIdentityInHand(PracticeGraphRule):

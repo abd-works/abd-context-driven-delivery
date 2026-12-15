@@ -8,14 +8,17 @@ take again. Clean Engineering then reads again no story test nobody changed."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterable
+from typing import TYPE_CHECKING, Iterable
 
-from harness.graph.file_lines import long_path
+from harness.annotations.name import Name
+from harness.graph.file_lines import long_path, text_at
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
-from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT, Epic
+from cdd_guidance.practices.stories.model.story_map import Epic
 from cdd_guidance.practices.stories.model.story_map_files import STORY_GRAPH_FILE, THIN_SLICING_FILES, is_story_map_file, may_hold_scenarios
+from cdd_guidance.practices.stories.model.stories_off_the_map import StoriesOffTheMap
+from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, StoryPartFiles, headed_in
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
@@ -23,10 +26,6 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
-# The node types the story map writes, which a refresh of story tests alone never drops.
-_MAP_TYPES = ("Epic", "SubEpic", "Story", "Increment")
-# The node types that hold no part of a story: the practice's root and the file nodes.
-_UNHELD_TYPES = ("Practice", "File")
 # The node types a story file writes that hold the examples their steps use.
 _EXAMPLE_HOLDERS = ("Scenario", "Background")
 
@@ -39,19 +38,21 @@ class StoriesReadAgain:
         self._reading = reading
         self._in_graph = reading.in_graph
         self._root = Path(self._in_graph.source_root).resolve()
+        self._off_the_map = StoriesOffTheMap(reading)
 
     def files_with(self, files: list[Path]) -> list[Path] | None:
-        """The files a refresh of files reads with them, when each is a story test or scenarios file that is there and
-        every story it writes is one the story map holds: every file a part of those stories was read from, and of every
-        story written in one of those files too. A file that is gone gives up the nodes read from it, and the story files
+        """The files a refresh of files reads with them, when each is a story test or scenarios file: every file a part
+        of the stories they write was read from, and of every story written in one of those files too. A story the map
+        does not hold is read with them the same way: one a scenarios file writes under no epic, where the read keeps
+        it, and one only a story test in code holds under the epics its folders name, with the others the same epic of
+        the map holds (*StoriesOffTheMap*). A file that is gone gives up the nodes read from it, and the story files
         in its folder no node was read from are read with it, as a rename there leaves its new place
         (``_in_place_of_gone``). None when the refresh reads every story file again: a story map, a thin slice or a saved
         story graph among files, a file that is neither a story test in code nor a markdown file scenarios may be written
         in, such as a story test's server tier in TypeScript, a folder, or a file of another practice whose nodes Stories
-        links to (a domain model, a UX map's JSON), a story the map does not hold, but one a scenarios file read holds
-        under no epic, which the read keeps there (``_unplaced_from``), a story only a story test holds, whose node and
-        epics that file itself gives, or a story the map holds that a gone file was headed in and no file read writes
-        now, whose notes and terms only that file gave."""
+        links to (a domain model, a UX map's JSON), an epic or a story the map holds that one of the files read gave its
+        place, or a story the map holds that a gone file was headed in and no file read writes now, whose notes and terms
+        only that file gave."""
         maps = [path for path in files if is_story_map_file(path)]
         if maps and all(is_story_map_file(path) or Path(path).name in THIN_SLICING_FILES for path in files):
             return self._files_with_maps_and_slices(maps, files)
@@ -65,31 +66,50 @@ class StoriesReadAgain:
         there = [path for path in files if long_path(path).is_file()]
         named = self._story_names_in(there, story_files)
         written = {self._relative(path) for path in files}
-        if not named - mapped.keys() <= {story.name for story in self._unplaced_from(written)}:
-            return None
-        parts = self._parts_by_story()
+        parts = StoryPartFiles(self._reading, self._root)
         gone = written - {self._relative(path) for path in there}
         if any(story.name not in named for story in self._headed_in(gone) if is_story_map_file(story.source.file or "")):
             return None
         stories = {id(story): story for name in named for story in mapped.get(name, ())}
-        stories.update((id(story), story) for story, held in parts.values() if held & written)
+        stories.update(parts.stories_in(written))
         stories.update((id(story), story) for story in self._headed_in(written))
-        read = self._closed_over(stories, parts) | written
-        unplaced = {id(story) for story in self._unplaced_from(read)}
-        if any(node.type in _MAP_TYPES and id(node) not in unplaced for node in self._in_graph.nodes() if node.source.file in read and node.source.file not in gone):
+        # A scenarios file's story under no epic takes the scenarios of every file headed with its name.
+        stories.update((id(story), story) for story in self._in_graph.nodes("Story") if story.name in named and self._is_unplaced(story))
+        on_the_map = {self._path_of(self.chain_held(story)) for stories_named in mapped.values() for story in stories_named}
+        stories.update(self._off_the_map.beside(path for path in story_files.paths_of_code_stories(there) if path not in on_the_map))
+        read = self._closed_over(parts, stories, written)
+        if self._gives_a_place_on_the_map(read - gone):
             return None
         return sorted(self._root / file for file in read)
 
-    def _unplaced_from(self, files: set[str]) -> list["Node"]:
-        """The stories read from the scenarios files in markdown among files that no story map holds, each under no
-        epic: a read of those files alone keeps each such story it writes, under no epic, as a whole read keeps it
-        (``StoryRecording.write_stories_read_again``)."""
-        edges = self._reading.graph.edges
-        return [
-            story
-            for story in self._in_graph.nodes("Story")
-            if story.source.file in files and may_hold_scenarios(Path(story.source.file)) and edges.direct_parent(story) is None
-        ]
+    def _closed_over(self, parts: StoryPartFiles, stories: dict[int, "Node"], written: set[str]) -> set[str]:
+        """written and the files of the parts of stories, of every story with a part in one of those files, and of every
+        story off the map read with one of them (``StoriesOffTheMap.read_with``), until no story adds a file."""
+        stories = dict(stories)
+        read = parts.closed_over(stories) | written
+        while added := {key: story for key, story in self._off_the_map.read_with(read).items() if key not in stories}:
+            stories.update(added)
+            read |= parts.closed_over(stories)
+        return read
+
+    def _gives_a_place_on_the_map(self, files: set[str]) -> bool:
+        """Whether an epic or a story the map holds was read from one of files, and not from the map."""
+        return any(
+            node.type in MAP_TYPES and not self._is_unplaced(node) and not self._off_the_map.holds(node)
+            for file in files
+            for node in self._in_graph.naming_lines_of(file)
+            if node.source.file == file
+        )
+
+    def _is_unplaced(self, node: "Node") -> bool:
+        """Whether node is a story read from a scenarios file in markdown that no story map holds, under no epic: a read
+        of its files alone keeps it there, as a whole read does (``StoryRecording.write_stories_read_again``)."""
+        return node.type == "Story" and may_hold_scenarios(Path(node.source.file or "")) and self._reading.graph.edges.direct_parent(node) is None
+
+    def epics_counted_again(self, files: list[Path]) -> list["Node"]:
+        """The epics and sub-epics of the story map whose parts a refresh of files counts again, since it drops a story
+        they hold that only one of files writes."""
+        return self._off_the_map.holders_on_the_map(self._in_graph.loading.from_root(files))
 
     def _in_place_of_gone(self, files: list[Path], story_files: "ProjectStoryFiles") -> list[Path]:
         """The story files that may have taken the place of each of files that is gone: each story file in the gone
@@ -116,9 +136,8 @@ class StoriesReadAgain:
 
     def _files_with_maps(self, maps: list[Path]) -> list[Path] | None:
         """The files a refresh of story maps alone reads with them: the thin slices beside them, whose increments deliver
-        their stories, and every file a part of a story whose heading the maps changed was read from, as the graph holds
-        them: a story renamed, moved under another epic or taken off a map, and a story added whose name a story only a
-        story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
+        their stories, and the files of the stories the maps place anew (``_files_of_placed``): a story renamed, moved
+        under another epic or taken off a map, and a story added whose name a story only a story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
         when a map is gone or written in a format no Stories format reads, or the graph holds no story or epic read from
         any of them. A story only one of those files holds is read again with it. A map's drawing, which an edit draws
         again beside the markdown it was drawn from, holds no node of its own and is read with that markdown, even when
@@ -128,25 +147,43 @@ class StoriesReadAgain:
             return None
         if not any(self._held_from(path) for path in maps):
             return None
-        placed = self._placed_again(maps)
-        # Only a story placed anew reads its parts' files again: a description written by hand places none, and working
-        # out every story's parts walks every Stories node and edge, about 0.1 s on this repository (card a9d45fb6a011).
-        read = self._closed_over({id(story): story for story in placed}, self._parts_by_story()) if placed else set()
+        read = self._files_of_placed(maps)
         slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
         return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
 
-    def reads_map_alone(self, files: list[Path]) -> bool:
+    def reads_map_first(self, files: list[Path]) -> bool:
         """Whether a refresh of files reads the story maps among them by themselves, with the thin slices beside them,
-        every story keeping the scenarios, backgrounds and examples the graph holds for it: each of files is a story map
-        in markdown or a thin slice, the graph holds the epics and stories read from each map, and the maps place no
-        story anew (``_placed_again``). A description written on the map by hand then reads no story test again: a read
-        of the whole map with every story file took 23 s on this repository (card 2f5349326f11)."""
+        every story keeping the scenarios, backgrounds and examples the graph holds for it, and after them only the
+        files of the stories the maps place anew: each map is in markdown, the graph holds the epics and stories read
+        from it, and the rest of files are exactly those stories' files (``_files_of_placed``), none of them gone. A
+        description written on the map by hand then reads no story test again, and a story renamed there only its own:
+        a read of the whole map with every story file took 17 to 23 s on this repository (cards 2f5349326f11 and
+        55f0218e9885)."""
         maps = [Path(path) for path in files if is_story_map_file(path)]
-        if not maps or any(not is_story_map_file(path) and Path(path).name not in THIN_SLICING_FILES for path in files):
+        rest = {self._relative(path) for path in files if not is_story_map_file(path) and Path(path).name not in THIN_SLICING_FILES}
+        if not maps or any(path.suffix != ".md" or not long_path(path).is_file() or not self._held_from(path) for path in maps):
             return False
-        if any(path.suffix != ".md" or not long_path(path).is_file() or not self._held_from(path) for path in maps):
+        if rest != self._files_of_placed(maps) or any(not long_path(self._root / file).is_file() for file in rest):
             return False
-        return not self._placed_again(maps)
+        return not self._gives_a_place_on_the_map(rest)
+
+    def _files_of_placed(self, maps: list[Path]) -> set[str]:
+        """The files of the stories maps place anew (``_placed_again``) and of those of the same names, since a story
+        file writes the story of its name; of each story off the map under an epic maps renamed, moved, added or took
+        off; and of the stories off the map each of those is read with now, as the epics maps write place them."""
+        placed = self._placed_again(maps)
+        names = {story.name for story in placed}
+        stories = {id(story): story for story in self._in_graph.nodes("Story") if story.name in names}
+        held = {self._path_of(self.chain_held(epic)) for epic in self.held_from_maps(maps) if epic.type != "Story"}
+        written = {self._path_of(self._chain_written(epic)) for path in maps for epic in self._reading.maps_parsed.shown(path).descendants.epics()}
+        replaced = [story for story in self._off_the_map.stories() if any(f"{story.path}/".startswith(f"{path}/") for path in held ^ written)]
+        stories.update((id(story), story) for story in replaced)
+        stories.update(self._off_the_map.beside([story.path for story in [*placed, *replaced]], written.__contains__))
+        return self._closed_over(StoryPartFiles(self._reading, self._root), stories, set())
+
+    def _path_of(self, chain: tuple[str, ...]) -> str:
+        """The path of the epic or story chain names, from the top epic down."""
+        return "/".join(Name(name).kebab for name in chain)
 
     def held_from_maps(self, files: list[Path]) -> list["Node"]:
         """The epics, sub-epics and stories the graph read from the story maps among files."""
@@ -193,8 +230,7 @@ class StoriesReadAgain:
     def _stories_written_in(self, path: Path) -> list["Story"]:
         """The stories the story map at path writes now, read from that file alone, none of the scenarios files beside
         it."""
-        read = self._reading.practice.formats.for_file(path).opened_from(path, self._reading.practice.story_files(self._root).project)
-        return read.descendants.stories()
+        return self._reading.maps_parsed.shown(path).descendants.stories()
 
     def chain_held(self, story: "Node") -> tuple[str, ...]:
         """The names of the epics above the story map node story, from the top, and its own."""
@@ -205,8 +241,8 @@ class StoriesReadAgain:
             above = self._reading.graph.edges.direct_parent(above)
         return tuple(reversed(names))
 
-    def _chain_written(self, story: "Story") -> tuple[str, ...]:
-        """The names of the epics above story on the map that writes it, from the top, and its own."""
+    def _chain_written(self, story: "Story | Epic") -> tuple[str, ...]:
+        """The names of the epics above story, a story or an epic, on the map that writes it, from the top, and its own."""
         names = [story.name]
         above = story.parent
         while isinstance(above, Epic):
@@ -244,61 +280,13 @@ class StoriesReadAgain:
         type, a scenarios file in markdown by its story sections, which the story map those stories are on takes."""
         names: set[str] = set()
         for path in files:
-            text = long_path(path).read_text(encoding="utf-8")
+            text = text_at(path)
             reader = story_files.reader_of(path)
             if reader is not None:
                 names.update(story.name for story in reader.story_file(self._relative(path), text, story_files.project).stories)
                 continue
             names.update(section.name for section in ScenarioFileReading(text, self._relative(path), MarkdownScenario).read())
         return names
-
-    def _parts_by_story(self) -> dict[int, tuple["Node", set[str]]]:
-        """Each story with the files its parts were read from: the files of every node under it, and of every node an
-        edge from one of those reaches. An example a scenario takes from an examples module, a file no story is written
-        in, is placed at its declaration there but named by the story file that uses it (``Example.record``), so the
-        module is none of the story's files: a read of the story's files takes the example back by its identity
-        (``examples_placed_apart``), and a refresh of the module itself reads every story again (``files_with``). Taken
-        as the story's, the module closed over every story of its sub-epic whose story test imports it, nine files read
-        again for one scenarios file reworded (card 3f1a7a65122c). An example a story node holds keeps the module among
-        its files, since the story node, read from the map, is kept and would keep the example as its own."""
-        tree = self._reading.story_tree
-        found: dict[int, tuple[Node, set[str]]] = {}
-        written_in = self._story_file_test()
-
-        def take(story: "Node | None", node: "Node") -> None:
-            if story is None:
-                return
-            files = _files_of(node)
-            if node.type == "Example" and not all(map(written_in, files)) and not self._held_by_a_story(node):
-                files = {file for file in files if written_in(file)}
-            found.setdefault(id(story), (story, set()))[1].update(files)
-
-        for node in self._in_graph.nodes():
-            if node.type not in (*_MAP_TYPES, *_UNHELD_TYPES):
-                take(tree.story_of(node), node)
-        for edge in self._in_graph.edge_index.of():
-            if edge.child.practice is self._reading.practice and edge.child.type not in (*_MAP_TYPES, *_UNHELD_TYPES):
-                take(edge.parent if edge.parent.type == "Story" else tree.story_of(edge.parent), edge.child)
-        return found
-
-    def _story_file_test(self) -> "Callable[[str], bool]":
-        """Whether a file, named from the practice's root, is one a story is written in: a story test in code or a
-        markdown file scenarios may be written in, as ``files_with`` tells them; each file told once."""
-        story_files = self._reading.practice.story_files(self._root)
-        told: dict[str, bool] = {}
-
-        def written_in(file: str) -> bool:
-            if file not in told:
-                path = self._root / file
-                told[file] = story_files.reader_of(path) is not None or may_hold_scenarios(path)
-            return told[file]
-
-        return written_in
-
-    def _held_by_a_story(self, example: "Node") -> bool:
-        """Whether a story node, read from the story map, holds example under it."""
-        holder = self._reading.graph.edges.direct_parent(example)
-        return holder is not None and holder.type == "Story"
 
     def examples_placed_apart(self, files: list[Path]) -> list["Node"]:
         """The examples the scenarios and backgrounds read from files use that are placed in a file not among files,
@@ -326,32 +314,7 @@ class StoriesReadAgain:
 
     def _headed_in(self, files: set[str]) -> list["Node"]:
         """The stories whose heading or story call one of files writes."""
-        return [story for story in self._in_graph.nodes("Story") if any(file in files for file, _line in story.get_fact(HEADED_IN_FACT) or [])]
-
-    def _closed_over(self, stories: dict[int, "Node"], parts: dict[int, tuple["Node", set[str]]]) -> set[str]:
-        """The files of the parts of stories, and of every story with a part in one of those files, until no story adds
-        a file."""
-        read: set[str] = set()
-        waiting = list(stories)
-        while waiting:
-            held = parts.get(waiting.pop())
-            if held is None:
-                continue
-            for file in held[1] - read:
-                read.add(file)
-                for key, (_story, files) in parts.items():
-                    if file in files and key not in stories:
-                        stories[key] = parts[key][0]
-                        waiting.append(key)
-        return read
+        return [story for story in self._in_graph.nodes("Story") if headed_in(story) & files]
 
     def _relative(self, path: Path) -> str:
         return Path(path).resolve().relative_to(self._root).as_posix()
-
-
-def _files_of(node: "Node") -> set[str]:
-    """The files node was read from: its own and, for a scenario markdown and code both write, the story test."""
-    own = {node.source.file} if node.source is not None and node.source.file else set()
-    # The scenario keeps its story test as its own fact: asking its ancestors would place every explorer tree.
-    code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" and node.has_fact(CODE_FILE_FACT) else ""
-    return own | ({code} if code else set())

@@ -19,8 +19,12 @@ if TYPE_CHECKING:
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The name a heading gives: its first word once its stereotypes and bold or code marks are gone.
 _HEADING_NAME = re.compile(r"[A-Za-z_$][\w$]*")
-# A member line: its visibility, any stereotypes, then the member's name.
-_MEMBER_LINE = r"^\s*[+\-#~]\s*(?:<<[^>]*>>\s*)*{name}\b"
+# A member line: its visibility, its `{static}` mark, any stereotypes, then the member's name.
+_MEMBER_LINE = r"^\s*[+\-#~]\s*(?:\{{\w+\}}\s*)?(?:<<[^>]*>>\s*)*{name}\b"
+# The line above a card's members.
+_SECTIONS = re.compile(r"-{6}\s*$")
+# What follows the name of a property and of an operation on its member line.
+_PROPERTY, _OPERATION = r"(?!\s*\()", r"\s*\("
 
 
 class CardLines:
@@ -48,13 +52,16 @@ class CardLines:
         names stays where its parser left it. The class keeps the card's lines as its source, so the facts its source
         gives read the card."""
         card = self.card_of(oclass.name)
-        if card is None:
-            return
+        if card is not None:
+            self.place_at(oclass, card)
+
+    def place_at(self, oclass: OoadClass, card: tuple[int, int]) -> None:
+        """Put the class at card, the first and last line of its card, and each of its members at the line there that
+        declares it."""
         oclass.line, oclass.end_line = card
-        for member in [*oclass.public_properties, *oclass.operations]:
-            line = self._member_line(member.name, card)
-            member.line = line
-            member.end_line = line
+        for declared_as, members in ((_PROPERTY, oclass.public_properties), (_OPERATION, oclass.operations)):
+            for member in members:
+                member.line = member.end_line = self._member_line(member.name, card, declared_as)
         for operation in oclass.operations:
             operation.line_count = 1
         for concept in oclass.concepts:
@@ -72,10 +79,13 @@ class CardLines:
 
     def member_line(self, class_name: str, name: str) -> int | None:
         """The line that declares the member called name on the card of the class called class_name; none when no card
-        of that class declares it."""
+        of that class declares it, or writes it with no `------` above it, where a card lists its constructor alone."""
         card = self.card_of(class_name)
         line = self._member_line(name, card) if card is not None else None
-        return None if card is None or line == card[0] else line
+        if card is None or line == card[0]:
+            return None
+        is_listed = name == class_name or any(_SECTIONS.match(each) for each in self._lines[card[0] : line])
+        return line if is_listed else None
 
     def section_of(self, name: str) -> tuple[int, int] | None:
         """The first and last line of the section whose heading reads name, such as an aggregate's: the shallowest such
@@ -92,11 +102,18 @@ class CardLines:
             end -= 1
         return number, end
 
-    def _member_line(self, name: str, card: tuple[int, int]) -> int:
-        """The line in the card that declares the member called name; the card's heading when none does."""
-        pattern = re.compile(_MEMBER_LINE.format(name=re.escape(name)))
+    def _member_line(self, name: str, card: tuple[int, int], declared_as: str = "") -> int:
+        """The line in the card that declares the member called name, as a property or an operation when declared_as says
+        so, since a class may hold one of each called `received`; a line that declares the other when none does, then
+        one that writes a private member without its underscore (`- words(): int` for `_words`), else the card's
+        heading."""
         first, last = card
-        return next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), first)
+        for spelled, shape in ((name, declared_as), (name, ""), (name.lstrip("_") or name, declared_as), (name.lstrip("_") or name, "")):
+            pattern = re.compile(_MEMBER_LINE.format(name=re.escape(spelled)) + shape)
+            line = next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), None)
+            if line is not None:
+                return line
+        return first
 
     def _concept_line(self, name: str, card: tuple[int, int]) -> int:
         """The line in the card that names the concept called name, its `// Lines` heading; the card's heading when none

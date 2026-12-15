@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -19,8 +19,9 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     StoryMapFiles,
     is_story_map_file,
     path_from,
+    story_path_in,
 )
-from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode, same_story
+from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
 
 # A story test names its story map: `# Map: ../../.context/story-map.md#story` or `Map: .context/story-map.md.`
@@ -52,7 +53,7 @@ class ProjectStoryFiles:
             reader = self.reader_of(path)
             if reader is None:
                 continue
-            text = long_path(path).read_text(encoding="utf-8")
+            text = text_at(path)
             file = os.path.relpath(path, self.project).replace("\\", "/")
             model.sources.take(self.sources_of(StorySource(file, text)))
             model.test_scenarios.take(reader.story_file(file, text, code_project).stories, file)
@@ -106,8 +107,8 @@ class ProjectStoryFiles:
         stories the scenarios of files alone (``with_scenarios_of``), never of every scenarios file beside it: what a
         refresh that reads some stories' files again reads, every other story keeping the parts the graph holds
         (*StoriesReadAgain*)."""
-        paths = [Path(item).resolve() for item in files]
-        return self._merged_of(files, lambda path: self._formats.for_file(path).with_scenarios_of(path, self.project, paths))
+        paths = sorted(Path(item).resolve() for item in files)
+        return self._merged_of(paths, lambda path: self._formats.for_file(path).with_scenarios_of(path, self.project, paths))
 
     def _merged_of(self, files: list[Path], map_read: Callable[[Path], StoryMap]) -> StoryMap:
         paths = [Path(item).resolve() for item in files]
@@ -124,27 +125,28 @@ class ProjectStoryFiles:
         self._take_stories_only_code_holds(merged, tests)
         return merged
 
-    def maps_alone(self, maps: list[Path]) -> StoryMap:
-        """The story maps at maps merged into one, each read by itself with the increments of the thin slice beside it
-        and none of the scenarios files or story tests its stories are written in (``opened_from``): what a refresh of
-        the maps alone reads, each story keeping the parts the graph holds for it (*StoriesReadAgain*)."""
+    def maps_alone(self, maps: list[StoryMap]) -> StoryMap:
+        """maps merged into one, each a story map read by itself with the increments of the thin slice beside it and none
+        of the scenarios files or story tests its stories are written in (``opened_from``): what a refresh of the maps
+        alone reads, each story keeping the parts the graph holds for it (*MapReadAlone*)."""
         merged = StoryMap()
-        for path in maps:
-            if self._on_file is not None:
-                self._on_file(path_from(self.project, path))
-            self._take_map(merged, self._formats.for_file(path).opened_from(path, self.project))
+        for story_map in maps:
+            self._take_map(merged, story_map)
         return merged
 
     def _take_stories_only_code_holds(self, merged: StoryMap, tests: list[Path]) -> None:
-        """Each story the story tests in code hold that merged has no story at its path for (``same_story``), under the
+        """Each story the story tests in code hold that merged has no story at its path for (``story_path_in``), under the
         epics of merged its test's folders name, each epic added where merged has none of that name; a story's own
         folder, which the code map reads as an epic of the story's name, is not one. When merged was read from a story
         map, the story is marked as not on it, so the rule scenarios-name-a-story-on-the-map reports its story test: a
         story taken off the map would otherwise keep its test without a word."""
         held = merged.descendants.stories()
         from_a_map = bool(held)
+        # Each story test's story is at one path, which its file's folders and its name give (``story_path_in``): looked
+        # up there, never compared with every story of the map, 6 s of a whole read of this repository's story tests.
+        paths = {own.path_by(None) for own in held}
         for story in self._story_map_of_code_unheard(tests).descendants.stories():
-            if story.source is None or not any(same_story(own, story, story.source.file) for own in held):
+            if story.source is None or story_path_in(story.source.file, story.name) not in paths - {""}:
                 self._epic_along(merged, story).stories.append(story)
                 if from_a_map:
                     story.set_fact(NOT_ON_STORY_MAP, True)
@@ -152,7 +154,7 @@ class ProjectStoryFiles:
     def _epic_along(self, merged: StoryMap, story: StoryNode) -> StoryNode:
         """The epic of merged at the epic names above story in its code map, made where merged lacks one."""
         holder: StoryNode = merged
-        for code_epic in [epic for epic in self._epics_above(story) if epic.name != story.name]:
+        for code_epic in self._epics_above(story):
             found = next((epic for epic in holder.epics if epic.name == code_epic.name), None)
             if found is None:
                 found = Epic(code_epic.name, len(holder.epics) + 1)
@@ -162,13 +164,22 @@ class ProjectStoryFiles:
         return holder
 
     def _epics_above(self, story: StoryNode) -> list[StoryNode]:
-        """The epics above story, from its map's top epic down."""
+        """The epics above story in the map its story test is, from the top one down, but for the story's own folder,
+        which that map reads as an epic of the story's name."""
         above = []
         node = story.parent
         while isinstance(node, Epic):
-            above.insert(0, node)
+            if node.name != story.name:
+                above.insert(0, node)
             node = node.parent
         return above
+
+    def paths_of_code_stories(self, files: list[Path]) -> list[str]:
+        """The path of each story the story tests in code among files hold, as their folders give it
+        (``story_path_in``); none for one its folders put under no epic."""
+        tests = [path for path in files if self.reader_of(path) is not None]
+        stories = self._story_map_of_code_unheard(tests).descendants.stories()
+        return [story_path_in(story.source.file, story.name) for story in stories if story.source is not None and self._epics_above(story)]
 
     def _maps_to_read(self, paths: list[Path], tests: list[Path]) -> list[Path]:
         """The story maps among paths, and the map beside each story test and scenarios markdown file among them, which
@@ -191,7 +202,7 @@ class ProjectStoryFiles:
         file = path_from(self.project, path)
         if self._on_file is not None:
             self._on_file(file)
-        return StorySource(file, long_path(path).read_text(encoding="utf-8"))
+        return StorySource(file, text_at(path))
 
     def _take_story_test(self, merged: StoryMap, test: StorySource) -> None:
         """The story test's scenarios onto merged's Story of the same name, each step with the code the story test
@@ -232,11 +243,13 @@ class ProjectStoryFiles:
             self._merge_epics(found, list(epic.epics))
 
     def _texts_by_reader(self, tests: list[Path]) -> dict[type, dict[str, str]]:
-        """Each story test's text by its path from project, grouped by the code format that reads it."""
-        by_reader: dict[type, dict[str, str]] = {}
+        """Each story test's text by its path from project, grouped by the code format that reads it, in the order the
+        practice holds its formats: the stories a format reads stand in the same order whichever story tests are read
+        with them."""
+        by_reader: dict[type, dict[str, str]] = {reader: {} for reader in self.code_readers}
         for path in tests:
-            by_reader.setdefault(self.reader_of(path), {})[path_from(self.project, path)] = long_path(path).read_text(encoding="utf-8")
-        return by_reader
+            by_reader[self.reader_of(path)][path_from(self.project, path)] = text_at(path)
+        return {reader: texts for reader, texts in by_reader.items() if texts}
 
     def reader_of(self, path: Path):
         """The code format whose story type reads the story test at path; none for any other file."""
@@ -258,7 +271,7 @@ class ProjectStoryFiles:
     def _named_map(self, test: Path) -> Path | None:
         """The story map the story test at test names on a ``Map:`` line, from its own folder or from project; none when
         it names none that is there."""
-        named = _MAP_LINE.search(long_path(test).read_text(encoding="utf-8"))
+        named = _MAP_LINE.search(text_at(test))
         if named is None:
             return None
         relative = named.group(1).split("#", 1)[0]
@@ -271,5 +284,5 @@ class ProjectStoryFiles:
         sources.add(test.file, test.text)
         for module in test.imported_example_files():
             if long_path(self.project / module).is_file():
-                sources.add(module, long_path(self.project / module).read_text(encoding="utf-8"))
+                sources.add(module, text_at(self.project / module))
         return sources

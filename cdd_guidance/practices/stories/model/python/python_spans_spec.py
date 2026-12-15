@@ -39,7 +39,7 @@ with story("Add Book"):
 QUOTED_TEXT = STORY_TEST_TEXT.replace('with when("the Shopper adds a book"):', "with when('the Shopper adds a book'):").replace(
     '        with and_("the Shopper keeps shopping"):\n            pass\n',
     '        with and_("the Shopper keeps shopping"):\n            pass\n        with but_(\'the Shopper has no card\'):\n            pass\n',
-)
+).replace("import and_, scenario", "import and_, but_, scenario")
 
 
 def _read_again(root: Path) -> Graph:
@@ -60,6 +60,10 @@ def _changed(was: str, now: str) -> list:
 
 
 with description("the block a story test writes a node as, rendered through the Python adapter") as self:
+    with before.all:
+        # The first graph of a process makes the practices and their patterns, which no one example is to be timed for.
+        Graph().load_files("", ["stories"], [])
+
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / STORY_TEST).parent.mkdir(parents=True)

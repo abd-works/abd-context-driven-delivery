@@ -5,6 +5,7 @@ written, and the knowledge graph holding what a fresh read of the page holds."""
 
 import inspect
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
@@ -17,6 +18,7 @@ from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.graph.rule_fixture import RuleFixture
+from harness.graph.write_failures import EditNotSaved
 
 _PAGE_FILE = "ux/ordering.html"
 _MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8"))
@@ -163,3 +165,33 @@ with description("a node of a UX map edited in a mockup's HTML page"):
 
         with it("should leave the page as it was"):
             expect(self.page.lines).to(equal(_LINES))
+
+    with context("the map's context renamed"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("UxContext", "context").rename("Order Notes")
+
+        with it("should carry the new name in the page's map"):
+            expect(self.page.read_back.context.name).to(equal("Order Notes"))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("the map's context removed"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("UxContext", "context").remove()
+
+        with it("should carry neither notes nor invariants in the page's map"):
+            expect((self.page.read_back.context.notes, self.page.read_back.context.invariants)).to(equal(([], [])))
+
+    with context("the map's context removed on a disk that refuses the write of the page"):
+        with before.all:
+            self.page = _EditedPage()
+            self.lists = [self.page.node("UxContext", "context").get_fact(each) for each in ("notes", "invariants")]
+            with patch.object(self.page.nodes.graph.file_texts, "write", side_effect=PermissionError(13, "Permission denied", _PAGE_FILE)):
+                expect(lambda: self.page.node("UxContext", "context").remove()).to(raise_error(EditNotSaved, contain(_PAGE_FILE)))
+
+        with it("should leave both its lists in the page and on the graph, and no change in the log"):
+            held = [self.page.node("UxContext", "context").get_fact(each) for each in ("notes", "invariants")]
+            expect((self.page.text, held, self.page.nodes.graph.changes.after(0))).to(equal((_PAGE, self.lists, [])))

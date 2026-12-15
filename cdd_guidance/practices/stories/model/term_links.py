@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, NamedTuple
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
 from harness.markdown.markdown import MarkdownText
 
@@ -38,6 +38,12 @@ def term_targets(notes: str) -> dict[str, str]:
     (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
     a step that names the term underlined is written with the same link."""
     return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
+
+
+def documents_linked_in(scenarios_file: Path) -> list[Path]:
+    """The model documents the links of scenarios_file lead to, each once, in the order it first links them."""
+    written = text_at(scenarios_file)
+    return list(dict.fromkeys((scenarios_file.parent / found.group("file")).resolve() for found in _TERM_LINK.finditer(written)))
 
 
 class TermLink(NamedTuple):
@@ -118,7 +124,7 @@ class ModelHeadings:
     def _document(self, document: Path) -> MarkdownText | None:
         """The model document at document, read once; none when it is not there."""
         if document not in self._heading_lines:
-            self._heading_lines[document] = MarkdownText(long_path(document).read_text(encoding="utf-8")) if long_path(document).is_file() else None
+            self._heading_lines[document] = MarkdownText(text_at(document)) if long_path(document).is_file() else None
         return self._heading_lines[document]
 
 
@@ -144,12 +150,21 @@ class TermLinks:
     def link(self) -> None:
         """Link every step and example on a whole read, and on a refresh those whose links lead to a document it read
         again (*RelinkedSteps*); every other one keeps the links the graph holds."""
+        headings = [self.headings]
         for step in self.tree.every_step():
-            if self.relinked.links_terms_of(step, self.headings.links_of(step)):
+            if self.relinked.links_terms_of(step, headings, lambda: self.headings.links_of(step)):
                 self._link_step(step)
         for example in self.tree.examples():
-            if self.relinked.links_terms_of(example, self._row_links(example)):
+            if self.relinked.links_terms_of(example, headings, lambda: self._row_links(example)):
                 self._link_row(example)
+
+    def link_again(self, nodes: list["Node"]) -> None:
+        """Link each of nodes, a step or an example whose lines an edit just wrote and whose links were let go."""
+        for node in nodes:
+            if node.type == "Example":
+                self._link_row(node)
+            else:
+                self._link_step(node)
 
     def _row_links(self, example: "Node") -> Iterator[TermLink]:
         """Each link the headings of example's table write."""

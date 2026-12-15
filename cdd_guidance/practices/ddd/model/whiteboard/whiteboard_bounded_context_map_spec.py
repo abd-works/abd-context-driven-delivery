@@ -4,7 +4,7 @@ as the drawio channel draws them: contexts as sections holding their aggregates,
 from pathlib import Path
 
 from expects import be_above, be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.whiteboard.whiteboard import Arrow, Section, Shape, Whiteboard
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
@@ -26,14 +26,23 @@ def _map_summary(drawn):
 
 
 with description("WhiteboardBoundedContextMap"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that draws a bounded context map"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.source = MarkdownBoundedContextMap().parse(_MAP)
             self.text = WhiteboardBoundedContextMap().render(self.source)
             self.board = Whiteboard.from_text(self.text)
             self.contexts = {element.text: element for element in self.board.elements if isinstance(element, Section) and element.role == "context"}
             self.aggregates = {element.text.split("**")[1]: element for element in self.board.elements
                                if isinstance(element, Shape) and element.role == "aggregate"}
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should draw each context as a section"):
             expect(sorted(self.contexts)).to(equal(["Catalog | bespoke", "Sales | custom"]))
@@ -142,6 +151,38 @@ with description("WhiteboardBoundedContextMap"):
         with it("should lay the contexts out left to right"):
             expect(self.by_text["Revenue"].box.x + self.by_text["Revenue"].box.w < self.by_text["Inventory"].box.x).to(be_true)
 
+    with context("that draws a domain model two of whose aggregates hold blocks of the same names"):
+        with before.all:
+            # Basket in each context, the root of each holding an Address of its own.
+            basket = "### Basket\n\n#### Basket <<Aggregate Root>> <<Entity>>\n\n------\n+ << composition >> address: Address\n\n#### Address <<Value Object>>\n\n------\n+ {member}: Text\n\n"
+            self.source = MarkdownBoundedContextMap().parse(
+                "# Shop\n\n## Ordering | custom\n\n" + basket.format(member="street") + "## Catalogue | custom\n\n" + basket.format(member="shelf")
+            )
+            self.text = WhiteboardBoundedContextMap().render(self.source)
+            self.elements = Whiteboard.from_text(self.text).elements
+            self.cards = {element.id: element for element in self.elements if isinstance(element, Shape) and element.role == "class"}
+
+        with it("should draw each block on a card of its own, with its own members"):
+            said = sorted(next(line for line in element.text.splitlines() if line.startswith("+ ")) for element in self.cards.values() if "**Address**" in element.text)
+            expect((len(self.cards), said)).to(equal((4, ["+ shelf: Text", "+ street: Text"])))
+
+        with it("should draw each root's arrow to the block of its own aggregate"):
+            pages = [element for element in self.elements if isinstance(element, Section) and element.text == "Basket"]
+            arrows = [element for element in self.elements if isinstance(element, Arrow)]
+            within = [[page.holds(self.cards[arrow.from_id]) and page.holds(self.cards[arrow.to_id]) for page in pages] for arrow in arrows]
+            expect(sorted(within)).to(equal([[False, True], [True, False]]))
+
+        with it("should read back both, each in its own aggregate"):
+            read = WhiteboardBoundedContextMap().parse(self.text)
+            expect([[(card.name, [member.name for member in card.properties]) for card in aggregate.classes] for aggregate in read.every_aggregate]).to(
+                equal([[("Basket", ["address"]), ("Address", ["street"])], [("Basket", ["address"]), ("Address", ["shelf"])]])
+            )
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 _INSET = 24
 _TITLE_ROOM = 28
@@ -209,6 +250,9 @@ def _saved_as(name: str, text: str) -> Whiteboard:
 
 
 with description("a DDD board saved as its file"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should title the bounded context map with its file's name, bounded-context-map"):
         text = WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(_MAP))
         expect(_saved_as("bounded-context-map.whiteboard", text).title).to(equal("bounded-context-map"))
@@ -222,9 +266,15 @@ with description("a DDD board saved as its file"):
         saved = _saved_as("bounded-context-map.whiteboard", WhiteboardBoundedContextMap().render(source))
         expect(WhiteboardBoundedContextMap().parse(saved.save()).title).to(equal(source.title))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("an aggregate view drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout that holds its domain model"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         import subprocess
 
         from cdd_guidance.practices.ddd.ddd import Ddd
@@ -240,6 +290,29 @@ with description("an aggregate view drawn from the knowledge graph on a Claude w
         board = Whiteboard.from_text(WhiteboardBoundedContextMap().render(drawn, Written(folder=root / ".context")))
         self.cards = {element.text.split("**")[1]: element.text for element in board.elements if isinstance(element, Shape) and element.role == "class"}
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
     with it("should end each class card with a link to its class's heading in the domain model, where the checkout's origin shows it"):
         expect(self.cards["CustomerProfile"].splitlines()[-1]).to(equal(
             "[domain-model.md](https://github.com/org/shop/blob/main/.context/domain-model.md#customerprofile-aggregate-root-entity)"))
+
+
+with description("an aggregate view drawn again over the board as it is"):
+    with context("with a class moved into an aggregate that has a small frame"):
+        with before.all:
+            from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP
+            from harness.guidance.practice_formats import Written
+
+            start, end = BOOKSHOP.index("#### OrderLine"), BOOKSHOP.index("#### Payment")
+            basket = BOOKSHOP.index("#### Basket ")
+            moved = BOOKSHOP[:start] + BOOKSHOP[end:basket] + BOOKSHOP[start:end] + BOOKSHOP[basket:]
+            drawn = WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(BOOKSHOP))
+            board = Whiteboard.from_text(WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(moved), Written(drawn)))
+            self.frame = next(element for element in board.elements if isinstance(element, Section) and element.text == "Basket")
+            self.card = next(element for element in board.elements if isinstance(element, Shape) and "**OrderLine**" in element.text)
+
+        with it("should stand its card inside that frame, made taller for it"):
+            expect((self.frame.holds(self.card), self.card.box.y + self.card.box.h < self.frame.box.y + self.frame.box.h)).to(equal((True, True)))

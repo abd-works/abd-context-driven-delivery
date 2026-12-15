@@ -10,17 +10,27 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
-from typing import Any, NamedTuple
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
+from harness.graph.field_text import FieldText
+from harness.graph.file_lines import text_at
+from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_add import NodeAdd, NodeNotAddable
+from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
+from harness.graph.location import Location
+from harness.graph.node_move import NodeMove
 from harness.graph.persistent_node import PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_names import NodeNames
 from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
+from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.markdown.markdown import heading_anchor
 
@@ -31,6 +41,14 @@ from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.model import Property
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
+from cdd_guidance.practices.ddd.model.aggregate_folder_move import AggregateCode, AggregateFolderMove, CodeOfSection
+from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
+from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.event_edits import refused_when_twice
+from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
     DomainEvent,
@@ -40,9 +58,16 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
     called_class,
     plain_name,
 )
-from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass
+from harness.graph.files_of_edit import FilesOfEdit
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
+from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from harness.guidance.practice_formats import FormatAdapter
 
+if TYPE_CHECKING:
+    from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
+
+# The file a folder that is a bounded context names it in.
+_OWN_FILE = ".context/bounded-context.md"
 # The `# Title` line of a bounded context's `.context/bounded-context.md`: the context's name.
 _CONTEXT_TITLE = re.compile(r"^\s*#\s+(.+?)\s*$", re.M)
 # A `Local → Remote` line of a bounded context's file: a context mapping, each side naming an aggregate.
@@ -59,6 +84,9 @@ TARGET_SEGMENT = re.compile(r"[·•]")
 _PATH = "/"
 # The context classes with no place gather in.
 _DEFAULT_CONTEXT = "Domain"
+# The building blocks the tactics fidelity designs, which the aggregate view, the model fidelity's drawing, leaves out
+# unless code already declares them (aggregate-view-only): a factory and a specification.
+_DESIGNED_AT_TACTICS = ("Factory", "Specification")
 # How an arc's target line starts across contexts, and how it names the identity it holds its target by.
 _ARROWS = ("→", "->")
 _HELD_BY = "(by"
@@ -101,7 +129,8 @@ class Integration:
         # The link to the heading of the aggregate the arc reaches, `#cart`: the only way a written arc says which
         # aggregate it reaches; empty when its target is written in plain words.
         self.link = ""
-        # The aggregate a drawing's arrow points at, which the arc was read from; none for an arc read from words.
+        # The aggregate the arc reaches, as a drawing's arrow points at it or a document's link opens its heading; none
+        # for an arc read from words.
         self.reached: Aggregate | None = None
         self.context = ""
         self.aggregate = ""
@@ -119,8 +148,26 @@ class Integration:
         """An arc to target, named by its context and its own name, and linked to target's heading."""
         integration = cls()
         integration.context, integration.aggregate = target.parent.name, target.name
-        integration.link, integration.reached = f"#{heading_anchor(target.name)}", target
+        integration.link, integration.reached = f"#{target.anchor}", target
         return integration
+
+    def retargeted(self, target: "Aggregate") -> None:
+        """Reach target in place of the aggregate it reached, its fields kept, and the identity it held that by let
+        go."""
+        self.context, self.aggregate, self.entity, self.held_by = target.parent.name, target.name, "", ""
+        self.link, self.reached = f"#{target.anchor}", target
+
+    def target_renamed(self, old: str, target: "Aggregate") -> None:
+        """Open the heading of target, the aggregate the arc reaches, which was called old, under its name now; a class
+        the arc names keeps its own name."""
+        self.link, self.reached = f"#{target.anchor}", target
+        if self.aggregate == old:
+            self.aggregate = target.name
+
+    def context_renamed(self, old: str, new: str) -> None:
+        """Name the context of the aggregate the arc reaches, which was called old, new."""
+        if self.context == old:
+            self.context = new
 
     @classmethod
     def read_arcs(cls, lines: list[str]) -> list["Integration"]:
@@ -196,10 +243,35 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
+def _refuse_owner_in_name(edit: str, name: str) -> None:
+    """Refuse name, a context's or an aggregate's, when it holds `|`: its heading writes the owner after one, so a read
+    would give it another name (*AggregateRuleBroken*)."""
+    if "|" in name:
+        raise AggregateRuleBroken(edit, f"{name!r} holds `|`, which parts a context's name from its owner in a heading; give the owner as owner, and the name alone as name")
+
+
+@hosted_only
 class SectionNode(DomainNode):
     """A bounded context or an aggregate: a node a DDD document writes as a section, its heading and every line under
     it, which an edit writes by rendering that one section through the document's adapter before and after the edit
     and writing only the lines it changed (``PersistentNode._span_rendered``), so a person's own words stay."""
+
+    # The line its heading was read on; none for one read from no document's lines.
+    heading_line = 0
+    # Its heading's anchor, numbered, when another heading before it in the document has its words: `basket-1`.
+    numbered_anchor = ""
+    # A section holds aggregates and building blocks, which their own tools add: a module card is not one of them.
+    new_module = None
+
+    @property
+    def anchor(self) -> str:
+        """The anchor a link in the same document opens its heading by."""
+        return self.numbered_anchor or heading_anchor(self.heading_words)
+
+    @property
+    def heading_words(self) -> str:
+        """What its heading says, as a link to it names it."""
+        return self.name
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -207,17 +279,94 @@ class SectionNode(DomainNode):
         never as the module card a Clean Engineering model writes."""
         return cls
 
+    @classmethod
+    def from_graph_node(cls, node: Any, practice: Any, file: str = "") -> SectionNode:
+        """This class standing on node, a context or an aggregate of the knowledge graph, named by file, by default the
+        file it was read from; it is this class in every format (``kind_written_by``), so no format is asked. A context
+        or an aggregate read from its folder, which no format writes, is named by the document that describes it, the
+        file its edits go through (``DddReading.document_place``)."""
+        named = file or node.source.file
+        place = practice.reading.document_place(node) if not Path(named).suffix else None
+        loaded = cls.named(node.name).standing_on(node)
+        loaded._loaded_from = named if place is None else place.file
+        return loaded
+
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a section: what it keeps true, its description, is written by rendering its section
         through each format's adapter; any other edit as every node's (``PersistentNode.writes_edit_in``), not as the
-        card of a Clean Engineering module."""
+        card of a Clean Engineering module; an edit of the whole document is written there (``document_edited``)."""
+        if edit in self.document_edits:
+            return DomainNode.writes_edit_in(self, format, edit)
         return self._renders_in(format, edit) if edit == "edit_description" else PersistentNode.writes_edit_in(self, format, edit)
 
-    def set_dependencies(self, dependencies: list[str]) -> SectionNode:
-        """Refused, and no tool: DDD relates its contexts by their mappings and an aggregate by its integrations, in its
-        own model, never by the dependencies a Clean Engineering module's card names, which a section does not write
-        (*OwnLinesNotWritten*)."""
-        raise OwnLinesNotWritten(self, "set_dependencies")
+    def moved_under(self, parent: PersistentNode, before: str = "") -> SectionNode:
+        """Move this section, with everything under it, under parent, the base class's ``move_under`` tool, in the
+        document that describes it (``_section_moved``), which may head a parent kept in a file of its own, such as a
+        bounded context's `.context/bounded-context.md` (``move_checked``)."""
+        move = self.move_checked(parent, before)
+        if move.changes_nothing:
+            return self
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        others: list[str] = []
+
+        def taken() -> None:
+            # Another document that heads it heads it where it was, so what that one says stays there.
+            others.extend(reading.leaving_document(self._aggregates_at_or_under(node.path), reading.document_place(node).file))
+            MovedInGraph(reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
+
+        self.document_edited("move_under", lambda sections, line: self._section_moved(sections, line, move), taken)
+        for other in others:
+            reading.sections_read_again(other)
+        return self
+
+    def _aggregates_at_or_under(self, path: str) -> list[Any]:
+        return [each for each in self._graph_node.practice.reading.in_graph.nodes("Aggregate") if each.path == path or each.path.startswith(f"{path}/")]
+
+    def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
+        """Move what sections describes on line under the parent move names, just before the sibling it names."""
+        raise OwnLinesNotWritten(self, "move_under")
+
+    def removed(self) -> SectionNode:
+        """Take this section and everything under it out, as any node is, once the arcs and the events of the document
+        that join its aggregates to others are taken out with it (``BoundedContextMap.let_go``), so no link of another
+        section opens a heading that is gone."""
+        path = self._graph_node.path
+        self._code_gone_first()
+        place = self._graph_node.practice.reading.document_place(self._graph_node)
+        if place is not None and self.change_file == place.file:
+            reading = self._graph_node.practice.reading
+            gone = self._aggregates_at_or_under(path)
+            lines = [self._line_of(each) for each in gone if reading.document_place(each) is not None]
+            with reading.sections_edited(place.file):
+                self.document_edited("remove", lambda sections, line: sections.map.let_go([sections.aggregate(each) for each in lines]))
+                anchors = reading.anchors_in(place.file)
+                others = reading.leaving_document(gone, place.file)
+                super().removed()
+                reading.links_renumbered(place.file, anchors)
+            reading.ids_as_read(place.file)
+            for other in others:
+                reading.sections_read_again(other)
+            return self
+        return super().removed()
+
+    def _code_gone_first(self) -> None:
+        """Refuse the removal of this section while code declares a building block in it (*AggregateRuleBroken*): a read
+        of that code holds the aggregate again, so a removal from the documents alone takes nothing away."""
+        declaring = CodeOfSection(self._graph_node).declaring
+        if declaring:
+            raise AggregateRuleBroken(f"removing {self._graph_node.path}", f"{', '.join(declaring)} still declares its classes, so it would be read from them again; take them out of the code first")
+
+    def _line_of(self, node: Any) -> int:
+        """The line of node's heading in the document that describes it."""
+        return node.practice.reading.document_place(node).line
+
+    def _aggregate_at(self, path: str) -> Any:
+        """The graph's aggregate at path, a path or a link to one, described in the same document; refused when none is
+        there."""
+        found = self._graph_node.practice.reading.in_graph.node_at_path(LinkText(path).path)
+        if found is None or found.type != "Aggregate":
+            raise LinkNotWritable(self, "dependencies", path, "no aggregate is there")
+        return found
 
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
@@ -244,15 +393,18 @@ class SectionNode(DomainNode):
             raise OwnLinesNotWritten(self, operation)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name on lines, its section, by rendering the section through the document's adapter before and after
-        the rename and writing only the lines it changed; a section the adapter cannot read, or whose changed line it
-        cannot find, is not renamed (*OwnLinesNotWritten*)."""
-        read = self.span_read(lines.text, type(self._document_adapter()))
-        if read is None:
-            raise OwnLinesNotWritten(self, "rename")
-        before = self.span_render(read)
-        self.span_edited(read, "rename", {"name": name})
-        if not lines.rendered_over(before, self.span_render(read)):
+        """Write name on lines, its section's heading in a document that describes the domain, and in each link of the
+        document that opens the heading (``BoundedContextMap.renamed``), since a link left opening the old heading
+        loses what it joins at the next read; and have the knowledge graph call it name with them. A file that heads no
+        section, or a document whose changed line cannot be found, refuses it (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        reading = node.practice.reading
+        place = lines.place or Location(node.source.file, node.source.start_line)
+
+        def taken() -> None:
+            NodeNames(reading.in_graph).call(node, name)
+
+        if not reading.describes_the_domain(Path(reading.root) / place.file) or not reading.document_edited(node, place.file, lambda sections: sections.renamed(place.line, name), taken):
             raise OwnLinesNotWritten(self, "rename")
 
     def span_taken(self, moved: Any, operation: str, arguments: dict[str, Any]) -> None:
@@ -263,12 +415,59 @@ class SectionNode(DomainNode):
         if read is None:
             super().span_taken(moved, operation, arguments)
             return
-        for fact in arguments:
+        # A context's description stays in its document: a read of the document gives its node none.
+        for fact in (each for each in arguments if each in self.graph_facts):
             moved.fact_given(self._graph_node, fact, getattr(read, fact))
 
     def _document_adapter(self) -> BoundedContextMap:
         """The adapter of the DDD document, the format that writes a context or an aggregate as a section."""
         return self._graph_node.practice.formats.adapter_class("markdown")()
+
+    @mcp
+    @agent_tool
+    def rename(self, name: str) -> SectionNode:
+        """Rename this context or aggregate as any node is renamed (``PersistentNode.rename``), then in each other
+        document that still heads it by its old name, such as the bounded-context map beside the domain model, which a
+        read joins to the same node; answer it. A document whose changed line cannot be found refuses the rename before
+        any document or the graph is changed (*OwnLinesNotWritten*)."""
+        _refuse_owner_in_name(f"renaming {self._graph_node.path}", name)
+        node = self._graph_node
+        reading, path = node.practice.reading, node.path
+
+        def edit(sections: DescribedSections) -> None:
+            sections.map.renamed(sections.headed_at(path), name)
+
+        others = [file for file in reading.documents_heading(node, [path]) if file != Path(self.change_file).as_posix()]
+        if not reading.documents_take(node, others, edit):
+            raise OwnLinesNotWritten(self, "rename")
+        with self._code_following([self.change_file, *others], self._folder_move_to_name(name)):
+            with self.renamed_among_shared_names(name):
+                renamed = PersistentNode.rename(self, name)
+            for file in others:
+                if not reading.document_edited(node, file, edit):
+                    raise OwnLinesNotWritten(self, "rename")
+        return renamed
+
+    @contextmanager
+    def _code_following(self, documents: list[str], move: AggregateFolderMove | None) -> Iterator[None]:
+        """Run an edit of documents that renames or moves this section, then have the code of each aggregate it holds
+        follow (*CodeOfSection*), its folder by move when it goes to another; when the edit or the code fails, every
+        document, each context's own file and the code are put back (*FilesOfEdit*)."""
+        node = self._graph_node
+        reading = node.practice.reading
+        code = CodeOfSection(node, move)
+        linking = [file for document in documents if reading.describes_the_domain(reading.root / document) for file in reading.files_linking(document)]
+        with FilesOfEdit(reading.graph, [reading.root / file for file in [*documents, *linking, *code.files]], [reading.root / folder for folder in code.folders]).or_taken_back():
+            yield
+            # The path the edit left it at, where a read of its moved code puts a node of its own.
+            path = node.path
+            code.followed()
+            self._added = next((each for each in reading.in_graph.nodes_at_path(path) if each.type == node.type), None)
+
+    def _folder_move_to_name(self, name: str) -> AggregateFolderMove | None:
+        """The move of this section's code its rename to name makes; none for a context, which its own file names, not
+        its folder."""
+        return None
 
 
 @agent_toolset
@@ -279,13 +478,66 @@ class Aggregate(SectionNode, Module):
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
 
+    def _folder_move_to_name(self, name: str) -> AggregateFolderMove | None:
+        code = AggregateCode.of(self._graph_node)
+        if code is None or code.folder_named(name) == code.folder:
+            return None
+        return AggregateFolderMove(code, code.folder_named(name), f"renaming {self._graph_node.path} to {name}").checked()
+
+    def moved_under(self, parent: PersistentNode, before: str = "") -> SectionNode:
+        """Move this aggregate as any section is (``SectionNode.moved_under``), with the folder of its code, when code
+        declares its classes, to the folder of the bounded context it goes to; one that has no folder for it is refused
+        before any line is written (*AggregateRuleBroken*)."""
+        move = self.move_checked(parent, before)
+        node, code = self._graph_node, AggregateCode.of(self._graph_node)
+        reading = node.practice.reading
+        place = reading.document_place(node)
+        if code is None or place is None or move.changes_nothing:
+            return super().moved_under(parent, before)
+        edit = f"moving {node.path} to {move.parent.path}"
+        holder = reading.context_folder(move.parent)
+        if holder is None:
+            raise AggregateRuleBroken(edit, f"its code is in {code.folder}, and {move.parent.path} has no folder of its own for it to go to")
+        to = (PurePosixPath(holder) / PurePosixPath(code.folder).name).as_posix()
+        leaves = reading.context_folder(reading.in_graph.edge_index.direct_parent(node)) != holder
+        with self._code_following([place.file], AggregateFolderMove(code, to, edit).checked() if leaves else None):
+            super().moved_under(parent, before)
+        return self
+
     @mcp
     @agent_tool
     @persisted
     def move_before(self, other: Aggregate) -> Aggregate:
-        """Move this aggregate to just before other under the same parent in its markdown file, with every node headed
-        under it, and answer it (``PersistentNode.moved_before``)."""
-        return self.moved_before(other)
+        """Move this aggregate to just before other under the same parent, with every node headed under it, in each
+        document that heads them both, such as the domain model and the bounded-context map, and answer it; one no
+        document heads moves as any node does (``PersistentNode.moved_before``). Other under another parent, or headed
+        under another section in one of the documents, is refused before any document or the graph is changed
+        (*OwnLinesNotWritten*): every document is checked to take the move before any is written (``documents_take``)."""
+        node, before = self._graph_node, other._graph_node
+        reading = node.practice.reading
+        files = reading.documents_heading(node, [node.path, before.path])
+        if not files:
+            return self.moved_before(other)
+        edges = reading.in_graph.edge_index
+        if edges.direct_parent(node) is not edges.direct_parent(before):
+            raise OwnLinesNotWritten(self, "move_before")
+
+        def edit(sections: DescribedSections) -> None:
+            moving, beside = sections.headed_at(node.path), sections.headed_at(before.path)
+            if moving.parent is not beside.parent:
+                raise OwnLinesNotWritten(self, "move_before")
+            moving.parent.aggregates.remove(moving)
+            moving.parent.put_aggregate(moving, beside)
+
+        def taken() -> None:
+            MovedInGraph(reading.in_graph, node.source.file).made(node.path, before.path)
+
+        if not reading.documents_take(node, files, edit):
+            raise OwnLinesNotWritten(self, "move_before")
+        for at, file in enumerate(files):
+            if not reading.document_edited(node, file, edit, taken if at == 0 else None):
+                raise OwnLinesNotWritten(self, "move_before")
+        return self
 
     @mcp
     @agent_tool
@@ -302,6 +554,283 @@ class Aggregate(SectionNode, Module):
         """Write description as what this aggregate keeps true under its heading in its markdown file, by rendering its
         section through the document's adapter, every other line as it was, and answer it (``PersistentNode.rendered``)."""
         return self.rendered("edit_description", description=description)
+
+    movable_under = ("BoundedContext",)
+    editable_links = {"mappedTo": MappedAggregates()}
+    child_kinds = {
+        "EntityRoot": {"identity": str, "description": str},
+        "Entity": {"identity": str, "description": str},
+        "ValueObject": {"description": str},
+        "Repository": {"description": str},
+        "Factory": {"creates": str, "description": str},
+        "Specification": {"judges": str, "description": str},
+        "DomainService": {"works_on": list[str], "description": str},
+        "DomainEvent": {"payload": list[str]},
+    }
+    document_edits = frozenset({"move_under", "link", "unlink", "relink", "set_dependencies"}) | {f"new_{Name(kind).snake}" for kind in child_kinds}
+    tool_details = {
+        "new_entity_root": "It is the only way into the aggregate, which has one; identity is the property that names it, such as `orderId: OrderId`.",
+        "new_entity": "Identity is the property that names it, such as `paymentId: PaymentId`. It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
+        "new_value_object": "It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
+        "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
+        "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
+        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out; an entity inside another aggregate is refused, since that aggregate is entered only by its root. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
+        "new_domain_service": "Works_on lists the path of each aggregate it works on, whose root its operation is handed. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
+        "new_domain_event": "It is a fact in the past tense, such as `OrderPlaced`, which this aggregate publishes; payload declares each property it carries, such as `orderId: OrderId`.",
+        "link": "It is an integration from this aggregate to one of another bounded context, written under `Integrations:`; context-mapping.edit_field then writes its pattern and what crosses.",
+        "relink": "The integration keeps its pattern and its other fields.",
+    }
+
+    @mcp
+    @agent_tool
+    def change_root(self, entity: str) -> Aggregate:
+        """Make the entity at the path entity, one this aggregate holds, its root, the one way into it, and every root it
+        has until now an entity inside it, on their cards and in their code; answer the aggregate. Naming one of two
+        roots an aggregate holds keeps that one and makes the other an entity. Its repository keeps the new root, and one
+        called after the old root is called after the new. A path that is no entity or root of this aggregate, and a
+        repository name another block of it already has, are refused before any line is written (*AggregateRuleBroken*),
+        so a refusal never leaves the aggregate half changed."""
+        held = self.persisted_on.edges.direct_children(self._graph_node)
+        becoming = next((each for each in held if each.path == LinkText(entity).path), None)
+        roots = [each for each in held if each.type == "EntityRoot"]
+        if becoming is not None and roots == [becoming]:
+            return self
+        if becoming is None or becoming.type not in ("Entity", "EntityRoot"):
+            raise AggregateRuleBroken("change_root", f"{entity!r} is no entity of {self.graph_path}; add it with aggregate.new_entity, or make a value object an entity with domain-class.set_stereotypes")
+        leaving = [each for each in roots if each is not becoming]
+        repository_kept = self._repository_kept(AggregateParts(self._graph_node).repository, leaving, becoming, held)
+        for path, is_root in [(each.path, False) for each in leaving] + [(becoming.path, True)]:
+            block = self._block_at(path)
+            block._marked(root_marks(block.stereotypes_held, is_root))
+        repository_kept()
+        return self
+
+    def _repository_kept(self, repository: Any, leaving: list[Any], becoming: Any, held: list[Any]) -> Callable[[], None]:
+        """The edits that have repository, the aggregate's, keep becoming, the new root, once the roots are marked:
+        the root it keeps of leaving, else whatever it keeps, relinked to becoming, or becoming linked when it keeps
+        none; and called after becoming when it was called after the root it kept. Each is checked now, before any line
+        is written (``_name_free_for``)."""
+        if repository is None:
+            return lambda: None
+        kept = [edge.child for edge in self._graph_node.practice.reading.in_graph.edge_index.from_parent("accesses", repository)]
+        was = next((each for each in leaving if each in kept), leaving[0] if leaving else None)
+        old = next((each.path for each in kept if each in leaving), kept[0].path if kept else "")
+        name, path, now, keeps_new = f"{becoming.name}Repository", repository.path, becoming.path, becoming in kept
+        renamed = was is not None and repository.name == f"{was.name}Repository"
+        if renamed:
+            self._name_free_for(repository, name, held)
+
+        def made() -> None:
+            if old and not keeps_new:
+                self._block_at(path).relink("accesses", old, now)
+            elif not keeps_new:
+                self._block_at(path).link("accesses", now)
+            if renamed:
+                self._block_at(path).rename(name)
+
+        return made
+
+    def _name_free_for(self, repository: Any, name: str, held: list[Any]) -> None:
+        """Refuse change_root before any line is written when another block of the aggregate, one of held, is already
+        called name, the name its repository takes after the new root (*AggregateRuleBroken*): a refusal after the roots
+        were marked would leave the repository keeping the new root under the old root's name."""
+        path = repository.path_named(name)
+        taken = next((each for each in held if each is not repository and each.path == path), None)
+        if taken is not None:
+            raise AggregateRuleBroken("change_root", f"its repository {repository.path} is called after the root, so it would be called {name}, and {taken.path} already has that name; rename {taken.path} first")
+
+    def _block_at(self, path: str) -> DomainClass:
+        """The building block at path, named by this aggregate's file when that writes it, else by its own."""
+        node = next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
+        written = any(place.file == self.change_file for place in node.places.values())
+        return DomainClass.from_graph_node(node, node.practice, self.change_file if written else node.source.file)
+
+    def child_written(self, add: NodeAdd) -> Any:
+        """Write the new building block or event add puts in this aggregate in the document that describes it, and have
+        the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
+        repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*), and an
+        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*). A factory, a
+        specification, a domain service or an event that carries something is declared in that code too, after the
+        aggregate's classes (*BlockInCode*). An event's name says what happened, and no other aggregate of the document publishes it
+        (*EventName*)."""
+        parts = AggregateParts(self._graph_node)
+        parts.let_in(f"adding {add.name}", add.kind)
+        parts.let_in_code(f"adding {add.name}", add.kind)
+        if add.kind == "DomainEvent":
+            EventName(add.name, self._graph_node, f"adding {add.name}").checked()
+        card = None if add.kind == "DomainEvent" and not add.fields.get("payload") else self._card_of(add)
+        place: list[str] = []
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            described = sections.aggregate(line)
+            place.extend(described.place_labels)
+            if add.kind == "DomainEvent":
+                described.publish(add.name)
+            if card is not None:
+                beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
+                described.put_card(card, beside)
+
+        is_coded = add.kind in DECLARED_BESIDE_THE_AGGREGATE and card is not None
+        code = parts.code_file if is_coded and not UnmarkedClass(self._graph_node, add.name, add.kind, parts.code_file).told else ""
+        in_code = BlockInCode(self._graph_node, code).checked() if code else None
+        with self.files_together([code] if code else []).or_taken_back():
+            self.document_edited(f"new_{Name(add.kind).snake}", edit)
+            if in_code is not None:
+                in_code.declared(card, place)
+        self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.local_name == Name(add.name).kebab)
+        return self._added
+
+    def _left_in_code(self, change: NodeChange) -> list[str]:
+        """The class code declares already by the name of the block or the event change adds, which change leaves as it
+        is, in place of declaring a second; or the root of the aggregate, when nothing marks it, so the code has no place
+        to declare the added one in."""
+        kind = next((kind for kind in self.child_kinds if change.operation == f"new_{Name(kind).snake}" and kind in STEREOTYPES_OF_KIND), "")
+        if not kind:
+            return []
+        name = str(change.arguments.get("name", ""))
+        is_coded = kind in DECLARED_BESIDE_THE_AGGREGATE and (kind != "DomainEvent" or change.arguments.get("payload"))
+        told = UnmarkedClass(self._graph_node, name, kind, AggregateParts(self._graph_node).code_file).told
+        return told or (UnmarkedClass.left_without(self._graph_node, name) if is_coded else [])
+
+    def _card_of(self, add: NodeAdd) -> DomainClass:
+        """The card of the building block add names: its stereotypes, its description, and the members that state its
+        identity, its payload or what it is linked to."""
+        card = DomainClass.from_stereotypes(add.name, list(STEREOTYPES_OF_KIND[add.kind]))
+        card.intent = str(add.fields.get("description", "")).strip()
+        stated = [add.fields["identity"]] if add.fields.get("identity") else list(add.fields.get("payload") or ())
+        card.properties = [self._property_declared(add.name, written) for written in stated]
+        refused_when_twice(f"adding {add.name}", card.properties)
+        links = LINKS_OF_KIND.get(add.kind)
+        for target in self._linked_of(add, links):
+            links.changed_on(card, LinkChange(into=links.name_of(target)))
+        if add.kind == "Repository":
+            root = AggregateParts(self._graph_node).root.name
+            card.properties = [member_declared(f"+ << aggregation >> {variable_of(root)}s: Collection<{root}>")]
+        return card
+
+    @staticmethod
+    def _property_declared(name: str, written: str) -> Property:
+        """The property written declares; refused when it declares an operation (*AggregateRuleBroken*)."""
+        member = member_declared(written)
+        if not isinstance(member, Property):
+            raise AggregateRuleBroken(f"adding {name}", f"{written!r} declares no property, such as `orderId: OrderId`")
+        return member
+
+    def _linked_of(self, add: NodeAdd, links: Any) -> list[Any]:
+        """The nodes the new block add names is linked to: those its field names, else this aggregate's root for a block
+        linked to one; refused when there is none, or a path leads to none the relation may (*AggregateRuleBroken*,
+        *LinkNotWritable*)."""
+        field = {"Factory": "creates", "Specification": "judges", "DomainService": "works_on", "Repository": ""}.get(add.kind)
+        if field is None:
+            return []
+        given = add.fields.get(field) or []
+        named = [given] if isinstance(given, str) else list(given)
+        if not named and self._graph_node.schema.leads_to_one(add.kind, links.relation):
+            root = AggregateParts(self._graph_node).root
+            if root is None:
+                raise AggregateRuleBroken(f"adding {add.name}", f"{self.graph_path} has no root yet; add it with aggregate.new_entity_root, or name what it {links.relation}")
+            return [root]
+        return [self._linkable(add, links, path) for path in named]
+
+    def _linkable(self, add: NodeAdd, links: Any, path: str) -> Any:
+        """The node at path the new block add names may be linked to; refused when there is none, or when the relation
+        refuses it to a block of this aggregate, such as an entity inside another aggregate (*LinkNotWritable*)."""
+        wanted = add.parent.schema.linked_types(add.kind, links.relation)
+        target = add.parent.practice.reading.in_graph.node_at_path(LinkText(path).path)
+        if target is None or set(wanted).isdisjoint(target.schema.types_it_is(target.type)):
+            found = "no node is there" if target is None else f"it is a {target.type_label}"
+            raise LinkNotWritable(self, links.relation, path, f"{add.name} {links.relation} a {' or a '.join(wanted)}, and {found}")
+        if why := links.refused_in(self._graph_node, target):
+            raise LinkNotWritable(self, links.relation, path, why)
+        return target
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_dependencies(self, dependencies: list[str]) -> Aggregate:
+        """Have this aggregate depend on exactly the aggregates at the paths dependencies, each in another bounded
+        context, by its integrations: one it does not write yet is added, one to any other aggregate is taken out, and
+        one it keeps keeps its pattern and its other fields; answer the aggregate. A path no aggregate is at, or one in
+        its own context, is refused before any line is written (*LinkNotWritable*)."""
+        links = self.editable_links["mappedTo"]
+        targets = [self._aggregate_at(path) for path in dependencies]
+        for target in targets:
+            if why := links.refused(self, target.path):
+                raise LinkNotWritable(self, "mappedTo", target.path, why)
+        gone = [each for each in links.aggregates_of(self) if each not in targets]
+        new = [each for each in targets if each not in links.aggregates_of(self)]
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            described = sections.aggregate(line)
+            for each in gone:
+                described.integrate_no_more(sections.aggregate(self._line_of(each)))
+            for each in new:
+                described.integrations.append(Integration.from_aggregate(sections.aggregate(self._line_of(each))))
+
+        return self.document_edited("set_dependencies", edit)
+
+    def _link_edited(self, edit: str, **arguments: str) -> Aggregate:
+        """Make edit, one of the link tools' edits, on this aggregate's integrations in its document, once it is checked
+        (*LinkEdit*)."""
+        LinkEdit.from_arguments(self, edit, arguments).checked()
+        links = self.editable_links[arguments["relation"]]
+        taken_out, put_in = (arguments.get(name, "") for name in LINK_EDITS[edit])
+        out = next((each for each in links.aggregates_of(self) if taken_out and each.path == LinkText(taken_out).path), None)
+        target = links.target_of(self, LinkText(put_in).path) if put_in else None
+
+        def edited(sections: DescribedSections, line: int) -> None:
+            described = sections.aggregate(line)
+            was = sections.aggregate(self._line_of(out)) if out is not None else None
+            described.integrate_in_place(was, sections.aggregate(self._line_of(target)) if target is not None else None)
+
+        return self.document_edited(edit, edited)
+
+    def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
+        described = sections.aggregate(line)
+        holder, sibling = sections.context(self._line_of(move.parent)), move.sibling
+        described.parent.aggregates.remove(described)
+        beside = sections.aggregate(self._line_of(sibling)) if sibling is not None and sibling.type == "Aggregate" else None
+        described.group = beside.group if beside is not None else (holder.aggregates[-1].group if holder.aggregates else None)
+        holder.put_aggregate(described, beside)
+
+    def put_card(self, card: DomainClass, before: DomainClass | None = None) -> None:
+        """Draw card just before before, one of this aggregate's cards, else last."""
+        at = next((index for index, each in enumerate(self.classes) if each is before), len(self.classes))
+        self.classes.insert(at, card)
+
+    def publish(self, name: str) -> None:
+        """Publish the event called name."""
+        if self.root is None:
+            self.open_root(self.name, [], [])
+        event = DomainEvent(name, len(self.root.properties))
+        event.emitted_by(self)
+        self.root.properties.append(event)
+
+    def reaches(self, integration: Integration, other: Aggregate) -> bool:
+        """Whether integration, one of this aggregate's, reaches other: opens its heading, and not another's of its
+        name."""
+        return integration.reached is other if integration.reached is not None else integration.link.partition("#")[2] == other.anchor
+
+    def integrate_no_more(self, other: Aggregate) -> None:
+        """Take out this aggregate's integrations to other."""
+        self.integrations = [each for each in self.integrations if not self.reaches(each, other)]
+
+    def integrate_in_place(self, was: Aggregate | None, other: Aggregate | None) -> None:
+        """Have the integration to was reach other, keeping its pattern and its other fields; with no was, integrate
+        with other unless it does already; with no other, integrate with was no more."""
+        if other is None:
+            self.integrate_no_more(was)
+            return
+        held = next((each for each in self.integrations if was is not None and self.reaches(each, was)), None)
+        if was is not other and any(self.reaches(each, other) for each in self.integrations):
+            if was is not None:
+                self.integrate_no_more(was)
+            return
+        if held is None:
+            self.integrations.append(Integration.from_aggregate(other))
+        else:
+            held.retargeted(other)
+
     _belongs = {
         ("Entity", "Aggregate"),
         ("ValueObject", "Aggregate"),
@@ -317,16 +846,41 @@ class Aggregate(SectionNode, Module):
         super().__init__(name, sequential_order, graph=graph)
         self.root = None
         self.integrations = []
+        # The parts of the aggregate's section, its cards, arcs and events, in the order its document writes them, and
+        # whether a render keeps that order and the order of the cards, as an edit of the document does.
+        self.parts_order: list[str] = []
+        self.keeps_order = False
+        # Whether its document writes a line for its root, when it draws no card: an aggregate that names none yet
+        # holds a root called as it is, which no line writes.
+        self.names_root = False
         # The heading a sketch or a document groups this aggregate under, so every format keeps the grouping.
         self.group: str | None = None
         # The events the aggregate reacts to, which another aggregate's root emits.
         self.consumed_events: list[str] = []
+        # The path of each of its building blocks that code declares, which the knowledge graph gives a map drawn from
+        # it (*GraphDomainMap*); the aggregate view draws a block designed at tactics only when code declares it.
+        self.coded_blocks: set[str] = set()
         # The arrows a class drawing shows from one of its cards with no detail kept on them: the card and the arrow.
         self._drawn_arrows: list[tuple[DomainClass, Relationship]] = []
 
     # Code names an aggregate in the module line of each of its classes: `# === Ordering | custom · Order ===` above
     # them and `"""Module: Ordering | custom · Order"""` in each one's doc comment.
     code_shapes = ("· {name} ===", '· {name}"""')
+
+    @classmethod
+    def called(cls, name: str, description: str, root: str = "", identity: str = "") -> Aggregate:
+        """A new aggregate called name that keeps description true, with the card of root, its root, when it is named,
+        holding identity, the property that names it, when that is given; an identity with no root to name is refused
+        (*AggregateRuleBroken*)."""
+        if identity and not root:
+            raise AggregateRuleBroken(f"adding {name}", f"identity {identity!r} names a root, and none is given")
+        aggregate = cls(name, 1)
+        aggregate.description, aggregate.keeps_order = description.strip(), True
+        if root:
+            card = DomainClass.from_stereotypes(root, ["Aggregate Root", "Entity"])
+            card.properties = [cls._property_declared(root, identity)] if identity else []
+            aggregate.classes.append(card)
+        return aggregate
 
     def load_root(self) -> None:
         # The entity records this aggregate and loads its own invariant objects.
@@ -392,6 +946,23 @@ class Aggregate(SectionNode, Module):
         roots = [card for card in self.classes if card.is_root]
         repositories = [card for card in self.classes if card.is_repository]
         return roots + repositories + self.member_cards
+
+    @property
+    def cards_written(self) -> list[DomainClass]:
+        """The cards as its document writes them: in the order it holds them when a render keeps it, else the root,
+        its repository and the members."""
+        return list(self.classes) if self.keeps_order else self.ordered_cards
+
+    def parts_written(self, parts: list[str]) -> list[str]:
+        """parts, the parts of its section as a render orders them, in the order its document writes them when a render
+        keeps it; a part the document does not write comes after the one it follows in parts."""
+        if not self.keeps_order:
+            return parts
+        written = [part for part in self.parts_order if part in parts]
+        for at, part in enumerate(parts):
+            if part not in written:
+                written.insert(written.index(parts[at - 1]) + 1 if at else 0, part)
+        return written
 
     @property
     def events(self) -> list[DomainEvent]:
@@ -512,16 +1083,24 @@ class Aggregate(SectionNode, Module):
         if self.root is None:
             self.root = Entity(self.name, 1)
 
-    def write_classes_into(self, module: Module, draws_repository_in_root: bool = False) -> None:
+    def write_classes_into(self, module: Module, as_aggregate_view: bool = False) -> None:
         """Write the aggregate into module as code holds it: each card a class kept in the aggregate's place, and the
-        root alone when it has no cards. A drawing draws the repository inside its root's card, as the model fidelity
-        lays an aggregate out; code keeps it a class of its own."""
-        written = {id(card): card.write_into(module, self.place_labels) for card in self.ordered_cards}
-        if draws_repository_in_root:
+        root alone when it has no cards. The aggregate view, the model fidelity's drawing, draws the repository inside
+        its root's card, as the model fidelity lays an aggregate out, and leaves out each block the tactics fidelity
+        designs, such as a factory, that code does not declare (``drawn_on_aggregate_view``); code keeps every block a
+        class of its own."""
+        cards = [card for card in self.ordered_cards if not as_aggregate_view or self.drawn_on_aggregate_view(card)]
+        written = {id(card): card.write_into(module, self.place_labels) for card in cards}
+        if as_aggregate_view:
             self._fold_into_root(module, written)
         if not module.classes and self.root is not None:
             self.root.write_into(module, self.place_labels)
         self._depend_across(module)
+
+    def drawn_on_aggregate_view(self, card: DomainClass) -> bool:
+        """Whether the aggregate view draws card: every block the model designs, and a block the tactics fidelity
+        designs only when code declares it, so the view still matches the code it describes (aggregate-view-only)."""
+        return card.tactical.kind() not in _DESIGNED_AT_TACTICS or card.node_path in self.coded_blocks
 
     def _fold_into_root(self, module: Module, written: dict[int, OoadClass]) -> None:
         """Draw each repository inside the root's class, below the root's operations, in place of a class of its own,
@@ -574,18 +1153,43 @@ class Aggregate(SectionNode, Module):
         return any(part in roots for part in pascal_type_names(prop.type_hint or "")) and prop.type_hint.strip() not in roots
 
 
+@agent_toolset
 class ContextMapping(DomainNode):
     """How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on
     the line it sits on (its sequential order). Each side names an aggregate, alone or after the context that holds it
     (`Sales · cart`); the two sides are saved with the graph, so a reader of a graph opened from its save has them."""
 
     _semantic_type_name = "ContextMapping"
-    graph_facts = ("local", "remote", "pattern")
+    graph_facts = ("local", "remote", *Integration.FIELDS)
+    editable_fields = {field: str for field in Integration.FIELDS}
+    document_edits = frozenset({"edit_field"})
+    tool_details = {"edit_field": "The pattern is how the two contexts agree, such as `customer-supplier`; crosses is what passes between them, and integration the call that passes it."}
+    # The aggregates it joins are the ones its integration is written under and links to.
+    fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink"}
+
+    def rename(self, name: str) -> "ContextMapping":
+        """Refused, and no tool: a mapping is called by the two aggregates it joins, which the aggregate's link tools
+        choose (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "rename")
+
+    def field_edited(self, field: str, text: str) -> "ContextMapping":
+        """Write text as field of the integration that writes this mapping, the base class's ``edit_field`` tool."""
+        FieldText(self, field, text).checked()
+        node = self._graph_node
+
+        def edit(sections: "DescribedSections", line: int) -> None:
+            index = node.practice.reading.in_graph.edge_index
+            local, remote = (index.from_parent(side, node)[0].child for side in ("local", "remote"))
+            described, reached = (sections.aggregate(node.practice.reading.document_place(each).line) for each in (local, remote))
+            setattr(next(each for each in described.integrations if described.reaches(each, reached)), field, text.strip())
+
+        return self.document_edited("edit_field", edit)
 
     def __init__(self, local: str = "", remote: str = "", line: int = 0) -> None:
         super().__init__(f"{local} → {remote}", line)
         self.local = local
         self.remote = remote
+        self.direction = self.crosses = self.integration = self.sync = ""
         # The integration pattern the mapping follows, when the document that lists it names one.
         self.pattern = ""
 
@@ -605,6 +1209,11 @@ class AggregateLink(NamedTuple):
     line: int
 
 
+def _is_own_file(file: str) -> bool:
+    """Whether file, a path, is the own file of the bounded context its folder is."""
+    return PurePosixPath(Path(file).as_posix()).match(_OWN_FILE)
+
+
 class ContextFile:
     """A bounded context's own file, `.context/bounded-context.md`, whose folder is the context in code. Its `# Title`
     names the context; under `Aggregates:` it names each aggregate as a link to that aggregate's heading in the domain
@@ -620,6 +1229,15 @@ class ContextFile:
         """The context's name as the file's `# Title` gives it; empty for a file with no title."""
         found = _CONTEXT_TITLE.search(self.text)
         return found.group(1).strip() if found else ""
+
+    def titled(self, name: str) -> "ContextFile":
+        """The file naming the context name, every other line as it is: its title rewritten, or put in as its first line
+        when it has none, where the folder named the context."""
+        found = _CONTEXT_TITLE.search(self.text)
+        if found is None:
+            ending = "\r\n" if "\r\n" in self.text else "\n"
+            return ContextFile(f"# {name}{ending}{ending}{self.text}")
+        return ContextFile(f"{self.text[:found.start(1)]}{name}{self.text[found.end(1):]}")
 
     @property
     def line_count(self) -> int:
@@ -642,7 +1260,7 @@ class ContextFile:
         path as written from this file: every other line the file holds is kept, and an aggregate it named in plain
         words or by an earlier link is named once, by the new link. A file with no text is written new, with the
         context's title and what the domain model says the context is."""
-        links = [_AGGREGATES_LABEL, *(f"- [{aggregate.name}]({domain_model}#{heading_anchor(aggregate.name)})" for aggregate in context.aggregates)]
+        links = [_AGGREGATES_LABEL, *(f"- [{aggregate.name}]({domain_model}#{aggregate.anchor})" for aggregate in context.aggregates)]
         if not self.text.strip():
             opening = [f"# {context.name}", "", *([context.description, ""] if context.description else [])]
             return ContextFile("\n".join([*opening, *links]) + "\n")
@@ -681,6 +1299,180 @@ class BoundedContext(SectionNode, Module):
     """The aggregates this context opens: each format's context names its own format's aggregate."""
     # The graph keeps who owns the context, which its label writes after its name, so a drawing's ids are known.
     graph_facts = (*Module.graph_facts, "owner")
+    child_kinds = {"Aggregate": {"description": str, "root": str, "identity": str}, "BoundedContext": {"owner": str, "description": str}}
+    movable_under = ("BoundedContext",)
+    document_edits = frozenset({"new_aggregate", "new_bounded_context", "new_context_after", "move_under", "move_to_top", "set_dependencies"})
+    fact_tools = {"mappedTo": "aggregate.link"}
+    tool_details = {
+        "new_aggregate": "Its description is what the aggregate keeps true; its root is the name of the entity that is its only way in, given a card at the model fidelity; identity is the property that names the root, such as `orderId: OrderId`, as aggregate.new_entity_root takes it, and needs a root.",
+        "new_bounded_context": "It is nested in this one; its owner is who keeps it, such as `custom` or a vendor.",
+    }
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> BoundedContext:
+        """Take this bounded context, every context nested in it and everything headed under each out of its markdown
+        file and off the knowledge graph, and answer it (``PersistentNode.removed``)."""
+        self._code_gone_first()
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        held = [each for each in reading.in_graph.nodes("BoundedContext") if each is node or each.path.startswith(f"{node.path}/")]
+        files = {place.file for each in held if (place := reading.document_place(each)) is not None} | {each.source.file for each in held}
+        with FilesOfEdit(reading.graph, [reading.root / file for file in sorted(files) if (reading.root / file).is_file()]).or_taken_back():
+            for nested in [each for each in self.persisted_on.edges.direct_children(node) if each.type == "BoundedContext"]:
+                BoundedContext.from_graph_node(nested, node.practice).remove()
+            return self.removed()
+
+    def removed(self) -> SectionNode:
+        """Take this context out as any section is (``SectionNode.removed``); one read from its own file goes from the
+        document that heads it, and its own file, which marks the folder as a context, goes with it."""
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        if not _is_own_file(node.source.file):
+            return super().removed()
+        self._code_gone_first()
+        place = reading.document_place(node)
+        if place is not None:
+            aggregates = [each for each in reading.in_graph.nodes("Aggregate") if each.path.startswith(f"{node.path}/") and reading.document_place(each) is not None]
+            lines = [self._line_of(each) for each in aggregates]
+
+            def edit(sections: DescribedSections, line: int) -> None:
+                described = sections.context(line)
+                sections.map.let_go([sections.aggregate(each) for each in lines])
+                sections.map.contexts.remove(described)
+
+            self.document_edited("remove", edit)
+        own = Path(reading.root) / node.source.file
+        reading.graph.file_texts.write_held()
+        reading.graph.file_texts.take_away(own)
+        if not any(own.parent.iterdir()):
+            own.parent.rmdir()
+        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_context_after(self, name: str, owner: str = "", description: str = "") -> BoundedContext:
+        """Add a bounded context called name, kept by owner and described by description, after this one, under the
+        context that holds this one when one does; answer this context. A name already held there is refused before any
+        line is written (*NodeNotAddable*)."""
+        node = self._graph_node
+        parent = self.persisted_on.edges.direct_parent(node)
+        beside = self.persisted_on.edges.direct_children(parent)
+        if any(each.local_name == Name(name).kebab for each in beside) or not Name(name).kebab:
+            raise NodeNotAddable(self, "BoundedContext", name, "it needs a name no context beside it has")
+        _refuse_owner_in_name("new_context_after", name)
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            described = sections.context(line)
+            added = BoundedContext.called(name, owner, description)
+            added.part_of, added.holder = described.part_of, described.holder
+            sections.map.put_context(added, sections.map.context_after_nested(described))
+
+        self.document_edited("new_context_after", edit)
+        self._added = next(each for each in self.persisted_on.edges.direct_children(parent) if each.local_name == Name(name).kebab)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_to_top(self) -> BoundedContext:
+        """Take this bounded context, with everything under it, out of the context it is nested in, so no context holds
+        it, and answer it; one already in none is left as it is."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        if in_graph.edge_index.direct_parent(node) is in_graph.root:
+            return self
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            sections.context(line).nest_in(None)
+
+        def taken() -> None:
+            MovedInGraph(in_graph, node.source.file).made_under(node, in_graph.root)
+            in_graph.edge_index.drop_edges([each for each in in_graph.edge_index.from_parent("belongsTo", node)])
+
+        return self.document_edited("move_to_top", edit, taken)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_dependencies(self, dependencies: list[str]) -> BoundedContext:
+        """Have this context's aggregates depend on exactly the aggregates dependencies names, each written as the path
+        of one of its aggregates, an arrow and the path of one in another context, `sales/order -> catalogue/book`:
+        each aggregate's integrations are set as ``aggregate.set_dependencies`` sets them; answer the context. A line
+        that names no such two aggregates is refused before any line is written (*LinkNotWritable*)."""
+        node = self._graph_node
+        own = [each for each in self.persisted_on.edges.direct_children(node) if each.type == "Aggregate"]
+        reached: dict[str, list[str]] = {each.path: [] for each in own}
+        links = Aggregate.editable_links["mappedTo"]
+        for written in dependencies:
+            local, _, remote = (part.strip() for part in written.replace("→", "->").partition("->"))
+            if local not in reached:
+                raise LinkNotWritable(self, "dependencies", written, f"it starts at none of this context's aggregates, {', '.join(reached) or 'of which it has none'}")
+            aggregate = next(each for each in own if each.path == local)
+            why = links.refused(Aggregate.from_graph_node(aggregate, node.practice, self.change_file), self._aggregate_at(remote).path)
+            if why:
+                raise LinkNotWritable(self, "dependencies", written, why)
+            reached[local].append(remote)
+        for aggregate in own:
+            Aggregate.from_graph_node(aggregate, node.practice, self.change_file).set_dependencies(reached[aggregate.path])
+        return self
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name as the `# Title` of the context's own file (``ContextFile.titled``), which names it; any other
+        document heads it as a section (``SectionNode.renamed_on_own_lines``)."""
+        file = (lines.place or self._graph_node.source).file
+        if not _is_own_file(file):
+            super().renamed_on_own_lines(lines, name)
+            return
+        texts = self.persisted_on.file_texts
+        path = Path(self._source_root) / file
+        named = ContextFile("".join(texts.of(path))).titled(name)
+        lines.rewrite_file(named.text)
+        self._graph_node.source.end_line = named.line_count
+
+    def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
+        described, holder = sections.context(line), sections.context(self._line_of(move.parent))
+        described.nest_in(holder)
+        sibling = move.sibling
+        if sibling is not None and sibling.type == "BoundedContext":
+            sections.map.contexts.remove(described)
+            sections.map.put_context(described, sections.context(self._line_of(sibling)))
+
+    def child_written(self, add: NodeAdd) -> Any:
+        """Write the new aggregate or nested context add puts under this one in the document that describes this
+        context, whichever file its tools named it by, and have the knowledge graph take it; answer the graph's new
+        node."""
+        sibling, kind = add.sibling, add.kind
+        _refuse_owner_in_name(f"new_{Name(kind).snake}", add.name)
+        fields = {name: str(value).strip() for name, value in add.fields.items()}
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            described = sections.context(line)
+            if kind == "BoundedContext":
+                added = BoundedContext.called(add.name, fields.get("owner", ""), fields.get("description", ""))
+                added.nest_in(described)
+                beside = sections.context(self._line_of(sibling)) if sibling is not None and sibling.type == kind else None
+                sections.map.put_context(added, beside or sections.map.context_after_nested(described))
+                return
+            beside = sections.aggregate(self._line_of(sibling)) if sibling is not None and sibling.type == kind else None
+            described.put_aggregate(Aggregate.called(add.name, fields.get("description", ""), fields.get("root", ""), fields.get("identity", "")), beside)
+
+        self.document_edited(f"new_{Name(kind).snake}", edit)
+        self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.type == kind and each.local_name == Name(add.name).kebab)
+        return self._added
+
+    @classmethod
+    def called(cls, name: str, owner: str, description: str) -> BoundedContext:
+        """A new context called name, kept by owner and described by description, holding nothing."""
+        context = cls(name, 1)
+        context.owner, context.description = owner, description.strip()
+        return context
+
+    def put_aggregate(self, aggregate: Aggregate, before: Aggregate | None = None) -> None:
+        """Hold aggregate just before before, one of its aggregates, else last."""
+        at = next((index for index, each in enumerate(self.aggregates) if each is before), len(self.aggregates))
+        self.aggregates.insert(at, aggregate)
 
     def __init__(self, name: str = "", sequential_order: int = 0, graph: Graph | None = None, **kwargs) -> None:
         if isinstance(name, Graph):
@@ -688,6 +1480,10 @@ class BoundedContext(SectionNode, Module):
             name = "bounded context"
         super().__init__(name, sequential_order, graph=graph)
         self.owner = ""
+        # The link to the heading of the context this one is nested in, as a document writes it; empty for one in none.
+        self.part_of = ""
+        # That context, in a map that holds each context where its document heads it.
+        self.holder: BoundedContext | None = None
         self.contexts = ModelChildren(self, "contexts")
         self.aggregates = ModelChildren(self, "aggregates")
         self.context_file_lines = 1
@@ -702,30 +1498,34 @@ class BoundedContext(SectionNode, Module):
         # The notes under each heading that groups aggregates, by that heading.
         self.group_notes: dict[str, list[str]] = {}
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_aggregate(self, name: str, description: str = "") -> Aggregate:
-        """Add an aggregate called name, keeping description true, after this context's aggregates and every context
-        under it in its markdown domain model, its `###` heading and description as the markdown format writes an
-        aggregate (*AggregateSection*), and answer it (``PersistentNode.put_under``)."""
-        # The markdown format's module imports this one.
-        from cdd_guidance.practices.ddd.model.markdown.nodes import AggregateSection
-
-        added = Aggregate(name, 1)
-        added.description = description.strip()
-        return self.put_under(AggregateSection(added).lines())
-
     @property
     def label(self) -> str:
         """The context's name, with its owner after `|` when it has one: `Customer | custom`."""
         return f"{self.name} | {self.owner}" if self.owner else self.name
 
+    @property
+    def heading_link(self) -> str:
+        """A link to this context's `## Name | owner` heading, as a context nested in it names it."""
+        return f"[{self.name}](#{self.anchor})"
+
+    @property
+    def heading_words(self) -> str:
+        return self.label
+
+    def nest_in(self, holder: BoundedContext | None) -> None:
+        """Be part of holder, as the line under this context's heading says; of no context with none."""
+        self.holder, self.part_of = holder, holder.heading_link if holder is not None else ""
+
+    def is_opened_by(self, link: str) -> bool:
+        """Whether link opens this context's heading, written with its owner or with its name alone."""
+        found = _HEADING_LINK.match(link)
+        return found is not None and found.group("anchor") in ((self.anchor,) if self.numbered_anchor else (self.anchor, heading_anchor(self.name)))
+
     def load_context_folder(self, folder: Path) -> None:
         """Read the folder that holds this context in code: its name is the title of `.context/bounded-context.md`,
         else the folder's own name, its context mappings are the `Local → Remote` lines that file lists, and it owns
         the facts every code folder carries."""
-        file = ContextFile((folder / ".context" / "bounded-context.md").read_text(encoding="utf-8"))
+        file = ContextFile(text_at(folder / ".context" / "bounded-context.md"))
         self.name = file.title or folder.name
         self.context_file_lines = file.line_count
         self.mappings = file.mappings
@@ -831,6 +1631,82 @@ class BoundedContextMap(FormatAdapter):
     def append_context(self, context: BoundedContext) -> None:
         self.contexts.append(context)
 
+    def renamed(self, section: BoundedContext | Aggregate, name: str) -> None:
+        """Call section, a context or an aggregate of the map, name, and have each link of the map to its heading open it
+        under that name: an integration that reaches it or an aggregate of it, and the line of each context nested in
+        it. An event names its consumers by the aggregates themselves."""
+        arcs = [(each, self.aggregate_reached_by(each)) for aggregate in self.every_aggregate for each in aggregate.integrations]
+        nested = [each for each in self.contexts if isinstance(section, BoundedContext) and self.holder_of(each) is section]
+        old, section.name = section.name, name
+        for integration, reached in arcs:
+            if reached is section:
+                integration.target_renamed(old, section)
+            elif reached is not None and reached.parent is section:
+                integration.context_renamed(old, name)
+        for context in nested:
+            context.nest_in(section)
+
+    def holder_of(self, context: BoundedContext) -> BoundedContext | None:
+        """The context whose heading the line of context says it is part of opens; none for one that is part of none."""
+        if context.holder is not None and any(each is context.holder for each in self.every_context):
+            return context.holder
+        return next((each for each in self.every_context if each is not context and each.is_opened_by(context.part_of)), None) if context.part_of else None
+
+    def links_held(self) -> None:
+        """Have each integration hold the aggregate its link opens, and each context the one it is part of, so each
+        keeps it while an edit changes the headings."""
+        for aggregate in self.every_aggregate:
+            for integration in aggregate.integrations:
+                integration.reached = self.aggregate_reached_by(integration)
+        for context in self.every_context:
+            context.holder = self.holder_of(context)
+
+    def anchored(self, numbered: dict[int, str]) -> bool:
+        """Give each context and aggregate the anchor numbered holds for it, by its model object, and have every link of
+        the map open the heading it opened; whether an anchor changed. An event names its aggregates themselves."""
+        sections = [*self.every_context, *self.every_aggregate]
+        if all(each.numbered_anchor == numbered.get(id(each), "") for each in sections):
+            return False
+        self.links_held()
+        for each in sections:
+            each.numbered_anchor = numbered.get(id(each), "")
+        for aggregate in self.every_aggregate:
+            for integration in aggregate.integrations:
+                if integration.reached is not None:
+                    integration.link = f"#{integration.reached.anchor}"
+        for context in self.every_context:
+            if context.holder is not None:
+                context.nest_in(context.holder)
+        return True
+
+    def let_go(self, aggregates: list[Aggregate]) -> None:
+        """Take out what joins aggregates to the rest of the map: each integration to one of them, the events they emit
+        with each place another aggregate lists one, and each of them among the consumers of an event."""
+        emitted = {event.name for aggregate in aggregates for event in aggregate.events}
+        for other in self.every_aggregate:
+            for gone in aggregates:
+                other.integrate_no_more(gone)
+            other.consumed_events = [name for name in other.consumed_events if name not in emitted]
+            for event in other.events:
+                event.consumers = [each for each in event.consumers if not any(each is gone for gone in aggregates)]
+        for gone in aggregates:
+            if gone.root is not None:
+                gone.root.properties = [each for each in gone.root.properties if not isinstance(each, DomainEvent)]
+
+    def put_context(self, context: BoundedContext, before: BoundedContext | None = None) -> None:
+        """Hold context just before before, one of the map's contexts, else last."""
+        self.contexts.insert(next((at for at, each in enumerate(self.contexts) if each is before), len(self.contexts)), context)
+
+    def context_after_nested(self, context: BoundedContext) -> BoundedContext | None:
+        """The context the map holds after context and each context written after it as part of it, or of one of those;
+        none when they are the map's last."""
+        at = next(index for index, each in enumerate(self.contexts) if each is context) + 1
+        held = [context]
+        while at < len(self.contexts) and any(self.holder_of(self.contexts[at]) is each for each in held):
+            held.append(self.contexts[at])
+            at += 1
+        return self.contexts[at] if at < len(self.contexts) else None
+
     @property
     def every_aggregate(self) -> list[Aggregate]:
         """Every aggregate on the map, those in nested contexts included."""
@@ -848,13 +1724,13 @@ class BoundedContextMap(FormatAdapter):
         return True
 
     def aggregate_reached_by(self, integration: Integration) -> Aggregate | None:
-        """The aggregate an integration reaches: the one the drawing's arrow it was read from points at, else the one
-        whose heading its link opens; none for an integration that writes its target in plain words, since words name
-        no heading."""
-        if integration.reached is not None:
-            return integration.reached if any(item is integration.reached for item in self.every_aggregate) else None
+        """The aggregate an integration reaches: the one it holds, as the drawing's arrow it was read from points at it,
+        else the one whose heading its link opens; none for an integration that writes its target in plain words, since
+        words name no heading."""
+        if integration.reached is not None and any(item is integration.reached for item in self.every_aggregate):
+            return integration.reached
         anchor = integration.link.partition("#")[2]
-        return next((item for item in self.every_aggregate if anchor and heading_anchor(item.name) == anchor), None)
+        return next((item for item in self.every_aggregate if anchor and item.anchor == anchor), None)
 
     @property
     def holds_classes_only(self) -> bool:
@@ -895,23 +1771,23 @@ class BoundedContextMap(FormatAdapter):
         labels = path.split(_PATH)
         return self.context_at(labels[:-1]).aggregate_named(labels[-1])
 
-    def wire_events(self, entries: list[str]) -> None:
+    def wire_events(self, entries: list[str]) -> list[DomainEvent | None]:
         """Read each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry of an event map onto its
-        producer's root."""
+        producer's root; answer the event each entry wires, none for one that names its producer in words."""
         wiring = _EventWiring(self.every_aggregate)
-        for entry in entries:
-            wiring.wire(entry)
+        return [wiring.wire(entry) for entry in entries]
 
-    def write_classes(self, model: CleanEngineeringModel, draws_repository_in_root: bool = False) -> None:
+    def write_classes(self, model: CleanEngineeringModel, as_aggregate_view: bool = False) -> None:
         """Write this map into model, a Clean Engineering model of some format, as that format's own modules and
         classes: one module per aggregate, named by the aggregate's place, holding a class for each of its building
-        blocks; a drawing draws each repository inside its root's class instead."""
+        blocks; the aggregate view draws each repository inside its root's class instead, and leaves out the blocks
+        tactics designs that code does not declare."""
         modules: list[Module] = []
         for aggregate in self.every_aggregate:
             module = model.load_module(aggregate)
             module.name = aggregate.code_place
             module.sequential_order = len(modules) + 1
-            aggregate.write_classes_into(module, draws_repository_in_root)
+            aggregate.write_classes_into(module, as_aggregate_view)
             modules.append(module)
         model.modules = modules
 
@@ -1012,22 +1888,23 @@ class _EventWiring:
     made once per map."""
 
     def __init__(self, aggregates: list[Aggregate]) -> None:
-        self._aggregates = {heading_anchor(item.name): item for item in reversed(aggregates)}
+        self._aggregates = {item.anchor: item for item in reversed(aggregates)}
         self._services: dict[str, DomainService] = {}
 
-    def wire(self, entry: str) -> None:
+    def wire(self, entry: str) -> DomainEvent | None:
         """One `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`
         entry. The producer is the aggregate whose heading its link opens; an entry that names its producer in words
-        wires nothing, since words name no heading."""
+        wires nothing, since words name no heading. Answers the event it wires."""
         name, _, rest = entry.partition(":")
         emitted, _, consumed = rest.partition("consumed by")
         producer = self._linked(emitted.replace("emitted by", "").strip(" ;"))
         if producer is None or producer.root is None:
-            return
+            return None
         event = self._event_of(producer, name.strip())
         for consumer in (part.strip() for part in consumed.split(",")):
             if consumer:
                 event.consumers.append(self._consumer(consumer, len(event.consumers) + 1))
+        return event
 
     def _linked(self, written: str) -> Aggregate | None:
         """The aggregate whose heading written, a link, opens; none for words."""
@@ -1039,6 +1916,7 @@ class _EventWiring:
         event = next((item for item in producer.events if item.name == name), None)
         if event is None:
             event = DomainEvent(name, len(producer.root.properties))
+            event.is_listed = False
             producer.root.properties.append(event)
         event.emitted_by(producer)
         return event

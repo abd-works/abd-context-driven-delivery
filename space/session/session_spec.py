@@ -23,6 +23,7 @@ from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
+from harness.installation.context_config import ContextConfig
 from harness.graph.render_stamps import RenderedBy
 from harness.guidance.guidance import PracticeGuidance
 from harness.installation.data_class import data_of
@@ -41,6 +42,7 @@ from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
 from space.session.session import MainStaysOpenError
 from space.session.sessions import SERVED_SESSIONS
+from space.session.session_graph import SessionGraph
 from space.work_state import WorkState
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
@@ -88,11 +90,16 @@ def read_beside_branch(spec, branch: str):
 
 
 with description("a session"):
+    # Most examples make a project of their own, so each removes what it made once its sessions are let go.
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     # (S) Session --> Persist Hook Session
     with context("that a hook event reads"):
@@ -156,6 +163,20 @@ with description("a session"):
             with it("should be the one session its sessions hold, whichever call reads it"):
                 expect(ToolCall({}, self.repo).session is ToolCall({}, self.repo).session).to(equal(True))
 
+        # Card 03161d30b750: at its start the cdd server opened a whole graph for every session a chat had open, about
+        # 1,700 MB on 2026-12-14 that nothing had asked for in 25 minutes.
+        with context("with a chat working there on another session, as the cdd server starts"):
+            with before.each:
+                self.home.sessions(self.repo).switch("alpha", self.repo / "work", create=True)
+                self.home.sessions(self.repo).switch("main")
+                WorkState(self.repo, "chat-on-alpha").session = "alpha"
+                self.warmed = []
+                with patch.object(SessionGraph, "warm", autospec=True, side_effect=lambda graph, call=None: self.warmed.append(graph._session.name)):
+                    SESSION_OPENING.warm_open_in(ToolCall(project=self.repo, request=ToolRequest(answers_a_chat=True)))
+
+            with it("should open only the graph of the session open in the checkout, leaving the chat's until it is asked for"):
+                expect(self.warmed).to(equal(["main"]))
+
         # Reported 2026-12-02 from pml-web: a session created with workpath "systems" saved
         # "C:/Users/jeffa/.cdd/runtime/systems", the folder read from the cdd server's own working folder, so its root
         # fell back to the whole repository and every graph build read all of it.
@@ -204,6 +225,8 @@ with description("a session"):
                 os.environ.pop("CDD_CHATS_FOLDER", None)
             else:
                 os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
+            SERVED_SESSIONS.forget_under(self.repo)
+            shutil.rmtree(self.repo, ignore_errors=True)
 
     # (S:system) Cdd Server --> Keep Queue Across Handoff
     with context("that a chat writes a handoff while its prompt queue holds cards"):
@@ -691,8 +714,6 @@ with description("a session"):
             # default formats than main's: the ticket reads its own, whichever checkout's sessions read the ticket.
             with context("that the repository's own sessions read, with a config.json of its own in its worktree"):
                 with before.each:
-                    from harness.installation.context_config import ContextConfig
-
                     ContextConfig(self.repo).update(practice_folders={"stories": "main-stories"})
                     ContextConfig(self.worktree).update(practice_folders={"stories": "ticket-stories"})
                     self.session = self.home.sessions(self.repo).named("alpha")
@@ -1068,10 +1089,14 @@ with description("a session"):
 # (S) Session --> Open Session Loop
 with description("a loop"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     with context("that is opened"):
         with before.each:
@@ -1142,9 +1167,13 @@ with description("a loop"):
 # (E) Record Session Log
 with description("an action"):
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made())
         self.called = self.repo
@@ -1252,10 +1281,14 @@ with description("an action"):
 # (S) Session --> Load Practice Guideline
 with description("a practice"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     # One project for every example here, made once: each reads what the session and the calls after it answered and
     # changes nothing, and making a project on disk and switching to its session for each example took one of them past
@@ -1336,13 +1369,15 @@ with description("a practice"):
             shutil.rmtree(self.repo, ignore_errors=True)
 
         # (S) Session --> Read Saved Graph When First Opened
-        with context("with a graph loaded and saved in its workpath"):
+        with context("with a class written in its workpath"):
             with before.each:
                 (self.work / "order.py").write_text("class Order:\n    def place(self) -> None:\n        pass\n", encoding="utf-8")
-                self.session.graph.load_working_copy(str(self.work), {"clean_engineering": str(self.work)})
 
-            with it("should hold the saved nodes when another process first opens the session"):
+            # A session's graph opens by names (card baf9af6cecfc): another process reads a class's file when it is
+            # opened, not from a saved graph.
+            with it("should hold the class once another process first opens the session and opens the class's file"):
                 reopened = Sessions(self.repo).current().graph
+                reopened.reads.open_files([self.work / "order.py"])
                 practice = reopened.practices.held["clean_engineering"]
                 expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Order"))
 
@@ -1419,45 +1454,21 @@ with description("a practice"):
                     (self.work / ".context" / "story-map.md").write_text("# Map\n", encoding="utf-8")
                     expect(self.session.session_files.file_manager.read(".context/story-map.md").text).to(equal("# Map\n"))
 
-            with context("with session.json naming a root folder for the practice"):
+            with context("with the repository's config naming a folder for the practice"):
                 with before.each:
-                    self.write_overrides({"stories": {"root": "docs/stories"}})
+                    ContextConfig(self.repo).update(practice_folders={"stories": "docs/stories"})
 
-                with it("should use that root"):
+                with it("should write the practice's files under that folder"):
                     outputs = self.fidelity.session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([(self.work / "docs/stories/.context/story-map.md").resolve().as_posix()]))
 
-            with context("that a person chooses a folder as the practice's root"):
-                with it("should write the practice's files under that folder"):
-                    self.stories.keep_root(self.work / "docs")
-                    expect(self.stories.folder).to(equal((self.work / "docs").resolve()))
-
-                with it("should say the practice root is chosen"):
-                    self.stories.keep_root(self.work / "docs")
-                    expect(self.stories.is_root_chosen).to(equal(True))
-
-                with context("that is then put back to the default"):
-                    with it("should say the practice root is not chosen"):
-                        self.stories.keep_root(self.work / "docs")
-                        self.stories.use_default_root()
-                        expect(self.stories.is_root_chosen).to(equal(False))
-
-                with context("that then moves the session's workpath"):
-                    with it("should still write the practice's files under that folder"):
-                        self.stories.keep_root(self.work / "docs")
-                        self.session.choose_workpath("work/inner")
-                        expect(self.stories.folder).to(equal((self.work / "docs").resolve()))
-
-            with context("that a person chooses a folder inside .context as the practice's root"):
+            with context("with the repository's config naming a folder inside .context for the practice"):
                 with before.each:
-                    self.stories.keep_root(self.work / ".context" / "stories")
+                    ContextConfig(self.repo).update(practice_folders={"stories": ".context/stories"})
 
                 with it("should write the practice's documents in that folder itself"):
                     outputs = self.fidelity.session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()]))
-
-                with it("should say the practice root is chosen"):
-                    expect(self.stories.is_root_chosen).to(equal(True))
 
                 with it("should write the scenarios in the story_tests beside that .context"):
                     outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
@@ -1466,68 +1477,19 @@ with description("a practice"):
                         (self.work / "story_tests" / "{epic}/{epic_snake}_story.test.md").resolve().as_posix(),
                     ]))
 
-                with context("and the scenarios' own root one epic's folder in story_tests"):
-                    with it("should write the scenarios under that epic's folder only"):
-                        self.write_overrides({"stories": {"root": ".context/stories", "scenarios": {"root": "story_tests/manage-orders"}}})
-                        outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
-                        expect(outputs["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "manage-orders" / "{epic_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
-                with context("and a person chooses one epic's folder for the scenarios"):
-                    with it("should write the scenarios there and keep the story map in the practice's root"):
-                        self.stories.of_fidelity(self.stories.fidelities.entries["scenarios"]).choose_root("work/story_tests/manage-orders")
-                        scenarios = self.stories.fidelities["scenarios"].session_output.written.output_paths()["markdown"]
-                        story_map = self.fidelity.session_output.written.output_paths()["markdown"]
-                        expect((scenarios, story_map)).to(equal((
-                            [
-                                (self.work / "story_tests" / "manage-orders" / "{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
-                                (self.work / "story_tests" / "manage-orders" / "{epic_snake}_story.test.md").resolve().as_posix(),
-                            ],
-                            [(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()],
-                        )))
-
-                with context("and the scenarios' roots the folders of the sub-epics the session works on"):
-                    with before.each:
-                        self.write_overrides({"stories": {"root": ".context/stories", "scenarios": {"roots": ["story_tests/manage-orders/place-order", "story_tests/ship-orders/track-parcel"]}}})
-
-                    with it("should write the scenarios under each sub-epic's folder, and nowhere else in story_tests"):
-                        outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
-                        expect(outputs["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "place-order" / "{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "ship-orders" / "track-parcel" / "{story_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
-                    with it("should let the session's file manager read a story test in the second sub-epic"):
-                        story_test = self.work / "story_tests" / "ship-orders" / "track-parcel" / "track-parcel.story.shared.py"
-                        story_test.parent.mkdir(parents=True)
-                        story_test.write_text("shared_stories = None\n", encoding="utf-8")
-                        expect(self.session.session_files.in_root(story_test.resolve())).to(equal(True))
-
-                with context("and a person adds a second sub-epic's folder to the scenarios' roots"):
-                    with it("should write the scenarios under both folders"):
-                        scenarios = self.stories.of_fidelity(self.stories.fidelities.entries["scenarios"])
-                        scenarios.choose_root("work/story_tests/manage-orders/place-order")
-                        scenarios.add_root("work/story_tests/ship-orders/track-parcel")
-                        expect(self.stories.fidelities["scenarios"].session_output.written.output_paths()["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "place-order" / "{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "ship-orders" / "track-parcel" / "{story_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
                 with it("should let the session's file manager read the story tests in that story_tests"):
                     story_test = self.work / "story_tests" / "manage-orders" / "place-order" / "place-order.story.shared.py"
                     story_test.parent.mkdir(parents=True)
                     story_test.write_text("shared_stories = None\n", encoding="utf-8")
                     expect(self.session.session_files.file_manager.read("story_tests/manage-orders/place-order/place-order.story.shared.py").text).to(equal("shared_stories = None\n"))
 
-            with context("with session.json naming a root folder for the fidelity too"):
+            with context("whose session.json an older CDD wrote, naming a root folder for the practice and for a fidelity"):
                 with before.each:
                     self.write_overrides({"stories": {"root": "docs/stories", "story_map": {"root": "docs/map"}}})
 
-                with it("should prefer the fidelity's root"):
+                with it("should write where the repository's config says, here the session's own folder"):
                     outputs = self.fidelity.session_output.written.output_paths()
-                    expect(outputs["drawio"]).to(equal([(self.work / "docs/map/.context/story-map.drawio").resolve().as_posix()]))
+                    expect(outputs["drawio"]).to(equal([(self.work / ".context/story-map.drawio").resolve().as_posix()]))
 
             with context("with session.json naming a file for a single-file output"):
                 with before.each:
@@ -1552,8 +1514,6 @@ with description("a practice"):
 
         with context("with config.json practice_folders pointing a practice at the workpath"):
             with before.each:
-                from harness.installation.context_config import ContextConfig
-
                 ContextConfig(self.repo).update(practice_folders={"bdd": "."})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
@@ -1564,8 +1524,6 @@ with description("a practice"):
 
         with context("with config.json formats switching on the diagram formats for every fidelity"):
             with before.each:
-                from harness.installation.context_config import ContextConfig
-
                 ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.stories = self.home.sessions(self.called).current().practice("stories")
@@ -1580,20 +1538,17 @@ with description("a practice"):
                 chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
-        with context("with a root a person chose for the practice"):
+        with context("with the repository's config naming a folder for the practice"):
             with before.each:
                 self.custom = self.repo / "custom-bdd"
                 self.custom.mkdir()
-                self.session.practice("bdd").keep_root(self.custom)
+                ContextConfig(self.repo).update(practice_folders={"bdd": str(self.custom)})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
                 self.opened = self.session.practice("bdd")
 
             with it("should point that practice's folder at that folder"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.custom.resolve()))
-
-            with it("should keep that folder in the session's session.json and nowhere else"):
-                expect((self.repo / ".context" / "practices.json").exists()).to(equal(False))
 
 
     # The practice is turned off once, and every example reads what that one change saved and shows.
@@ -1655,8 +1610,7 @@ with description("a practice"):
             self.tree = _REPO_ROOT / "harness" / "guidance"
             self.home.sessions(self.repo).switch("alpha", self.work, create=True)
             self.session = self.home.sessions(self.called).current()
-            for practice in ("clean_engineering", "stories", "bdd"):
-                self.session.practice(practice).keep_root(self.tree)
+            ContextConfig(self.repo).update(practice_folders={practice: str(self.tree) for practice in ("clean_engineering", "stories", "bdd")})
             self.home.sessions(self.repo).switch("alpha", create=True)
             self.session = self.home.sessions(self.called).current()
             started = time.perf_counter()
@@ -2251,9 +2205,10 @@ with description("a session's guidance selection") as self:
 # (S) Session --> Switch Session
 with description("a session on an MCP host whose CDD_REPO is the CDD checkout, not the project"):
     with before.each:
-        self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
         self._prior_repo = os.environ.get("CDD_REPO")
         self._prior_project = os.environ.get("CDD_PROJECT")
+        self.home = ExampleHome()
         self.cdd = Path(SPEC_FOLDERS.made(prefix="checkout-"))
         (self.cdd / ".git").mkdir()
         self.home.sessions(self.cdd).switch("overlay", Path.home(), create=True)
@@ -2268,7 +2223,10 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = prior
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     with context("with a session named on the project"):
         with before.each:
@@ -3193,17 +3151,17 @@ with description("a session whose graph two calls first ask for at once"):
         SPEC_RUN_HOME.ensure()
         self.repo = Path(SPEC_FOLDERS.made())
         session = Sessions(self.repo).current()
-        self.original = GraphReads.open_saved
+        self.original = GraphReads.open_names
         self.made: list[object] = []
         opened = self.original
 
         def slow_open(reads, folder):
-            # A slow read of the saved graph, so both calls are inside their first ask together.
+            # A slow read of the names, so both calls are inside their first ask together.
             self.made.append(reads)
             time.sleep(0.2)
             return opened(reads, folder)
 
-        GraphReads.open_saved = slow_open
+        GraphReads.open_names = slow_open
         gate = threading.Barrier(2)
         self.graphs: list[object] = []
 
@@ -3217,7 +3175,7 @@ with description("a session whose graph two calls first ask for at once"):
         for caller in callers:
             caller.join()
 
-        GraphReads.open_saved = self.original
+        GraphReads.open_names = self.original
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)

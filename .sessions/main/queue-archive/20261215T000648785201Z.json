@@ -1,0 +1,35 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:06:48.785201+00:00",
+  "prompts": [
+    {
+      "id": "641319cedc3b",
+      "text": "Fourth of five DDD cards from the person's \"nothind for aggregates or each tactic\". In ddd/model/schema.yaml a factory and a specification have only a name and the aggregate they belong to. Give each its link: a factory creates one root, valid with its whole aggregate (factory-is-complex-creation: only where creation needs a subtype choice, several rules or outside collaborators); a specification judges one kind of domain object, and is used by one or more queries, validations or factories (specification-is-reusable-rule: more than one user, else it is a plain operation). Both are declared at tactics fidelity only and never drawn on the model view (aggregate-view-only). Tools: add, rename, move, remove, and set what it creates or judges, in every format that holds the tactics. Check the source rules in ddd.md before fixing a number, and report any the source does not settle instead of choosing it.",
+      "steps": [
+        {
+          "text": "Failing specs for the links and their limits",
+          "state": "pending"
+        },
+        {
+          "text": "Schema, tools and refusals",
+          "state": "pending"
+        },
+        {
+          "text": "Rules with a failing and a repaired example",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "pending"
+        },
+        {
+          "text": "Already written and pushed with card 6dc97e6de838 in a5b7b1964, no patch needed: creates and judges links set by tools on cards (model/block_links.py, schema.yaml). Left: read them from code too, draw factories and specifications on the model view, rules with failing and repaired examples, ddd.md text",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Domain design",
+      "title": "Factories and specifications: what each creates or judges, with tools"
+    }
+  ]
+}

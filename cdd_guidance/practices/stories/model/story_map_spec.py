@@ -32,6 +32,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StoryMap,
     StoryType,
     Epic,
+    actors_in,
 )
 
 
@@ -1064,8 +1065,8 @@ with description("a scenario that belongs to a story") as self:
 
 def _drawn_before(path: str) -> DrawnBefore:
     """What a story map's drawing drew before an edit of the node at path: a page cell, the epic's header, a card of the
-    story under it, and a lane card of the story, whose id names its increment, which its key does not."""
-    keys = {"sell/order": ("sell/order", ""), "sell/order/wrap": ("sell/order/wrap", ""), "inc-lane/first/wrap": ("sell/order/wrap", "lane-card")}
+    story under it, and a lane card of the story, keyed by the story and by its increment, as a render keys it."""
+    keys = {"sell/order": ("sell/order", ""), "sell/order/wrap": ("sell/order/wrap", ""), "inc-lane/first/wrap": ("sell/order/wrap", "first", "lane-card")}
     return DrawnBefore("story-map.drawio", "story-map.md", DrawnKeys(("1", *keys), keys), path)
 
 
@@ -1080,7 +1081,15 @@ with description("what an edit's change keeps of a story map's drawing before it
             kept = Story("Wrap", 1).drawn_before_kept(_drawn_before("sell/order/wrap"))
             expect(kept.ids).to(equal(("1", "sell/order/wrap", "inc-lane/first/wrap")))
 
-    with context("for an increment, whose name the ids of its lane cards hold"):
-        with it("should keep every cell"):
+    with context("for an increment"):
+        with it("should keep only the cells drawn for the increment, its lane cards too, and those drawn for no node"):
             kept = Increment("First", 1).drawn_before_kept(_drawn_before("first"))
-            expect(kept.ids).to(equal(("1", "sell/order", "sell/order/wrap", "inc-lane/first/wrap")))
+            expect(kept.ids).to(equal(("1", "inc-lane/first/wrap")))
+
+
+with description("a Story"):
+    with context("whose heading points from two actors"):
+        with it("should show a view both, as change_actor takes them back"):
+            story = Story("Place Order")
+            story.actors = ["Customer", "Clerk"]
+            expect(actors_in(story.actor)).to(equal(story.actors))

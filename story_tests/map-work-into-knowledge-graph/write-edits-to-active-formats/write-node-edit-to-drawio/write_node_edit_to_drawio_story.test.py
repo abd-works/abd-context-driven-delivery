@@ -17,6 +17,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.actions.render.render import Render  # noqa: E402
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
@@ -71,6 +72,7 @@ class DrawioProject:
         session.mkdir(parents=True)
         (session / "session.json").write_text(json.dumps({"name": SESSION}), encoding="utf-8")
         self.drawing, self.drawn = drawing, drawn
+        self._file, self._fidelity = file, f"{practice.replace('_', '-')}-{fidelity.replace('_', '-')}"
         for path, written in ((file, text), (drawing, drawn)):
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(written, encoding="utf-8")
@@ -81,6 +83,14 @@ class DrawioProject:
         # A format no person picks, such as a UX map's JSON, is written whatever is chosen, so only drawio is chosen.
         for chosen in ((own.name, "drawio") if own.is_offered else ("drawio",)):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+
+    def rendered(self) -> DrawioProject:
+        """The project with its drawing drawn by the Render action, as a person asks for one: each cell linked to where
+        its node is written, which a drawing made of the file's text alone, with no graph, cannot say."""
+        source = Format.from_extension(Path(self._file).suffix).name
+        Render().for_call(ToolCall({"session": SESSION}, self.root)).render(self._fidelity, format="drawio", paths=[self._file], source=source)
+        self.drawn = self.written
+        return self
 
     def with_code(self, files: dict[str, str], practice: str, fidelity: str) -> DrawioProject:
         """The project with the code files that declare its nodes, and python chosen for fidelity, the practice's
@@ -128,15 +138,22 @@ def cell_of(drawing: str, cell_id: str) -> str:
     return found.group(0) if found else ""
 
 
+def cells_in(drawing: str) -> list[str]:
+    """What drawing writes for each of its cells, in order. The cell that holds the others is left out: the Render action
+    keeps the file it drew from on it, which an edit takes off, since the file then says something else."""
+    cells = re.findall(r"<(?:mxCell|UserObject)\b[^<]*?\bid=.*?(?=<(?:mxCell|UserObject)\b[^<]*?\bid=|</root>)", drawing, re.DOTALL)
+    return [cell.strip() for cell in cells[1:]]
+
+
 def label_of(drawing: str, cell_id: str) -> str:
     """The label drawing writes on the cell with cell_id, as draw.io shows it: its html read back from the XML."""
-    found = re.search(r'value="([^"]*)"', cell_of(drawing, cell_id))
+    found = re.search(r'(?:value|label)="([^"]*)"', cell_of(drawing, cell_id))
     return html.unescape(found.group(1)) if found else ""
 
 
 def members_drawn(drawing: str) -> str:
     """The label of the class ChangeLog's cell in drawing, which lists its members."""
-    return re.search(r'value="([^"]*)"', cell_of(drawing, "change-log-persistence-model--changelog")).group(1)
+    return re.search(r'(?:value|label)="([^"]*)"', cell_of(drawing, "change-log-persistence-model--changelog")).group(1)
 
 
 def without_cells(drawing: str, *cell_ids: str) -> str:
@@ -158,7 +175,7 @@ def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
 with story("Write Node Edit To Drawio"):
     with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | Stories | story Add Book | .context/story-map.drawio"):
         with given("the drawio format is active for the Stories practice"):
-            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map")
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
         with and_(".context/story-map.drawio holds the story Add Book on its own lines"):
             pass
         with when("the Agent renames the story Add Book through its node tool"):
@@ -166,16 +183,16 @@ with story("Write Node Edit To Drawio"):
             #   -> DrawnCells.renamed(old_id, new_id, label) -> ChangeLog.passed("drawio")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
         with then(".context/story-map.drawio holds the new name on the story's own lines"):
-            expect('value="Add Title"' in self.project.written).to(equal(True))
+            expect(label_of(self.project.written, "sell-books/fill-cart/add-title")).to(equal("Add Title"))
         with and_("every other line of .context/story-map.drawio is as it was"):
-            moved = self.project.drawn.replace('"sell-books/fill-cart/add-book', '"sell-books/fill-cart/add-title').replace('value="Add Book"', 'value="Add Title"')
-            expect(self.project.written).to(equal(moved))
+            moved = self.project.drawn.replace('"sell-books/fill-cart/add-book', '"sell-books/fill-cart/add-title').replace('label="Add Book" link="story-map.md#s-shopper----add-book"', 'label="Add Title" link="story-map.md#s-shopper----add-title"')
+            expect(cells_in(self.project.written)).to(equal(cells_in(moved)))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
     with scenario("A story removed is taken off the drawing"):
         with given("the drawio format is active for the Stories practice"):
-            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map")
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
         with and_(".context/story-map.drawio holds the story Remove Book on its own lines"):
             expect(cell_of(self.project.written, "sell-books/fill-cart/remove-book")).not_to(be_empty)
         with when("the Agent removes the story Remove Book through its node tool"):
@@ -192,7 +209,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with and_("harness/graph/.context/change-log-persistence-model.drawio holds the class ChangeLog on its own lines"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
@@ -208,7 +225,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | DDD | aggregate Order | .context/domain-model.drawio"):
         with given("the drawio format is active for the DDD practice"):
-            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model").rendered()
         with and_(".context/domain-model.drawio holds the aggregate Order on its own lines"):
             pass
         with when("the Agent renames the aggregate Order through its node tool"):
@@ -223,7 +240,7 @@ with story("Write Node Edit To Drawio"):
             moved = self.project.drawn.replace('"aggregate-ordering-custom-order"', '"aggregate-ordering-custom-purchase"').replace('value="Order" style="rounded=1', 'value="Purchase" style="rounded=1').replace('"ordering-custom-order--', '"ordering-custom-purchase--')
             # Each card names the aggregate it is drawn in by its new name too.
             moved = re.sub(r"(module=Ordering \| custom \S+ )Order;", r"\1Purchase;", moved)
-            expect(self.project.written).to(equal(moved))
+            expect(cells_in(self.project.written)).to(equal(cells_in(moved)))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -292,7 +309,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A class's member edit is drawn again in its drawio file from the class the graph holds | takes off | operation | append(change: NodeChange): NodeChange | without append | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice's model"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.drawio draws"):
             pass
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
@@ -307,7 +324,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A class's member edit is drawn again in its drawio file from the class the graph holds | renames to add | operation | append(change: NodeChange): NodeChange | holding add(change: NodeChange): NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice's model"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.drawio draws"):
             pass
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
@@ -322,7 +339,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("Each practice takes its removed node off its drawio file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with and_("harness/graph/.context/change-log-persistence-model.drawio draws the class NodeChange"):
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
         with when("the Agent removes the class NodeChange through its node tool"):
@@ -337,7 +354,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("Each practice draws its added node in its drawio file | Clean Engineering | class ChangeEntry after class ChangeLog | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with when("the Agent adds the class ChangeEntry after the class ChangeLog through its node tool"):
             # Agent -> ooad-class.new_class_after -> PersistentNode.put_after -> PersistentNode.write_in("drawio", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph (GraphClassModel) -> ChangeLog.passed("drawio")
@@ -352,7 +369,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("Each practice writes a fact of its node in its node's cell in its drawio file | Clean Engineering | stereotype Value Object | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with when("the Agent marks the class NodeChange a Value Object through its node tool"):
             # Agent -> ooad-class.set_stereotypes -> PersistentNode.rendered -> PersistentNode.write_in("drawio", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
@@ -366,7 +383,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A removal the drawing missed is taken off it by a later synch, the node already off the graph | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is switched off for the Clean Engineering practice's model"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": False})
         with and_("the Agent removed the class NodeChange, which the drawing still draws"):
             # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the drawing and
@@ -374,8 +391,8 @@ with story("Write Node Edit To Drawio"):
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
         with when("the drawio format is switched on and the graph synchs it"):
-            # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at node-change) -> Graph._removal_written
-            #   -> RemovalWritten.written_in("drawio") -> DrawnBefore.from_said -> DrawnAgain.taken_out -> ChangeLog.passed("drawio")
+            # graph.synch -> Graph._synched -> DrawingsCaughtUp.draw_next -> DrawnBefore.from_said -> DrawnAgain.taken_out
+            #   -> ChangeLog.wrote("drawio")
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
@@ -400,7 +417,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A drawing that does not draw what an edit changes is left as it was | Clean Engineering | moves before | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
         with when("the Agent moves the class NodeChange before the class ChangeLog through its node tool"):
             # Agent -> ooad-class.move_before -> PersistentNode.write_in("drawio") -> a class diagram keeps no order of
             #   its classes, so nothing to write -> ChangeLog.passed("drawio")
@@ -412,7 +429,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A drawing that does not draw what an edit changes is left as it was | DDD | edits the description of | aggregate Order | .context/domain-model.drawio"):
         with given("the drawio format is active for the DDD practice"):
-            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model").rendered()
         with when("the Agent edits the description of the aggregate Order through its node tool"):
             # Agent -> aggregate.edit_description -> PersistentNode.write_in("drawio") -> a domain model's drawing draws
             #   no description -> ChangeLog.passed("drawio")
@@ -424,7 +441,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A node read from its code is drawn in the drawing of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice's model, and its code format for its code"):
-            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
             self.project.with_code({CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", "code")
         with and_("harness/graph/.context/change-log-persistence-model.drawio holds the class ChangeLog its code declares"):
             pass
@@ -440,7 +457,7 @@ with story("Write Node Edit To Drawio"):
 
     with scenario("A node read from its code is drawn in the drawing of the model that holds it | DDD | aggregate Order | tactics | .context/domain-model.drawio"):
         with given("the drawio format is active for the DDD practice's model, and its code format for its tactics"):
-            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model").rendered()
             # The folder of the aggregate's code marks its bounded context with a card that names no owner.
             self.project.with_code({AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", "tactics")
         with and_(".context/domain-model.drawio holds the aggregate Order its code declares"):
@@ -461,7 +478,7 @@ with story("Write Node Edit To Drawio"):
             # Stories, with a drawing rendered before the story Add Book was written on the map: no cell draws the
             # story, so the drawing is drawn again from the graph and draws it anew.
             without = STORY_MAP_TEXT.replace("### (S) Shopper --> Add Book\n", "")
-            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, without), "stories", "story_map")
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, without), "stories", "story_map").rendered()
         with when("the Agent renames one of its nodes"):
             # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
             #   -> DrawnAgain.renamed (no cell to give a new id) -> the drawing drawn again from the graph

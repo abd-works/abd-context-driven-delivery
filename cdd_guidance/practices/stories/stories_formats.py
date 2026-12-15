@@ -10,6 +10,8 @@ from typing import Any
 
 from harness.graph.held_still import HeldStill
 from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
@@ -159,25 +161,33 @@ class StoriesFormats(PracticeFormats):
         written as those files, each by the path the fidelity declares for it."""
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
-            return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_thin_slice_layout)
+            with RewrittenLines.gathering() as rewritten, PlacesGathered.gathering() as placed:
+                content = request.drawn.drawn_by(diagram, request.written)
+            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout and bool(request.previous), rewritten=tuple(rewritten), placed=placed[-1])
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn
-            return Rendered(request.format, self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written), layout_kept=self._keeps_layout(request.format))
+            with RewrittenLines.gathering() as rewritten, PlacesGathered.gathering() as placed:
+                content = self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written)
+            return Rendered(request.format, content, layout_kept=self._keeps_layout(request), rewritten=tuple(rewritten), placed=placed[-1] if placed else CellsPlaced())
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)
             return Rendered(request.format, markdown.scenarios_files(STORY_TESTS_FOLDER))
         rendered = super().render(request)
-        if not self._keeps_layout(request.format):
+        if not self._draws_diagram(request):
             return rendered
-        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten)
+        return Rendered(rendered.format, rendered.content, layout_kept=self._keeps_layout(request), unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten, placed=rendered.placed or CellsPlaced())
 
-    def _keeps_layout(self, format: Format) -> bool:
-        """Whether a story map drawn in format places the cells of the drawing it is drawn over itself, so the save
+    def _draws_diagram(self, request: RenderRequest) -> bool:
+        diagram = self.adapter_class(request.format)
+        return isinstance(diagram, type) and issubclass(diagram, DiagramStoryMap)
+
+    def _keeps_layout(self, request: RenderRequest) -> bool:
+        """Whether a story map drawn for request places the cells of the drawing it is drawn over itself, so the save
         leaves each where the render put it, rather than back where the old drawing had a card the markdown has since
-        moved."""
-        diagram = self.adapter_class(format)
-        return isinstance(diagram, type) and issubclass(diagram, DiagramStoryMap) and diagram.keeps_story_map_layout
+        moved. A render given no drawing to draw over placed none of its cells, so the save puts each back where the
+        file has it, as a rename's does, whose ids are paired after the render."""
+        return bool(request.previous) and self._draws_diagram(request) and self.adapter_class(request.format).keeps_story_map_layout
 
     def _writes_scenarios_files(self, request: RenderRequest) -> bool:
         """Whether request renders story tests in code to the scenarios files of their stories: a render from code to

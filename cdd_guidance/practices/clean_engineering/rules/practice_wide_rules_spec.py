@@ -203,5 +203,14 @@ with description("modules across the graph"):
                 equal(["Source file src/order.py: Python does not parse at line 1: invalid syntax; fix it so its classes can be checked."])
             )
 
+        with it("should report a file that does not parse in no folder"):
+            at_the_top = practice_from_files({"order.py": "class Order(:\n", "src/other.py": "class Other:\n    pass\n"})
+            expect(len(_hits("source-parses", at_the_top))).to(equal(1))
+
+        with it("should report a script with a bracket that has no other, and still read what it declares"):
+            script = practice_from_files({"src/order.ts": "export class Order {\n  total(): number {\n    return (1;\n  }\n}\n", "src/other.tsx": "export const Other = () => <p title={`a ${b(1)} (`} />;\n"})
+            expect(_hits("source-parses", script)).to(equal(["Source file src/order.ts: does not parse at line 4: a bracket there has no other; fix it so its classes can be checked."]))
+            expect([node.name for node in script.practice.reading.in_graph.nodes() if node.name == "Order"]).to(equal(["Order"]))
+
         with it("should not report a file that only starts with a byte-order mark"):
             expect(_hits("source-parses", self.byte_order_mark)).to(equal([]))

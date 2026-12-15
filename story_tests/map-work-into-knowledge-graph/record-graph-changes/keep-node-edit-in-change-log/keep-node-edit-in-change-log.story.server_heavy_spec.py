@@ -1,10 +1,11 @@
-"""A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen, an
-aggregate's description edited, an aggregate moved and removed, a class added after another,
+"""A single node edit answers the person before its drawings are drawn: one rename of a class, an aggregate, a
+spec and a screen, an aggregate's description edited, an aggregate moved and removed, a class added after another,
 made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
-Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
-drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
-and a view shows the node; only the call's answer is timed. The Story editor's edits are answered as the cdd server
-answers a call (``McpHost.answer_for_chat``), which writes the formats other than the node's own after the answer. The
+Story editor calls them, on a throwaway project holding a generated story map as large as this repository's and
+scenarios of a few of its sub-epics (generated_stories.py), with markdown, drawio, whiteboard and code active. The
+session's graph is current before the edit, as it is once the session is open and a view shows the node; only the call's
+answer is timed. The Story editor's edits are answered as the cdd server
+answers a call (``McpHost.answer_for_chat``), which writes the markdown and code files before the answer and draws the drawings after it. The
 change log is the record of the edit: each is checked by the line the call wrote in the change log file, never by the
 graph's JSON, which is saved later and onto which a load replays the log. The first edit after a restart is made by a
 cdd server started in a process of its own on the same project once the first process ended, which warms the graph of
@@ -12,7 +13,6 @@ every session open there as it starts."""
 
 import functools
 import json
-import shutil
 import subprocess
 import sys
 import time
@@ -24,7 +24,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from expects import be_below, contain, equal, expect
-from mamba import context, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -38,7 +38,6 @@ from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.agent_tools.agent_tools import ToolsetReference  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
 from harness.graph.change_log import FidelityFormat  # noqa: E402
-from harness.graph.file_lines import long_path  # noqa: E402
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
@@ -53,8 +52,14 @@ from node_edit_examples import (  # noqa: E402
     SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, UX_MAP, UX_MAP_TEXT,
 )
 
-# What the person waits for after the click: the view shows the edit within this.
-_ANSWER_BUDGET_SECONDS = 1.0
+sys.path.insert(0, str(_REPO / "story_tests"))
+from generated_stories import SCENARIOS_FILE, GeneratedStories, write_stories  # noqa: E402
+from written_targets import WrittenTargets  # noqa: E402
+
+# The story whose scenarios write the targets held here, and those targets.
+_STORY = "map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log"
+_TARGETS = WrittenTargets(f"story_tests/{_STORY}/keep_node_edit_in_change_log_story.test.md")
+_SINGLE_EDIT = f"{_STORY}/a-single-node-edit-answers-the-person-before-the-formats-files-are-written"
 _SESSION = "size"
 _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.
@@ -107,16 +112,12 @@ def _drawings_beside(file: str) -> list[str]:
 
 
 class _SizedProject:
-    """A throwaway project holding this repository's story map and every scenarios file, beside one file of each other
-    practice and the drawings and code of it, every format chosen, served by the cdd server's toolsets through an MCP
+    """A throwaway project holding the generated story map and scenarios files, beside one file of each other practice and the drawings and code of it, every format chosen, served by the cdd server's toolsets through an MCP
     host, with the session's graph current."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
-        for source in [_REPO / ".context/story-map.md", *_REPO.glob("story_tests/**/*_story.test.md")]:
-            target = long_path(self.root / source.relative_to(_REPO))
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(long_path(source), target)
+        write_stories(self.root)
         files = {
             CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT, DOMAIN_MODEL: _DOMAIN_MODEL_TEXT,
             AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", _LEDGER_MODEL: _LEDGER_MODEL_TEXT, BDD_REALIZATION: BDD_REALIZATION_TEXT,
@@ -124,7 +125,7 @@ class _SizedProject:
             **{drawing: _drawn(CleanEngineering, CLASS_MODEL_TEXT, drawing) for drawing in _drawings_beside(CLASS_MODEL)},
             **{drawing: _drawn(Ddd, DOMAIN_MODEL_TEXT, drawing) for drawing in _drawings_beside(DOMAIN_MODEL)},
             **{drawing: _drawn(Ux, UX_MAP_TEXT, drawing, "json") for drawing in _drawings_beside(UX_MAP)},
-            **{drawing: _drawn(Stories, (_REPO / _STORY_MAP).read_text(encoding="utf-8"), drawing) for drawing in _drawings_beside(_STORY_MAP)},
+            **{drawing: _drawn(Stories, (self.root / _STORY_MAP).read_text(encoding="utf-8"), drawing) for drawing in _drawings_beside(_STORY_MAP)},
         }
         for path, text in files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -232,6 +233,12 @@ class _Renamed:
 @functools.cache
 def _project() -> _SizedProject:
     return _SizedProject()
+
+
+@functools.cache
+def _single_edit_limit() -> float:
+    """What the person waits for after the click, in seconds: the limit the scenario of a single node edit writes."""
+    return _TARGETS.of(_SINGLE_EDIT).limit
 
 
 # A cdd server started on the project: its toolsets made, the graph of every session open there warmed as a server
@@ -353,7 +360,7 @@ def _screen_renamed() -> _Renamed:
 with description("a single node edit, made from a chat's node tool on a project the size of this repository's story map with every format active") as self:
     with context("a class renamed"):
         with it("answers within a second"):
-            expect(_class_renamed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_class_renamed().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the renamed class"):
             expect(_class_renamed().answer).to(contain("ChangeJournal"))
@@ -363,7 +370,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("an aggregate renamed"):
         with it("answers within a second"):
-            expect(_aggregate_renamed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_aggregate_renamed().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the renamed aggregate"):
             expect(_aggregate_renamed().answer).to(contain("Purchase"))
@@ -373,7 +380,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("a spec renamed"):
         with it("answers within a second"):
-            expect(_spec_renamed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_spec_renamed().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the renamed spec"):
             expect(_spec_renamed().answer).to(contain("Change Journal"))
@@ -383,7 +390,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("a screen renamed"):
         with it("answers within a second"):
-            expect(_screen_renamed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_screen_renamed().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the renamed screen"):
             expect(_screen_renamed().answer).to(contain("Story Map"))
@@ -393,7 +400,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("an aggregate's description edited"):
         with it("answers within a second"):
-            expect(_aggregate_described().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_aggregate_described().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the described aggregate"):
             expect(_aggregate_described().answer).to(contain("Book"))
@@ -403,7 +410,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("an aggregate moved before another"):
         with it("answers within a second"):
-            expect(_aggregate_moved().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_aggregate_moved().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the moved aggregate"):
             expect(_aggregate_moved().answer).to(contain("Payment"))
@@ -413,7 +420,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("an aggregate removed"):
         with it("answers within a second"):
-            expect(_aggregate_removed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_aggregate_removed().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the removed aggregate"):
             expect(_aggregate_removed().answer).to(contain("Payment"))
@@ -423,7 +430,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("a class added after another"):
         with it("answers within a second"):
-            expect(_class_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_class_added().seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the added class"):
             expect(_class_added().answer).to(contain("Account"))
@@ -433,21 +440,21 @@ with description("a single node edit, made from a chat's node tool on a project 
 
     with context("a member added to a class"):
         with it("answers within a second"):
-            expect(_member_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_member_added().seconds).to(be_below(_single_edit_limit()))
 
         with it("writes the addition in the change log"):
             expect(_member_added().logged).to(equal(["new_member"]))
 
     with context("a building block marked an entity"):
         with it("answers within a second"):
-            expect(_block_marked().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_block_marked().seconds).to(be_below(_single_edit_limit()))
 
         with it("writes the edit in the change log"):
             expect(_block_marked().logged).to(equal(["set_stereotypes"]))
 
     with context("an it added to a spec's context"):
         with it("answers within a second"):
-            expect(_it_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_it_added().seconds).to(be_below(_single_edit_limit()))
 
         with it("writes the addition in the change log"):
             expect(_it_added().logged).to(equal(["new_observation"]))
@@ -455,7 +462,7 @@ with description("a single node edit, made from a chat's node tool on a project 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):
         with it("answers within a second"):
-            expect(_story_renamed().answered.seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_story_renamed().answered.seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the renamed story"):
             expect(_story_renamed().answered.answer).to(contain(" Renamed"))
@@ -471,7 +478,7 @@ with description("a single node edit, made from the Story editor on a project th
 
     with context("a step's text edited"):
         with it("answers within a second"):
-            expect(_step_edited().answered.seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+            expect(_step_edited().answered.seconds).to(be_below(_single_edit_limit()))
 
         with it("answers with the edited step"):
             expect(_step_edited().answered.answer).to(contain(" edited"))
@@ -481,13 +488,123 @@ with description("a single node edit, made from the Story editor on a project th
 
 with description("the first node edits after the cdd server restarts, on a project the size of this repository's story map with every format active") as self:
     with it("answers the first, a class renamed, within a second"):
-        expect(_after_restart()["ooad-class.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+        expect(_after_restart()["ooad-class.rename"]).to(be_below(_single_edit_limit()))
 
     with it("answers an aggregate renamed next within a second"):
-        expect(_after_restart()["aggregate.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+        expect(_after_restart()["aggregate.rename"]).to(be_below(_single_edit_limit()))
 
     with it("answers a spec renamed next within a second"):
-        expect(_after_restart()["spec.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+        expect(_after_restart()["spec.rename"]).to(be_below(_single_edit_limit()))
 
     with it("answers a screen renamed next within a second"):
-        expect(_after_restart()["screen.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+        expect(_after_restart()["screen.rename"]).to(be_below(_single_edit_limit()))
+
+
+class _Batch:
+    """count steps of the 250-node scenarios file changed in one batch, with what the batch answered and wrote."""
+
+    def __init__(self, stories: GeneratedStories, count: int) -> None:
+        self._scenario = f"{_STORY}/a-batch-of-{count}-node-edits-is-answered-with-its-files-written"
+        edits = stories.step_edits(count)
+        answered = stories.call("graph.batch", edits=edits)
+        self._seconds = answered.seconds
+        self.places = [edit["position"] for edit in json.loads(answered.answer)["edits"] if not edit["failure"]]
+        self.written = stories.written_in(edits[0]["arguments"]["name"].rsplit(" ", 1)[0])
+
+    def missed_target(self) -> str:
+        """How the batch missed the target of the scenario of its size, its time kept as that target's measured fact."""
+        return _TARGETS.missed(self._scenario, self._seconds)
+
+
+with description("a single node edit of a story, a step, a class, an aggregate, a spec and a screen, on a project with every format active") as self:
+    with it("keeps its slowest answer to the target its scenario writes"):
+        edits = (_class_renamed(), _aggregate_renamed(), _spec_renamed(), _screen_renamed(), _story_renamed().answered, _step_edited().answered)
+        expect(_TARGETS.missed(_SINGLE_EDIT, max(edit.seconds for edit in edits))).to(equal(""))
+
+with description("a batch of node edits, made from a chat on a scenarios file of 250 nodes and the story test code of its scenarios, in a project with a story map the size of this repository's and its drawings off") as self:
+    with before.all:
+        self.stories = GeneratedStories()
+        self.nodes = self.stories.nodes_of_the_scenarios_file
+        # The warm-up: the first batch reads what the next ones find kept.
+        _Batch(self.stories, 5)
+
+    with after.all:
+        self.stories.close()
+
+    with it("changes a file of 250 nodes"):
+        expect(self.nodes).to(equal(250))
+
+    with context("of 5"):
+        with before.all:
+            self.batch = _Batch(self.stories, 5)
+
+        with it("answers with the place of each edit in the change log"):
+            expect(len(set(self.batch.places))).to(equal(5))
+
+        with it("writes each changed step in the scenarios file and in its story test code"):
+            expect(self.batch.written).to(equal((5, 5)))
+
+        with it("keeps to the target its scenario writes"):
+            expect(self.batch.missed_target()).to(equal(""))
+
+    with context("of 20"):
+        with before.all:
+            self.batch = _Batch(self.stories, 20)
+
+        with it("answers with the place of each edit in the change log"):
+            expect(len(set(self.batch.places))).to(equal(20))
+
+        with it("writes each changed step in the scenarios file and in its story test code"):
+            expect(self.batch.written).to(equal((20, 20)))
+
+        with it("keeps to the target its scenario writes"):
+            expect(self.batch.missed_target()).to(equal(""))
+
+    with context("of 50"):
+        with before.all:
+            self.batch = _Batch(self.stories, 50)
+
+        with it("answers with the place of each edit in the change log"):
+            expect(len(set(self.batch.places))).to(equal(50))
+
+        with it("writes each changed step in the scenarios file and in its story test code"):
+            expect(self.batch.written).to(equal((50, 50)))
+
+        with it("keeps to the target its scenario writes"):
+            expect(self.batch.missed_target()).to(equal(""))
+
+with description("graph.synch, with edits waiting behind a file changed by hand, in a project with a story map the size of this repository's and its drawings off") as self:
+    with before.all:
+        self.stories = GeneratedStories()
+
+    with after.all:
+        self.stories.close()
+
+    with context("a scenarios file of 250 nodes"):
+        with before.all:
+            # The first synch is the warm-up.
+            for _ in range(2):
+                self.waiting = self.stories.edit_waiting_behind_a_hand_edit(SCENARIOS_FILE, self.stories.step_edits(2))
+                self.before = self.stories.text(SCENARIOS_FILE)
+                self.seconds = self.stories.call("graph.synch").seconds
+            self.after = self.stories.text(SCENARIOS_FILE)
+
+        with it("writes the edit that waited, and keeps the line written by hand"):
+            expect([self.waiting in self.before, self.waiting in self.after, self.stories.by_hand in self.after]).to(equal([False, True, True]))
+
+        with it("keeps to the target its scenario writes"):
+            expect(_TARGETS.missed(f"{_STORY}/an-edit-waiting-behind-a-scenarios-file-changed-by-hand-is-written-by-a-synch", self.seconds)).to(equal(""))
+
+    with context("the story map"):
+        with before.all:
+            for _ in range(2):
+                self.waiting = self.stories.edit_waiting_behind_a_hand_edit(_STORY_MAP, self.stories.story_edits(2))
+                self.before = self.stories.text(_STORY_MAP)
+                self.seconds = self.stories.call("graph.synch").seconds
+            self.after = self.stories.text(_STORY_MAP)
+
+        with it("writes the edit that waited, and keeps the line written by hand"):
+            expect([self.waiting in self.before, self.waiting in self.after, self.stories.by_hand in self.after]).to(equal([False, True, True]))
+
+        with it("keeps to the target its scenario writes"):
+            expect(_TARGETS.missed(f"{_STORY}/an-edit-waiting-behind-the-story-map-changed-by-hand-is-written-by-a-synch", self.seconds)).to(equal(""))

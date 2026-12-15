@@ -141,8 +141,13 @@ class PracticeSupplement(PracticeGuidance):
     @agent_instructions
     def instructions(self) -> str:
         """overview"""
-        parts = ((self.overview or "").strip(), (self.guidance or "").strip(), *self._fidelity_sections)
+        parts = ((self.overview or "").strip(), (self.guidance or "").strip(), *self._fidelity_sections, self.worked_node_tools)
         return "\n\n".join(part for part in parts if part)
+
+    @property
+    def worked_practice_keys(self) -> tuple[str, ...]:
+        """The practices it supplements, as its front matter names them (``supplements:``)."""
+        return tuple(self._settings.get("supplements") or {})
 
     @property
     def checked_rule_collections(self) -> list[RulesCollection]:

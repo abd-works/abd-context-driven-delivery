@@ -1,7 +1,9 @@
 """The blocks of code a file repeats from another file, found as jscpd finds them: a run of at least five lines of code,
 holding at least fifty tokens, written the same in two files. Blank lines and lines holding only a comment are left
 out, and each line is compared with its indentation stripped, so a block moved into a class or out of one is still the
-same block. A copy is one more place a fix has to be made, and the copy nobody remembers is the one left broken."""
+same block. A copy is one more place a fix has to be made, and the copy nobody remembers is the one left broken. The
+files are compared for one measure and nothing of them is kept after it: an index kept between measures held about
+95 MB of the cdd server for as long as it ran (card e2a4ea8ed09c)."""
 
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
+from typing import Iterator
 
 # The fewest lines of code and tokens a repeated run must hold to be a copied block, as the gate ran jscpd.
 FEWEST_LINES = 5
@@ -18,6 +21,9 @@ _TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|\w+|[^\s\w]')
 # What opens a comment line, by the file's extension; any other extension is a brace language.
 _COMMENT_OPENERS = {".py": ("#",)}
 _BRACE_COMMENT_OPENERS = ("//", "/*", "*", "*/")
+# How a file's place in the files' order and a run's place in the file are held as one number: the file's place times
+# this, plus the run's; no file holds this many lines.
+_PLACES = 1 << 32
 
 
 @dataclass(frozen=True)
@@ -52,24 +58,52 @@ class CopiedBlock:
 
 
 class CopiedBlocks:
-    """The copied blocks of a set of code files, each named by its path from the source root. Every run of five lines
-    is indexed (``WrittenWindows``), so the blocks of any one file are found against all the others."""
+    """The copied blocks of a set of code files, each named by its path from the source root, for one measure: every
+    run of five lines of code is indexed by one hash, with the first two files that write it in the files' order, each
+    file read once and its lines dropped; a file asked about is read again, and so is the file holding a copy it names.
+    Nothing is kept once the object goes, so a server that measured the whole repository holds none of it after."""
 
     def __init__(self, files: dict[str, Path]) -> None:
-        self._index = WRITTEN_WINDOWS.over(files)
-        self._lines = self._index.lines
+        self._files = files
+        self._names = list(files)
         self._order = {name: place for place, name in enumerate(files)}
+        # The first file, by its place in the files' order, and its first place in it, that writes each run's hash,
+        # held as one number (``_PLACES``), and the second file that writes it, for the few runs another file repeats.
+        self._first: dict[int, int] | None = None
+        self._second: dict[int, int] = {}
 
     def of(self, name: str) -> list[CopiedBlock]:
         """The blocks the file named repeats from another file, in the order they come in it, each against the first
         file that holds it in the files' order, at its first place there."""
-        lines = self._lines.get(name, [])
+        lines = code_lines(self._files[name]) if name in self._files else None
+        if not lines:
+            return []
+        self._indexed()
+        own = self._order[name]
         copied_at: dict[int, tuple[str, int]] = {}
-        for start in range(len(lines) - FEWEST_LINES + 1):
-            elsewhere = [found for found in self._index.written[window(lines, start)] if found[0] != name]
-            if elsewhere:
-                copied_at[start] = min(elsewhere, key=lambda found: (self._order[found[0]], found[1]))
+        for start, hashed in windows(lines):
+            elsewhere = self._elsewhere(hashed, own)
+            if elsewhere is not None:
+                copied_at[start] = (self._names[elsewhere // _PLACES], elsewhere % _PLACES)
         return [block for run in self._runs(sorted(copied_at)) for block in self._block(name, lines, run, copied_at)]
+
+    def _elsewhere(self, hashed: int, own: int) -> int | None:
+        """Where the first file other than the one at own writes the run hashed, as one number; none when no other does."""
+        first = self._first.get(hashed) if self._first is not None else None
+        if first is None:
+            return None
+        return first if first // _PLACES != own else self._second.get(hashed)
+
+    def _indexed(self) -> None:
+        """Index each run's hash by the first two files that write it, made once, each file read and dropped in turn."""
+        if self._first is not None:
+            return
+        self._first = {}
+        for place, path in enumerate(self._files.values()):
+            for start, hashed in windows(code_lines(path) or []):
+                first = self._first.setdefault(hashed, place * _PLACES + start)
+                if first // _PLACES != place:
+                    self._second.setdefault(hashed, place * _PLACES + start)
 
     def _runs(self, starts: list[int]) -> list[list[int]]:
         """The starts of windows that overlap or touch, gathered into runs."""
@@ -87,93 +121,30 @@ class CopiedBlocks:
         if sum(line.tokens for line in lines[first : last + 1]) < FEWEST_TOKENS:
             return []
         copy_file, copy_start = copied_at[first]
-        copy_lines = self._lines[copy_file]
+        copy_lines = code_lines(self._files[copy_file]) or []
+        if copy_start >= len(copy_lines):
+            return []
         copy_last = min(copy_start + last - first, len(copy_lines) - 1)
         return [CopiedBlock(name, lines[first].number, lines[last].number, copy_file, copy_lines[copy_start].number, copy_lines[copy_last].number)]
 
 
-
-def window(lines: list[CodeLine], start: int) -> tuple[str, ...]:
-    """The text of the five lines of code from start, as a run of them is compared."""
-    return tuple(line.text for line in lines[start : start + FEWEST_LINES])
-
-
-class WrittenWindows:
-    """Every run of five lines of code the files measured last hold, by its text, with each file and place it is
-    written at; a measure after one file changed takes out that file's runs and indexes its new ones alone, where every
-    refresh indexed each production file of this repository again (card 2f5349326f11)."""
-
-    def __init__(self) -> None:
-        self.lines: dict[str, list[CodeLine]] = {}
-        self.written: dict[tuple[str, ...], list[tuple[str, int]]] = {}
-
-    def over(self, files: dict[str, Path]) -> WrittenWindows:
-        """This index, holding the runs of files and no others: a file gone or changed since the last measure has its
-        runs taken out, and a file new or changed has its runs indexed. One of files the disk no longer holds has none."""
-        for name in [name for name in self.lines if name not in files]:
-            self._take_out(name)
-        for name, path in files.items():
-            lines = KEPT_LINES.of(path)
-            if self.lines.get(name) is lines:
-                continue
-            self._take_out(name)
-            if lines is None:
-                continue
-            self.lines[name] = lines
-            for start in range(len(lines) - FEWEST_LINES + 1):
-                self.written.setdefault(window(lines, start), []).append((name, start))
-        return self
-
-    def _take_out(self, name: str) -> None:
-        lines = self.lines.pop(name, None)
-        if lines is None:
-            return
-        for start in range(len(lines) - FEWEST_LINES + 1):
-            key = window(lines, start)
-            places = [place for place in self.written.get(key, []) if place[0] != name]
-            if places:
-                self.written[key] = places
-            else:
-                self.written.pop(key, None)
-
-    def forget(self) -> None:
-        """Forget every file's runs, so each is indexed again when next measured."""
-        self.lines.clear()
-        self.written.clear()
+def windows(lines: list[CodeLine]) -> Iterator[tuple[int, int]]:
+    """Each run of five lines of code from its start, with one hash of the run's text, as runs are compared."""
+    for start in range(len(lines) - FEWEST_LINES + 1):
+        yield start, hash(tuple(line.text for line in lines[start : start + FEWEST_LINES]))
 
 
-class KeptLines:
-    """Each code file's lines of code, kept by the file's path with its modification time and size, so a measure after
-    one file changed reads and splits that file alone: every refresh read each production file of this repository again
-    to compare them (card 2f5349326f11)."""
-
-    def __init__(self) -> None:
-        self._kept: dict[Path, tuple[tuple[int, int], list[CodeLine]]] = {}
-
-    def of(self, path: Path) -> list[CodeLine] | None:
-        """The file's lines of code: not blank, and not only a comment; none for a path no file is at. A character that is not UTF-8 is read as a
-        replacement, since a block is compared as text and the file's own reader reports a file it cannot read."""
-        try:
-            status = path.stat()
-        except OSError:
-            return None
-        if not S_ISREG(status.st_mode):
-            return None
-        stamp = (status.st_mtime_ns, status.st_size)
-        kept = self._kept.get(path)
-        if kept is not None and kept[0] == stamp:
-            return kept[1]
-        text = path.read_text(encoding="utf-8", errors="replace")
-        openers = _COMMENT_OPENERS.get(path.suffix, _BRACE_COMMENT_OPENERS)
-        stripped = ((number, line.strip()) for number, line in enumerate(text.splitlines(), start=1))
-        lines = [CodeLine(number, line) for number, line in stripped if line and not line.startswith(openers)]
-        self._kept[path] = (stamp, lines)
-        return lines
-
-    def forget(self) -> None:
-        """Forget every file's lines, so each is read again when next measured."""
-        self._kept.clear()
-
-
-KEPT_LINES = KeptLines()
-WRITTEN_WINDOWS = WrittenWindows()
+def code_lines(path: Path) -> list[CodeLine] | None:
+    """The file's lines of code: not blank, and not only a comment; none for a path no file is at. A character that is
+    not UTF-8 is read as a replacement, since a block is compared as text and the file's own reader reports a file it
+    cannot read."""
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+    if not S_ISREG(status.st_mode):
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    openers = _COMMENT_OPENERS.get(path.suffix, _BRACE_COMMENT_OPENERS)
+    stripped = ((number, line.strip()) for number, line in enumerate(text.splitlines(), start=1))
+    return [CodeLine(number, line) for number, line in stripped if line and not line.startswith(openers)]

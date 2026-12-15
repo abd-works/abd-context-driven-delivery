@@ -133,6 +133,17 @@ const STEP_MARK = { done: '✓', in_progress: '●', pending: '○' } as const
 
 
 
+/** The most characters of a failed read's reason the band shows; the failure line above the chat bar has it whole. */
+const UNREAD_REASON_SHOWN = 160
+
+/** What the band says while it cannot read the queue: that what it draws is the queue as last read, or that it has none. */
+function unreadTextOf(state: DrawnQueue): string {
+  const reason = state.unreadReason.slice(0, UNREAD_REASON_SHOWN)
+  return state.isUnread
+    ? `The queue could not be read: ${reason}`
+    : `This is the queue as last read, which may be out of date. Reading it again failed: ${reason}`
+}
+
 /**
  * Its own box above the chat bar. At rest it shows only the stack image, the count drawn on it, and the pointer over
  * the box reveals + beside it; the stack image opens the queue as a stack of task cards with the other controls. The
@@ -147,6 +158,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
     return (
       <Box key="prompt-queue" flexDirection="row" alignSelf="flex-start" paddingX={1}>
         {IconButtonView(elements, powerIcon(state), () => toggleQueueOn($))}
+        {state.unreadReason !== '' && <Text color="warning">{unreadTextOf(state)}</Text>}
       </Box>
     )
   }
@@ -158,6 +170,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
       {state.isExpanded && (state.isSubAgentMode && state.tasks.length > 0 ? AgentColumnsView($, e, state) : QueueListView($, e, state))}
       {state.isExpanded && AnsweredDecisionsView($, e, state)}
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
+      {state.unreadReason !== '' && <Text color="warning">{unreadTextOf(state)}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
       {state.isExpanded && state.fullRunTiers !== null && FullRunFormView($, e, state.fullRunTiers)}
       <Box key="queue-buttons" flexDirection="row" gap={1}>

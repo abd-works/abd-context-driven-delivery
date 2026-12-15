@@ -6,12 +6,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from mamba import after, context, describe, it, before
+from mamba import after, context, describe, it, before, description
 from expects import contain, expect, equal, match, raise_error
 
 from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
-from harness.installation.json_file import JsonFile
+from harness.installation.json_file import JsonFile, KeptJsonFile
 import tools.prompt_queue.prompt_queue as prompt_queue_module
 from tools.prompt_queue.in_memory_json_file import InMemoryJsonFile
 from harness.chat.chat import ChatNotConnectedError
@@ -28,7 +28,7 @@ def put_text(path, text: str) -> None:
     InMemoryJsonFile.put_text(path, text)
 
 
-from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import AnswerEmpty, CardSubjectUnknown, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -46,11 +46,19 @@ with describe(Queue):
     # The queue's files are kept in memory: the real file's lock, swap and damaged-file behaviour are in prompt_queue_heavy_spec.py.
     with before.all:
         prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
 
     with after.all:
         prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         InMemoryJsonFile.forget_all()
         from pathlib import Path
 
@@ -179,8 +187,8 @@ with describe(Queue):
             with it("keeps its title through a step back with no number"):
                 expect(self.title_after(lambda item: item.step(0).back())).to(equal("Write the scenarios of the queue band"))
 
-            with it("keeps its title through a step on"):
-                expect(self.title_after(lambda item: item.step(1).on())).to(equal("Write the scenarios of the queue band"))
+            with it("keeps its title through a step done"):
+                expect(self.title_after(lambda item: item.step(1).done())).to(equal("Write the scenarios of the queue band"))
 
             with it("keeps its title through opening it again once done"):
                 expect(self.title_after(lambda item: (item.done(), item.reopen()))).to(equal("Write the scenarios of the queue band"))
@@ -264,6 +272,20 @@ with describe(Queue):
             with it("refuses opening a decision that does not wait"):
                 expect(lambda: self.queue.item(self.goal).set_decision_open(1, True)).to(raise_error(DecisionNotWaiting))
 
+    with context("with a card that is the one open card for slow calls"):
+        with it("should keep what it is about, and say so when the queue is checked"):
+            made = self.queue.new_item("Edits wait behind a read", title="Find why edits wait", about="slow-calls")
+            expect([self.queue.item(made["id"]).about, self.queue.show().count("Find why edits wait (about slow-calls)")]).to(equal(["slow-calls", 1]))
+
+        with it("should keep it on a card given to a bot, and take it off again"):
+            made = self.queue.new_bot("Bolt", "", [{"text": "Edits wait", "title": "Edits wait", "about": "slow-calls"}])["ids"][0]
+            before = self.queue.item(made).about
+            self.queue.item(made).set_about("")
+            expect([before, self.queue.item(made).about]).to(equal(["slow-calls", ""]))
+
+        with it("should refuse a card about anything no card is found by"):
+            expect(lambda: self.queue.new_item("Edits wait", title="Edits wait", about="slow edits")).to(raise_error(CardSubjectUnknown, contain("slow-calls or server-memory")))
+
     with context("that the agent checks the queue with queue.show, its first card done"):
         with before.each:
             self.queue.prompts[0].done()
@@ -288,13 +310,44 @@ with describe(Queue):
 
         with context("with a step of a card under way"):
             with before.each:
-                self.queue.item(self.heavy).step(1).on()
+                self.queue.item(self.heavy).step(1).done()
 
             with it("answers that card's steps, each with its state"):
                 expect(self.queue.show()).to(contain("✓ Run the specs", "→ Fix what fails"))
 
         with it("answers the whole queue, every card with its steps, to queue.show_whole"):
             expect([prompt.id for prompt in self.queue.show_whole().prompts]).to(equal([prompt.id for prompt in self.queue.prompts]))
+
+    # Card 637f5cd9a177: Claude Code cuts a tool's answer off past about 100,000 characters, so a long queue reached the
+    # band as text it could not read, and the queue never turned on. The band reads it in segments cut by size.
+    with context("that the queue is longer than one tool's answer may be"):
+        with before.each:
+            for number in range(2):
+                self.queue.new_item(f'Card {number}: "a\\b" … ' * 3000, title=f"Card {number}")
+            self.first = self.queue.show_segment(1)
+            self.segments = [self.queue.show_segment(number) for number in range(1, self.first["count"] + 1)]
+
+        with it("answers it in several segments"):
+            expect(self.first["count"] > 1).to(equal(True))
+
+        with it("answers segments whose texts, joined in order, are the whole queue"):
+            expect(json.loads("".join(segment["text"] for segment in self.segments))).to(equal(data_of(self.queue.show_whole())))
+
+        with it("answers every segment short enough for Claude Code to pass on whole, its quotes escaped"):
+            expect(max(len(json.dumps(segment)) for segment in self.segments) < 100_000).to(equal(True))
+
+        with it("gives the segments of one queue one version"):
+            expect(len({segment["version"] for segment in self.segments})).to(equal(1))
+
+        with it("gives a queue changed since another version, so segments of two queues are never joined"):
+            self.queue.prompts[0].done()
+            expect(self.queue.show_segment(1)["version"]).not_to(equal(self.first["version"]))
+
+        with it("answers a segment past the last with no text, as when the queue grew shorter between two reads"):
+            expect(self.queue.show_segment(self.first["count"] + 1)["text"]).to(equal(""))
+
+    with it("answers a short queue in one segment"):
+        expect(self.queue.show_segment(1)["count"]).to(equal(1))
 
     with it("answers only that it worked when an item is changed"):
         expect(self.queue.prompts[0].done()).to(equal({"ok": True}))
@@ -641,17 +694,17 @@ with describe(Queue):
                 self.queue.item(self.lead_card).done()
                 expect(self.queue.hand_out({})["lead"]).to(equal(None))
 
-        with context("with six bots each holding a card that waits"):
+        with context("with eight bots each holding a card that waits"):
             with before.each:
-                for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet"]:
+                for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet", "Sparky", "Gears"]:
                     self.queue.new_bot(name, "", [{"text": f"{name}'s card", "title": f"{name}'s card"}])
 
-            with it("starts at most four bots at once, the first on the queue first"):
-                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo"]))
+            with it("starts at most six bots at once, the first on the queue first"):
+                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo", "Pixel", "Rivet"]))
 
-            with it("counts the bots already working against the four"):
+            with it("counts the bots already working against the six"):
                 working = {"Bolt": self.queue.prompts[0].id, "Cog": self.queue.bot("Cog").items[0].id}
-                expect([card["bot"] for card in self.queue.hand_out(working)["cards"]]).to(equal(["Zap", "Gizmo"]))
+                expect([card["bot"] for card in self.queue.hand_out(working)["cards"]]).to(equal(["Zap", "Gizmo", "Pixel", "Rivet"]))
 
         with context("with an open card on no bot"):
             with before.each:
@@ -846,7 +899,7 @@ with describe(Queue):
                 expect(self.queue.prompts[0].listed_steps[2]["state"]).to(equal("in_progress"))
 
             with it("takes the decision off the decisions waiting and the card off waiting on the person"):
-                expect([self.queue.waiting_decisions, self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal([[], "Write the scenarios", True]))
+                expect([self.queue.waiting_decisions, self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal([[], "Write the scenarios", True]))
 
         with context("with any other answer"):
             with before.each:
@@ -918,7 +971,7 @@ with describe(Queue):
                     self.accepted = self.queue.bot("Bolt").accept_reviews()
 
                 with it("answers how many reviews it accepted"):
-                    expect(self.accepted).to(equal({"ok": True, "accepted": 1}))
+                    expect(self.accepted["accepted"]).to(equal(1))
 
                 with it("approves the robot's review, recording the acceptance with the date"):
                     expect(self.queue.item(self.goal).listed_steps[1]).to(equal({"text": f'[human review] Look at the story map — answered {self.today}: "Accepted"', "state": "done"}))
@@ -934,7 +987,7 @@ with describe(Queue):
                     self.accepted = self.queue.accept_reviews()
 
                 with it("approves every robot's review"):
-                    expect(self.accepted).to(equal({"ok": True, "accepted": 2}))
+                    expect(self.accepted["accepted"]).to(equal(2))
 
                 with it("leaves only the decisions cards ask themselves"):
                     expect([decision["item"] for decision in self.queue.waiting_decisions]).to(equal([self.asking]))
@@ -957,7 +1010,7 @@ with describe(Queue):
                 expect(self.answered).to(equal({"ok": True, "outcome": "answered"}))
 
             with it("clears the card's wait, so it is work to do again"):
-                expect([self.queue.prompts[1].text, self.queue.prompts[1].is_waiting]).to(equal(["Merge to main now?", True]))
+                expect([self.queue.prompts[1].text, self.queue.prompts[1].is_to_do]).to(equal(["Merge to main now?", True]))
 
             with it("records the question, the date and the person's words as a done step"):
                 expect(self.queue.prompts[1].listed_steps).to(equal([{"text": f'[answered] Merge to main now? — answered {self.today}: "Merge it after the e2e run"', "state": "done"}]))
@@ -977,7 +1030,7 @@ with describe(Queue):
             expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons))
 
         with it("leaves the card waiting on the person at its summary"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+            expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
         with it("puts no decision mark on the card, since a summary asks nothing"):
             expect(self.queue.prompts[0].text).to(equal("Write the scenarios"))
@@ -994,16 +1047,16 @@ with describe(Queue):
 
         with it("puts no mark when the lead marks the card waiting on the person, since it waits already"):
             self.queue.item(self.goal).wait_on_person()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", False]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", False]))
 
         with it("still passes over the card when the lead clears its wait, until the person ticks the summary"):
             self.queue.item(self.goal).stop_waiting()
-            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+            expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
         with it("waits to be done again once the person ticks the summary and work follows it"):
             self.queue.item(self.goal).add_step("Render the map")
             self.queue.item(self.goal).step(2).review_done()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
         with it("lists the summary among the decisions waiting, the person's to tick or answer like any other"):
             expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": ["Write the stories"]}}]))
@@ -1084,7 +1137,7 @@ with describe(Queue):
                 self.queue.item(self.goal).edit("Not now: robot worktrees")
 
             with it("leaves the card waiting on the person, read from the step its pointer stands on"):
-                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Not now: robot worktrees", False]))
+                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Not now: robot worktrees", False]))
 
             with it("hands the lead nothing"):
                 expect(self.queue.hand_out({})["lead"]).to(equal(None))
@@ -1101,7 +1154,7 @@ with describe(Queue):
                 self.queue.item(self.goal).add_step("[review summary] No problems found")
 
             with it("leaves the card waiting on the person's tick of the summary"):
-                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+                expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
             with it("never hands the card to its bot, so its stopped robot is not checked on"):
                 expect(self.queue.hand_out({})["cards"]).to(equal([]))
@@ -1134,7 +1187,7 @@ with describe(Queue):
 
             with it("stays done once the person ticks the summary"):
                 self.queue.item(self.goal).step(3).review_done()
-                expect([self.queue.prompts[0].is_done, self.queue.prompts[0].is_waiting]).to(equal([True, False]))
+                expect([self.queue.prompts[0].is_done, self.queue.prompts[0].is_to_do]).to(equal([True, False]))
 
             with it("comes off on a flush once the person ticked the summary"):
                 self.queue.item(self.goal).step(3).review_done()
@@ -1187,7 +1240,7 @@ with describe(Queue):
             expect(self.queue.prompts[0].human_steps).to(equal([2]))
 
         with it("waits to be done while the pointer stands before the human step"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(True))
+            expect(self.queue.prompts[0].is_to_do).to(equal(True))
 
         with context("that the agent reaches the human step"):
             with before.each:
@@ -1197,13 +1250,16 @@ with describe(Queue):
                 expect(self.queue.prompts[0].text).to(equal("[decision required] Write the scenarios"))
 
             with it("no longer waits to be done, so the queue's pointer passes over it"):
-                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+                expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
             with it("refuses the agent's item-step.done on the human step, naming it"):
                 expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons, contain("[human review] Look at the story map")))
 
-            with it("refuses the agent's item-step.on over the human step"):
-                expect(lambda: self.queue.item(self.goal).step().on()).to(raise_error(HumanStepIsThePersons))
+            with it("leaves the human step it reached not started, as it is the person's"):
+                expect(self.queue.item(self.goal).listed_steps[1]["state"]).to(equal("pending"))
+
+            with it("refuses the agent's item-step.done with no number, on the human step the pointer stands on"):
+                expect(lambda: self.queue.item(self.goal).step().done()).to(raise_error(HumanStepIsThePersons))
 
             with it("refuses steps the agent sets that mark the human step done"):
                 expect(lambda: self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "done"}, {"text": "Render the map", "state": "pending"}])).to(raise_error(HumanStepIsThePersons))
@@ -1216,7 +1272,7 @@ with describe(Queue):
                     expect([step["state"] for step in self.queue.prompts[0].listed_steps]).to(equal(["done", "done", "in_progress"]))
 
                 with it("stops the card waiting on the person"):
-                    expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+                    expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
     with context("that the person ticks a card's last step, a human step"):
         with before.each:
@@ -1488,8 +1544,8 @@ with describe(Queue):
         with it("refuses a step the prompt does not have"):
             expect(lambda: self.queue.item(self.goal).step(4).remove()).to(raise_error(StepNotPlanned))
 
-        with it("moves the pointer on: its step done, the next worked"):
-            self.queue.item(self.goal).step().on()
+        with it("marks the step the pointer stands on done when given no number, and works the next"):
+            self.queue.item(self.goal).step().done()
             expect([state for _, state in self.steps()]).to(equal(["done", "done", "in_progress"]))
 
         with it("changes a step's text"):
@@ -1507,8 +1563,8 @@ with describe(Queue):
         with it("answers only that it worked when a step is changed"):
             expect(self.queue.item(self.goal).step(2).done()).to(equal({"ok": True}))
 
-        with it("moves the pointer on from a step it names: that step done, the one after it worked"):
-            self.queue.item(self.goal).step(2).on()
+        with it("marks a step done and works the next step not started, so a robot ticks its steps with one call"):
+            self.queue.item(self.goal).step(2).done()
             expect([state for _, state in self.steps()]).to(equal(["done", "done", "in_progress"]))
 
         with it("moves the pointer back: the done step above worked again, every later step not started"):
@@ -1620,7 +1676,7 @@ with describe(Queue):
 
         with it("marks a card waiting on the person as asking a decision, so the pointer passes over it"):
             self.queue.item(self.first).wait_on_person()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["[decision required] Write the scenarios", False]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["[decision required] Write the scenarios", False]))
 
         with it("marks a card waiting on the person only once"):
             self.queue.item(self.first).wait_on_person()
@@ -1629,7 +1685,7 @@ with describe(Queue):
 
         with it("keeps the chat a card waits on, so the pointer passes over it"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
-            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting, self.queue.next.text]).to(equal(["chat-2", False, "Run the unit tier"]))
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_to_do, self.queue.next.text]).to(equal(["chat-2", False, "Run the unit tier"]))
 
         with it("refuses to wait on a chat no chat folder is kept for, naming it"):
             expect(lambda: self.queue.item(self.first).wait_on_chat(on_chat="chat-9")).to(raise_error(ChatNotKnown, contain("no chat 'chat-9' is known")))
@@ -1650,12 +1706,12 @@ with describe(Queue):
         with it("waits to be done again once its wait on the person is cleared"):
             self.queue.item(self.first).wait_on_person()
             self.queue.item(self.first).stop_waiting()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
         with it("waits to be done again once its wait on a chat is cleared"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
             self.queue.item(self.first).stop_waiting()
-            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting]).to(equal(["", True]))
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_to_do]).to(equal(["", True]))
 
         with it("writes the chat it waits on in the queue's file only while it waits"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
@@ -1849,8 +1905,9 @@ with describe(Queue):
                 with before.each:
                     self.queue.clear()
 
-                with it("notes no message the person sends, having no goal to note"):
-                    expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
+                # A chat with no card got no rules, so its lead started the first goal with no strategy suggested.
+                with it("notes each message the person sends, so the first goal is planned as every later one is"):
+                    expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(True))
 
             with context("that the person then switches it off"):
                 with before.each:
@@ -2068,11 +2125,103 @@ with describe("the lead's rule for heavy and e2e specs while robots work"):
             words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
             self.rule = words.split("## Test only what changed", 1)[1].split("\n## ", 1)[0]
 
-        with it("runs a finished robot's heavy and e2e specs, those its report names, as soon as it reports"):
-            expect(self.rule).to(contain("As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names"))
+        with it("lists the heavy and e2e specs a robot's reports name, and runs none while it still has cards"):
+            expect(self.rule).to(contain("the lead adds the heavy and e2e specs its report names to that robot's list and runs none of them."))
 
-        with it("keeps the whole tiers for when every robot is done or the person asks"):
-            expect(self.rule).to(contain("once every robot is done, or when the person asks from the band"))
+        with it("asks the person once a robot has finished all its cards, and runs only the specs of what it changed"):
+            expect(self.rule).to(contain("When a robot has finished all its cards, the lead asks the person", "on their yes runs those specs alone: the ones of the code that robot changed, and no others."))
+
+        with it("batches anything else that takes over a minute the same way"):
+            expect(self.rule).to(contain("Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way."))
+
+        with it("keeps the whole heavy and e2e tiers for when the person asks"):
+            expect(self.rule).to(contain("The whole heavy and e2e tiers run only when the person asks"))
+
+
+# Card 53dbd3b2912d (the person, 2026-12-14): "accept messages and decision messages aren't clear ... this needs to be
+# readable by a person!" A review summary that opened with a commit id, class names and file:line made the person read
+# the code to learn whether the work was safe.
+PLAIN_FORM_IN_ORDER = r"(?s)the verdict or the question, in one sentence.*what could go wrong, and for whom.*the one you recommend first.*References:"
+
+with describe("the words the lead is told to write for the person"):
+
+    with context("that the queue's instructions give one plain form for a summary, a decision and a question"):
+
+        with before.all:
+            words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
+            self.sections = {section.split("\n", 1)[0]: section for section in words.split("\n## ")[1:]}
+
+        with it("puts the verdict or the question first, each problem as what could go wrong for whom, the recommended choice first, and the references last"):
+            expect(self.sections.get("Write for the person", "")).to(match(PLAIN_FORM_IN_ORDER))
+
+        with it("gives the reviewer's summary that form, so the [review summary] step opens with whether the work is safe"):
+            expect(self.sections["Review a robot's card"]).to(contain("{write for the person}"))
+
+        with it("gives a decision put back on the queue that form, its question first and its recommendation first among the choices"):
+            expect(self.sections["No answer to a decision"]).to(contain("{write for the person}"))
+
+        with it("gives the lead that form with the queue's rules, in sub-agent mode and at each hand-out alike"):
+            expect([name for name in ("Queue", "Sub-agent mode", "Hand out") if "{write for the person}" not in self.sections[name]]).to(equal([]))
+
+
+# Card 0b97ea5540f5 (the person, 2026-12-14): "size items in queue so an individual item is done in about an hour ...
+# shape items so there are discrete units of feedback and review ... focus around the feedback the practice can provide".
+with describe("the size of each card the lead and robots make"):
+
+    with context("that the queue's instructions say how big a card is"):
+
+        with before.all:
+            words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
+            self.sections = {section.split("\n", 1)[0]: section for section in words.split("\n## ")[1:]}
+            self.rule = self.sections.get("Size each card", "")
+
+        with it("makes each card about an hour of work"):
+            expect(self.rule).to(contain("about an hour of work"))
+
+        with it("shapes each card around one piece of feedback the person gives"):
+            expect(self.rule).to(contain("one piece of feedback"))
+
+        with it("cuts cards along what the practice in use shows the person for review"):
+            expect(self.rule).to(contain("what that practice shows the person for review"))
+
+        with it("makes work of days several cards and folds work of minutes into the card beside it"):
+            expect(self.rule).to(match(r"(?s)days becomes several cards.*minutes folds into the card beside it"))
+
+        with it("shows a worked split"):
+            expect(self.rule).to(contain("For example"))
+
+        with it("has the lead give a robot's card its goal, what done looks like and its code area, its steps only a draft"):
+            expect(self.rule).to(contain("any steps on it are a draft"))
+
+        with it("is given with the queue's rules, in sub-agent mode, at each hand-out and when a review queues fixes"):
+            expect([name for name in ("Queue", "Sub-agent mode", "Hand out", "Review a robot's card") if "{size each card}" not in self.sections[name]]).to(equal([]))
+
+    with context("that the tools making cards say it"):
+
+        with it("tells queue.new_item, bot.new and item.split to make each card about an hour"):
+            from tools.prompt_queue.prompt_queue import Bot, Item
+            expect([tool.__qualname__ for tool in (Queue.new_item, Bot.new, Item.split) if "about an hour" not in (tool.__doc__ or "")]).to(equal([]))
+
+    with context("that the robot brief says what a robot does with a card far bigger"):
+
+        with it("has the robot split it into cards of its own and tell the lead"):
+            brief = (Path(__file__).parent / "hooks" / "queue" / "robot-brief.md").read_text(encoding="utf-8")
+            expect(brief).to(contain("much bigger than about an hour"))
+
+
+with describe("the words a robot is told to write for the person"):
+
+    with context("that the global robot instructions give the plain form for a question, a decision and a report"):
+
+        with before.all:
+            from tools.prompt_queue.robot_brief import GLOBAL_BRIEF
+            self.rule = GLOBAL_BRIEF.read_text(encoding="utf-8").partition("## Writing what the person reads")[2].split("\n## ", 1)[0]
+
+        with it("puts the verdict or the question first, each problem as what could go wrong for whom, the recommended choice first, and the references last"):
+            expect(self.rule).to(match(PLAIN_FORM_IN_ORDER))
+
+        with it("names the open question, the decision and the done report as what it covers"):
+            expect([kind for kind in ("open question", "decision", "report") if kind not in self.rule]).to(equal([]))
 
 
 with describe("the robot brief every robot reads"):
@@ -2085,8 +2234,14 @@ with describe("the robot brief every robot reads"):
         with it("tells the robot to put its own task list on its card with item.set_steps before it starts"):
             expect(self.brief).to(contain("item.set_steps"))
 
-        with it("tells a robot whose card already has steps to work them, changing them as it learns"):
-            expect(self.brief).to(contain("When a card already has steps, work them"))
+        with it("tells a robot that steps the lead wrote are a draft it rewrites once it has read the code"):
+            expect(self.brief).to(contain("Steps the lead wrote are a draft"))
+
+        with it("keeps the card as the robot's only task list"):
+            expect(self.brief).to(contain("The card is your only task list"))
+
+        with it("tells a robot to add a step it finds along the way with item.add_step"):
+            expect(self.brief).to(contain("Add a step you find along the way with item.add_step"))
 
         with it("tells the robot to report a failing test in another robot's area to the lead, never fix it"):
             expect(self.brief).to(contain("A failing test in another robot's area is that robot's: never fix it, and report it to the lead"))
@@ -2095,7 +2250,7 @@ with describe("the robot brief every robot reads"):
             expect(self.brief).to(contain("item-step.done"))
 
         with it("tells the robot to write what it found and decided into its step's text, so a robot after a reload picks up from it"):
-            expect(self.brief).to(contain("write it into that step's text with item.set_steps"))
+            expect(self.brief).to(contain("Write what you find or decide into that step with item-step.edit"))
 
         with it("tells the robot to commit each finished step's files before ticking it"):
             expect(self.brief).to(contain("commit that step's files"))
@@ -2117,6 +2272,9 @@ with describe("the robot brief every robot reads"):
 
         with it("tells the robot to name each step's CDD tool from the robots' official CDD tool list, unless the card names one"):
             expect(self.brief).to(contain("robot-cdd-tools.md"))
+
+        with it("has the robot tick each step with item-step.done alone, which starts the next, as the tool does"):
+            expect(self.brief).not_to(contain("item-step.on"))
 
         with it("leaves a [human review] step to the person"):
             expect(self.brief).to(contain('"[human review]" is the person\'s'))
@@ -2157,10 +2315,15 @@ with describe("the robots' official CDD tool list"):
 with describe("a robot's runs"):
 
     with before.each:
-
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Validate them", "title": "Validate them"}])["ids"]
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that its sub-agent ends a turn with its card done"):
 
@@ -2197,3 +2360,150 @@ with describe("a robot's runs"):
 
         with it("answers no robots while none has run"):
             expect(self.queue.robot_runs()).to(equal({"robots": []}))
+
+
+# Card d81405192281: every robot's band asks the cdd server for each segment of the queue, and making one read the
+# queue's file 97 times, holding the interpreter while every edit and check of the server waited behind it.
+with description("a queue answered in segments to every robot polling it"):
+    with before.all:
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        InMemoryJsonFile.forget_all()
+        self.made = SPEC_FOLDERS.since()
+        self.path = Path(SPEC_FOLDERS.made()) / "prompt-queue.json"
+        self.queue = Queue("chat-1", self.path)
+        for number in range(2):
+            self.queue.new_item(f"Card {number}: " + "a step to work " * 4000, title=f"Card {number}")
+        self.first = self.queue.show_segment(1)
+
+    with after.each:
+        self.made.remove()
+
+    with context("that six robots ask for every segment, the queue unchanged"):
+        with before.each:
+            reads = InMemoryJsonFile._read_kept
+            self.reads = []
+            with patch.object(InMemoryJsonFile, "_read_kept", autospec=True, side_effect=lambda file: (self.reads.append(file.path), reads(file))[1]):
+                self.answers = [[Queue("chat-1", self.path).show_segment(number) for number in range(1, self.first["count"] + 1)] for _robot in range(6)]
+
+        with it("should read the queue's file for none of them after the first segment"):
+            expect(self.reads).to(equal([]))
+
+        with it("should answer each robot the same segments"):
+            expect([[segment["text"] for segment in answer] for answer in self.answers[1:]]).to(equal([[segment["text"] for segment in self.answers[0]]] * 5))
+
+    with context("that a card changes between two robots' segments"):
+        with it("should answer the second robot the changed card"):
+            Queue("chat-1", self.path).prompts[0].done()
+            segments = [Queue("chat-1", self.path).show_segment(number) for number in range(1, self.first["count"] + 1)]
+            expect(json.loads("".join(segment["text"] for segment in segments))["prompts"][0]["is_done"]).to(equal(True))
+
+
+# Real questions put to the person, as their cards asked them (cards 1d7ebeb7ac96, be16aedd4456 and 29eec4f84d4a).
+CHOICES_ON_LINES = "[human review] Should the file menu add to an area?\nProblems:\n1. It is slow.\nChoices:\n1. Yes, as written (recommended).\n2. No: the story goes.\nReferences: story-map.md."
+CHOICES_IN_A_SENTENCE = "[human review] Safe to keep.\nChoices: 1) Refuse it, on one small card (recommended). 2) Keep it allowed.\nReferences: building_blocks.py ~322."
+CHOICES_BY_LETTER = "[human review] What target should a refresh have?\n   a. (recommended) 5 seconds a file.\n   b. 1 second, as an edit."
+
+
+def queue_of(*cards: tuple[str, list[tuple[str, str]]]) -> Queue:
+    """A queue of cards, each its text and its steps, a step its words and its state."""
+    folder = SPEC_FOLDERS.made()
+    queue = Queue("chat-1", Path(folder) / "prompt-queue.json")
+    for text, steps in cards:
+        card = queue.new_item(text, title=text)["id"]
+        queue.item(card).set_steps([{"text": words, "state": state} for words, state in steps])
+    return queue
+
+
+def answered(question: str, answer: str) -> SimpleNamespace:
+    """The person's answer to question, the one step of a card: what item.answer answered, the step as it stands after
+    it, and how many cards the queue then holds."""
+    queue = queue_of(("Build the menu", [(question, "pending")]))
+    outcome = queue.item(queue.prompts[0].id).answer(1, answer)
+    return SimpleNamespace(outcome=outcome, step=queue.prompts[0].listed_steps[0], cards=len(queue.prompts))
+
+
+with description("the person's answer to a decision that asks several questions or lists choices"):
+    with before.all:
+        prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.each:
+        self.made.remove()
+
+    with context("with a yes on every line"):
+        with it("should approve the decision, however each line is numbered"):
+            outcomes = {answer: answered(CHOICES_ON_LINES, answer).outcome["outcome"] for answer in ("1 yes\n2 yes", "1. yes\n\n2) ok", "yes\nyes", "1 yes")}
+            expect(outcomes).to(equal(dict.fromkeys(outcomes, "approved")))
+
+        with it("should open no card"):
+            expect(answered(CHOICES_ON_LINES, "1 yes\n2 yes").cards).to(equal(1))
+
+    with context("with a yes on one line and something else on another"):
+        with it("should send the card back"):
+            outcomes = {answer: answered(CHOICES_ON_LINES, answer).outcome["outcome"] for answer in ("1 yes\n2 no", "1 yes\n2 yes, but move the legend", "1 yes\n2 the second one is slow")}
+            expect(outcomes).to(equal(dict.fromkeys(outcomes, "sent back")))
+
+    with context("with only the number or the letter of a choice"):
+        with it("should answer the words of the choice made, for its robot to act on"):
+            choices = [answered(question, answer).outcome for question, answer in ((CHOICES_ON_LINES, "1"), (CHOICES_ON_LINES, "2."), (CHOICES_IN_A_SENTENCE, "1"), (CHOICES_IN_A_SENTENCE, "option 2"), (CHOICES_BY_LETTER, "A"))]
+            expect(choices).to(equal([{"ok": True, "outcome": "choice made", "choice": choice} for choice in (
+                "Yes, as written (recommended).", "No: the story goes.", "Refuse it, on one small card (recommended).", "Keep it allowed.", "(recommended) 5 seconds a file.")]))
+
+        with it("should tick the step, keeping the choice's words beside the person's"):
+            step = answered(CHOICES_BY_LETTER, "b").step
+            expect([step["state"], step["text"].removeprefix(CHOICES_BY_LETTER)]).to(equal(["done", f' — answered {time.strftime("%Y-%m-%d")}: "b", choosing: 1 second, as an edit.']))
+
+        with it("should open no card for further work"):
+            expect(answered(CHOICES_IN_A_SENTENCE, "2").cards).to(equal(1))
+
+    with context("with a number the question gives no choice"):
+        with it("should send the card back"):
+            outcomes = [answered(question, answer).outcome["outcome"] for question, answer in ((CHOICES_ON_LINES, "3"), (CHOICES_BY_LETTER, "c"), ("[human review] Two faults:\n1. It is slow.\n2. It is wrong.", "1"))]
+            expect(outcomes).to(equal(["sent back"] * 3))
+
+
+with description("the person's Accept all on a queue holding reviews it does not reach"):
+    with before.all:
+        prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.each:
+        self.made.remove()
+
+    with it("should name a review left on a card marked done before the work in front of it was"):
+        queue = queue_of(("Refuse the rename", [("Read it", "done"), ("Fix it", "in_progress"), ("Commit it", "pending"), ("[human review] Is it refused now?", "pending")]))
+        card = queue.prompts[0].id
+        queue.item(card).done()
+        expect(queue.accept_reviews()).to(equal({"ok": True, "accepted": 0, "left": [
+            {"item": card, "step": 4, "question": "Is it refused now?", "why": "its card is marked done, with steps 2, 3 before it not done", "is_card_done": True}]}))
+
+    with it("should name a review left behind work not done on an open card"):
+        queue = queue_of(("Draw the map", [("Draw it", "in_progress"), ("[human review] Does it read well?", "pending")]))
+        expect(queue.accept_reviews()["left"]).to(equal([{"item": queue.prompts[0].id, "step": 2, "question": "Does it read well?", "why": "step 1 before it is not done", "is_card_done": False}]))
+
+    with it("should name a decision a card asks itself, which only an answer settles"):
+        queue = queue_of(("[decision required] Merge to main now?", []))
+        expect(queue.accept_reviews()["left"]).to(equal([{"item": queue.prompts[0].id, "step": 0, "question": "[decision required] Merge to main now?", "why": "the card asks it itself, so it needs the person's answer", "is_card_done": False}]))
+
+    with it("should name nothing when it accepted every review"):
+        queue = queue_of(("Draw the map", [("Draw it", "done"), ("[human review] Does it read well?", "pending")]))
+        expect(queue.accept_reviews()).to(equal({"ok": True, "accepted": 1, "left": []}))

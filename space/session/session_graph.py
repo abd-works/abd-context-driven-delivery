@@ -17,13 +17,18 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
+from harness.graph.drawings_in_git import DrawingsInGit
+from harness.graph.edits_taken_out import EditsTakenOutTold
 from harness.graph.graph import Graph
-from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
+from harness.graph.violation import Violation
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
@@ -165,6 +170,14 @@ class SessionGraph(WriteFailuresTold):
                         return made
                 made.build.stop_worker()
 
+    @property
+    def node_counter(self) -> Callable[[], int] | None:
+        """What counts the nodes the graph holds, when it is made; none when it is not, and asking never makes it."""
+        graph = self._graph
+        if graph is None:
+            return None
+        return lambda: sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
         reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
@@ -201,6 +214,7 @@ class SessionGraph(WriteFailuresTold):
             graph.reads.put_off.stop()
             graph.reads.saving.wait_until_saved()
             graph.build.stop_worker()
+            graph.reads.whole_check.let_go()
         with self._alone_lock:
             if self._alone is not None:
                 self._alone[1].stop_worker()
@@ -208,37 +222,74 @@ class SessionGraph(WriteFailuresTold):
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
         anywhere else is not the session's."""
+        from space.session.session import MAIN_SESSION_NAME
+
         session = self._session
         graph = Graph(output.guidance for output in self._practices.every.values())
         graph.practices.switched_on_by = self._practices
+        graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
-        graph.reads.open_saved(session.work_root)
+        graph.reads.open_names(session.work_root)
+        self._start_whole_check_of(graph)
+        graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
+        graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         if session.overlays:
             graph.overlays = session.overlays
         return graph
 
+    def _start_whole_check_of(self, graph: Graph) -> None:
+        """Have graph's first whole check start from the main clone's main session's (CDR 0007), so a new ticket worktree
+        or a new session reads only the files that differ from it. A session working on a folder of its checkout starts
+        from none: a graph of the whole checkout cannot be moved onto it."""
+        from space.session.session import MAIN_SESSION_NAME
+
+        session = self._session
+        if Path(session.work_root).resolve() != Path(session.checkout.root).resolve():
+            return
+        main_clone = Path(session.repo.main_clone.root)
+        graph.reads.whole_check.starts_from(main_clone / SESSIONS_FOLDER / MAIN_SESSION_NAME, main_clone)
+
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
         which writes every change the format missed."""
-        self._told(failure.said, f"Fix the cause, then call graph.synch to write every change {failure.format} missed.")
+        self._told(failure.said, failure.way_out)
 
     def hand_edit(self, edit: HandEdit) -> None:
-        """Tell the chat that a file was edited by hand and was not written over, with the difference, so it applies the
-        hand edit through the node tools or calls graph.synch, which takes the file as it is and writes the change on it."""
-        self._told(edit.said, f"Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools. The hand edit:\n{edit.difference}")
+        """Tell the chat that a file was edited by hand and was not written over, with the difference, and what to do so the
+        change is written (``HandEdit.way_out``)."""
+        self._told(edit.said, f"{edit.way_out}. The hand edit:\n{edit.difference}" if edit.difference else edit.way_out)
+
+    def taken_back(self, said: str, chat: str) -> None:
+        """Tell chat, whose call was cut off as the server ended, that its edit was taken back."""
+        self._told(said, "Make the same call again if it is still wanted.", chat)
+
+    def places_put_back(self, put_back: PutBackOn) -> None:
+        """Tell the chat which places a person gave the cards of a drawing an edit's draw did not keep, so the person
+        puts back by hand those they want."""
+        self._told(put_back.said, "Tell the person: nothing is lost but the places, and nothing needs fixing. A card dragged again stays while it is under its own sub-epic's bar.")
+
+    def kept_by_hand(self, kept: KeptByHand) -> None:
+        """Tell the chat what a person changed on a drawing that the model changed too, so the person says which stands."""
+        self._told(kept.said, "Ask the person which stands. For theirs, make the change in the model with a node tool; for the model's, render the drawing again with render.render.")
+
+    def edits_taken_out(self, told: EditsTakenOutTold) -> None:
+        """Tell the chat which edits files saved outside the session took out, so it makes those still wanted again."""
+        self._told(told.said, told.way_out)
 
     def no_space(self, said: str) -> None:
         """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the
         person frees space on the drive; the reads try again on their own."""
         self._told(said, "Free space on the drive; nothing needs calling again.")
 
-    def _told(self, failure: str, context: str) -> None:
-        """failure sent to the chat the call came from, else the session's chat, as a page's failure is shown on its chat
-        bar; the server's log keeps it when no chat is live."""
-        call = CALLS_BEING_ANSWERED.current
-        chat = (call.chat_id if call is not None else "") or self._session.checkout.assigned_chat
+    def _told(self, failure: str, context: str, chat: str = "") -> None:
+        """failure sent to chat when it is given, else to the chat whose edit is being drawn after its answer, else to the
+        chat the call came from, else the session's chat, as a page's failure is shown on its chat bar; the server's log
+        keeps it when no chat is live."""
+        call, drawn_for = CALLS_BEING_ANSWERED.current, WritesAfterAnswer.drawn_for()
+        asking = drawn_for if drawn_for is not None else call.chat_id if call is not None else ""
+        chat = chat or asking or self._session.checkout.assigned_chat
         try:
             if not chat:
                 raise ChatNotConnectedError(chat)
@@ -246,12 +297,13 @@ class SessionGraph(WriteFailuresTold):
         except ChatNotConnectedError:
             WriteFailuresLogged().failed_said(failure, context)
 
-    def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
+    def current(self, call: ToolCall | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from
         the JSON file it was saved in, as after a restart of the cdd server, with only the files changed since it was
         read read again. When the whole graph had to be read again, write a ``graph`` line in the session log, pointing
-        at the chat whose call read it, so a rebuild is never silent, and answer why."""
-        return self._made_current(call, None)
+        at the chat whose call read it, so a rebuild is never silent, and answer why. files, those a view shows, are
+        read when the graph has not read them yet (``GraphReads.open_files``)."""
+        return self._made_current(call, None, files)
 
     def current_drawing(self, practices: list[str], call: ToolCall | None = None) -> bool:
         """Make the session's graph current, as ``current`` does, for a view that draws the practices keyed practices and
@@ -359,15 +411,9 @@ class SessionGraph(WriteFailuresTold):
         return False
 
     def _warmed_here(self, call: ToolCall | None) -> None:
-        """Make the graph current on this thread, unless the saved graph it opens on holds the whole read. The graph is
-        opened within the warm's call, as a chat's call, so it keeps a copy of the saved bytes its worker reads, never the
-        shared file the server a restart replaced saves again as it stops (#217)."""
+        """Open the graph by names and make it current on this thread, within the warm's call, as a chat's call."""
         try:
             with CALLS_BEING_ANSWERED.answering(self._warm_call):
-                if self.graph.reads.holds_whole_read:
-                    # The saved graph is held: each view reads again only its own practice's changed files
-                    # (``current_of``), so the story map never waits for, or reads, code changed since it was saved.
-                    return
                 self._made_current(call, None)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
@@ -435,8 +481,9 @@ class SessionGraph(WriteFailuresTold):
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
-        files, from its folder, a file above it with ``..``, and to the format groups the session's guidance selection
-        chose, so a view shows only what those formats hold (*Filter* ``formats``). None when the view keeps no node: no
+        files, from its folder, a file above it with ``..``, to the format groups the session's guidance selection
+        chose, so a view shows only what those formats hold (*Filter* ``formats``), and to the session's areas when it
+        holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
         if not listed or not practices:
@@ -445,7 +492,7 @@ class SessionGraph(WriteFailuresTold):
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
-        return {**chosen, "practices": practices, "paths": paths, "formats": formats}
+        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "formats": formats})
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),
@@ -490,8 +537,11 @@ class SessionGraph(WriteFailuresTold):
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 
-    def as_saved(self) -> SavedGraph:
-        """The session's whole graph made current (``current``), as it saves, so the rules that link files and practices
-        hold for a file a viewer shows."""
+    def broken_over_all(self, file_name: str) -> list[Violation]:
+        """What every rule, run over the whole working copy as it is now, finds broken in each file called file_name: what
+        the rules that link files and practices find for a file a viewer shows. Read by the whole check beside the
+        session's graph, which has run no rule on the files it opened by names (*WholeCheck*)."""
         self.current()
-        return SavedGraph.from_graph(self.graph)
+        practices = self.graph.reads.checked_whole().practices.opened.values()
+        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(lambda file: Path(file or "").name == file_name))
+        return [violation for node in named for violation in node.violations]

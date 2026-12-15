@@ -1,5 +1,5 @@
 """Specs for the time a thread spends waiting rather than running Python: on a worker process, or for a lock another
-call's build holds, so the slow-call watch tells a call that holds the interpreter from one that only waits (#125)."""
+call's build holds, so the server watch tells a call that holds the interpreter from one that only waits (#125)."""
 
 import threading
 import time
@@ -8,11 +8,14 @@ from unittest.mock import patch
 from expects import be, be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
+from harness.agent_tools import thread_waits
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALLS_GO_FIRST_SECONDS, CALLS_SHARE, GIVE_WAY_AFTER_SECONDS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01
+# How far apart Windows updates the time it counts for a thread.
+CLOCK_STEP_SECONDS = 0.016
 
 
 def _waited_while(work) -> float:
@@ -77,6 +80,48 @@ with description("the time a thread waits"):
             expect(other).to(equal([0.0]))
 
 
+def _ran_while(work) -> float:
+    """The seconds this thread ran, as the system counts them, while work ran."""
+    thread = threading.get_ident()
+    before_work = THREAD_WAITS.seconds_running(thread)
+    work()
+    return THREAD_WAITS.seconds_running(thread) - before_work
+
+
+def _run_python(seconds: float) -> None:
+    """Run Python until this thread has had the processor for seconds, however long that takes on a busy machine."""
+    until = time.thread_time() + seconds
+    while time.thread_time() < until:
+        pass
+
+
+# server-health.report was told as holding a server thread for over 10 seconds while graph.batch and board.overview ran:
+# its thread had only queued for the interpreter they held, a wait no code marks.
+with description("the time a thread runs"):
+
+    with context("that runs Python"):
+
+        with it("should count the seconds it had the processor"):
+            expect(_ran_while(lambda: _run_python(CLOCK_STEP_SECONDS * 2))).to(be_above(CLOCK_STEP_SECONDS * 0.9))
+
+    with context("that stands still without marking a wait, as one queueing for the interpreter does"):
+
+        with it("should count none of the time"):
+            expect(_ran_while(lambda: time.sleep(CLOCK_STEP_SECONDS * 2))).to(be_below(CLOCK_STEP_SECONDS * 1.1))
+
+    with context("on a system that does not tell one thread's time from another's"):
+
+        with it("should count the time that passes, less the waits that are marked"):
+            def stand_still_then_wait():
+                time.sleep(WAIT_SECONDS)
+                _wait(WAIT_SECONDS * 3)
+
+            with patch.object(thread_waits, "_processor_seconds", lambda _thread: None):
+                ran = _ran_while(stand_still_then_wait)
+            expect(ran).to(be_above(WAIT_SECONDS * 0.9))
+            expect(ran).to(be_below(WAIT_SECONDS * 2.5))
+
+
 with description("a lock whose taking counts as waiting"):
 
     with before.each:
@@ -108,6 +153,18 @@ with description("a lock whose taking counts as waiting"):
         with it("should tell the waiting call's caller which call holds it and what that call last said it is doing"):
             holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, ToolCall(request=ToolRequest(tool="ux.render_story_canvas")))
             expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for ux.render_story_canvas to finish with the graph: Reading the graph"))
+
+        with it("should answer which tool's call the waiting thread waits behind, and none once it has the lock"):
+            holder = _held_by_a_call(self.lock, WAIT_SECONDS, ToolCall(request=ToolRequest(tool="ux.render_story_canvas")))
+            seen = []
+            waiter = threading.Thread(target=lambda: [self.lock.take(), seen.append(THREAD_WAITS.waits_behind(threading.get_ident())), self.lock.release()])
+            waiter.start()
+            while not self.lock.waiters:
+                time.sleep(0.001)
+            seen.append(THREAD_WAITS.waits_behind(waiter.ident))
+            waiter.join()
+            holder.join()
+            expect(seen).to(equal(["ux.render_story_canvas", ""]))
 
         with it("should tell it another change of the graph holds it, when no call holds it"):
             holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, None)
@@ -192,8 +249,21 @@ with description("a lock whose taking counts as waiting"):
         with it("should be held as many times again after"):
             expect([self.held_after, self.lock.is_held_here]).to(equal([True, False]))
 
+    with context("that this thread gives way with while another thread waits to take it"):
+        with before.each:
+            self.taken: list[str] = []
 
-# Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the slow-call
+        with it("should be taken by the waiting thread before this thread takes it again"):
+            with self.lock:
+                waiter = _waiting_for(self.lock, lambda: self.taken.append("the waiting thread"))
+            self.lock.give_way()
+            with self.lock:
+                self.taken.append("this thread")
+            waiter.join()
+            expect(self.taken).to(equal(["the waiting thread", "this thread"]))
+
+
+# Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the server
 # watch counted the whole wait as their thread running Python.
 with description("a turn whose wait counts as waiting"):
 
@@ -254,6 +324,21 @@ def _waiters_seen(lock: WaitedLock | WaitedTurn) -> str:
     holder.join()
     waiter.join()
     return "the waiting thread" if seen == frozenset({waiter.ident}) else f"{seen} instead of {waiter.ident}"
+
+
+def _waiting_for(lock: WaitedLock, then) -> threading.Thread:
+    """A thread waiting to take lock, which calls then once it holds it; started once it waits."""
+
+    def take():
+        with lock:
+            then()
+
+    waiter = threading.Thread(target=take)
+    waiter.start()
+    deadline = time.monotonic() + 1
+    while not lock.waiters and time.monotonic() < deadline:
+        time.sleep(WAIT_SECONDS / 10)
+    return waiter
 
 
 def _free_while_let_go(lock: WaitedLock) -> bool:

@@ -5,7 +5,7 @@ existing stories as its spine and every drawn thin slice can mark the ones that 
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
@@ -50,7 +50,13 @@ def _read(text: str) -> tuple:
 
 with description("a thin slice whose later increment retires a story an earlier one delivered"):
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.thin_slice, self.story_map = _read(_THIN_SLICE)
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("that is read"):
         with it("should give the later increment the map's stories it retires"):

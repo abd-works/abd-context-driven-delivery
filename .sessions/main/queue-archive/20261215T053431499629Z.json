@@ -1,0 +1,30 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:31.499629+00:00",
+  "prompts": [
+    {
+      "id": "f25cb58a8e04",
+      "text": "Review fix for card 628b5964ad27 (7be7493b3). file_texts.py:132-134 write_held does nothing on a thread other than the one holding the batch, but _read_then_ruled (graph_reads.py:1570-1579) runs on whichever thread takes the joined check, so the held edit can still be off disk when _holds_checked_as_they_are reads it. Failing example first: a batch on thread A, a joined check taken by thread B, a rule that must see A's edit. Also: the reviewer's run of graph_reads_spec failed one example, unnamed; find it and make it green, or send it to the chat whose uncommitted spec edit broke it. Run graph_reads_spec only.",
+      "steps": [
+        {
+          "text": "Find the failing graph_reads_spec example",
+          "state": "pending"
+        },
+        {
+          "text": "Failing example: check on another thread misses the held edit",
+          "state": "pending"
+        },
+        {
+          "text": "Make the held edit visible to that check",
+          "state": "pending"
+        },
+        {
+          "text": "Run graph_reads_spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "A check on another thread sees the batch's held edit"
+    }
+  ]
+}

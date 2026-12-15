@@ -1,0 +1,202 @@
+"""MemberCallers. Where code calls or reads one member of a class, which a rename of the member writes the new name on,
+and where it may, which the rename leaves alone and names, file and line, since writing the new name on another class's
+member breaks that call and refusing the rename for it would leave a common name, such as `run`, never renamed (cards
+971e99fb3a85 and e8ba6f4fecb3)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
+from cdd_guidance.practices.clean_engineering.model.member_overrides import MemberOverrides
+from cdd_guidance.practices.clean_engineering.model.member_reads import MemberReads, Whose
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
+    from harness.graph.graph import Node
+
+# The most places left alone a rename names one by one, so the answer of a common name's rename stays short to read.
+_MOST_NAMED = 100
+# How many files deep a type is followed: an object's class, the class of what it holds, and so on.
+_MOST_DEEP = 4
+
+
+class MemberCallers:
+    """The places in code that name member, one of the members of the class references finds the code of: ``places``, by
+    file, name it, or an override renamed with it (``overrides``), on an object of the class or give it its value, and
+    ``left_alone`` may, but the code does not say. The rename calls it name."""
+
+    def __init__(self, references: "ClassReferences", member: "Node", name: str = "") -> None:
+        self._references = references
+        self._member = member
+        self.overrides = MemberOverrides(references, member, name)
+        self.places: dict[Path, set[CodePlace]] = {}
+        self._left: dict[Path, set[CodePlace]] = {}
+        self._others: dict[Path, set[CodePlace]] = {}
+        # The lines that declare a member no rename of this one can be told to reach, by file.
+        self._left_lines: dict[Path, set[int]] = {}
+        # Why a file that may name the member could not be read, by file.
+        self._unread: dict[Path, str] = {}
+        self._names: dict[Path, CodeNames] = {}
+        self._reads: dict[Path, MemberReads] = {}
+        files = references.files_naming_member(member.name, self.overrides.members)
+        if self._is_field:
+            references.files_giving_argument(member.name)
+        # An edit of a member before this one changed the members the index holds, with no read to renew it.
+        references.code_index.forget()
+        self._linked = self._linked_lines()
+        for file in files:
+            self._find_named(file)
+        self._follow_types()
+        self._find_arguments()
+        self._find_texts()
+        for file, lines in self.overrides.lines_not_told.items():
+            self._left_lines.setdefault(file, set()).update(lines)
+
+    @property
+    def _index(self) -> "CodeIndex":
+        return self._references.code_index
+
+    @property
+    def _is_field(self) -> bool:
+        return self._member.type == "Property" and not self._member.get_fact("is_property")
+
+    def _follow_types(self) -> None:
+        """Have a graph opened by names read where the types an object not told names are declared, and what they name
+        in turn, then read each such place again. The files are found by their text and read together, since each read
+        links again every file that names what it brings."""
+        waiting = {file: reads.names_not_told for file, reads in self._reads.items() if reads.names_not_told}
+        followed: dict[Path, None] = {}
+        for file, names in waiting.items():
+            asked = [file]
+            for _deep in range(_MOST_DEEP):
+                asked = [path for each in asked for path in self._references.files_followed(each, names)]
+                followed.update(dict.fromkeys(asked))
+        if not self._references.read(followed):
+            return
+        self._index.forget()
+        for file in waiting:
+            del self._reads[file]
+            self.places.pop(file, None)
+            self._left.pop(file, None)
+            self._others.pop(file, None)
+            self._find_named(file)
+
+    @property
+    def left_alone(self) -> list[str]:
+        """Each line that names the member on an object the code does not say the class of, `work/use.py line 6:
+        job.run()`, or declares it where the code does not say whether it overrides the member, the first hundred, then how many more
+        there are; then each file that could not be read."""
+        held = {file: {place.line for place in self._left.get(file, ())} | self._left_lines.get(file, set()) for file in (*self._left, *self._left_lines)}
+        lines = [(file, line) for file in sorted(held) for line in sorted(held[file])]
+        named = [f"{self._references.relative(file)} line {line}: {self._references.texts.of(file)[line - 1].strip()}" for file, line in lines[:_MOST_NAMED]]
+        if rest := lines[_MOST_NAMED:]:
+            named.append(f"and {len(rest)} more lines, in {len({file for file, _line in rest})} files")
+        return [*named, *(f"{self._references.relative(file)}: {why}" for file, why in sorted(self._unread.items()))]
+
+    @property
+    def settled(self) -> dict[Path, set[int]]:
+        """The lines, by file, that name another class's member, or that ``left_alone`` tells or counts already."""
+        lines: dict[Path, set[int]] = {file: set(each) for file, each in self._left_lines.items()}
+        for file, places in (*self._others.items(), *self._left.items()):
+            lines.setdefault(file, set()).update(place.line for place in places)
+        return lines
+
+    @property
+    def owners(self) -> list[str]:
+        """The names of the classes whose member this is: the one that declares it, each that overrides it or that it
+        overrides, and each that inherits it."""
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members) if each is not None]
+        return list(dict.fromkeys(each.name for declared in declaring for each in (declared, *self._index.subclasses_of(declared))))
+
+    def _find_named(self, file: Path) -> None:
+        """Keep each place of file that names the member on an object. A file no link of the graph's leads to that
+        cannot be read is named, and one a link leads to refuses the rename."""
+        linked = self._linked.get(file, set())
+        try:
+            named = self._names_in(file).members_named(self._member.name)
+        except UnreadableSource as unread:
+            if linked:
+                raise
+            self._unread[file] = str(unread)
+            return
+        for place in named:
+            whose = self._reads_of(file).whose(place)
+            alone = sum(each.line == place.line for each in named) == 1
+            # A step of a story test says itself which code it calls, where the reading does not follow its fixtures.
+            self._keep(file, place, Whose.ITS_CLASS if whose is Whose.NOT_TOLD and alone and place.line in linked else whose)
+
+    def _keep(self, file: Path, place: CodePlace, whose: Whose) -> None:
+        kept = {Whose.ITS_CLASS: self.places, Whose.ANOTHERS: self._others}.get(whose, self._left)
+        kept.setdefault(file, set()).add(place)
+
+    def _linked_lines(self) -> dict[Path, set[int]]:
+        """The files the graph's links to the member lead from, every practice's, each with the lines of its story
+        steps that call it. The line of a link code makes says no more than the code does, read for a whole operation at
+        once: of `x.run()` before a check that x is a `Job` as well as after it."""
+        linked: dict[Path, set[int]] = {}
+        for edge in (edge for member in self.overrides.members for edge in self._references.edges_to(member)):
+            if edge.named_on and edge.parent.source is not None:
+                lines = linked.setdefault(self._references.file_at(edge.parent.source.file), set())
+                lines.update(edge.named_on if edge.parent.type == "Step" else ())
+        return linked
+
+    def _names_in(self, file: Path) -> CodeNames:
+        if file not in self._names:
+            self._names[file] = self._references.names_in(file)
+        return self._names[file]
+
+    def _reads_of(self, file: Path) -> MemberReads:
+        if file not in self._reads:
+            relative = self._references.relative(file)
+            self._reads[file] = MemberReads(self._names_in(file), relative, self._references.nodes_of(relative), self._index, self.overrides.members)
+        return self._reads[file]
+
+    ## the arguments that give a field its value
+
+    def _find_arguments(self) -> None:
+        """Keep where code gives the member, a field of a class that writes no constructor, such as a dataclass, its
+        value by name: as an object of the class, or of one extending it, is built, and as an object is copied with
+        other values."""
+        member = self._member
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members if self._is_field else ()) if each is not None and not self._is_constructed(each)]
+        copying: dict[Path, set] = {}
+        for built in dict.fromkeys(each for declared in declaring for each in (declared, *self._index.subclasses_of(declared))):
+            importers, passing = self._references.importers_of(built.name, built.source.file)
+            for file in (self._references.file_at(each) for each in {built.source.file, *importers}):
+                names = self._names_in(file)
+                self.places.setdefault(file, set()).update(names.arguments_building(built.name, passing, member.name, self._is_constructed(built)))
+                copying.setdefault(file, set()).update(names.copies_giving(member.name))
+        for file, copies in copying.items():
+            for copied in copies:
+                self._keep(file, copied.place, self._reads_of(file).whose_copy(copied))
+
+    def _find_texts(self) -> None:
+        """Keep where a string names the member beside its class, `patch.object(Line, "total")`, or by its path through
+        the module that declares the class, `patch("billing.line.Line.total")`."""
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members) if each is not None]
+        built = dict.fromkeys(each for declared in declaring for each in (declared, *self._index.subclasses_of(declared)))
+        named = re.compile(rf"""["'.]{re.escape(self._member.name)}["'.]""")
+        files = [path for path, text in self._references.code_texts() if path.suffix == ".py" and named.search(text)]
+        for declared in built if files else ():
+            _importers, passing = self._references.importers_of(declared.name, declared.source.file)
+            for file in files:
+                if re.search(rf"\b{re.escape(declared.name)}\b", self._references.text_of(file)) and file not in self._unread:
+                    self.places.setdefault(file, set()).update(self._names_in(file).members_as_text(declared.name, passing, self._member.name))
+
+    def _is_constructed(self, declared: "Node") -> bool:
+        """Whether declared, a class of the code, writes a constructor or extends a class that does."""
+        waiting, seen = [declared], set()
+        while waiting:
+            each = waiting.pop()
+            if id(each) in seen:
+                continue
+            seen.add(id(each))
+            if self._index.constructors_of(each):
+                return True
+            waiting.extend(self._references.extended_by(each))
+        return False

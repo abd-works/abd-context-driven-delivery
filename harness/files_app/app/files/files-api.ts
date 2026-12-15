@@ -21,7 +21,7 @@ export const RESTART_MS = 120_000
 const READS = [
   '/file', '/read-file', '/folder-files', '/all-files', '/workpath-files', '/guidance-selection', '/guidance-selection-after', '/show',
   '/graph-trees', '/graph-branch', '/graph-members', '/graph-node-ranges', '/graph-filter-choices',
-  '/fidelity-files', '/root-files', '/violations-of', '/cdd/progress', '/page-files',
+  '/fidelity-files', '/files-under-workpath', '/violations-of', '/cdd/progress', '/page-files', '/areas', '/file-nodes',
 ]
 const isRead = (path: string): boolean => READS.some(read => path.endsWith(read))
 const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(resolve, CALL_AGAIN_MS))

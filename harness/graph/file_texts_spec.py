@@ -27,6 +27,17 @@ def _changed_in_the_same_tick(path: Path, text: str) -> None:
     os.utime(path, ns=(stamp, stamp))
 
 
+def _held_beside_a_failing_drawing(texts: FileTexts, drawn: Path, other: Path) -> None:
+    """Hold the writes of texts while drawn is drawn by a drawing that fails and other is written."""
+    with texts.held():
+        texts.write_drawn(drawn, _failing_drawing)
+        texts.write(other, ["Notes\r\n"])
+
+
+def _failing_drawing() -> list[str]:
+    raise LookupError("no such node")
+
+
 with description("the text a graph keeps of a file its nodes are written in"):
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -114,6 +125,48 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
             with it("should still write what was written before it"):
                 expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
+    with context("that is drawn again three times while its writes are held"):
+        with before.each:
+            self.drawn, self.wrote = [], []
+            self.texts = FileTexts()
+            self.held = self.texts.held(self.wrote.append)
+            self.writes = self.held.__enter__()
+            for heading in ("Two", "Three", "Four"):
+                self.texts.write_drawn(self.file, lambda: self.drawn.append("drawn") or [f"## {heading}\r\n"])
+
+        with after.each:
+            self.held.__exit__(None, None, None)
+
+        with it("should draw nothing yet, and leave the file as it was"):
+            expect((self.drawn, self.file.read_bytes())).to(equal(([], b"# Map\r\n\r\n## One\r\n")))
+
+        with it("should keep its text as it was before the drawing that waits"):
+            expect(self.texts.kept(self.file)).to(equal(["# Map\r\n", "\r\n", "## One\r\n"]))
+
+        with it("should tell each drawing as a write"):
+            expect(self.wrote).to(equal([self.file.resolve()] * 3))
+
+        with it("should draw it once for whoever asks for its text"):
+            expect((self.texts.of(self.file), self.texts.of(self.file), self.drawn)).to(equal((["## Four\r\n"], ["## Four\r\n"], ["drawn"])))
+
+        with it("should draw it once as the writes are no longer held"):
+            self.held.__exit__(None, None, None)
+            expect((self.file.read_bytes(), self.drawn, self.writes.written)).to(equal((b"## Four\r\n", ["drawn"], [self.file.resolve()])))
+
+    with context("whose drawing fails as the writes are no longer held"):
+        with before.each:
+            self.other = self.root / "notes.md"
+            self.texts = FileTexts()
+
+        with it("should raise the failure, with every other file written and this one as it was"):
+            expect(lambda: _held_beside_a_failing_drawing(self.texts, self.file, self.other)).to(raise_error(LookupError))
+            expect((self.other.read_bytes(), self.file.read_bytes())).to(equal((b"Notes\r\n", b"# Map\r\n\r\n## One\r\n")))
+
+    with context("that is drawn again while no writes are held"):
+        with it("should be written at once"):
+            FileTexts().write_drawn(self.file, lambda: ["## Two\r\n"])
+            expect(self.file.read_bytes()).to(equal(b"## Two\r\n"))
 
     with context("that another hand changes while writes to it and to another file are held"):
         with before.each:

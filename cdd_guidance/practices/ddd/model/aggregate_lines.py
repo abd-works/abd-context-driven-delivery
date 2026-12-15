@@ -38,6 +38,7 @@ class AggregateLines:
             else:
                 root_line = self._read_own_line(lines[index], members, described) or root_line
                 index += 1
+        aggregate.names_root = bool(root_line or members) or any(plain_name(line) == aggregate.name for line in lines if line.strip())
         root_name, _, root_says = root_line.partition(" - ")
         aggregate.description = "\n".join(described)
         aggregate.open_root(plain_name(root_name) or aggregate.name, members, emitted)
@@ -85,21 +86,27 @@ class AggregateLines:
     def integration_lines(self) -> list[str]:
         """The aggregate's arcs, the events its root emits, and the events it reacts to, under `Integrations:`,
         `emits events:`, and `consumes events:`."""
+        events = [*self.emitted_lines(), *self.consumed_lines()]
+        return [*self.arc_lines(), *events, *([""] if events else [])]
+
+    def arc_lines(self) -> list[str]:
+        """The aggregate's arcs under `Integrations:`; none for an aggregate with no arc."""
+        arcs = self._aggregate.integrations
+        return [_INTEGRATIONS, *(f"  {line}" for item in arcs for line in item.lines()), ""] if arcs else []
+
+    def emitted_lines(self) -> list[str]:
+        """The events its root emits under `emits events:`; none when it emits none. Of a document read for an edit, one
+        the event map alone names is left there, so the edit writes no list the person did not."""
         aggregate = self._aggregate
-        written: list[str] = []
-        if aggregate.integrations:
-            written.append(_INTEGRATIONS)
-            written.extend(f"  {line}" for item in aggregate.integrations for line in item.lines())
-            written.append("")
-        if aggregate.events:
-            written.append(_EMITS)
-            written.extend(f"  - {event.name}" for event in aggregate.events)
-        if aggregate.consumed_events:
-            written.append(_CONSUMES)
-            written.extend(f"  - {name}" for name in aggregate.consumed_events)
-        if aggregate.events or aggregate.consumed_events:
-            written.append("")
-        return written
+        return _listed(_EMITS, [event.name for event in aggregate.events if event.is_listed or not aggregate.keeps_order])
+
+    def consumed_lines(self) -> list[str]:
+        """The events it reacts to under `consumes events:`; none when it reacts to none."""
+        return _listed(_CONSUMES, self._aggregate.consumed_events)
+
+
+def _listed(heading: str, names: list[str]) -> list[str]:
+    return [heading, *(f"  - {name}" for name in names)] if names else []
 
 
 def _indent(raw: str) -> int:

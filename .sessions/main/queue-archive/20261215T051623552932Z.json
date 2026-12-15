@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:23.552932+00:00",
+  "prompts": [
+    {
+      "id": "7913b9a62ddc",
+      "text": "graph.batch of 6 edits took 3.17 s and is still running; its limit is 3 s. What slowed it: it waited in GraphReads._choose_every_practice. It passed this limit once since the cdd server started. It ran Python for 0.2 s of 3.2 s. Running beside it: board.overview (ran Python for 0.1 s), board.show (ran Python for 0.1 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s). Its thread stood in: GraphReads._choose_every_practice (harness/graph/graph_reads.py:951) < GraphReads._made_current_by_names (harness/graph/graph_reads.py:726) < GraphReads.current (harness/graph/graph_reads.py:706) < GraphReads.load_saved (harness/graph/graph_reads.py:482) < Graph.load_json (harness/graph/graph.py:3022) < SessionGraph._made_current (space/session/session_graph.py:415) < SessionGraph.current_of (space/session/session_graph.py:284) < PersistentNode.load (harness/graph/persistent_node.py:384). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-20-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in GraphReads._choose_every_practice"
+    }
+  ]
+}

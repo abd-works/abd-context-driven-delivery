@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import text_at
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import FactValue
@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 # The edge a file's File node holds each node read from it by.
 _FILE_HOLDS = "holds"
+# The back-edge a node belongs to its parent by.
+_BELONGS_TO = "belongsTo"
 # The fact a markdown file's File node keeps the lines of each of its headings in.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
@@ -33,6 +35,11 @@ def _written_within(part: Node, node: Node) -> bool:
         return False
     start = within.start_line or 0
     return start <= held.start_line <= max(within.end_line or 0, start)
+
+
+def _own_id(node: Node) -> str:
+    """What node's graph id says after its practice, its type and its file, such as ``Book List.Filters`` of a region."""
+    return node.node_id.split(":", 3)[-1]
 
 
 class PartsAsRead(Protocol):
@@ -88,6 +95,66 @@ class MovedInGraph:
             self._count_children_of(parent)
         self._tree_placed_again()
         return True
+
+    def made_under(self, moved: Node, parent: Node, before: Node | None = None) -> None:
+        """Make the move of moved, read from this file, under parent, once its lines were moved there: its edge, of the
+        kind it has, taken from the parent it left to parent, just before before's, or last when none, with the edge it
+        belongs to its parent by; it and every node under it called by the id a read gives them under parent, and put
+        among the nodes the file holds where their lines now are; and each parent's count of children counted again. Each
+        is the same node as before, so every link to one is kept and its path follows its place."""
+        index = self._nodes.edge_index
+        edge, left = index.direct_edge(moved), index.direct_parent(moved)
+        under = self._read_here_under(moved)
+        if before is None or not self._moved_in_kind(edge.kind, moved, before):
+            index.move_last_under(edge.kind, moved, parent)
+        if left is not parent:
+            self._belongs_under(moved, left, parent)
+            self._called_under(under, left, parent)
+        self._held_under(under, parent, before)
+        self._holders_end_on(moved, parent)
+        for counted in (parent,) if left is parent else (left, parent):
+            self._count_children_of(counted)
+        self._tree_placed_again()
+
+    def _held_under(self, nodes: list[Node], parent: Node, before: Node | None) -> None:
+        """Put nodes, just moved under parent, together among the nodes the file's File node holds, in the order it held
+        them: just before before, else just after the last node it holds of parent and the nodes under it, as a read of
+        the file, which takes each node with those under it, gives them."""
+        held = self._nodes.file_node(self._file)
+        if held is None:
+            return
+        index, moved = self._nodes.edge_index, {id(node) for node in nodes}
+        order = [edge.child for edge in index.from_parent(_FILE_HOLDS, held)]
+        staying = [node for node in order if id(node) not in moved]
+        following = before
+        if before is None:
+            under = {id(node) for node in self._read_here_under(parent)}
+            last = max((at for at, node in enumerate(staying) if id(node) in under), default=len(staying) - 1)
+            following = staying[last + 1] if last + 1 < len(staying) else None
+        for node in (each for each in order if id(each) in moved):
+            if following is None:
+                index.move_last_under(_FILE_HOLDS, node, held)
+            else:
+                index.move_before(_FILE_HOLDS, node, following)
+
+    def _belongs_under(self, moved: Node, left: Node, parent: Node) -> None:
+        """Have moved belong to parent, where its back-edge said it belongs to left."""
+        back = [edge for edge in self._nodes.edge_index.from_parent(_BELONGS_TO, moved) if edge.child is left]
+        if back:
+            self._nodes.edge_index.drop_edges(back)
+            self._nodes.graph.edges.relate(_BELONGS_TO, moved, parent)
+
+    def _called_under(self, nodes: list[Node], left: Node, parent: Node) -> None:
+        """Call each of nodes, moved from under left to under parent, by the id a read gives it there: a practice whose
+        ids spell the nodes above, such as UX's ``screen.region.control``, has left's part of it replaced by parent's;
+        any other id is kept."""
+        was, now = f"{_own_id(left)}.", f"{_own_id(parent)}."
+        renamed = [(node, f"{node.node_id[:-len(_own_id(node))]}{now}{_own_id(node)[len(was):]}") for node in nodes if _own_id(node).startswith(was)]
+        for node, _ in renamed:
+            self._nodes.release(node)
+        for node, node_id in renamed:
+            node.node_id = node_id
+            self._nodes.hold(node)
 
     def _moved_in_kind(self, kind: str, child: Node, other: Node) -> bool:
         """Move child's edge of kind to just before other's; where other hangs by another kind, before the first sibling
@@ -148,9 +215,11 @@ class MovedInGraph:
         with what is under it, as a removal drops it, and each part the file as it now reads begins within node's lines
         where the graph holds no node read from this file taken under node, as an addition takes it, in the order of
         their lines, before the parts another file gives node that followed them; node itself, and what the graph holds
-        of it from other files, kept. Whether the practice reads additions, and so took it."""
+        of it from other files, kept. Whether the practice reads additions and the file still begins node where the
+        graph holds it, and so took it: in a file a person wrote lines above node in meanwhile, node's own first line
+        stands among its lines, and node taken as a part of itself is a walk up its parents that never ends."""
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
-        if parts is None:
+        if parts is None or getattr(parts.part_at_line(node.source.start_line), "name", None) != node.name:
             return False
         dropped = [edge.child for edge in self._parts_of(node) if edge.child.type in kinds and self._is_read_here(edge.child)]
         following = self._following(node, dropped)
@@ -246,7 +315,7 @@ class MovedInGraph:
 
     def _whole_file_kept(self, held: Node) -> None:
         """Have the File node held stand for every line its file now holds, its text read again when next asked."""
-        text = long_path(Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+        text = text_at(Path(self._nodes.source_root) / self._file)
         held.source.end_line = max(1, len(text.splitlines()))
         held.source.forget_text()
 
@@ -295,6 +364,27 @@ class MovedInGraph:
         else:
             node.set_fact(fact, value)
         node.forget_rules()
+
+    def links_given(self, node: Node, relation: str, targets: list[Node], back: str = "") -> None:
+        """Have node lead to targets by relation, in their order and each once, in place of the nodes it led to, with
+        back, the relation each target records node by, when there is one: an edge to a node it led to already keeps
+        what the edge said, and only the nodes it leads to no more record it no more. Only the edges of node and of
+        those nodes are read, however many the graph holds."""
+        edges, index = self._nodes.graph.edges, self._nodes.edge_index
+        held = {id(edge.child): edge for edge in index.from_parent(relation, node)}
+        given = {id(target): target for target in targets}
+        if list(held) == list(given):
+            return
+        index.drop_edges(list(held.values()))
+        for key, target in given.items():
+            edges.relate(relation, node, target, held[key].facts if key in held else None)
+        if not back:
+            return
+        for edge in (held[key] for key in held if key not in given):
+            theirs = self._nodes.graph.practices.part_of(edge.child.practice).edge_index
+            theirs.drop_edges([each for each in theirs.from_parent(back, edge.child) if each.child is node])
+        for target in (given[key] for key in given if key not in held):
+            edges.relate(back, target, node)
 
     def _place_among_held(self, node: Node) -> None:
         """Put node among the nodes its file's File node holds just before the first one written below it, and keep the
@@ -348,7 +438,7 @@ class MovedInGraph:
         """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""
         held = self._nodes.file_node(file)
         if held is not None and held.has_fact(_SECTIONS_FACT):
-            text = long_path(Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
+            text = text_at(Path(self._nodes.source_root) / file)
             held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
 
     def _read_here_under(self, node: Node) -> list[Node]:

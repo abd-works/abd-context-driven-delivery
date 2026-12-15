@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T06:50:46.659829+00:00",
+  "prompts": [
+    {
+      "id": "9ea8faf8f592",
+      "text": "ooad-class.rename_member of harness/guidance/practice-guidance took 30.04 s and is still running; its limit is 1 s. What slowed it: it waited in _Expressions.typed_at. It passed this limit once since the cdd server started. It ran Python for 11.4 s of 30.0 s. Running beside it: failure-fix.of (ran Python for 0.1 s), board.show (ran Python for 1.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: _Expressions.typed_at (cdd_guidance/practices/clean_engineering/reading/code_file.py:1122) < _Expressions._assigned (cdd_guidance/practices/clean_engineering/reading/code_file.py:1274) < _Expressions.name_locals_in.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:1136) < _Expressions.name_locals_in (cdd_guidance/practices/clean_engineering/reading/code_file.py:1145) < _SpanCalls.__init__ (cdd_guidance/practices/clean_engineering/reading/code_file.py:1591) < MemberAnswers._assigned_in_operations (cdd_guidance/practices/clean_engineering/reading/code_file.py:750) < MemberAnswers._field_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:725) < MemberAnswers.field_of.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:663). Server process 55404. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in _Expressions.typed_at"
+    }
+  ]
+}

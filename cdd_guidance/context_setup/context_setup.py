@@ -11,7 +11,7 @@ from harness.agent_tools.agent_tools import agent_tool, tools
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.files import skill
 from harness.guidance_actions import ActionWorksInNoSession
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.installation.data_class import data_fields
 from cdd_guidance.context_setup.capture_order import WorkerCapture
 from cdd_guidance.context_setup.context_index import ContextIndex
@@ -113,6 +113,7 @@ class ContextSetup:
 
     # ── @tools — deterministic Python ────────────────────────────────────────
 
+    @long_call
     @mcp
     @skill
     @agent_tool
@@ -152,6 +153,7 @@ class ContextSetup:
         """src, a document in another format, as the converter writes it in markdown; empty when it finds no text."""
         return self._document_converter.convert(str(src)).text_content or ""
 
+    @long_call
     @mcp
     @skill
     @agent_tool
@@ -171,6 +173,7 @@ class ContextSetup:
         Returns SmokeTestResult. passed=True when every probed path returns HTTP 2xx/3xx."""
         return self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, entry_paths)).smoke_test()
 
+    @long_call
     @mcp
     @skill
     @agent_tool
@@ -194,6 +197,7 @@ class ContextSetup:
         The browser runs in a worker process, so the capture never holds the server every chat shares."""
         return WorkerCapture(self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, entry_paths))).scout()
 
+    @long_call
     @mcp
     @skill
     @agent_tool

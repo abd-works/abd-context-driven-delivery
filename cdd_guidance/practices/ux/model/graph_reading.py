@@ -18,9 +18,11 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts, EdgeType
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.node_links import LinkText
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.skipped_folders import skips_folder
 from harness.markdown.format import Format
@@ -36,6 +38,8 @@ from cdd_guidance.practices.ux.model.nodes import (
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
+from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks
 from cdd_guidance.practices.ux.model.story_link import (
     PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
@@ -62,13 +66,8 @@ LINKS_WITHOUT_PATH_FACT = "story_links_without_path"
 _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"text": "{}"', '"text": "**{}**')
 # An aggregate groups the classes it holds and is named for its root, so a domain term names the root, not the group.
 _GROUP_TYPES = frozenset({"Aggregate"})
-# The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
-# as its file writes it. A step is served only in the When→Then pair an interaction carries out.
-_SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The names a UX map file kept as the knowledge graph's slice goes by.
 _SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
-# The node types that serve stories: a screen, and each kind of control on it.
-_SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 
 
 class UxNodeTypes(PracticeNodeTypes):
@@ -164,13 +163,11 @@ class UxReading(PracticeReading):
         except map_files.not_a_map_failures:
             return False
 
-    def parts_as_read(self, file: str) -> "UxPartsAsRead | None":
-        """file, a UX map file, as it reads now, once an edit put a new screen, region or control's record in it
-        (*UxPartsAsRead*); none for a file no format reads as a map holding screens, such as the UX context."""
-        # Read from the text the graph keeps of it, so a batch of edits keeps its writes held until its last edit.
-        path = self.root / file
-        found = _UxMapFiles(self).map_file_reading(path, "".join(self.graph.file_texts.of(path)))
-        return UxPartsAsRead(self, found) if found is not None and found.format.holds_screens else None
+    def record_as_read(self, holder: Node, read: UxNode, lines: list[str], first: int, format: UxMap) -> "UxRecordAsRead":
+        """The record of holder, a node of a UX map, as its file now writes it on lines, from line first of the file on,
+        and as format read it from those lines alone, read (*UxRecordAsRead*): so an edit takes or places what one
+        record holds without reading the rest of the map, which took most of the time of an edit of a large map."""
+        return UxRecordAsRead(self, holder, read, _UxMapFile(holder.source.file, "\n".join(lines), format, first))
 
     def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
         """Move the line each reference node makes to a screen is named on (``reference_facts``), as line_after moves a
@@ -183,30 +180,9 @@ class UxReading(PracticeReading):
             if named:
                 edge.facts[NAMED_ON_FACT] = [str(line_after(int(line))) for line in named]
 
-    def placed_again(self, relative: str, text: str, holder: Node, format: UxMap) -> None:
-        """Place each node under holder, read from the file at relative by format, at the line of text, the file as it
-        now reads, that a read places the part at its path on (``_UxMapFile.lines_by_path``), once an edit wrote holder's
-        record again with what it holds in another order or took in a new one (placed for the first time), and each
-        reference one of them makes at the line that names the screen it refers to (``reference_facts``). A node is
-        found by its path, never by its name from the node placed before it, so a part the graph took in after its
-        siblings is still placed on its own record. The map's context stays on the whole file, as a read places it."""
-        file = _UxMapFile(relative, text, format)
-        lines = file.lines_by_path()
-        edges = self.in_graph.edge_index
-        pending = list(reversed(edges.direct_children(holder)))
-        placed: list[Node] = []
-        while pending:
-            node = pending.pop()
-            if node.type == "UxContext" or (node.source is not None and node.source.file != relative):
-                continue
-            held = lines.get(node.path)
-            if held:
-                node.place(held.pop(0))
-            placed.append(node)
-            pending.extend(reversed(edges.direct_children(node)))
-        for node, edge in ((node, edge) for node in placed for kind in SCREEN_REFERENCE_KINDS for edge in edges.from_parent(kind, node)):
-            edge.facts.pop(NAMED_ON_FACT, None)
-            edge.keep_facts(file.reference_facts(node, edge.child) or {})
+    def files_of_names(self) -> list[Path]:
+        """Each UX map kept as JSON, which names every screen; a drawing or a page of a map names the same screens."""
+        return [path for path in self.candidate_files(self.root) if path.name in _SLICE_FILE_NAMES]
 
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and
@@ -233,6 +209,15 @@ class UxReading(PracticeReading):
         _StoryDemoControlLinks(self).link()
         _InteractionPairLinks(self).link()
 
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """What holds what lies at below, and, of a screen, a control or an interaction itself, the story files that hold
+        what it and the parts under it link to: an edit of it checks and writes its stories, its scenarios and the steps
+        its interactions' pairs carry out, which a graph opened by names holds only once those files are read."""
+        files = super().files_toward(node, below)
+        if below or node.type not in (*SERVING_TYPES, "Interaction"):
+            return files
+        return [*files, *_ServedStoryLinks(self).files_linked(node)]
+
     def part_held_under(self, part: UxNode, parent: Node, kind: str) -> None:
         """Hold part, a new node of a map, under parent in its list of kind: a model node's own list records the edge
         as it is appended, while a node the graph restored from its saved copy or a slice holds its parts only by its
@@ -256,10 +241,18 @@ class UxReading(PracticeReading):
         ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
         _InteractionPairLinks(self).relinked(interaction)
 
-    def shown_relinked(self, node: Node) -> None:
-        """Link node, a screen or control, to the stories and scenarios it now shows, in place of those it showed: its
-        ``shows`` and ``showsScenarios`` edges and each shown node's ``shownOn`` it, as a read of its file links them."""
-        _ServedStoryLinks(self).relinked(node)
+    def links_without_path_kept(self, node: Node) -> None:
+        """Keep on node, a screen or control whose shown links an edit changed, each it now writes that names no path, as
+        a read of its file keeps them."""
+        _ServedStoryLinks(self).without_path_kept(node)
+
+    def model_links_followed(self, node: Node, field: str) -> None:
+        """Link node again to what it names in the domain model, once an edit wrote field: a screen to the class each of
+        its domain terms links to, a Story Demo control to the property its bound property links; nothing for a field
+        that names no node of the model."""
+        links = {"domain_terms": _DomainTermLinks, "bound_property": _StoryDemoControlLinks}.get(field)
+        if links is not None:
+            links(self).followed_again(node)
 
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
@@ -293,7 +286,7 @@ class UxReading(PracticeReading):
             if relative in read or Path(relative).name not in _SLICE_FILE_NAMES:
                 continue
             try:
-                text = (self.root / relative).read_text(encoding="utf-8")
+                text = text_at(self.root / relative)
                 slice_held = is_graph_slice(json.loads(text))
             except (OSError, ValueError):
                 continue
@@ -304,31 +297,19 @@ class UxReading(PracticeReading):
 class _UxMapFile:
     """One file a UX map is written in: where it is, its text, and the format that reads it."""
 
-    def __init__(self, relative: str, text: str, format: UxMap) -> None:
+    def __init__(self, relative: str, text: str, format: UxMap, first: int = 1) -> None:
         self.relative = relative
         self.text = text
         self.format = format
         self._lines = text.splitlines()
+        # The lines of the file above text, when text is one record of it: none for the whole file.
+        self._above = first - 1
         # The line the node placed last is on: the file writes its nodes in the map's order, so the next is after it.
         self._placed = 0
-
-    def placed_after(self, line: int) -> None:
-        """Look for the next node from line on, as though the node placed before it were there."""
-        self._placed = line
 
     def parsed(self) -> UxMap:
         """The map the file holds, read by its format: detached, as every parsed map is."""
         return self.format.parse(self.text)
-
-    def lines_by_path(self) -> dict[str, list[Location]]:
-        """The line each part of the map is placed on, as a read places them (``place_of``, in the map's order), by the
-        part's path on the knowledge graph, in the order the file writes the parts at one path."""
-        ux_map = self.parsed()
-        self.placed_after(0)
-        found: dict[str, list[Location]] = {}
-        for part in ux_map.subtree()[1:]:
-            found.setdefault(f"{ux_map.local_name}/{part.path}", []).append(self.place_of(part.name))
-        return found
 
     @property
     def whole(self) -> Location:
@@ -358,8 +339,9 @@ class _UxMapFile:
 
     def _line_holding(self, spellings: list[str], after: int) -> int:
         """The number of the first line past line number after that holds one of spellings; 0 when none does."""
+        start = max(after - self._above, 0)
         return next(
-            (number for number, line in enumerate(self._lines[after:], start=after + 1) if any(spelling in line for spelling in spellings)),
+            (number for number, line in enumerate(self._lines[start:], start=self._above + start + 1) if any(spelling in line for spelling in spellings)),
             0,
         )
 
@@ -410,7 +392,7 @@ class _UxMapFiles:
             if path.name not in _SLICE_FILE_NAMES:
                 continue
             try:
-                text = path.read_text(encoding="utf-8")
+                text = text_at(path)
                 if is_graph_slice(json.loads(text)):
                     found.append((path.relative_to(root).as_posix(), text))
             except (OSError, ValueError):
@@ -455,7 +437,7 @@ class _UxMapFiles:
         character, so a map saved in another code page is still read, or kept among the files that could not be; none
         for a file no format reads, or one gone since the scan listed it."""
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = text_at(path, errors="replace")
         except OSError:
             return None
         reader = self._reader_of(path, text)
@@ -534,37 +516,42 @@ class _RecordedMap:
         return []
 
 
-class UxPartsAsRead:
-    """*UxPartsAsRead* is one UX map file as it reads now, once an edit put a new node's record in it (*PartsAsRead*):
-    the part its map writes at a path on the knowledge graph, and that part, with what it holds, recorded under the
-    graph's node it is written under, each node named, placed and joined to the screens it refers to as a read of the
-    file does (*_RecordedMap*), so the graph takes the addition without reading the file again."""
+class UxRecordAsRead:
+    """*UxRecordAsRead* is the record of one node of a UX map, its holder, as its file writes it now, once an edit changed
+    what it holds (*PartsAsRead*): the part written at a path on the knowledge graph or on a line, a new part, with what it
+    holds, recorded under the holder, each node named, placed and joined to the screens it refers to as a read of the
+    file does (*_RecordedMap*), and every part the graph holds under the holder placed again at the line that names it.
+    Only the holder's own record is read, every other node of the file having moved by the lines the edit put in or took
+    out (*NodeLines*); the map itself is the record of the whole document."""
 
-    def __init__(self, reading: UxReading, file: _UxMapFile) -> None:
+    def __init__(self, reading: UxReading, holder: Node, read: UxNode, file: _UxMapFile) -> None:
         self._reading = reading
+        self._holder = holder
+        self._read = read
         self._file = file
-        self._map = file.parsed()
 
     def part_at_line(self, line: int) -> UxNode | None:
         """The part whose own line, the one that names it, is line."""
-        return next((node for node, at in self._placed_parts if at == line), None)
+        return next((node for node, at in self._placed_parts if at.line == line), None)
 
     def line_of(self, path: str) -> int:
-        """The line that names the part the map writes at path, as a read places it; 0 when the map writes none there."""
-        return next((at for node, at in self._placed_parts if self._graph_path(node) == path), 0)
+        """The line that names the part the record writes at path, as a read places it; 0 when it writes none there."""
+        return next((at.line for node, at in self._placed_parts if self._graph_path(node) == path), 0)
 
     @cached_property
-    def _placed_parts(self) -> list[tuple[UxNode, int]]:
-        """Each part of the map, in the order a read places them, with the line that names it, found once for both the
-        line a path is named on and the part named on a line."""
-        file = _UxMapFile(self._file.relative, self._file.text, self._file.format)
-        return [(node, file.place_of(node.name).line) for node in self._map.subtree()[1:]]
+    def _placed_parts(self) -> list[tuple[UxNode, Location]]:
+        """Each part of the record, in the order a read places them, with the line that names it, found once for the line
+        a path is named on, the part named on a line and the parts placed again."""
+        if self._read.type != "UxMap":
+            # The record's own name comes before the names of what it holds, as a read of the file places it.
+            self._file.place_of(self._read.name)
+        return [(node, self._file.place_of(node.name)) for node in self._read.subtree()[1:]]
 
     def recorded(self, part: UxNode, parent: Node) -> None:
         """Record part, with what it holds, under parent, in the list of parent that holds parts of its kind; each named
         as a read names it, placed at the line that names it, and joined to each screen of the graph it refers to. Only
         part is placed: writing its lines in moved every other node of the file by as many lines (*NodeLines*)."""
-        named_on = {id(node): line for node, line in self._placed_parts}
+        named_on = {id(node): at for node, at in self._placed_parts}
         held = next(children for children in part.parent._child_lists if children.holds(part))
         above = [] if parent.type == "UxMap" else [str(parent.node_id).split(":", 3)[-1]]
         for node in part.subtree():
@@ -576,20 +563,46 @@ class UxPartsAsRead:
         # Each node of part was held before its edge to parent was recorded, so the path it was held at is forgotten.
         self._reading.graph.paths.placed(part)
         for node in part.subtree():
-            node.place(Location(self._file.relative, named_on[id(node)], named_on[id(node)]))
+            node.place(named_on[id(node)])
         self._linked(part)
+
+    def placed_again(self) -> None:
+        """Place each node the graph holds under the holder, read from this file, at the line that names the part at its
+        path, and each reference one of them makes at the line that names the screen it refers to (``reference_facts``).
+        A node is found by its path, never by its name from the node placed before it, so a part the graph took in after
+        its siblings is still placed on its own record. The map's context stays on the whole file, as a read places it."""
+        lines: dict[str, list[Location]] = {}
+        for part, at in self._placed_parts:
+            lines.setdefault(self._graph_path(part), []).append(at)
+        edges = self._reading.in_graph.edge_index
+        pending = list(reversed(edges.direct_children(self._holder)))
+        placed: list[Node] = []
+        while pending:
+            node = pending.pop()
+            if node.type == "UxContext" or (node.source is not None and node.source.file != self._file.relative):
+                continue
+            held = lines.get(node.path)
+            if held:
+                node.place(held.pop(0))
+            placed.append(node)
+            pending.extend(reversed(edges.direct_children(node)))
+        for node, edge in ((node, edge) for node in placed for kind in SCREEN_REFERENCE_KINDS for edge in edges.from_parent(kind, node)):
+            edge.facts.pop(NAMED_ON_FACT, None)
+            edge.keep_facts(self._file.reference_facts(node, edge.child) or {})
 
     def _linked(self, part: UxNode) -> None:
         """Join each node of part to each screen of the graph it refers to, under the relationship the schema names."""
         recorded = _RecordedMap(self._reading, self._file)
+        above = self._holder.path.split("/", 1)[0]
         for node in part.subtree():
             for kind, target in recorded._links_of(node):
-                screen = next((each for each in self._reading.in_graph.nodes_at_path(self._graph_path(target)) if each.source is not None and each.source.file == self._file.relative), None)
+                screen = next((each for each in self._reading.in_graph.nodes_at_path(f"{above}/{target.local_name}") if each.source is not None and each.source.file == self._file.relative), None)
                 if screen is not None:
                     self._reading.graph.edges.relate(kind, node, screen, self._file.reference_facts(node, screen))
 
     def _graph_path(self, node: UxNode) -> str:
-        return f"{self._map.local_name}/{node.path}"
+        """The path on the knowledge graph of node, a part of the record, whose own path starts under the record."""
+        return f"{self._holder.path}/{node.path}"
 
     def _names_down_to(self, node: UxNode, part: UxNode) -> list[str]:
         """The names of the nodes from part down to node, as a read keys a node's id by its names from the map down."""
@@ -632,6 +645,12 @@ class UxMapsRead:
         return self._held[relative]
 
 
+def _pair_links(interaction: Node) -> list[str]:
+    """Each link of the When→Then pair interaction writes, its When first; none for any other node, or one that writes none."""
+    written = interaction.get_fact("step_pair") or {}
+    return [written.get("when", ""), *written.get("thens", [])] if written else []
+
+
 class _LinksAcrossPractices:
     """The edges one kind of UX node has to the nodes of the other practices its graph reads, made for one UX reading."""
 
@@ -640,6 +659,10 @@ class _LinksAcrossPractices:
         self._graph = reading.graph
         # The story map the graph reads beside UX, found once and handed to each link; none while it reads no Stories.
         self._story_tree = StoryTree.of_graph(reading.graph)
+        # Each domain practice's model headings, by the practice, made once for all the links of one kind: made again
+        # for each term, each resolved the project's folder and read its documents again, about a quarter of a read of
+        # UX after a code file was opened on this repository.
+        self._headings: dict[int, ModelHeadings] = {}
 
 
 class _ServedStoryLinks(_LinksAcrossPractices):
@@ -654,44 +677,48 @@ class _ServedStoryLinks(_LinksAcrossPractices):
     kept from an earlier read, a plain node in a worker process, links the same way as one just parsed."""
 
     def link(self) -> None:
-        for node_type in _SERVING_TYPES:
+        for node_type in SERVING_TYPES:
             for node in self._reading.in_graph.nodes(node_type):
                 self._link_served(node)
 
-    def relinked(self, node: Node) -> None:
-        """node's edges to what it shows, and each shown node's ``shownOn`` it, dropped, then linked again to the links
-        its facts now hold."""
-        ux_edges = self._reading.in_graph.edge_index
-        shown = [edge.child for _, kind, _ in _SHOWN for edge in ux_edges.from_parent(kind, node)]
-        ux_edges.drop(lambda edge: edge.kind in {kind for _, kind, _ in _SHOWN} and edge.parent is node)
-        # Each shown node keeps its shownOn edge on its own practice's edges.
-        for practice in {id(each.practice): each.practice for each in shown}.values():
-            self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == "shownOn" and edge.child is node)
-        self._link_served(node)
-
     def _link_served(self, node: Node) -> None:
-        without_path: list[str] = []
-        for kind, edge, fact in _SHOWN:
-            for written in node.get_fact(fact) or []:
-                try:
-                    link = StoryLink.from_shown(kind, written)
-                except StoryLinkWithoutTarget:
-                    without_path.append(written)
+        for links in SERVED_LINKS:
+            for written in node.get_fact(links.fact) or []:
+                if not LinkText(written).is_link:
                     continue
-                shown = self._followed(node, link, written)
+                shown = self._followed(node, StoryLink.from_shown(links.kind, written), written)
                 if shown is not None:
-                    self._graph.edges.relate(edge, node, shown)
-                    self._graph.edges.relate("shownOn", shown, node)
-        self._keep_without_path(node, without_path)
+                    self._graph.edges.relate(links.relation, node, shown)
+                    self._graph.edges.relate(links.back, shown, node)
+        self.without_path_kept(node)
 
-    def _keep_without_path(self, node: Node, without_path: list[str]) -> None:
+    def files_linked(self, node: Node) -> list[Path]:
+        """The story files that hold what node and every part under it link to: the stories and scenarios each serves, and
+        the steps of each interaction's pair, those that wait in a map kept as the graph's slice among them (*SliceLinks*
+        ``waiting_edges``). None while the graph reads no Stories."""
+        if self._story_tree is None:
+            return []
+        paths, waited, parts = [], [], [node]
+        while parts:
+            part = parts.pop()
+            parts.extend(self._reading.in_graph.edge_index.direct_children(part))
+            written = [*(link for links in SERVED_LINKS for link in part.get_fact(links.fact) or []), *_pair_links(part)]
+            paths.extend(LinkText(link).path for link in written if LinkText(link).is_link)
+            if part.source is not None:
+                slice_read = SliceLinkRead(self._graph, part.source.file)
+                waited.extend(slice_read.file_not_read(edge["child"]) for edge in SliceLinks.of_file(self._graph, part.source.file).waiting_of(part.node_id))
+        return [*self._story_tree.stories.files_toward_each(paths), *(file for file in dict.fromkeys(waited) if file is not None)]
+
+    def without_path_kept(self, node: Node) -> None:
         """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;
         a node whose links all name a path keeps none from an earlier read."""
+        without_path = [written for links in SERVED_LINKS for written in node.get_fact(links.fact) or [] if not LinkText(written).is_link]
         if without_path or node.get_fact(LINKS_WITHOUT_PATH_FACT):
             node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 
     def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
-        """The node link's path names, else none, with written kept on the root as a link that reaches nothing. A step
+        """The node link's path names, else none, with written kept on the root as a link that reaches nothing, unless the
+        story it lies in is not read yet (``_waits_for``), when nobody can say what it reaches. A step
         link whose place is past its scenario's last step is refused (*StepPlaceOutOfRange*), naming the file and line
         of node, which writes it, so the link is fixed there rather than lost."""
         if self._story_tree is None:
@@ -700,9 +727,14 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             found = link.found_in(self._story_tree)
         except StepPlaceOutOfRange as past_end:
             raise StepPlaceOutOfRange(past_end.written, past_end.steps, _written_at(node)) from None
-        if found is None:
+        if found is None and not self._waits_for(link):
             self._unreached(node, written)
         return found
+
+    def _waits_for(self, link: StoryLink) -> bool:
+        """Whether link leads into a story whose files the graph has not read yet: it is followed once a node of that
+        story is opened, as each read of Stories links UX again."""
+        return self._story_tree.stories.waits_at(link.path)
 
     def _unreached(self, node: Node, written: str) -> None:
         """Keep written, a link on node whose path no node is at, on the practice's root with node's file and line."""
@@ -726,7 +758,9 @@ class _LinksToModelHeadings(_LinksAcrossPractices):
         for practice in self._domain_practices():
             reading = practice.reading
             kinds = {kind for kind in reading.class_types if kind not in _GROUP_TYPES}
-            headings = ModelHeadings(Path(self._reading.root), reading)
+            headings = self._headings.get(id(reading))
+            if headings is None:
+                headings = self._headings[id(reading)] = ModelHeadings(Path(self._reading.root), reading)
             found = [(link, linked) for link in headings.links_in(node, written) for linked in headings.nodes_at(link) if linked.type in kinds]
             if found:
                 return found
@@ -746,10 +780,24 @@ class _DomainTermLinks(_LinksToModelHeadings):
 
     def link(self) -> None:
         for screen in self._reading.in_graph.nodes("Screen"):
-            for term in screen.get_fact("domain_terms") or []:
-                for _, linked in self._classes_linked(screen, term):
-                    self._graph.edges.relate("domainTerms", screen, linked)
-                    self._graph.edges.relate("domainTerms", linked, screen)
+            self._link_terms(screen)
+
+    def _link_terms(self, screen: Node) -> None:
+        for term in screen.get_fact("domain_terms") or []:
+            for _, linked in self._classes_linked(screen, term):
+                self._graph.edges.relate("domainTerms", screen, linked)
+                self._graph.edges.relate("domainTerms", linked, screen)
+
+    def followed_again(self, screen: Node) -> None:
+        """screen's edges to its domain classes, and each class's edge back, dropped, then linked again as its domain
+        terms now read."""
+        edges = self._reading.in_graph.edge_index
+        held = edges.from_parent("domainTerms", screen)
+        for owner in {id(edge.child.practice): edge.child.practice for edge in held}.values():
+            theirs = self._graph.practices.part_of(owner).edge_index
+            theirs.drop_edges([back for edge in held if edge.child.practice is owner for back in theirs.from_parent("domainTerms", edge.child) if back.child is screen])
+        edges.drop_edges(held)
+        self._link_terms(screen)
 
 
 class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
@@ -761,8 +809,19 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
 
     def link(self) -> None:
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
-            for bound in self._properties_linked(control):
-                self._graph.edges.relate("boundField", control, bound)
+            self._link_bound(control)
+
+    def _link_bound(self, control: Node) -> None:
+        for bound in self._properties_linked(control):
+            self._graph.edges.relate("boundField", control, bound)
+
+    def followed_again(self, control: Node) -> None:
+        """control's edge to the property it shows dropped, then linked again as its bound property now reads; a plain
+        control, which shows no property, is linked to none."""
+        edges = self._reading.in_graph.edge_index
+        edges.drop_edges(edges.from_parent("boundField", control))
+        if control.type == "StoryDemoControl":
+            self._link_bound(control)
 
     def _properties_linked(self, control: Node) -> list[Node]:
         """The properties control's bound property links: on the class each link leads to, its property the link's
@@ -801,10 +860,25 @@ class _InteractionPairLinks(_ServedStoryLinks):
     def link(self) -> None:
         if self._story_tree is None:
             return
+        root = Path(self._story_tree.stories.in_graph.source_root).resolve()
+        read_again = {file.relative_to(root).as_posix() for file in self._graph.scope.named or [] if file.is_relative_to(root)}
         for interaction in self._reading.in_graph.nodes("Interaction"):
             written = interaction.get_fact("step_pair") or {}
-            if written:
+            if written and not self._is_linked(interaction, read_again):
                 self._link_pair(interaction, StepPair.from_record(written))
+
+    def _is_linked(self, interaction: Node, read_again: set[str]) -> bool:
+        """Whether interaction, kept from an earlier read, still leads to each step the pair it writes names, each at
+        the path its link names, in a story file that is none of read_again, the story files this refresh reads: its pair is
+        then as whole as that read found it. A read that drops a step drops the edges to it, a story moved gives its
+        steps other paths, and a step added to a pair is written in its When's own file."""
+        edges = self._reading.in_graph.edge_index
+        steps = [edge.child for kind in (WHEN_STEP, THEN_STEPS) for edge in edges.from_parent(kind, interaction)]
+        if not steps or steps[0].source is None:
+            return False
+        links = _pair_links(interaction)
+        named = {id(self._story_tree.linked_at("Step", LinkText(link).path)) for link in links}
+        return named == {id(step) for step in steps} and steps[0].source.file not in read_again
 
     def relinked(self, interaction: Node) -> None:
         """interaction's step edges, and each step's ``pairedOn`` it, dropped, then linked again to the pair it writes."""
@@ -858,6 +932,8 @@ class _InteractionPairLinks(_ServedStoryLinks):
         no step or the steps are no When→Then pair. None while the graph reads no Stories."""
         if self._story_tree is None:
             return []
+        for link in pair.links:
+            self._graph.reads.open_path(self._story_tree.stories.practice.key, link.path)
         steps = [self._followed_at(where, link) for link in pair.links]
         unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
         if unreached:
@@ -881,6 +957,8 @@ class _InteractionPairLinks(_ServedStoryLinks):
             interaction.set_fact(STEP_PAIR_BROKEN, str(past_end))
             return
         unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
+        if unreached and any(self._waits_for(link) for link in pair.links):
+            return
         if unreached:
             interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")))
             return

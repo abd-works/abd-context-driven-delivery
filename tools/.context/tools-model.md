@@ -165,7 +165,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + is_message_note_due: bool
 	// whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a card; a chat that handed its queue off has it off and empty, so its messages go out with no note; the band reads it from queue.show_whole and decides nothing itself
 + next: Item | None
-	// the first item that waits (Item.is_waiting), where the queue's pointer stands
+	// the first item still to do (Item.is_to_do), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
 	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; and each [review summary] step not ticked, on an open or a done item; each {item, step (0 for the item itself), question}; the band lists them in one place
 + stage_counts: dict[str, StageCounts]
@@ -186,7 +186,9 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + show(): str
 	// the queue in brief, to check it: one line for each open item, steps only for an item being worked, done items counted
 + show_whole(): Queue
-	// the only call that answers the whole queue; the band draws from it
+	// the whole queue in one answer, which Claude Code cuts off once the queue is long
++ show_segment(number: int): QueueSegment
+	// one part of the whole queue's JSON text, cut by size so its answer always arrives whole; the band reads every segment of one version, joins them and draws the queue
 + new_item(text: str, steps: list[str | NewStep] | None = None): dict
 	// each step its words, or its words with its direction (NewStep); a direction naming guidance CDD does not have raises CddGuidanceUnknown and nothing is queued
 	// {"ok": true, "id": ...}; text that is only spaces raises ItemTextEmpty
@@ -223,7 +225,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session, paused}; a paused bot (Bot.is_paused) is handed nothing and counted against none of the 4, its cards left where they stand, and is listed in paused; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session, paused}; a paused bot (Bot.is_paused) is handed nothing and counted against none of the 6, its cards left where they stand, and is listed in paused; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (6) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
@@ -309,7 +311,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// strategic or tactical, as the lead started it; empty when nobody gave it one
 + items: list[Item]
 + next_item: Item | None
-	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
+	// its first item still to do (Item.is_to_do): never done, asking a decision, or waiting on another chat
 + is_lead: bool
 	// whether it stands for the lead chat itself (LEAD_ROBOT), which works its cards and starts no robot for them
 + session: RobotSession | None
@@ -383,11 +385,13 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + step_pointer: int
 + human_steps: list[int]
 	// the number, from 1, of each step whose text starts with [human review] or [review summary]
++ about: str
+	// what it is the one open card for, slow-calls or server-memory (CARD_SUBJECTS), by which the cdd server's watch finds it, whoever made it; empty for any other card
 + attachments: list[str]
 + is_done: bool
 + robot: str
 + waits_on_chat: str
-+ is_waiting: bool
++ is_to_do: bool
 	// neither done, nor asking a decision ([decision required]), nor waiting on the person by its steps (ItemSteps.waits_on_person) whatever its text now says, nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass over a card at a human step or with a review summary not ticked
 + waiting_decisions: list[WaitingDecision]
 	// while open: each [human review] step reached and each [review summary] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; done: only each [review summary] step not ticked
@@ -453,6 +457,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + answer_from_panel(step: int, answer: str): dict
 	// the person's answer from the right panel, taken as item.answer takes the band's (approval ticks a review step, another answer to a review sends the card back, a question keeps the answer with today's date), then kept among the queue's answers_to_deliver for the band to send on; an answer of only spaces raises AnswerEmpty and a decision no longer waiting DecisionNotWaiting, and nothing is kept
 	-> Queue.change
++ decisions_left(): list[DecisionLeft]
 ---<<changes through>>--> Queue
 ---<<creates>>--> PastedFile
 ---<<answers>>--> WaitingDecision
@@ -540,6 +545,7 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 	// a human step marked done that was not done before raises HumanStepIsThePersons; a step's direction is checked (CddDirection.from_record), and a step given none keeps the direction of the step of the same words, so the agent's task list copied onto the card loses none
 + add(text: str, title: str = "", direction: DirectionRecord | None = None)
 + take_off_interruptions(): list[str]
++ not_done_before(number: int): list[int]
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
 ---<<raises>>--> HumanStepIsThePersons

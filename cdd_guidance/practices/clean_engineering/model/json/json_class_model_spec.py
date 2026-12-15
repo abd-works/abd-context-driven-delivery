@@ -51,7 +51,7 @@ with description("a class model written as JSON"):
 
     with it("should write each parameter as a record of its own under its operation"):
         search = _member(_class(self.record, "Catalogue"), "operations", "search")
-        expect(search["parameters"]).to(equal([{"name": "word", "sequential_order": 1, "type_hint": "str"}]))
+        expect(search["parameters"]).to(equal([{"name": "word", "sequential_order": 1, "type_hint": "str", "default": ""}]))
 
     with it("should write an operation's invariants and the calls it makes"):
         search = _member(_class(self.record, "Catalogue"), "operations", "search")

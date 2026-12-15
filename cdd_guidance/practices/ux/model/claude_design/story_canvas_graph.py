@@ -15,6 +15,7 @@ from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLin
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
+from cdd_guidance.practices.stories.model.term_links import documents_linked_in
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
@@ -28,6 +29,7 @@ SHOWN_ON = "shownOn"
 """The edge a story, scenario or step records to each screen or control it is shown on."""
 _SCREEN = "Screen"
 _ACTORS = "actors"
+_MARKDOWN = ".md"
 # An epic or increment the UX map's scope links: a markdown link whose target is ``#`` and its path (``Node.path``).
 _SCOPE_LINK = re.compile(r"\[[^\]]+\]\(#(?P<path>[^)\s#]+)\)")
 
@@ -63,6 +65,18 @@ class StoryCanvasGraph:
         self._parts = GraphStoryParts(self.tree)
         # Where each story's node links: its scenarios file at the heading or story call that names it, read once.
         self._links = GraphStoryLinks(self.tree)
+
+    def open_files_drawn(self) -> None:
+        """Read what the canvas draws of the stories in scope into a graph opened by names, which holds each story with
+        none of its scenarios until its files are read, so the canvas would show stories with nothing in them: the
+        scenarios files and story tests of each, then the model documents their terms link, whose classes the steps
+        open. A graph read again makes new nodes, so a canvas is drawn from a *StoryCanvasGraph* made after this."""
+        reads = self.graph.reads
+        if not reads.opened_by_names:
+            return
+        written = self.tree.stories.files_toward_each(story.path for story in self.stories_in_scope)
+        reads.open_files(written)
+        reads.open_files(list(dict.fromkeys(document for file in written if file.suffix == _MARKDOWN for document in documents_linked_in(file))))
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""

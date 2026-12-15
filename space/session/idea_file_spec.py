@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from space.session.idea_file import IdeaFile
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -33,6 +33,12 @@ def _idea_file() -> IdeaFile:
 
 
 with description("an idea file") as self:
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.each:
+        self.made.remove()
+
     with context("that links the stories its work is about"):
         with before.each:
             self.idea = _idea_file()

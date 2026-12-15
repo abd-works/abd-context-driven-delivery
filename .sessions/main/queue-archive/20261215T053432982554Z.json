@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:32.982554+00:00",
+  "prompts": [
+    {
+      "id": "c8dec8aca500",
+      "text": "Review fix for card fd950eebb615 (5aae2fc7f). ClassMove refuses, or names in its answer, a file that uses the class through `import old_module` / `old_module.Class` (a usage edge with no import it can rewrite), and a move that would leave the old and new files importing each other. Add the missing class_moved_spec examples: an emptied file removed, the old file importing the class back, the refusal for a class no code declares, replayed_at finding a class already moved, and one for KindTools.moves using belongsTo (node_tool_coverage.py). Failing examples first; run class_moved_spec once.",
+      "robot": "Class tools",
+      "title": "Class move refuses or reports what it cannot rewrite"
+    }
+  ]
+}

@@ -48,7 +48,8 @@ class JsonRelationship(Relationship):
 class JsonParameter(Parameter):
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonParameter":
-        return cls(record["name"], record["sequential_order"], record["type_hint"])
+        # A record written before parameters kept their defaults has none.
+        return cls(record["name"], record["sequential_order"], record["type_hint"], record.get("default", ""))
 
 
 class JsonProperty(Property):

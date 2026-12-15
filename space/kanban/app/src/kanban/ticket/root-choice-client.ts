@@ -3,13 +3,10 @@ import type { BoardPage } from '../board/board-page'
 import type { RootChoice } from '../shared/board-store'
 import type { TicketClient } from './ticket-client'
 
-// Browsing for the ticket's own root rather than one practice's.
-export const TICKET_ROOT = 'ticket'
-
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 
-// The roots dialog: where a ticket's session works, and where each practice writes under it. Every choice goes to the
-// ticket's tools, and the dialog reads the roots back from the board.
+// The areas dialog, open on a ticket or on a backlog item being started, and the folder its session works in, chosen
+// there. The choice goes to the ticket's tools, and the dialog reads the workpath back from the board.
 export class RootChoiceClient {
   constructor(private readonly page: BoardPage) {}
 
@@ -25,7 +22,7 @@ export class RootChoiceClient {
     this.page.store.change(state => ({ rootChoice: state.rootChoice ? { ...state.rootChoice, ...changed } : null }))
   }
 
-  // The ticket as the board read it last, not as it was when the dialog opened, so a root just chosen shows at once.
+  // The ticket as the board read it last, not as it was when the dialog opened, so a workpath just chosen shows at once.
   get ticket(): TicketClient | undefined {
     const opened = this.choice?.ticket
     if (!opened) return undefined
@@ -33,24 +30,25 @@ export class RootChoiceClient {
     return everyTicket.find(ticket => ticket.name === opened.name) ?? opened
   }
 
-  openFor(ticket: TicketClient): void {
-    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null } })
+  openFor(ticket: TicketClient): Promise<void> {
+    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null, areas: null } })
+    return this.page.areas.read()
   }
 
   // An item starts once a person has chosen the folder its session works in.
   async openToStart(backlogItem: BacklogItemClient): Promise<void> {
-    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), browsing: null } })
-    await this.browse(TICKET_ROOT, '')
+    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), browsing: null, areas: null } })
+    await this.browse('')
   }
 
-  async browse(target: string, path: string): Promise<void> {
+  async browse(path: string): Promise<void> {
     const folders = await this.page.board.folders(path)
-    if (folders) this.change({ browsing: { target, path, folders } })
+    if (folders) this.change({ browsing: { path, folders } })
   }
 
   up(): Promise<void> {
     const browsing = this.choice?.browsing
-    return browsing ? this.browse(browsing.target, parentOf(browsing.path)) : Promise.resolve()
+    return browsing ? this.browse(parentOf(browsing.path)) : Promise.resolve()
   }
 
   stopBrowsing(): void {
@@ -58,25 +56,19 @@ export class RootChoiceClient {
     this.change({ browsing: null })
   }
 
-  // The folder being browsed becomes the root of whatever is browsed for.
+  // The folder being browsed becomes the ticket's workpath, or the workpath of the item being started.
   async use(): Promise<void> {
     const browsing = this.choice?.browsing
     if (!browsing) return
     if (this.choice?.startingItem) return this.start(browsing.path)
     const ticket = this.ticket
     if (!ticket) return
-    if (browsing.target === TICKET_ROOT) await ticket.sessionClient.chooseWorkpath(browsing.path)
-    else await ticket.practices.client(browsing.target).chooseRoot(browsing.path)
+    await ticket.sessionClient.chooseWorkpath(browsing.path)
     await this.page.reader.refresh()
     this.change({ browsing: null })
   }
 
-  async useDefault(practice: string): Promise<void> {
-    await this.ticket?.practices.client(practice).useDefaultRoot()
-    await this.page.reader.refresh()
-  }
-
-  // Started, the dialog stays open on the new ticket so its practices' roots can be set too, while the ticket opens in
+  // Started, the dialog stays open on the new ticket so its areas can be set up with the chat, while the ticket opens in
   // its own worktree with its chat started there, as Activate does: starting an item is beginning its work.
   private async start(path: string): Promise<void> {
     const item = this.choice?.startingItem
@@ -87,7 +79,7 @@ export class RootChoiceClient {
     })
     if (!started) return
     const ticket = this.page.ticket(started)
-    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null } })
+    await this.openFor(ticket)
     await this.page.activation.activate(ticket)
   }
 

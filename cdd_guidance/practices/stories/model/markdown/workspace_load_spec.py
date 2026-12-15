@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from expects import be, contain, equal, expect, have_len
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario, MarkdownStoryMap
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFiles
@@ -26,6 +26,7 @@ def _stories(model):
 with description("a markdown story map loaded from a workspace") as self:
     with context("that has several stories and one scenario file"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text(
@@ -60,6 +61,11 @@ with description("a markdown story map loaded from a workspace") as self:
                 encoding="utf-8",
             )
             self.root = root
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should attach the scenario to the story it names"):
             loaded = MarkdownStoryMap().read_folder(self.root, self.root)
@@ -98,6 +104,7 @@ with description("a markdown story map loaded from a workspace") as self:
 
     with context("whose stories are written as headings"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text(
@@ -107,6 +114,11 @@ with description("a markdown story map loaded from a workspace") as self:
             loaded = MarkdownStoryMap().read_folder(root, root)
             self.named = {story.name: story for story in _stories(loaded)}
             self.loaded = loaded
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should give the epic the line it was read on"):
             expect((self.loaded.epics[0].source.file, self.loaded.epics[0].source.start_line)).to(equal(("story-map.md", 1)))
@@ -128,6 +140,7 @@ with description("a markdown story map loaded from a workspace") as self:
 
     with context("whose thin slicing sits only in a folder a scan never enters"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text("(E) Shop\n    (S) Customer --> Pay By Card\n", encoding="utf-8")
@@ -138,11 +151,17 @@ with description("a markdown story map loaded from a workspace") as self:
             )
             self.loaded = MarkdownStoryMap().read_folder(root, root)
 
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
+
         with it("should read no increments"):
             expect(self.loaded.increments).to(have_len(0))
 
     with context("whose thin slicing names its stories"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text("(E) Shop\n    (S) Customer --> Pay By Card\n", encoding="utf-8")
@@ -150,6 +169,11 @@ with description("a markdown story map loaded from a workspace") as self:
                 "### Increment 1: Pay\n**Stories:**\n- Pay By Card\n- Refund Order\n", encoding="utf-8"
             )
             self.loaded = MarkdownStoryMap().read_folder(root, root)
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should deliver the map's own story each name gives"):
             expect(self.loaded.increments[0].stories[0]).to(be(_stories(self.loaded)[0]))

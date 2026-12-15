@@ -95,7 +95,7 @@
         "[Create Session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/create-session)",
         "[Restrict Actions To Active Session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session)",
         "[Hand Off Session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/hand-off-session)",
-        "[Choose Session Root And Practice Roots](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots)",
+        "[Choose Session Workpath And Areas](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas)",
         "[Record Accepted Pass Changes In Its Commit](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/record-accepted-pass-changes-in-its-commit)",
         "[Record Action Changes In Its Commit](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/record-action-changes-in-its-commit)",
         "[Record Correction In Its Own Commit](#interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/record-correction-in-its-own-commit)",
@@ -226,8 +226,8 @@
         "[Open Any UI \u203a Open a whiteboard's board in Claude](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open-a-whiteboard-s-board-in-claude)",
         "[Open Any UI \u203a The story-map row's editor widget opens the Story UI editor on the ticket's stories](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-story-map-row-s-editor-widget-opens-the-story-ui-editor-on-the-ticket-s-stories)",
         "[Open Any UI \u203a The person turns the ticket's scope off to see the whole map](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-person-turns-the-ticket-s-scope-off-to-see-the-whole-map)",
-        "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots)",
-        "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph)",
+        "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph)",
+        "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph)",
         "[Open Any UI \u203a The explorer plays the active ticket's stories on their design canvas screens](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-explorer-plays-the-active-ticket-s-stories-on-their-design-canvas-screens)",
         "[Open Any UI \u203a Another ticket's explorer plays that ticket's stories](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-explorer-plays-that-ticket-s-stories)",
         "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed)",
@@ -2668,10 +2668,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a the Person opens the knowledge graph from ++checkout-flow++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-2)",
+            "when": "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a the Person opens the knowledge graph from ++checkout-flow++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-2)",
             "thens": [
-              "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-3)",
-              "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a no folder of ++billing-report++ is loaded, so its story map is not on the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-3/step-1)"
+              "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a the Graph app's Stories tree shows the epic Move Work Forward From Chat Bar](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-3)",
+              "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a it shows no node of Report Billing, which is outside ++checkout-flow++'s areas](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-3/step-1)"
             ]
           },
           "state": {
@@ -2685,10 +2685,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a the Person opens the knowledge graph from ++billing-report++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-2)",
+            "when": "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a the Person opens the knowledge graph from ++billing-report++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-2)",
             "thens": [
-              "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-3)",
-              "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a no folder of ++checkout-flow++ is loaded, so its story map is not on the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-3/step-1)"
+              "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a the Graph app's Stories tree shows the epic Report Billing](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-3)",
+              "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a it shows no node of Move Work Forward From Chat Bar, which is outside ++billing-report++'s areas](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-3/step-1)"
             ]
           },
           "state": {
@@ -3591,7 +3591,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the Person asks for the failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the failure band lists the most common causes of session roots that are wrong or missing](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3)",
+              "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the failure band lists the most common causes of a session's workpath that is wrong or missing](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3)",
               "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a it shows the fix command and says to copy it into a chat, since no chat opened the page](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3/step-1)",
               "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a nothing is sent](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3/step-2)"
             ]
@@ -3792,14 +3792,14 @@
         },
         {
           "type": "Interaction",
-          "name": "the Person browses src for pet-visits' root in the guidance panel",
-          "trigger": "the Person browses src for pet-visits' root in the guidance panel",
+          "name": "the Person browses src for pet-visits' workpath in the guidance panel",
+          "trigger": "the Person browses src for pet-visits' workpath in the guidance panel",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Choose the session's root \u203a the Person browses src for pet-visits' root in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root/step-2)",
+            "when": "[Choose Session Workpath And Areas \u203a Choose the session's workpath \u203a the **Person** browses *src* for *pet-visits*' workpath in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath/step-2)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Choose the session's root \u203a the roots dialog lists src/billing and src/visits](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root/step-3)"
+              "[Choose Session Workpath And Areas \u203a Choose the session's workpath \u203a the areas dialog lists *src/billing* and *src/visits*](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath/step-3)"
             ]
           },
           "state": {
@@ -3808,15 +3808,15 @@
         },
         {
           "type": "Interaction",
-          "name": "the Person chooses src/visits as pet-visits' root",
-          "trigger": "the Person chooses src/visits as pet-visits' root",
+          "name": "the Person chooses src/visits as pet-visits' workpath",
+          "trigger": "the Person chooses src/visits as pet-visits' workpath",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Choose the session's root \u203a the Person chooses src/visits as pet-visits' root](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root/step-4)",
+            "when": "[Choose Session Workpath And Areas \u203a Choose the session's workpath \u203a the **Person** chooses *src/visits* as *pet-visits*' workpath](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath/step-4)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Choose the session's root \u203a the roots dialog shows pet-visits' root as src/visits](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root/step-5)",
-              "[Choose Session Root And Practice Roots \u203a Choose the session's root \u203a each practice's root is its default under src/visits](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root/step-5/step-1)"
+              "[Choose Session Workpath And Areas \u203a Choose the session's workpath \u203a the areas dialog shows *pet-visits*' workpath as *src/visits*](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath/step-5)",
+              "[Choose Session Workpath And Areas \u203a Choose the session's workpath \u203a *pet-visits*' three areas hold the same nodes as before](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath/step-5/step-1)"
             ]
           },
           "state": {
@@ -3825,51 +3825,51 @@
         },
         {
           "type": "Interaction",
-          "name": "the Person chooses story_tests/visits as Stories' root in the guidance panel",
-          "trigger": "the Person chooses story_tests/visits as Stories' root in the guidance panel",
+          "name": "the Person adds Send Reminder to pet-visits' areas impacted in the guidance panel",
+          "trigger": "the Person adds Send Reminder to pet-visits' areas impacted in the guidance panel",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Choose one practice's root and go back to its default \u203a the Person chooses story_tests/visits as Stories' root in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-one-practice-s-root-and-go-back-to-its-default/step-2)",
+            "when": "[Choose Session Workpath And Areas \u203a Add a node to an area and take it out again \u203a the **Person** adds *Send Reminder* to *pet-visits*' areas impacted in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/add-a-node-to-an-area-and-take-it-out-again/step-2)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Choose one practice's root and go back to its default \u203a the roots dialog shows Stories' root as story_tests/visits, chosen](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-one-practice-s-root-and-go-back-to-its-default/step-3)",
-              "[Choose Session Root And Practice Roots \u203a Choose one practice's root and go back to its default \u203a every other practice stays on its default root](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-one-practice-s-root-and-go-back-to-its-default/step-3/step-1)"
+              "[Choose Session Workpath And Areas \u203a Add a node to an area and take it out again \u203a the areas dialog shows *Book Visit*, then *Send Reminder* at *run-clinic/send-reminder*, under areas impacted](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/add-a-node-to-an-area-and-take-it-out-again/step-3)",
+              "[Choose Session Workpath And Areas \u203a Add a node to an area and take it out again \u203a the primary area of change and the areas depended on hold the same nodes as before](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/add-a-node-to-an-area-and-take-it-out-again/step-3/step-1)"
             ]
           },
           "state": {
-            "act": "ws-stories-root-chosen"
+            "act": "ws-area-node-added"
           }
         },
         {
           "type": "Interaction",
-          "name": "the Person puts Stories back on its default root",
-          "trigger": "the Person puts Stories back on its default root",
+          "name": "the Person takes Send Reminder out of the areas impacted",
+          "trigger": "the Person takes Send Reminder out of the areas impacted",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Choose one practice's root and go back to its default \u203a the Person puts Stories back on its default root](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-one-practice-s-root-and-go-back-to-its-default/step-4)",
+            "when": "[Choose Session Workpath And Areas \u203a Add a node to an area and take it out again \u203a the **Person** takes *Send Reminder* out of the areas impacted](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/add-a-node-to-an-area-and-take-it-out-again/step-4)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Choose one practice's root and go back to its default \u203a the roots dialog shows Stories' root as its default again](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-one-practice-s-root-and-go-back-to-its-default/step-5)"
+              "[Choose Session Workpath And Areas \u203a Add a node to an area and take it out again \u203a the areas dialog shows only *Book Visit* under areas impacted](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/add-a-node-to-an-area-and-take-it-out-again/step-5)"
             ]
           },
           "state": {
-            "act": "ws-stories-root-default"
+            "act": "ws-area-node-taken-out"
           }
         },
         {
           "type": "Interaction",
-          "name": "the Person asks the session's chat to set up the roots from the guidance panel",
-          "trigger": "the Person asks the session's chat to set up the roots from the guidance panel",
+          "name": "the Person asks the session's chat to set up the areas from the guidance panel",
+          "trigger": "the Person asks the session's chat to set up the areas from the guidance panel",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Have the session's chat propose the roots, then confirm them \u203a the Person asks the session's chat to set up the roots from the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/have-the-session-s-chat-propose-the-roots-then-confirm-them/step-2)",
+            "when": "[Choose Session Workpath And Areas \u203a Have the session's chat work out the areas, then confirm them \u203a the **Person** asks the session's chat to set up the areas from the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/have-the-session-s-chat-work-out-the-areas-then-confirm-them/step-2)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Have the session's chat propose the roots, then confirm them \u203a the chat shows DDD rooted at domain/orders/refund and Stories at story_tests/manage-orders/refund-order for the Person to confirm](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/have-the-session-s-chat-propose-the-roots-then-confirm-them/step-3)"
+              "[Choose Session Workpath And Areas \u203a Have the session's chat work out the areas, then confirm them \u203a the chat shows *Refund* and *Refund Order* as the primary area of change, with the areas impacted and the areas depended on that the graph's links give, for the Person to confirm](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/have-the-session-s-chat-work-out-the-areas-then-confirm-them/step-3)"
             ]
           },
           "state": {
-            "act": "ws-chat-proposes-roots"
+            "act": "ws-chat-works-out-areas"
           }
         },
         {
@@ -3879,46 +3879,46 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Have the session's chat propose the roots, then confirm them \u203a the Person confirms them](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/have-the-session-s-chat-propose-the-roots-then-confirm-them/step-4)",
+            "when": "[Choose Session Workpath And Areas \u203a Have the session's chat work out the areas, then confirm them \u203a the **Person** confirms them](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/have-the-session-s-chat-work-out-the-areas-then-confirm-them/step-4)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Have the session's chat propose the roots, then confirm them \u203a the roots dialog shows those roots, each chosen](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/have-the-session-s-chat-propose-the-roots-then-confirm-them/step-5)"
+              "[Choose Session Workpath And Areas \u203a Have the session's chat work out the areas, then confirm them \u203a the areas dialog shows those nodes in *refund-order*'s three areas](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/have-the-session-s-chat-work-out-the-areas-then-confirm-them/step-5)"
             ]
           },
           "state": {
-            "act": "ws-roots-confirmed"
+            "act": "ws-areas-confirmed"
           }
         },
         {
           "type": "Interaction",
-          "name": "the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under",
-          "trigger": "the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under",
+          "name": "the Person looks for the file domain/orders/refund/refund.py as a node to add to the areas impacted",
+          "trigger": "the Person looks for the file domain/orders/refund/refund.py as a node to add to the areas impacted",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Refuse a file or an empty path as the folder a practice writes under \u203a the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/refuse-a-file-or-an-empty-path-as-the-folder-a-practice-writes-under/step-2)",
+            "when": "[Choose Session Workpath And Areas \u203a Find no node for a file's path or an empty name \u203a the **Person** looks for the file *domain/orders/refund/refund.py* as a node to add to the areas impacted](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/find-no-node-for-a-file-s-path-or-an-empty-name/step-2)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Refuse a file or an empty path as the folder a practice writes under \u203a the roots dialog refuses it, saying domain/orders/refund/refund.py is a file](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/refuse-a-file-or-an-empty-path-as-the-folder-a-practice-writes-under/step-3)"
+              "[Choose Session Workpath And Areas \u203a Find no node for a file's path or an empty name \u203a the areas dialog says *No other node has that in its name.*](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/find-no-node-for-a-file-s-path-or-an-empty-name/step-3)"
             ]
           },
           "state": {
-            "act": "ws-refuse-file-root"
+            "act": "ws-find-file-path"
           }
         },
         {
           "type": "Interaction",
-          "name": "the Person chooses an empty path as Stories' root",
-          "trigger": "the Person chooses an empty path as Stories' root",
+          "name": "the Person leaves the name to look for empty",
+          "trigger": "the Person leaves the name to look for empty",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Refuse a file or an empty path as the folder a practice writes under \u203a the Person chooses an empty path as Stories' root](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/refuse-a-file-or-an-empty-path-as-the-folder-a-practice-writes-under/step-4)",
+            "when": "[Choose Session Workpath And Areas \u203a Find no node for a file's path or an empty name \u203a the **Person** leaves the name to look for empty](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/find-no-node-for-a-file-s-path-or-an-empty-name/step-4)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Refuse a file or an empty path as the folder a practice writes under \u203a the roots dialog refuses it, saying an empty path names no folder](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/refuse-a-file-or-an-empty-path-as-the-folder-a-practice-writes-under/step-5)",
-              "[Choose Session Root And Practice Roots \u203a Refuse a file or an empty path as the folder a practice writes under \u203a Stories stays rooted at story_tests/manage-orders/refund-order](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/refuse-a-file-or-an-empty-path-as-the-folder-a-practice-writes-under/step-5/step-1)"
+              "[Choose Session Workpath And Areas \u203a Find no node for a file's path or an empty name \u203a the areas dialog's *Find* cannot be pressed](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/find-no-node-for-a-file-s-path-or-an-empty-name/step-5)",
+              "[Choose Session Workpath And Areas \u203a Find no node for a file's path or an empty name \u203a the areas impacted still hold only *Return Parcel*](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/find-no-node-for-a-file-s-path-or-an-empty-name/step-5/step-1)"
             ]
           },
           "state": {
-            "act": "ws-refuse-empty-root"
+            "act": "ws-find-empty-name"
           }
         },
         {
@@ -4239,19 +4239,19 @@
         },
         {
           "type": "Interaction",
-          "name": "Open the roots dialog for a session whose roots are not set",
-          "trigger": "Open the roots dialog for a session whose roots are not set",
+          "name": "Open the areas dialog for a session whose areas are not set",
+          "trigger": "Open the areas dialog for a session whose areas are not set",
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Session Root And Practice Roots \u203a Open the roots dialog for a session whose roots are not set \u203a the **Person** switches to *gift-cards* in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/open-the-roots-dialog-for-a-session-whose-roots-are-not-set/step-2)",
+            "when": "[Choose Session Workpath And Areas \u203a Open the areas dialog for a session whose areas are not set \u203a the **Person** switches to *gift-cards* in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/open-the-areas-dialog-for-a-session-whose-areas-are-not-set/step-2)",
             "thens": [
-              "[Choose Session Root And Practice Roots \u203a Open the roots dialog for a session whose roots are not set \u203a the roots dialog opens on *gift-cards*, its root the whole repository and each practice on its default](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/open-the-roots-dialog-for-a-session-whose-roots-are-not-set/step-3)",
-              "[Choose Session Root And Practice Roots \u203a Open the roots dialog for a session whose roots are not set \u203a no pane shows *gift-cards*' files until the Person closes the dialog](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/open-the-roots-dialog-for-a-session-whose-roots-are-not-set/step-3/step-1)"
+              "[Choose Session Workpath And Areas \u203a Open the areas dialog for a session whose areas are not set \u203a the areas dialog opens on *gift-cards*, its workpath the whole repository and nothing yet in its three areas](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/open-the-areas-dialog-for-a-session-whose-areas-are-not-set/step-3)",
+              "[Choose Session Workpath And Areas \u203a Open the areas dialog for a session whose areas are not set \u203a no pane shows *gift-cards*' files until the Person closes the areas dialog](#interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/open-the-areas-dialog-for-a-session-whose-areas-are-not-set/step-3/step-1)"
             ]
           },
           "state": {
-            "act": "ws-switch-roots-not-set"
+            "act": "ws-switch-areas-not-set"
           }
         },
         {

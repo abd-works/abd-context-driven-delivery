@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:24.910277+00:00",
+  "prompts": [
+    {
+      "id": "14921b5353d1",
+      "text": "ooad-class.edit_member of practices/clean-engineering/model/parameter took 1.01 s and is still running; its limit is 1 s. What slowed it: the work of ooad-class.edit_member itself. It passed this limit once since the cdd server started. It ran Python for 0.7 s of 1.0 s. Running beside it: board.show (ran Python for 0.8 s). Its thread stood in: KeptCodeFiles.file (cdd_guidance/practices/source_code/code_reach.py:738) < MemberAnswers.text_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:797) < MemberAnswers.declarations_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:788) < MemberAnswers._module_value (cdd_guidance/practices/clean_engineering/reading/code_file.py:758) < MemberAnswers.module_value.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:667) < AnswerGroups._round (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:92) < AnswerGroups._read (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:69) < AnswerGroups.once (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:58). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of ooad-class.edit_member itself"
+    }
+  ]
+}

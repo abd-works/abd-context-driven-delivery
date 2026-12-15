@@ -480,7 +480,7 @@ class FileManager:
         return target
 
     def _relative(self, target: Path) -> str:
-        """The path from the workpath, so a chosen root outside it reads back as `../reports/...`."""
+        """The path from the workpath, so a practice's folder outside it reads back as `../reports/...`."""
         return "" if target == self._workpath else Path(os.path.relpath(target, self._workpath)).as_posix()
 
     def _entry(self, entry: Path) -> FolderEntry:

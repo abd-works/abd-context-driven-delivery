@@ -187,6 +187,8 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 	// the class's concept of that name, whatever its case, made the first time a member a format reads names it, so every format's reader makes the same concepts
 + clone(): OoadClass
 + as_record(): dict
++ move_to(to: str): OoadClass
++ {static} replayed_at(change: NodeChange, call: ToolCall): PersistentNode
 
 ## ClassArrows
 
@@ -200,6 +202,148 @@ Where each relationship drawn from a class lands (`base_class_model.py`), which 
 	-> FieldArrow.take
 + depend_on(target: str, label: str): None
 	// what the class does to target at run time, labelled by the interaction; the same pair and label once
+
+## ClassMove
+
+A class moved to another code file (`ooad-class.move_to`): its declaration with the imports its lines read, every import of it rewritten, its card taken to the model document of its new folder, and the files read into the graph again (class_move.py).
+
+------
++ target: str
++ changes_nothing: bool
++ files: list[str]
+----
++ checked(): ClassMove
++ made(): Node | None
++ {static} goes_to(file: str, to: str, name: str): bool
+
+## MemberAlreadyHeld
+
+A member was added to a class that holds one of its name already; nothing is written. It names the line that declares the member, so the caller can read it and declare it again (base_class_model.py).
+
+## MemberNotRenamable
+
+A member was renamed to the name another member of its class has already; nothing is written. It names the line that declares the other, so the caller renames one of them to a name of its own (base_class_model.py).
+
+## ClassReferences
+
+Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse refuses the rename before any line is written; a line whose object's class the code does not tell is left and named in the answer, and so is each line of a second card of the class (class_references.py).
+
+------
++ code_formats: list[str]
+----
++ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): list[str]
++ callers_of(member: Node, name: str = ""): MemberCallers | None
++ callers_renamed(callers: MemberCallers | None, old: str, new: str): list[str]
++ lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]
++ importing_files(): set[Path]
++ names_in(file: Path): CodeNames
++ files_declaring(name: str): list[str]
++ imports_called(old: str): dict[str, list[ClassReference]]
+
+## CardReferences
+
+The lines of other classes' cards that name a class, which a rename of the class writes the new name on: a member typed by it, an operation that takes, answers or calls it, and a class that extends it. Which class of a name a card means is told by the graph's links, else by what the code imports, else by the document the class's own card is in; a line none of them tells is left and named in the answer (card_references.py).
+
+## MemberCallers
+
+Every place in code that calls or reads one member of a class, or gives a field its value by name, by file, and the lines that may and whose object's class the code does not tell, which a rename leaves and names in its answer (member_callers.py).
+
+## MemberReads
+
+The places of one code file that name a member, and whose member each names: the class's, another's, or not told by the code (member_reads.py).
+
+## MemberOverrides
+
+The members of one name that override one another, above and below the member renamed, which are renamed with it; a class whose base the code does not tell is named in the answer instead (member_overrides.py).
+
+## HandedObjects
+
+The objects a Python expression may answer one of: those it is handed when it calls a function that may hand one back (python/handed_objects.py).
+
+## PythonLocals
+
+The locals of a Python file that are given objects of more than one class, and each way of writing the file with one value in each place they are used, so the object a member is called on is told place by place (python/python_locals.py).
+
+## CodeNames
+
+Where one code file's code names a class or a member of an object, never in a comment, in the words of a string, or on another class the file calls by the same name (code_names.py). It reads a brace language; PythonNames reads Python from its syntax tree.
+
+------
+----
++ members_named(name: str): set[CodePlace]
++ passes_on(name: str, files: set[str]): bool
++ class_renamed(old: str, new: str, files: set[str], on_lines: Iterable[int] = ()): list[str]
+
+## CopiedObject
+
+A copy of an object made with another value of a field, `replace(line, price=3)`: the object as the code writes it, and where the copy names the field, so a rename of the field reaches it (code_names.py).
+
+------
++ object: str
++ place: CodePlace
+
+## PythonNames : CodeNames
+
+The names a Python file writes, read from its syntax tree as CodeNames reads a brace language's; a file that is not valid Python is refused as UnreadableSource (python/python_names.py).
+
+## CodeScopes
+
+The lines of a code file outside the classes and functions it declares, such as a spec's setups and observations, read scope by scope: a context of a spec reads what the setups around it make and nothing a context beside it does, so a member called there is told by the object it is called on (code_scopes.py).
+
++ CodeScopes(held: list[str], file: CodeFile, nodes: Iterable[Node])
+------
+----
++ holds(line: int): bool
++ around(line: int): ScopeRead
++ read_on(expression: str, name: str, line: int): list[Node]
+
+## PythonLoads
+
+The files of the project a Python file loads when it is imported: those its imports name outside a function and outside `if TYPE_CHECKING:`, and the `__init__.py` of each package they are in. A file an edit has not written yet is read as the edit will leave it, so a circular import is refused before any line is written (python/python_loads.py).
+
++ PythonLoads(root: Path, written: dict[str, list[str]] | None = None)
+------
+----
++ way(file: str, to: str): list[str]
+
+## TypeImports
+
+The imports an edit of a class's members needs in the code that declares the class, so the file loads whatever types they name: each type the project declares once is imported, one whose file loads this one is written as text, and one several files declare is refused as BaseNotImportable (type_imports.py).
+
+------
+----
++ read_by(block: list[str], target: TypeImports): ReadImports
++ told(before: list[str], after: list[str], logged: bool, given: ReadImports): tuple[list[str], ReadImports]
++ put_in(needed: ReadImports): bool
+
+## ScriptTypeImports
+
+The imports the types and decorators an edit of a class wrote need in the TypeScript file that declares it: each from the one project file that declares and exports it, else from the module another file imports it from. A name neither gives is answered with its line, for a person to import (script_type_imports.py).
+
+------
+----
++ needed_by(before: list[str], after: list[str]): list[str]
++ lines_unimported(names: list[str], place: Location): list[str]
+
+## PythonTypes
+
+The types the members of a Python class name, before an edit of it and after: the names its file has to import for them, which of those the file reads as it runs, and the lines with a type written as text where the file cannot import it as it loads (python/python_types.py).
+
++ PythonTypes(before: list[str], after: list[str], file_lines: list[str], file: str)
+------
++ names_to_import: list[str]
++ names_run: set[str]
+----
++ {static} bound_by(line: str): str
++ told(imported: set[str]): list[str]
+
+## KeptCalls
+
+The edges between a class's members and the code that calls them or that they call, held while an edit has the members read again from their file, so a later rename still finds every caller (class_references.py).
+
+------
+----
++ given_to(members: list[Node], renamed: dict[str, str]): None
 
 ## Concept : OoadNode
 
@@ -460,7 +604,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 
 ## Parameter : OoadNode
 
-+ Parameter(name: str, sequential_order: int = 0, type_hint: str = "")
++ Parameter(name: str, sequential_order: int = 0, type_hint: str = "", default: str = "")
 ------
 + type_hint: str
 + operation_name: str
@@ -469,6 +613,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 	// the parameter is the one value a property setter takes; derived from the operation that holds it
 + in_typed_language: bool
 	// the operation that holds it is written in a language with a syntax for a parameter's type; plain JavaScript has none
++ default: str
 ----
 + save(): str
 
@@ -524,6 +669,7 @@ The module card, `.context/module-context.md`, of one code folder.
 + seam_terms: list[str]
 + dependencies: list[str]
 + leftover: str
++ constraint: str
 ----
 + terms(raw: str): list[str]
 
@@ -724,6 +870,20 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 	// heading, description, Purpose / Seam (terms) / Dependencies when the module shows no members, then each class card
 + render_cards(module_level: int, card_level: int): str
 
+## ModuleCardLines
+
+The lines of one module card, from its `#` heading, with each fact the card says written in the place the card keeps it, every other line as a person wrote it (markdown/module_card_lines.py). A module read from its card writes an edit through it.
+
+------
+----
++ write_language(text: str): None
++ write_seam(text: str): None
++ write_constraint(text: str): None
+
+## ModuleFactNotWritable
+
+Refuses an edit of a module its card cannot say: read again, the card would say something else, such as a seam term with a comma in it (markdown/module_card_lines.py).
+
 ## MarkdownOoadClass : OoadClass
 
 ------
@@ -749,6 +909,7 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 
 + ClassCard(body_lines: list[str], writes_constructor: bool = True)
 ------
++ description_length: int
 ----
 + read_into(oclass: OoadClass): None
 + lines_of(oclass: OoadClass, properties: list[Property] | None = None): list[str]
@@ -756,6 +917,14 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 + operation_lines(oclass): list[str]
 + property_in(line): Property | None
 + operation_in(line): Operation | None
+
+## ClassCardLines : HeadingNodeLines
+
+The lines a class card is written on in a model document: its heading and the lines under it, as HeadingNodeLines takes them, whose description is the whole part of the card its read takes as the class's description (ClassCard.description_length), paragraphs and `- ` bullets with the lines under them. MarkdownOoadClass makes its heading lines with it (heading_lines_class), so ooad-class.edit_description writes over every line a read gives the description from.
+
+------
+----
++ described(description: str): None
 
 ## SketchFence (markdown/class_card.py)
 
@@ -1062,6 +1231,21 @@ A class as one language writes it. Only a class read from code is one, so only i
 + constructor_lines(constructor: Operation | None, body: list[str]): list[str]
 + constructor_parameters(constructor: Operation | None): list[tuple]
 	// the constructor's own parameters, else the class properties
++ declaration_lines(texts: FileTexts, place: Location | None): ClassDeclarationLines
++ declared_beside(name: str, description: str, adapter: type): List[str]
++ writes_properties_as_getters(): bool
++ needs_import(lines: List[str], name: str): bool
++ imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
++ import_module_of(file: str): str
++ file_imports(lines: list[str], module: str): PythonImports | None
+
+## ClassDeclarationLines : NodeLines
+
+The lines a class is declared on in its code file, as its language spans them, which a class added just after it is put in after (card 5f6847ca70a3).
+
+------
+----
++ put_after(lines: List[str]): int
 
 ## CodeProperty : Property
 ------
@@ -1139,9 +1323,13 @@ Keeps the syntax tree its file was read into.
 Python spelling. The stereotypes are decorators with no arguments: @aggregate_root.
 ------
 ----
++ needs_import(lines: List[str], name: str): bool
 + PythonOperation.from_function(node: FunctionDef, text: str, owner: ClassDef | None): PythonOperation
 	// the whole operation from its own syntax tree: signature, body as written, and what the rules measure
 	-> PythonFunctionBody
++ imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
++ import_module_of(file: str): str
++ file_imports(lines: list[str], module: str): PythonImports | None
 + PythonProperty.from_annotation(node: AnnAssign, order: int): PythonProperty
 
 ## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel
@@ -1154,6 +1342,16 @@ The `typescript` format.
 ----
 	// its parts, TypeScriptClass, TypeScriptProperty, TypeScriptOperation, spell TypeScript (the installer's adapter writer calls its method writer *AdapterMethod*, so the name is this model's alone).
 	// The stereotypes are decorators with no arguments: @AggregateRoot()
+
+## TypeScriptImports
+
+The imports of one TypeScript file: what gives it a name, how it exports one, and where one more import goes, quoted and ended as its others are (typescript/typescript_imports.py).
+
+------
+----
++ gives(name: str): bool
++ exports(name: str): str
++ with_statements(statements: list[str]): list[str]
 
 ## JavaScriptCleanEngineeringModel : BraceCleanEngineeringModel
 

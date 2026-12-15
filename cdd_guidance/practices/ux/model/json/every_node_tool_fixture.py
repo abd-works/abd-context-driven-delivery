@@ -31,6 +31,11 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Screen",
     "cdd_guidance.practices.ux.model.nodes:Region",
     "cdd_guidance.practices.ux.model.nodes:Control",
+    "cdd_guidance.practices.ux.model.nodes:Interaction",
+    "cdd_guidance.practices.ux.model.nodes:Transition",
+    "cdd_guidance.practices.ux.model.nodes:ContentType",
+    "cdd_guidance.practices.ux.model.nodes:NavComponent",
+    "cdd_guidance.practices.ux.model.nodes:UxContext",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -60,20 +65,29 @@ FILES = {
         "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
         "\n#### Scenario: Sort the books\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
     ),
-    MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
+    MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
         {
             "name": "Book List", "story_keys": [f"[Browse Book List](#{BROWSE})"], "scenario_keys": [SCENARIO_LINK],
             "step_keys": [OPENS], "state": {"page": "home"},
             "interactions": [{"name": "the Customer opens the list", "pair": {"when": OPENS, "thens": [LISTED, SORTED]}, "state": {"page": "list"}}],
             "regions": [
                 {"name": "Books", "controls": [
-                    {"name": "Open", "control_type": "button", "scenario_keys": [SCENARIO_LINK], "step_keys": [PICKS], "interactions": [{"name": "the Customer picks Dune", "pair": {"when": PICKS, "thens": [SHOWN]}, "state": {"page": "book"}}]},
+                    {"name": "Open", "control_type": "button", "scenario_keys": [SCENARIO_LINK], "step_keys": [PICKS], "interactions": [{"name": "the Customer picks Dune", "pair": {"when": PICKS, "thens": [SHOWN]}, "state": {"page": "book"}}, {"name": "the Customer goes back", "destination": {"path": "book-list"}}]},
                     {"name": "Sort", "control_type": "button"},
                 ]},
                 {"name": "Filters"},
             ],
         },
         {"name": "Book Details", "state": {"page": "book"}},
+    ], "transitions": [
+        {"name": "Refresh List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "refresh", "nav_type": "action"},
+        {"name": "Sort List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "sort", "nav_type": "action"},
+    ], "content_types": [
+        {"name": "Book", "hierarchy": "Shop > Book", "key_actions": ["open"]},
+        {"name": "Review", "hierarchy": "Book > Review", "key_actions": ["write"]},
+    ], "nav_components": [
+        {"name": "Top Nav", "ux_type": "top nav", "destinations": [{"path": "book-list"}, {"path": "book-details"}]},
+        {"name": "Footer", "ux_type": "footer", "destinations": [{"path": "book-list"}]},
     ]})).save(),
 }
 _SHOP_MAP = JsonUxMap().parse(FILES[MAP_FILE])
@@ -84,60 +98,100 @@ LIST = "shop/book-list"
 DETAILS = "shop/book-details"
 BOOKS = f"{LIST}/books"
 OPEN = f"{BOOKS}/open"
+REFRESH, SORTING = "shop/refresh-list", "shop/sort-list"
+BOOK, REVIEW = "shop/book", "shop/review"
+TOP_NAV, FOOTER = "shop/top-nav", "shop/footer"
+CONTEXT = "shop/context"
+PICKED, BACK, OPENED = f"{OPEN}/the-customer-picks-dune", f"{OPEN}/the-customer-goes-back", f"{LIST}/the-customer-opens-the-list"
 
 
-def _at(path: str) -> dict:
+def at(path: str) -> dict:
     return {"file": MAP_FILE, "read_path": path}
 
 
 # Each node tool of a UX map, with the arguments it is called with on the map above.
 CALLS = (
-    ("ux-map.new_screen", {**_at("shop"), "name": "Checkout"}),
-    ("ux-map.rename", {**_at("shop"), "name": "Bookshop"}),
-    ("ux-map.edit_field", {**_at("shop"), "field": "theme_tokens", "text": "brand.css"}),
-    ("ux-map.edit_field", {**_at("shop"), "field": "production_views", "text": '{"BooksView": "src/books/BooksView.tsx"}'}),
-    ("ux-map.edit_field", {**_at("shop"), "field": "prototype_screen", "text": '{"component": "Shop", "file": "shop/Shop.dc.html"}'}),
-    ("screen.rename", {**_at(LIST), "name": "Book Shelf"}),
-    ("screen.edit_description", {**_at(LIST), "description": "Every book the shop sells."}),
-    ("screen.edit_field", {**_at(LIST), "field": "layout", "text": "grid"}),
-    ("screen.edit_field", {**_at(LIST), "field": "state", "text": '{"page": "shelf"}'}),
-    ("screen.new_region", {**_at(LIST), "name": "Basket"}),
-    ("screen.new_interaction", {**_at(LIST), "name": "the Customer picks a book", "when": PICKS, "thens": [SHOWN]}),
-    ("screen.set_interaction_pair", {**_at(LIST), "interaction": "the Customer opens the list", "when": OPENS, "thens": [LISTED, SORTED], "state": {"page": "sorted"}}),
-    ("screen.set_interaction_example_states", {**_at(LIST), "interaction": "the Customer opens the list", "example_states": {"row-1": {"page": "sorted"}}}),
-    ("screen.remove_interaction", {**_at(LIST), "interaction": "the Customer opens the list"}),
-    ("screen.add_shown", {**_at(DETAILS), "shown": [SORT_LINK]}),
-    ("screen.move_shown_to", {**_at(LIST), "other": _at(DETAILS), "shown": [SCENARIO_LINK]}),
-    ("screen.remove_shown", {**_at(LIST), "shown": [SCENARIO_LINK]}),
-    ("screen.relink_shown", {**_at(LIST), "shown": SCENARIO_LINK, "to": SORT_LINK}),
-    ("screen.remove_steps_served_alone", {**_at(LIST), "field": "step_keys"}),
-    ("screen.remove_step_served_alone", {**_at(LIST), "step": OPENS}),
-    ("screen.relink_step_served_alone", {**_at(LIST), "step": OPENS, "to": LISTED}),
-    ("screen.move_before", {**_at(DETAILS), "other": _at(LIST)}),
-    ("screen.remove", _at(DETAILS)),
-    ("region.rename", {**_at(BOOKS), "name": "Shelf"}),
-    ("region.edit_field", {**_at(BOOKS), "field": "area", "text": "main"}),
-    ("region.edit_field", {**_at(BOOKS), "field": "view", "text": "views/BooksView.dc.html"}),
-    ("region.new_control", {**_at(BOOKS), "name": "Search", "control_type": "input"}),
-    ("region.move_before", {**_at(f"{LIST}/filters"), "other": _at(BOOKS)}),
-    ("region.remove", _at(f"{LIST}/filters")),
-    ("region.move_under", {**_at(f"{LIST}/filters"), "parent": _at(DETAILS)}),
-    ("control.rename", {**_at(OPEN), "name": "View"}),
-    ("control.edit_field", {**_at(OPEN), "field": "label", "text": "Open the book"}),
-    ("control.move_before", {**_at(f"{BOOKS}/sort"), "other": _at(OPEN)}),
-    ("control.remove", _at(f"{BOOKS}/sort")),
-    ("control.move_under", {**_at(f"{BOOKS}/sort"), "parent": _at(f"{LIST}/filters")}),
-    ("control.add_shown", {**_at(f"{BOOKS}/sort"), "shown": [SORT_LINK]}),
-    ("control.new_interaction", {**_at(f"{BOOKS}/sort"), "name": "the Customer picks from the sorted list", "when": PICKS, "thens": [SHOWN]}),
-    ("control.set_interaction_pair", {**_at(OPEN), "interaction": "the Customer picks Dune", "when": PICKS, "thens": [SHOWN], "state": {"page": "details"}}),
-    ("control.set_interaction_example_states", {**_at(OPEN), "interaction": "the Customer picks Dune", "example_states": {"row-1": {"page": "dune"}}}),
-    ("control.remove_interaction", {**_at(OPEN), "interaction": "the Customer picks Dune"}),
-    ("control.remove_shown", {**_at(OPEN), "shown": [SCENARIO_LINK]}),
-    ("control.relink_shown", {**_at(OPEN), "shown": SCENARIO_LINK, "to": SORT_LINK}),
-    ("control.remove_steps_served_alone", {**_at(OPEN), "field": "step_keys"}),
-    ("control.remove_step_served_alone", {**_at(OPEN), "step": PICKS}),
-    ("control.relink_step_served_alone", {**_at(OPEN), "step": PICKS, "to": SHOWN}),
-    ("ux-map.relink_stale_step", {**_at("shop"), "place": "step-2"}),
+    ("ux-map.new_screen", {**at("shop"), "name": "Checkout"}),
+    ("ux-map.rename", {**at("shop"), "name": "Bookshop"}),
+    ("ux-map.edit_field", {**at("shop"), "field": "theme_tokens", "text": "brand.css"}),
+    ("ux-map.edit_field", {**at("shop"), "field": "production_views", "text": '{"BooksView": "src/books/BooksView.tsx"}'}),
+    ("ux-map.edit_field", {**at("shop"), "field": "prototype_screen", "text": '{"component": "Shop", "file": "shop/Shop.dc.html"}'}),
+    ("screen.rename", {**at(LIST), "name": "Book Shelf"}),
+    ("screen.edit_description", {**at(LIST), "description": "Every book the shop sells."}),
+    ("screen.edit_field", {**at(LIST), "field": "layout", "text": "grid"}),
+    ("screen.edit_field", {**at(LIST), "field": "state", "text": '{"page": "shelf"}'}),
+    ("screen.new_region", {**at(LIST), "name": "Basket"}),
+    ("screen.new_interaction", {**at(LIST), "name": "the Customer picks a book", "when": PICKS, "thens": [SHOWN]}),
+    ("screen.set_interaction_pair", {**at(LIST), "interaction": "the Customer opens the list", "when": OPENS, "thens": [LISTED, SORTED], "state": {"page": "sorted"}}),
+    ("screen.set_interaction_example_states", {**at(LIST), "interaction": "the Customer opens the list", "example_states": {"row-1": {"page": "sorted"}}}),
+    ("screen.remove_interaction", {**at(LIST), "interaction": "the Customer opens the list"}),
+    ("screen.link", {**at(DETAILS), "relation": "showsScenarios", "target": f"{BROWSE}/sort-the-books"}),
+    ("screen.move_shown_to", {**at(LIST), "other": at(DETAILS), "shown": [SCENARIO_LINK]}),
+    ("screen.unlink", {**at(LIST), "relation": "showsScenarios", "target": SCENARIO}),
+    ("screen.relink", {**at(LIST), "relation": "showsScenarios", "old": SCENARIO, "new": f"{BROWSE}/sort-the-books"}),
+    ("screen.remove_steps_served_alone", {**at(LIST), "field": "step_keys"}),
+    ("screen.remove_step_served_alone", {**at(LIST), "step": OPENS}),
+    ("screen.relink_step_served_alone", {**at(LIST), "step": OPENS, "to": LISTED}),
+    ("screen.move_before", {**at(DETAILS), "other": at(LIST)}),
+    ("screen.remove", at(DETAILS)),
+    ("region.rename", {**at(BOOKS), "name": "Shelf"}),
+    ("region.edit_field", {**at(BOOKS), "field": "area", "text": "main"}),
+    ("region.edit_field", {**at(BOOKS), "field": "view", "text": "views/BooksView.dc.html"}),
+    ("region.new_control", {**at(BOOKS), "name": "Search", "control_type": "input"}),
+    ("region.move_before", {**at(f"{LIST}/filters"), "other": at(BOOKS)}),
+    ("region.remove", at(f"{LIST}/filters")),
+    ("region.move_under", {**at(f"{LIST}/filters"), "parent": DETAILS}),
+    ("control.rename", {**at(OPEN), "name": "View"}),
+    ("control.edit_field", {**at(OPEN), "field": "label", "text": "Open the book"}),
+    ("control.move_before", {**at(f"{BOOKS}/sort"), "other": at(OPEN)}),
+    ("control.remove", at(f"{BOOKS}/sort")),
+    ("control.move_under", {**at(f"{BOOKS}/sort"), "parent": f"{LIST}/filters"}),
+    ("control.link", {**at(f"{BOOKS}/sort"), "relation": "showsScenarios", "target": f"{BROWSE}/sort-the-books"}),
+    ("control.new_interaction", {**at(f"{BOOKS}/sort"), "name": "the Customer picks from the sorted list", "when": PICKS, "thens": [SHOWN]}),
+    ("control.set_interaction_pair", {**at(OPEN), "interaction": "the Customer picks Dune", "when": PICKS, "thens": [SHOWN], "state": {"page": "details"}}),
+    ("control.set_interaction_example_states", {**at(OPEN), "interaction": "the Customer picks Dune", "example_states": {"row-1": {"page": "dune"}}}),
+    ("control.remove_interaction", {**at(OPEN), "interaction": "the Customer picks Dune"}),
+    ("control.unlink", {**at(OPEN), "relation": "showsScenarios", "target": SCENARIO}),
+    ("control.relink", {**at(OPEN), "relation": "showsScenarios", "old": SCENARIO, "new": f"{BROWSE}/sort-the-books"}),
+    ("control.remove_steps_served_alone", {**at(OPEN), "field": "step_keys"}),
+    ("control.remove_step_served_alone", {**at(OPEN), "step": PICKS}),
+    ("control.relink_step_served_alone", {**at(OPEN), "step": PICKS, "to": SHOWN}),
+    ("interaction.rename", {**at(PICKED), "name": "pick Dune"}),
+    ("interaction.edit_field", {**at(PICKED), "field": "effect", "text": "the book opens"}),
+    ("interaction.link", {**at(OPENED), "relation": "destination", "target": DETAILS}),
+    ("interaction.unlink", {**at(BACK), "relation": "destination", "target": LIST}),
+    ("interaction.relink", {**at(BACK), "relation": "destination", "old": LIST, "new": DETAILS}),
+    ("interaction.move_under", {**at(PICKED), "parent": f"{BOOKS}/sort"}),
+    ("interaction.move_before", {**at(BACK), "other": at(PICKED)}),
+    ("interaction.remove", at(OPENED)),
+    ("ux-map.new_transition", {**at("shop"), "name": "Open Details", "trigger": "open", "nav_type": "action",
+                                "from_screen": LIST, "to_screen": DETAILS}),
+    ("transition.rename", {**at(REFRESH), "name": "Reload List"}),
+    ("transition.edit_field", {**at(REFRESH), "field": "trigger", "text": "reload"}),
+    ("transition.edit_field", {**at(REFRESH), "field": "nav_type", "text": "tab"}),
+    ("transition.link", {**at(REFRESH), "relation": "to", "target": DETAILS}),
+    ("transition.unlink", {**at(REFRESH), "relation": "to", "target": LIST}),
+    ("transition.relink", {**at(REFRESH), "relation": "from", "old": LIST, "new": DETAILS}),
+    ("transition.move_before", {**at(SORTING), "other": at(REFRESH)}),
+    ("transition.remove", at(SORTING)),
+    ("ux-map.new_content_type", {**at("shop"), "name": "Author", "hierarchy": "Book > Author"}),
+    ("content-type.rename", {**at(REVIEW), "name": "Book Review"}),
+    ("content-type.edit_field", {**at(BOOK), "field": "hierarchy", "text": "Catalogue > Book"}),
+    ("content-type.edit_field", {**at(BOOK), "field": "key_actions", "text": '["open", "buy"]'}),
+    ("content-type.move_before", {**at(REVIEW), "other": at(BOOK)}),
+    ("content-type.remove", at(BOOK)),
+    ("ux-map.new_nav_component", {**at("shop"), "name": "Side Bar", "ux_type": "side nav"}),
+    ("nav-component.rename", {**at(FOOTER), "name": "Page Footer"}),
+    ("nav-component.edit_field", {**at(TOP_NAV), "field": "ux_type", "text": "tabs"}),
+    ("nav-component.unlink", {**at(TOP_NAV), "relation": "destinations", "target": DETAILS}),
+    ("nav-component.relink", {**at(TOP_NAV), "relation": "destinations", "old": LIST, "new": DETAILS}),
+    ("nav-component.link", {**at(TOP_NAV), "relation": "destinations", "target": LIST}),
+    ("nav-component.move_before", {**at(FOOTER), "other": at(TOP_NAV)}),
+    ("nav-component.remove", at(FOOTER)),
+    ("ux-context.edit_field", {**at(CONTEXT), "field": "notes", "text": '["Search is on every page"]'}),
+    ("ux-context.remove", at(CONTEXT)),
+    ("ux-context.rename", {**at(CONTEXT), "name": "Shop Notes"}),
+    ("ux-map.relink_stale_step", {**at("shop"), "place": "step-2"}),
 )
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call
 # is made on a project holding that map (*StaleSlice*), and its `link` is the stale step's old id.
@@ -145,23 +199,30 @@ STALE_TOOL = "ux-map.relink_stale_step"
 REWORDED = ("the Customer opens the book list", "the Customer opens the shelf")
 
 
+def graph_read_from(files: dict[str, str], folders: dict[str, str] | None = None) -> Graph:
+    """A graph of files, each a project file's path and its text, its stories and its UX map read, and each other
+    practice folders names, from its folder."""
+    with SPEC_FOLDERS.temporary() as folder:
+        root = Path(folder).resolve()
+        for file, text in files.items():
+            (root / file).parent.mkdir(parents=True, exist_ok=True)
+            (root / file).write_text(text, encoding="utf-8")
+        graph = Graph()
+        graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux"), **{key: str(root / each) for key, each in (folders or {}).items()}}, force=True)
+        return graph
+
+
 class StaleSlice:
     """The shop's map kept as the knowledge graph's slice by a write older than step places, its interaction's When
     written with no place, and then that step reworded in the scenarios: the When's old id names no step the graph holds."""
 
     def __init__(self) -> None:
-        with SPEC_FOLDERS.temporary() as folder:
-            root = Path(folder).resolve()
-            for file in (".context/story-map.md", "story_tests/sell-books/browse-books/browse_books_story.test.md", MAP_FILE):
-                (root / file).parent.mkdir(parents=True, exist_ok=True)
-                (root / file).write_text(FILES[file], encoding="utf-8")
-            graph = Graph()
-            graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
-            self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
-            written = UxGraphSlice(graph).of_file("ux.json")
-            for edge in written["practices"]["ux"]["edges"]:
-                if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
-                    edge.pop("facts", None)
+        graph = graph_read_from(FILES)
+        self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
+        written = UxGraphSlice(graph).of_file("ux.json")
+        for edge in written["practices"]["ux"]["edges"]:
+            if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
+                edge.pop("facts", None)
         self.ux_map = json.dumps(written, indent=2) + "\n"
         story_file = "story_tests/sell-books/browse-books/browse_books_story.test.md"
         self.files = {story_file: FILES[story_file].replace(*REWORDED)}
@@ -174,7 +235,7 @@ def stale_slice() -> StaleSlice:
 
 class ShopProject:
     """A throwaway project holding the shop's story map, scenarios and UX map, and beside the map its board and
-    mockup's page, or the files beside given in their place, and its drawing when drawing is given, every format the
+    mockup's page, or the files beside given in their place, its drawing when drawing is given, and no file whose text is given as none, every format the
     session offers active, whose tools run on a ProjectToolsets as the cdd server answers a chat."""
 
     def __init__(self, drawing: str = "", ux_map: str = FILES[MAP_FILE], beside: dict | None = None, files: dict | None = None) -> None:
@@ -182,6 +243,8 @@ class ShopProject:
         (self.root / ".git").mkdir()
         files = {**FILES, MAP_FILE: ux_map, **(files or {}), **(BESIDE if beside is None else beside), **({DRAWING_FILE: drawing} if drawing else {})}
         for file, text in {".sessions/shop/session.json": json.dumps({"name": "shop"}), **files}.items():
+            if text is None:
+                continue
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
@@ -210,6 +273,15 @@ class ShopProject:
         except (LookupError, ValueError, OwnLinesNotWritten) as refused:
             return f"{type(refused).__name__}: {refused}"
         return ""
+
+    def batch_from_chat(self, edits: list[dict]) -> dict:
+        """graph.batch called from a chat with edits, through the project's own toolsets, as the cdd server answers it."""
+        host = type("ProjectServer", (), {"checkout_toolsets": self.server})()
+        call = ToolCall({"edits": edits}, self.root, ToolRequest(tool="graph.batch", mcp_host=host, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            answer = json.loads(json.dumps(self.server.answer("graph.batch", call), default=data_of))
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        return answer
 
     def failures(self) -> dict:
         """Each active format's failure, by format; none for a format that failed nothing."""

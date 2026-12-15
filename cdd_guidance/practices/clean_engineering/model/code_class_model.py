@@ -14,12 +14,16 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
     OoadClass,
+    UnreadableSource,
     is_interface_name,
 )
 from cdd_guidance.practices.clean_engineering.model.c_family_parse import CFamilyParse
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment
+from cdd_guidance.practices.clean_engineering.model.code_lines import ClassDeclarationLines, CodeLines
+from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.source_code import BodyTranslation, CodeBody, CodeLanguage, TranslatedBody
+from cdd_guidance.practices.clean_engineering.model.member_head import BraceMemberHead, MemberHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.source_code import SourceText
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -30,11 +34,13 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
 )
 from cdd_guidance.practices.source_code import MeasuredBody
 from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.practice_formats import Written
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
+    from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
+    from cdd_guidance.practices.clean_engineering.model.python.python_types import PythonTypes
     from harness.graph.file_texts import FileTexts
 
 
@@ -168,6 +174,8 @@ class CodeClass(OoadClass):
     language: CodeLanguage
     property_type: type = CodeProperty
     operation_type: type = CodeOperation
+    # How its language writes a member's declaration over its own lines.
+    member_head_type: type[MemberHead] = BraceMemberHead
     # The measures the reader keeps of a file a read names, each kept only once a tool has supplied it: its total complexity, the
     # classes it depends on, and the groups of its methods that share no data with one another.
     total_complexity: int
@@ -186,14 +194,24 @@ class CodeClass(OoadClass):
         "unshared_method_groups",
     )
 
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name as the class's name on its declaration: the declaration rendered again under name by its
-        language's adapter over its own lines (``PersistentNode._span_rendered``), its decorators, bases, bodies and
-        every other line as they were. A class whose lines declare no class is not renamed (*OwnLinesNotWritten*)."""
-        if not self._span_rendered(self.language.name, lines.place, "rename", {"name": name}):
+    def renamed_on_own_lines(self, lines: CodeLines, name: str) -> None:
+        """Write name as the class's name on its declaration line, the first of its own lines that declares a class of
+        its name, its decorators, bases, bodies, comments and every other line as they were. Only that line is written:
+        a render of the whole class by its language's adapter writes a field its constructor declares apart and leaves
+        out comments, so it lines up with the file's lines nowhere near the declaration. A class whose lines declare name
+        already, as once a person renamed it there by hand, has nothing to write; one whose lines declare neither its
+        name nor name is not renamed (*OwnLinesNotWritten*)."""
+        declared = re.compile(rf"\bclass\s+{re.escape(self.name)}\b")
+        text = lines.text
+        at = next((index for index, line in enumerate(text) if declared.search(line)), None)
+        if at is None:
+            if any(re.search(rf"\bclass\s+{re.escape(name)}\b", line) for line in text):
+                return
             raise OwnLinesNotWritten(self, "rename")
+        renamed = declared.sub(f"class {name}", text[at], count=1)
+        lines.rendered_over(text, [*text[:at], renamed, *text[at + 1:]])
 
-    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> CodeLines:
         """Its declaration in the code file, at place, else where it is read from: its class's lines with the
         decorator lines just above them, which write its stereotypes, and a script's doc comment above those, which
         writes its description."""
@@ -203,7 +221,27 @@ class CodeClass(OoadClass):
         start = at.line
         while start > 1 and held[start - 2].strip().startswith("@"):
             start -= 1
-        return NodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line))
+        return CodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line), self)
+
+    def refused_if_unreadable(self, file: str, before: List[str], after: List[str]) -> None:
+        """Refuse after, the lines an edit would leave file with, when its language could not read them
+        (*UnreadableSource*), naming file and the line: for a brace language, a bracket with no other, when before, the
+        lines file has, left none so."""
+        line = unclosed_bracket(after)
+        if line and not unclosed_bracket(before):
+            raise UnreadableSource(f"{file} is left as it was: the edit would leave a bracket with no other at line {line}")
+
+    def declaration_lines(self, texts: FileTexts, place: Optional[Location]) -> "ClassDeclarationLines":
+        """Its declaration in the code file, as ``span_lines`` spans it, as the lines a class added just after it is
+        put in after; a class at no line refuses the add (*OwnLinesNotWritten*, at line 0)."""
+        spanned = self.span_lines_edited(texts, place, "add")
+        return ClassDeclarationLines(self._graph_node, texts, spanned.place, self)
+
+    def declared_beside(self, name: str, description: str, adapter: type) -> List[str]:
+        """The declaration of a new class of its language called name, description its doc comment, as adapter, its
+        language's model, writes a class (``render_class``): a blank line first, which parts it from the class above."""
+        model = adapter()
+        return model.render_class(type(self)(name, 1, intent=description.strip()), [], model)
 
     def _doc_comment_start(self, held: List[str], start: int) -> int:
         """The line the doc comment just above line start opens on, `/**` to `*/`, in held, its file's lines; start
@@ -220,6 +258,15 @@ class CodeClass(OoadClass):
         class's language (*member_declared*)."""
         member = member_declared(declaration)
         return self.load_property(member) if isinstance(member, Property) else self.load_operation(member)
+
+    def writes_properties_as_getters(self) -> bool:
+        """Whether a property added to this class is written as a getter rather than a field: only a language that
+        writes a getter says so, of a class that writes its properties that way."""
+        return False
+
+    def member_head(self, member: "Property | Operation", lines: List[str], at: int) -> MemberHead:
+        """The declaration of member, one of this class's, in lines, its own lines, where it starts at line at."""
+        return self.member_head_type(member, lines, at)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["CodeClass"]:
         """The class its declaration, lines, declares, read by a model of adapter, its language's, made for it alone;
@@ -366,6 +413,38 @@ class CodeClass(OoadClass):
     def _elides_parameters(self, constructor: Operation) -> bool:
         """True for a ``(...)`` constructor, which leaves its parameters to the class's properties."""
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
+
+    def needs_import(self, lines: list[str], name: str, file: str) -> bool:
+        """Whether the code of file, of lines, needs an import to read name, such as a base given to the class (*BaseImports*);
+        false in a language whose code writes no import yet."""
+        return False
+
+    def imports_put_in(self, lines: list[str], modules: dict[str, str], file: str) -> list[str]:
+        """lines, the code of file, with an import of each name of modules from its module put in where the language
+        writes imports; as they are in a language whose code writes no import yet."""
+        return list(lines)
+
+    def types_of(self, before: list[str], after: list[str], held: list[str], file: str) -> PythonTypes | None:
+        """The types of the class's members an edit wrote, before and after being the class's lines and held those of
+        file, where they are before it (*TypeImports*); none in a language whose code writes no import yet."""
+        return None
+
+    def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads | None:
+        """The files of the project at root a file of its language loads as it is imported, which an import put in must
+        not bring back to the file it is put in, those of written as the lines given say; none in a
+        language whose code writes no import yet."""
+        return None
+
+    def import_module_of(self, file: str, read_from: str = "") -> str:
+        """The module a file of the project, by its path from the project, is imported as in its language, its package
+        read from the folder read_from (*ImportRoots*); empty in a language whose code writes no import yet."""
+        return ""
+
+    def file_imports(self, lines: list[str], file: str, read_from: str = "") -> PythonImports | None:
+        """The imports of file, of its language, by its path from the project, whose lines are lines, which a class moved out
+        of it takes with it and moves (*ClassMove*); none in a language whose code writes no import yet, which refuses
+        the move."""
+        return None
 
 
 class CodeModule(Module):

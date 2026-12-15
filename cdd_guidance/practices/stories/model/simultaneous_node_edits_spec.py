@@ -13,7 +13,8 @@ import threading
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -24,7 +25,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -57,6 +58,10 @@ SCENARIOS = (
     "*And* the stock goes down\n"
 )
 STORY = "manage-orders/take-orders/submit-order"
+SUB_EPIC = "manage-orders/take-orders"
+SUB_EPIC_HEADING = "# Sub-epic: Take Orders\n\n"
+# A paragraph under a heading of a scenarios file, with the Domain terms the file keeps under it.
+TERMS_BELOW = "{paragraph}\n\n### Domain terms\n\n- ++order++ - what the cart holds once placed\n"
 SCENARIO = f"{STORY}/a-customer-submits-an-order"
 # The two Ands chained onto the Then, the third step.
 FIRST_AND = f"{SCENARIO}/step-3/step-1"
@@ -146,6 +151,15 @@ def _failure(call) -> Exception | None:
     return None
 
 
+def _notes_held(project: OrdersProject, path: str) -> list[str]:
+    """The notes each node the project's knowledge graph holds of the story at path keeps, once the graph has read its
+    scenarios file."""
+    graph = ToolCall({}, project.root).session.graph
+    graph.reads.open_files([project.root / SCENARIOS_FILE])
+    stories = graph.practices.named("stories").reading.in_graph
+    return [node.facts.get("notes") for node in stories.nodes("Story") if node.path == path]
+
+
 def _names(shown: dict) -> list[str]:
     """The name of every part the map shown holds, at every depth."""
     found, pending = [], [shown]
@@ -161,11 +175,20 @@ def _said(read_path: str, text: str) -> tuple[str, dict]:
 
 
 with description("Two node edits that reach one scenarios file at once") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with two Ands of one Then given new text"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = OrdersProject()
             self.failures = self.project.at_once(_said(FIRST_AND, "the cart holds nothing"), _said(SECOND_AND, "the stock goes down by two"))
             self.written = self.project.text()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should save both"):
             expect(self.failures).to(equal([]))
@@ -254,6 +277,28 @@ with description("Two node edits that reach one scenarios file at once") as self
         with it("should leave the story map as it was"):
             expect(self.project.text(MAP_FILE)).to(equal(ORDERS_MAP))
 
+    # Card df1025fcc70a: an epic's description edited through a scenarios file wrote every line under its heading, so
+    # a description of one paragraph took the Domain terms out with it.
+    with context("with a sub-epic's description edited through its scenarios file, its Domain terms below it"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS.replace(SUB_EPIC_HEADING, SUB_EPIC_HEADING + TERMS_BELOW.format(paragraph="Orders are taken from the cart.") + "\n"))
+            self.project.call("epic.edit_description", file=SCENARIOS_FILE, read_path=SUB_EPIC, description="Orders are taken from the cart by the shop.")
+
+        with it("should write the description in place of the paragraph alone, the Domain terms kept under it"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace(SUB_EPIC_HEADING, SUB_EPIC_HEADING + TERMS_BELOW.format(paragraph="Orders are taken from the cart by the shop.") + "\n")))
+
+    with context("with a story's description edited through its scenarios file, its Domain terms below it"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS.replace("The customer places what the cart holds.\n", TERMS_BELOW.format(paragraph="The customer places what the cart holds.")))
+            self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description="The customer orders what the cart holds.")
+            self.read = OrdersProject(self.project.text())
+
+        with it("should write the description in place of the paragraph alone, the Domain terms kept under it"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace("The customer places what the cart holds.\n", TERMS_BELOW.format(paragraph="The customer orders what the cart holds."))))
+
+        with it("should keep the story's notes on the knowledge graph as a read of the file keeps them"):
+            expect(_notes_held(self.project, STORY)).to(equal(_notes_held(self.read, STORY)))
+
     # Card beefc934b3b4: step.remove of an And chained onto a Then was refused, "cannot write this edit on its own lines
     # yet", so a line a replay wrote twice could not be taken out.
     with context("with an And chained onto a Then removed"):
@@ -329,3 +374,9 @@ with description("Two node edits that reach one scenarios file at once") as self
 
         with it("should end the file as it ended before the block"):
             expect(self.project.text()).to(equal(SCENARIOS))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

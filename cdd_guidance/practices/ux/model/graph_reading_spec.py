@@ -2,14 +2,16 @@
 transition, with edges to the stories a screen shows and the domain terms it names."""
 
 import json
+from collections import Counter
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect  # noqa: E402
+from expects import be_below_or_equal, contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from harness.annotations.name import Name  # noqa: E402
@@ -18,6 +20,7 @@ from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, PairFit  # noqa: E402
 from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
@@ -227,6 +230,19 @@ class Bookshop:
         """The type and name of each node an edge of kind leads to from node."""
         return [(edge.child.type, edge.child.name) for edge in self.graph.edges.from_parent(kind, node)]
 
+    def pairs_linked(self, file: str, text: str) -> list[str]:
+        """The When of each interaction whose pair a refresh of file, written as text, checks and links again."""
+        (self.root / file).write_text(text, encoding="utf-8")
+        checked, whole = [], PairFit.why_not
+
+        def why_not(fit: PairFit, when, thens) -> str:
+            checked.append(when.name)
+            return whole(fit, when, thens)
+
+        with patch.object(PairFit, "why_not", why_not):
+            self.graph.refresh([file])
+        return checked
+
     def hits(self, slug: str) -> list[str]:
         self.ux.rule_run.check()
         return [
@@ -362,6 +378,15 @@ with description("a UX map read into the graph") as self:
             step = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Then"))
             places = [(place.screen.name, place.control.name, [i.name for i in place.interactions]) for place in ShownPlaces(self.shop.graph).of(step) if place.screen.source.file == _MAP_FILE]
             expect(sorted(places)).to(equal([("Book List", "Open book", ["open"]), ("Book List", "Titles", ["list titles"])]))
+
+        with it("should take each domain practice's model headings once for all the domain terms, and once for all the bound properties, a read of the map links"):
+            from cdd_guidance.practices.ux.model import graph_reading as ux_reading
+
+            made = []
+            real = ux_reading.ModelHeadings
+            with patch.object(ux_reading, "ModelHeadings", side_effect=lambda *given: made.append(given[1]) or real(*given)):
+                self.shop.graph.refresh([_MAP_FILE])
+            expect(max(Counter(id(model) for model in made).values())).to(be_below_or_equal(2))
 
         with it("should lead a step no screen names to the screens its scenario is shown on"):
             given = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Given"))
@@ -577,6 +602,27 @@ with description("a UX map read into the graph") as self:
         with it("should join the new screen to the story it shows"):
             expect(self.shop.linked("shows", self.shop.node("Screen", "Cart"))).to(equal([("Story", "View Book")]))
 
+    with context("from a project of which one file is read again"):
+        with before.all:
+            self.shop = Bookshop(("ux", "stories", "ddd", "clean_engineering"))
+            self.paired = lambda: [self.shop.linked(kind, self.shop.node("Interaction", "open")) for kind in ("whenStep", "thenSteps")]
+            self.first = self.paired()
+            self.by_code = self.shop.pairs_linked("src/book.py", _BOOK_CODE + "\n\nclass Shelf:\n    pass\n")
+            self.after_code = self.paired()
+            self.by_story = self.shop.pairs_linked(_STORY_FILE, _SCENARIOS + "  *And* the books are sorted\n")
+            self.after_story = self.shop.node("Interaction", "open").get_fact("step_pair_broken")
+            self.shop.pairs_linked(_STORY_FILE, _SCENARIOS)
+
+        with it("should link no interaction again for a code file, each keeping its When and its Thens"):
+            expect((self.by_code, self.after_code)).to(equal(([], self.first)))
+
+        with it("should check again each interaction whose When the file writes, saying the pair leaves out a new Then"):
+            expect((set(self.by_story), "leaves out" in self.after_story)).to(equal(({"when the Customer opens the book list"}, True)))
+
+        with it("should link a pair a later write of the file makes whole again, each step recording the interaction"):
+            when = next(edge.child for edge in self.shop.graph.edges.from_parent("whenStep", self.shop.node("Interaction", "open")))
+            expect((self.paired(), self.shop.linked(PAIRED_ON, when))).to(equal((self.first, [("Interaction", "open"), ("Interaction", "list titles")])))
+
     with context("from a project whose map's file holds a byte that is not UTF-8"):
         with before.all:
             self.shop = Bookshop(("ux",))
@@ -608,6 +654,6 @@ with description("a UX map read into the graph") as self:
         with it("should report each link against shown-links-name-a-node as naming no path"):
             expect(sorted(hit for hit in self.shop.hits("shown-links-name-a-node") if "'Shelf'" in hit)).to(equal(sorted([
                 f"Screen 'Shelf' shows {_HEADLESS_LINK}, which names no path: write it as a markdown link to the scenario's path, "
-                "[key](#epic/story/scenario) (screen.relink_shown), or take it out (screen.remove_shown).",
+                "[key](#epic/story/scenario) (screen.relink, relation showsScenarios), or take it out (screen.unlink).",
                 "Screen 'Shelf' shows Browse Book List, which names no path: write it as a markdown link to the story's path, "
-                "[key](#epic/story) (screen.relink_shown), or take it out (screen.remove_shown)."])))
+                "[key](#epic/story) (screen.relink, relation shows), or take it out (screen.unlink)."])))

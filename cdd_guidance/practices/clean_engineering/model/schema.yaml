@@ -41,7 +41,6 @@ module:
     - missing-module-context
     - language-modules-one-section
     - modules-not-model-blocks
-    - source-parses
     - limit-module-file-lines
     - keep-module-files-maintainable
     - limit-average-class-complexity
@@ -63,8 +62,16 @@ package:
     - one-way-deps
     - depend-toward-stability
     - layer-separation
-    - source-parses
     - merge-one-class-packages
+
+unreadableSource:
+  fidelity: code
+  id: dotPath
+  where:
+    - id is the path of a source file its language cannot parse, so it holds no module and no class of its own
+    - it goes once the file parses
+  rules:
+    - source-parses
 
 class:
   fidelity: model
@@ -202,11 +209,12 @@ property:
   belongsTo: class
   type: string
   value?: string
-  hasType?: class
+  hasType?: [class]
   invokes?: [operation | property]
   invariants?: [invariant]
   where:
     - id is the class id, then this property name, joined by dots
+    - hasType is each class its type names, both classes of a list of orders or payments
     - a derived property takes no owner or state parameter
     - a relationship stereotype on the property copies onto relationship.kind
   rules:
@@ -231,8 +239,10 @@ parameter:
   name: string
   belongsTo: operation
   type: string
+  default?: string
   where:
     - id is the operation id, then this parameter name, joined by dots
+    - default is the value a caller who leaves the parameter out gets, as its code writes it
     - the name says what the caller supplies
   rules:
     - avoid-vague-parameter-names

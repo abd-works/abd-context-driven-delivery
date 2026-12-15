@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.edge import NAMED_ON_FACT
+from harness.graph.file_lines import text_at
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.markdown.markdown import MarkdownText
 
@@ -24,7 +25,6 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     REACHED_FACT,
     THROUGH_FACT,
 )
-from cdd_guidance.practices.clean_engineering.reading.kept_bodies import Groups
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
@@ -85,11 +85,10 @@ class ClassLinks:
         if not protocols:
             return
         protocol_ids = {id(protocol) for protocol in protocols}
+        coded = self._compared(coded, protocols, protocol_ids)
         # Each class's members and fields, its class attributes among them, by the class.
         attributes = self._attributes_of(coded)
-        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2]} for node in coded}
-        self._reading.member_names.take_in(self._in_graph)
-        self._reading.member_names.add_to(declared, coded, self._index)
+        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2], *self._member_names(node)} for node in coded}
         # The classes declaring each member a protocol asks for, so each protocol is compared only with those declaring
         # the one fewest declare, not with each of some four thousand classes (card 2f5349326f11).
         declaring: dict[str, list[Node]] = {name: [] for protocol in protocols for name in declared[id(protocol)]}
@@ -105,6 +104,24 @@ class ClassLinks:
             for node in min((declaring[name] for name in wanted), key=len):
                 if wanted <= declared[id(node)]:
                     self._graph.edges.relate("realizes", node, protocol)
+
+    def _compared(self, coded: "list[Node]", protocols: "list[Node]", protocol_ids: set[int]) -> "list[Node]":
+        """The classes of coded compared with the protocols: every one on a whole read, and on a refresh that links the
+        file of a protocol again; else the protocols and the classes of the files the refresh links, since a class of any
+        other file declares what it did and keeps its edges to the protocols, which declare what they did. Comparing
+        every class took 0.14 s of the first body changed by hand after a start, for 98 files (card 5dcbb392c0a9)."""
+        relinked = self._reading.relinked_files
+        if relinked.declarations is None or any(relinked.links(protocol.source.file) for protocol in protocols):
+            return coded
+        return [node for node in coded if id(node) in protocol_ids or relinked.links(node.source.file)]
+
+    def _member_names(self, node: "Node") -> set[str]:
+        """The names of the operations and properties the class declares, the dunder members left out; none for the
+        holder of a file's own functions, which no protocol is satisfied by."""
+        if node.name == MODULE_FUNCTION_HOLDER:
+            return set()
+        edges = self._graph.edges
+        return {edge.child.name for kind in ("owns", "properties") for edge in edges.from_parent(kind, node) if not edge.child.name.startswith("__")}
 
     def _attributes_of(self, coded: "list[Node]") -> "dict[int, tuple[Node, str, set[str]]]":
         """The attributes each of coded assigns in its own body (``_class_attributes``), with the class and the text they
@@ -132,39 +149,6 @@ def _class_attributes(node: "Node") -> set[str]:
     top = min(indents)
     found = (_CLASS_ATTRIBUTE.match(line) for line in lines if len(line) - len(line.lstrip()) == top)
     return {match.group(1) for match in found if match is not None and not keyword.iskeyword(match.group(1))}
-
-
-class MemberNames:
-    """*MemberNames* are the names of the operations and properties each class declares, its file's functions and the
-    dunder members left out, by the file and the class's name. They are kept from one read to the next, and a refresh
-    names again only the members touched since (``PracticeNodes.touched``): finding the class of each of this
-    repository's 41,000 members took a twentieth of a second of a one-file refresh (card 2f5349326f11)."""
-
-    def __init__(self) -> None:
-        self._under = Groups()
-
-    def add_to(self, declared: dict[int, set[str]], classes: "list[Node]", index: "CodeIndex") -> None:
-        """Add to the names declared keeps of each of classes, by its ``id``, those of the members it declares."""
-        for node in classes:
-            members = self._under.under((node.source.file, node.name))
-            if members and index.class_declaring(next(iter(members.values()))) is node:
-                declared[id(node)].update(member.name for member in members.values())
-
-    def take_in(self, in_graph: "PracticeNodes") -> None:
-        """Name again the members in_graph touched since this was last asked, or every one when nothing tells which."""
-        members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-        touched = in_graph.touched.take(type(self).__name__)
-        if touched is None:
-            self._under = Groups()
-        else:
-            held = set(map(id, members))
-            for node in touched.values():
-                self._under.take_out(node)
-            members = [node for node in touched.values() if id(node) in held]
-        for member in members:
-            owner = member.get_fact("owner")
-            if owner and owner != MODULE_FUNCTION_HOLDER and not member.name.startswith("__"):
-                self._under.put(member, [(member.source.file, owner)])
 
 
 class FieldLinks:
@@ -238,13 +222,16 @@ class CallLinks:
         the graph holds on a whole read, and on a refresh for the members of the files it relinks (``RelinkedFiles``), every
         other member's edges and counts staying as the graph holds them. Answer, on a refresh, each member linked again
         that now calls other members than it did before, so what is driven through it is followed again; none on a
-        whole read, where every member is new."""
+        whole read, where every member is new. A member read again is weighed against what the member of its identity
+        called before the refresh dropped it (``calls_before_refresh``): taken as changed for being a new node, every
+        member of a test helper file read again linked every spec that names one again, 1,151 of 1,153 specs for a
+        refresh of 50 files (card f872a04f3ef5)."""
         in_graph = self._reading.in_graph
         relinked = self._reading.relinked_files
-        classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
+        classes = [node for node in in_graph.nodes("OoadClass") if relinked.links_calls_of(node)]
         unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
         members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-        callers = [member for member in members if relinked.links(member.source.file)]
+        callers = [member for member in members if relinked.links_calls_of(member)]
         called_before = self._forget_calls_of(callers) if relinked.is_partial else None
         for caller in callers:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))
@@ -263,7 +250,10 @@ class CallLinks:
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
-        return None if called_before is None else [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), set())]
+        if called_before is None:
+            return None
+        read_again = self._reading.calls_before_refresh()
+        return [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), read_again.get(caller.node_id, set()))]
 
     def _forget_calls_of(self, callers: list["Node"]) -> dict[int, set[str]]:
         """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a
@@ -358,6 +348,7 @@ class ModelHeadings:
         self._root = Path(reading.in_graph.source_root)
         self._classes = list(reading.in_graph.nodes("OoadClass"))
         self._texts: dict[str, MarkdownText | None] = {}
+        self._written_at: dict[tuple[str, int], "Node"] | None = None
 
     def class_at(self, written_in: str, file: str, anchor: str) -> "Node | None":
         """The class whose card sits at the heading anchor names in file, a path from written_in, the document the link
@@ -368,11 +359,29 @@ class ModelHeadings:
         lines = text.anchored_lines(anchor) if text is not None else None
         if lines is None:
             return None
-        return next((node for node in self._classes if any((place.file, place.line) == (document, lines[0]) for place in node.places.values())), None)
+        return self._classes_by_place().get((document, lines[0]))
+
+    def _classes_by_place(self) -> dict[tuple[str, int], "Node"]:
+        """Each class by each file and line it is written at, the first class of the graph's order for a place two
+        name, worked out once for the check. Walking every class's places for each linked call took 1.2 s of a 4.4 s
+        refresh of one file in a graph of 1,685 classes (#242), since each place asks the format of the class's file."""
+        if self._written_at is None:
+            self._written_at = {}
+            for node in self._classes:
+                for place in self._places_of(node):
+                    self._written_at.setdefault(place, node)
+        return self._written_at
+
+    def _places_of(self, node: "Node") -> list[tuple[str, int]]:
+        """Each file and line node is written at: its own file's first, then each other format's, as ``Node.places``
+        lists them, without working out its own file's format, which a class written in one file alone never needs."""
+        if node.source is None:
+            return [(place.file, place.line) for place in node.places.values()]
+        return [(node.source.file, node.source.start_line), *((place.file, place.line) for place in node.other_places)]
 
     def _text(self, document: str) -> "MarkdownText | None":
         """The model document at document, from the practice's root, read once; none when it is not there."""
         if document not in self._texts:
             path = self._root / document
-            self._texts[document] = MarkdownText(path.read_text(encoding="utf-8")) if path.is_file() else None
+            self._texts[document] = MarkdownText(text_at(path)) if path.is_file() else None
         return self._texts[document]

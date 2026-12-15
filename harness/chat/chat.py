@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Literal, TypedDict, TypeVar
+from typing import Literal, TypedDict
 from urllib.parse import quote
 
 from harness.agent_tools import agent_toolset
@@ -17,7 +17,6 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import idempotent, mcp
-from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -38,9 +37,10 @@ STATE_FILE = "chat.json"
 CHECKED_IN_FOLDER = ".checked-in"
 # A chat silent this long is no longer marked as checked in; its next check-in marks it again.
 FORGOTTEN_SECONDS = 24 * 60 * 60
-# Windows refuses to open or rename over a file another process is renaming, for a moment.
-HELD_FILE_ATTEMPTS = 20
-HELD_FILE_PAUSE_SECONDS = 0.01
+# How long a chat's state file is read or written again while Windows refuses it, as it does for the moment another
+# process renames it, before the check-in is refused: it is read under the chat's check-in lock, which the chat's next
+# check-in, a second later, waits on.
+STATE_HELD_SECONDS = 0.5
 # A message waits until the chat takes it, then the chat says whether it showed it or why it could not. Each state is a
 # folder, and a message moves from one to the next.
 WAITING = "waiting"
@@ -77,7 +77,6 @@ OPENED_CHATS_VARIABLE = "CDD_OPENED_CHATS"
 
 CommandKind = Literal["submit", "fill", "command", "open_file", "refresh", "failure"]
 MessageState = Literal["waiting", "taken", "shown", "done", "failed"]
-T = TypeVar("T")
 
 
 class SentCommand(TypedDict, total=False):
@@ -372,11 +371,13 @@ class Chat:
     clock = staticmethod(time.time)
     # How many of the latest messages a chat keeps and lists; a spec keeps fewer, so it sends fewer to pass the limit.
     kept_messages = KEPT_MESSAGES
+    # How long the chat's state file is tried again while another process holds it; a spec waits less.
+    state_held_seconds = STATE_HELD_SECONDS
 
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         # What the chat's mod last said at check-in: its name, whether a turn runs, its folder, and its title.
-        self._state_file = ChatStateFile(self, JsonFile(folder / STATE_FILE))
+        self._state_file = ChatStateFile(self, JsonFile(folder / STATE_FILE, held_seconds=self.state_held_seconds))
         # The messages sent to the chat, one file each in the folder of the state it is in.
         self.mailbox = ChatMailbox(self, folder)
 
@@ -645,20 +646,41 @@ class ChatMailbox:
         return ChatMessage(path.stem, sent, state)
 
 
+class ChatStateFileHeld(PermissionError):
+    """Another process held a chat's state file for longer than a check-in waits for it, so the check-in was refused; a
+    cdd server left hung behind the front door held one open for 11 minutes (card b11a00a8e062)."""
+
+    def __init__(self, path: Path, seconds: float) -> None:
+        super().__init__(f"{path} is held open by another process, which did not let it go in {seconds:g} seconds; the chat's next check-in tries again")
+        self.path = path
+
+
 class ChatStateFile:
     """The file a chat's mod writes at each check-in, read and written for that one chat. Windows refuses a file another
-    process is renaming, for a moment, so each read and write is tried again while it does; the file is swapped in whole,
-    so a mod that reloads and checks in twice at once never reads half of it."""
+    process is renaming, for a moment, so each read and write is tried again for the chat's ``state_held_seconds``, then
+    refused naming the file (*ChatStateFileHeld*), since it is read under the chat's check-in lock and every later
+    check-in waits on it; the file is swapped in whole, so a mod that reloads and checks in twice at once never reads
+    half of it."""
 
     def __init__(self, chat: Chat, file: JsonFile) -> None:
         self._chat = chat
         self._file = file
 
     def read(self) -> ChatCheckIn:
-        return self._while_windows_holds(self._read_once)
+        """The state a chat last wrote; none when it never checked in, or when two check-ins written over each other
+        left a file that does not read, so the chat's next check-in writes it afresh."""
+        try:
+            return self._file.read()
+        except JsonFileUnreadable as unreadable:
+            if isinstance(unreadable.cause, PermissionError):
+                raise self._held() from unreadable
+            return {}
 
     def write(self, state: ChatCheckIn) -> None:
-        self._while_windows_holds(lambda: self._file.write(state))
+        try:
+            self._file.write(state)
+        except PermissionError as refused:
+            raise self._held() from refused
 
     def title_state(self) -> ChatCheckIn:
         """The chat's title, when it was read, the transcript it was read from, and how far it was read: read again once
@@ -674,17 +696,6 @@ class ChatStateFile:
         title, read_to = self._latest_title(transcript, state.get("title_read_to", 0) if is_same else 0, state.get("title", "") if is_same else "")
         return {"title": title, "title_read": self._chat.clock(), "transcript": str(transcript or ""), "title_read_to": read_to}
 
-    def _read_once(self) -> ChatCheckIn:
-        """The state a chat last wrote; none when it never checked in, or when two check-ins written over each other
-        left a file that does not read, so the chat's next check-in writes it afresh. A file Windows holds for another
-        process's rename raises, so it is read again."""
-        try:
-            return self._file.read()
-        except JsonFileUnreadable as unreadable:
-            if isinstance(unreadable.cause, PermissionError):
-                raise unreadable.cause from unreadable
-            return {}
-
     def _transcript_kept_in(self, state: ChatCheckIn) -> Path | None:
         kept = Path(state["transcript"]) if state.get("transcript") else None
         if kept is not None and kept.is_file():
@@ -692,14 +703,8 @@ class ChatStateFile:
         found = ChatPointer.from_claude_chat(self._chat.id)
         return found.transcript if found is not None else None
 
-    def _while_windows_holds(self, operation: Callable[[], T]) -> T:
-        """Run operation on the state file, again while Windows holds the file for another process's rename."""
-        for _ in range(HELD_FILE_ATTEMPTS - 1):
-            try:
-                return operation()
-            except PermissionError:
-                time.sleep(HELD_FILE_PAUSE_SECONDS)
-        return operation()
+    def _held(self) -> ChatStateFileHeld:
+        return ChatStateFileHeld(self._file.path, self._chat.state_held_seconds)
 
     def _latest_title(self, transcript: Path | None, read_to: int, title: str) -> tuple[str, int]:
         """The latest title in a transcript, title when the lines after read_to, the byte it was last read to, name none,
@@ -738,41 +743,3 @@ class CheckInLocks:
 
 
 CHECK_IN_LOCKS = CheckInLocks()
-
-
-# What a chat is sent when one of its calls has held a cdd server thread past its budget: run the debug session's fix
-# on that call, which logs the defect, finds the cause in a sub-agent, and pushes the fix or opens a pull request.
-SLOW_CALL_REQUEST = (
-    '/space-session-debug-session choice=fix details="The cdd server says {tool}, called from this chat, has held one '
-    "of its threads for over {seconds:g} seconds. Every chat shares the server's one interpreter, so while it runs, "
-    "other chats' calls can time out (as in defect #113). Find what it is doing: py-spy dump --pid {pid} (in the CDD "
-    "checkout's .venv) shows the thread that holds the interpreter (active+gil) and its stack. Fix the cause, most "
-    "likely work that should run in a worker process (harness/agent_tools WorkerProcess) or a read that should be "
-    "smaller, with a failing spec first; push it to main where you may, else open a pull request. {beside}\""
-)
-# Said of the other calls running on the server when the call was reported: any of them may be what held the
-# interpreter, the reported call's thread only kept from running by it (#136).
-RUNNING_BESIDE = (
-    "Running on the server at the same time, with the seconds each had held its thread running Python: {calls}. One of "
-    "them may be what held the interpreter, and {tool} only slowed by it: check the active thread's stack before "
-    "changing {tool}."
-)
-NOTHING_BESIDE = "No other call was running on the server at the time."
-
-
-class SlowCallRequest:
-    """The request a chat is sent when one of its calls held a cdd server thread past its budget: a submit of the debug
-    session's fix, naming the tool, the seconds and the server's process, so the chat finds and fixes the cause."""
-
-    def send(self, call: ToolCall, seconds: float, others: list[HeldCall]) -> None:
-        """Send it to call's chat, naming the other calls running then; a call from no chat has no one to send it to."""
-        if not call.chat_id:
-            return
-        tool = call.request.tool
-        listed = ", ".join(f"{other.tool} ({other.seconds:.0f} s)" for other in others)
-        beside = RUNNING_BESIDE.format(calls=listed, tool=tool) if others else NOTHING_BESIDE
-        text = SLOW_CALL_REQUEST.format(tool=tool, seconds=seconds, pid=os.getpid(), beside=beside)
-        Chat(CHATS_FOLDER.path / call.chat_id).send("submit", text)
-
-
-SLOW_CALLS.tell_with(SlowCallRequest().send)

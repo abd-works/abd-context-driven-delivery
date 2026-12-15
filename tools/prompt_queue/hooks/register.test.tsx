@@ -60,6 +60,13 @@ const BRIEF_LEVELS = [
 ]
 const JOINED_BRIEF = 'C:/Users/me/.claude/cdd-chats/chat-1/robot-brief.md'
 
+// As tools/prompt_queue's SEGMENT_CHARACTERS, and the longest answer of a tool Claude Code passes on whole.
+const SEGMENT_CHARACTERS = 40_000
+const LONGEST_ANSWER = 100_000
+
+/** A short name for the text a segment was cut from, another for any other text, as the cdd server's hash of it is. */
+const versionOf = (whole: string) => [...whole].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) | 0, 0).toString(16)
+
 type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; title?: string; direction?: StepDirection }
 type Prompt = { id: string; text: string; title?: string; is_open?: boolean; open_decisions?: number[]; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
@@ -72,8 +79,8 @@ function answered(prompt: Prompt) {
   const human_steps = steps.flatMap((step, place) => step.text.startsWith('[human review]') ? [place + 1] : [])
   const isAtHumanStep = pointer !== -1 && /^\[(human review|review summary)\]/.test(steps[pointer]!.text)
   const awaitsReviewTick = steps.some(step => step.text.startsWith('[review summary]') && step.state !== 'done')
-  const is_waiting = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
-  return { ...prompt, is_waiting, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
+  const is_to_do = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
+  return { ...prompt, is_to_do, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
@@ -148,7 +155,9 @@ function promptQueueTools(prompts: Prompt[]) {
         accepted += 1
       }
     }
-    return { ok: true, accepted }
+    const left = prompts.filter(picked).flatMap(prompt => (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
+      ? [{ item: prompt.id, step: place + 1, question: step.title ?? step.text.slice('[human review]'.length).trim(), why: prompt.is_done ? 'its card is marked done, with step 1 before it not done' : 'step 1 before it is not done', is_card_done: prompt.is_done === true }] : []))
+    return { ok: true, accepted, left }
   }
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
   const itemOf = (args: Record<string, unknown>) => prompts[at(args.item)]!
@@ -163,6 +172,12 @@ function promptQueueTools(prompts: Prompt[]) {
   }
   const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
     'queue.show_whole': () => answer(),
+    // As Queue.show_segment: one part of the whole queue's JSON text, cut by size, with the version it was cut from.
+    'queue.show_segment': args => {
+      const whole = JSON.stringify(answer())
+      const start = (Number(args.number) - 1) * SEGMENT_CHARACTERS
+      return { number: args.number, count: Math.ceil(whole.length / SEGMENT_CHARACTERS), version: versionOf(whole), text: whole.slice(start, start + SEGMENT_CHARACTERS) }
+    },
     // As RobotBrief: the instructions at each level and the brief joined for the hand-out.
     'robot-brief.show_whole': () => ({ levels: brief.map(level => ({ ...level })) }),
     'robot-brief.join': () => ({ path: JOINED_BRIEF }),
@@ -173,17 +188,17 @@ function promptQueueTools(prompts: Prompt[]) {
     // As Queue.show: the queue in brief, one line for each open card.
     'queue.show': () => prompts.filter(prompt => !prompt.is_done).map(prompt => `[${prompt.id}] ${prompt.text}`).join('\n'),
     // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
-    // most four robots running, a bot still working the card it was handed counted and passed over; the lead's own
-    // card handed once, as a robot's is, the lead still holding it named working and counted against none of the four.
+    // most six robots running, a bot still working the card it was handed counted and passed over; the lead's own
+    // card handed once, as a robot's is, the lead still holding it named working and counted against none of the six.
     'queue.hand_out': args => {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
       const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' && !paused.includes(prompt.robot) ? [prompt.robot] : [])))]
-      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
+      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_to_do)
       const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
-      const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
+      const room = unassigned.length ? 0 : Math.max(0, 6 - working.length)
       const isLeadWorking = lead !== undefined && lead.id === handed.lead
       const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
       return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
@@ -358,7 +373,8 @@ function promptQueueTools(prompts: Prompt[]) {
       stepsOf(args).splice(Number(args.step) - 1, 1)
       return ok
     },
-    // As Item.answer: the person's words kept on the card; an approval ticks the review step, any other answer makes it
+    // As Item.answer: the person's words kept on the card; an approval, or the number of a choice the question lists one
+    // to a line, ticks the review step, any other answer makes it
     // a [sent back] step, its robot's again, and an answer to the card's own question clears its wait.
     'item.answer': args => {
       const item = itemOf(args)
@@ -373,6 +389,11 @@ function promptQueueTools(prompts: Prompt[]) {
       if (/^(yes|ok)\b/i.test(words) && !/\bbut\b/i.test(words)) {
         Object.assign(reviewed, { text: `${reviewed.text}${kept}`, state: 'done' })
         return { ok: true, outcome: 'approved' }
+      }
+      const choice = /^\d$/.test(words) ? new RegExp(`^${words}\\. (.+)$`, 'm').exec(reviewed.text)?.[1] : undefined
+      if (choice) {
+        Object.assign(reviewed, { text: `${reviewed.text}${kept}, choosing: ${choice}`, state: 'done' })
+        return { ok: true, outcome: 'choice made', choice }
       }
       // Any other answer closes the decision and opens a card for the further work, right after it, given its robot.
       const opened = made(`[sent back] The person sent back step ${step} of card [${item.id}]: "${words}"`, [], item.robot ?? '', words)
@@ -396,13 +417,14 @@ function promptQueueTools(prompts: Prompt[]) {
       if (above >= 0) steps.forEach((step, place) => { if (place >= above) step.state = place === above ? 'in_progress' : 'pending' })
       return ok
     },
-    'item-step.on': args => {
+    'item-step.done': args => {
       const steps = stepsOf(args)
-      const pointed = answered(itemOf(args)).step_pointer
+      const pointed = Number(args.step) ? Number(args.step) - 1 : answered(itemOf(args)).step_pointer
       if (steps[pointed]?.text.startsWith('[human review]')) throw new Error(`step ${steps[pointed]!.text} is a human step`)
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
-        if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
+        const next = steps[answered(itemOf(args)).step_pointer]
+        if (next?.state === 'pending' && !/^\[(human review|review summary)\]/.test(next.text)) next.state = 'in_progress'
       }
       return ok
     },
@@ -440,6 +462,8 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   const refused = new Set<string>()
   // The tools that answer something other than a queue, as a test sets them.
   const garbled = new Set<string>()
+  // What a test has happen just after the server answered a tool, such as another chat changing the queue.
+  const onAnswered: ((tool: string, args: Record<string, unknown>) => void)[] = []
   on('mcp.call', (_, e) => {
     const { server: called, tool, args } = e as { server: string; tool: string; args: Record<string, unknown> }
     if (!servers.includes(called)) {
@@ -452,7 +476,10 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     if (garbled.has(tool)) {
       return { value: { content: [{ type: 'text', text: '{"error": "no queue"}' }], isError: false } }
     }
-    return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
+    // As Claude Code does: an answer longer than a tool's may be comes back as words about its length, not the answer.
+    const text = JSON.stringify(server.call(tool, args))
+    onAnswered.forEach(act => act(tool, args))
+    return { value: { content: [{ type: 'text', text: text.length > LONGEST_ANSWER ? `Error: result (${text.length} characters) exceeds maximum allowed tokens` : text }], isError: false } }
   })
   const stored: Record<string, { value: unknown; version: number }> = {
     queue: { value: server.call('queue.show_whole', {}), version: 1 },
@@ -506,7 +533,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
-  return { switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  return { onAnswered, switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -613,6 +640,88 @@ test("the chat's start shows the failure once the cdd server has not answered on
   await unawaitedWorkSettled()
 
   expect((seeded.stored.failure?.value as { failure?: string } | null)?.failure).toContain('The queue did not change')
+})
+
+// Card 637f5cd9a177 (2026-12-14): a queue of 53 cards answered 166,341 characters, which Claude Code cut off, so the band
+// never turned on. The band reads it in segments cut by size.
+const LONG_QUEUE = Array.from({ length: 53 }, (_, place) => ({ id: `long-${place}`, text: `Card ${place}: "quoted" ${'words '.repeat(500)}`, title: `Card ${place}` }))
+
+/** The band drawn over a chat whose queue was never read, the cdd server holding queued and, after each answer, acting. */
+async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void, isSubAgentMode = false) {
+  const seeded = seedQueue(on, false, '', queued)
+  if (isSubAgentMode) seeded.setSubAgentMode(true)
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  if (acting) seeded.onAnswered.push((tool, args) => acting(seeded, tool, args))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  await unawaitedWorkSettled()
+  await ui.unmount()
+  return { seeded, queue: seeded.stored.queue!.value as { is_on?: boolean; prompts: { id: string; text: string }[] } }
+}
+
+test('a queue longer than one answer may be is read whole, in segments, and drawn on', async ($, on) => {
+  const { queue } = await bandReads($, on, LONG_QUEUE)
+
+  expect([queue.is_on, queue.prompts.map(prompt => prompt.text)]).toEqual([true, LONG_QUEUE.map(card => card.text)])
+})
+
+test('a queue longer than one answer may be, on 12 bots, is drawn with every bot once read', async ($, on) => {
+  const bots = Array.from({ length: 12 }, (_, place) => `Proof bot ${place + 1}`)
+  const { seeded } = await bandReads($, on, LONG_QUEUE.map((card, place) => ({ ...card, robot: bots[place % bots.length]! })), undefined, true)
+  seeded.stored.isExpanded = { value: true, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+
+  expect(bots.filter(bot => !drawn.includes(`${bot}"`))).toEqual([])
+})
+
+test('a queue changed between two of its segments is read again, never joined from two queues', async ($, on) => {
+  let isChanged = false
+  const { queue } = await bandReads($, on, LONG_QUEUE, (seeded, tool) => {
+    if (tool !== 'queue.show_segment' || isChanged) return
+    isChanged = true
+    seeded.prompts.splice(0, 1)
+  })
+
+  expect(queue.prompts.map(prompt => prompt.id)).toEqual(LONG_QUEUE.slice(1).map(card => card.id))
+})
+
+test('a short queue is read with one call', async ($, on) => {
+  const { seeded } = await bandReads($, on, QUEUED)
+
+  expect(seeded.calls.filter(call => call.tool.startsWith('queue.show')).map(call => [call.tool, call.args.number])).toEqual([['queue.show_segment', 1]])
+})
+
+// Reported 2026-12-14: the band could not read a queue of 55 cards and went on drawing the 25 it had read before, saying
+// nothing, so the person saw an old queue as the queue.
+async function drawnAfterReadFailed($: TestEngine, on: TestOn, readBefore: boolean, answersAgain = false): Promise<string> {
+  const seeded = seedQueue(on, true)
+  if (!readBefore) seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  if (answersAgain) seeded.stored.unreadReason = { value: 'the answer was cut off', version: 1 }
+  else seeded.refuse('queue.show_segment')
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+  return drawn
+}
+
+test('a band that cannot read its queue again says the cards it draws are as last read', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true)).toContain('This is the queue as last read, which may be out of date. Reading it again failed: ')
+})
+
+test('a band that has never read its queue says it cannot read it, beside Start', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, false)).toContain('The queue could not be read: ')
+})
+
+test('a band whose queue is read again says no more that it could not be', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true, true)).not.toContain('the answer was cut off')
 })
 
 // A reload that drew the band with its queue never read in this chat, and raised no session.start, left it drawing Start.
@@ -738,7 +847,7 @@ test('flush answers only success, so the mod draws the queue queue.show answers'
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show_whole'], ['b']])
+  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show_segment'], ['b']])
   await ui.unmount()
 })
 
@@ -1431,7 +1540,7 @@ test('/queue creates each card with its steps in one queue.new_item call', async
 
   await $.command.run({ command: 'queue', args: 'run the heavy tier', origin: { kind: 'composer' }, presentation: TERMINAL })
 
-  expect(seeded.calls.filter(call => call.tool !== 'queue.show_whole').map(call => [call.tool, call.args.text, call.args.title, call.args.steps])).toEqual([
+  expect(seeded.calls.filter(call => call.tool !== 'queue.show_segment').map(call => [call.tool, call.args.text, call.args.title, call.args.steps])).toEqual([
     ['queue.new_item', 'Run the heavy tier', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
   ])
 })
@@ -2132,6 +2241,16 @@ test("an answer asking for more work tells the lead the further work is a new ca
   expect(submitted[0]?.includes('the further work it asks is a new card')).toBe(true)
 })
 
+// Card 0be7520af059: the person answered 1 to a question listing its choices, and it was filed as sent back.
+/** DECIDING with its review asking the person to choose one of two choices. */
+const CHOOSING = DECIDING.map(prompt => (prompt.id === 'b' ? { ...prompt, steps: prompt.steps!.map(step => (step.text.startsWith('[human review]') ? { ...step, text: `${step.text}\nChoices:\n1. Keep the legend.\n2. Move the legend left.` } : step)) } : prompt))
+
+test("an answer that only names a choice tells the lead the choice's words and that no card was opened", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-card-b-2', '2', CHOOSING)
+
+  expect(['They made this choice of those the question lists: Move the legend left.', 'no card was opened'].map(words => submitted[0]?.includes(words))).toEqual([true, true])
+})
+
 test("a lead's prompt no longer says a [human review] step stays the person's to tick", async ($, on) => {
   const { submitted } = await answerSent($, on, 'decision-answer-card-b-2', 'Move the legend left')
 
@@ -2311,6 +2430,52 @@ test('/queue given a goal followed by its parts asks the model to place it, goal
   expect([asked[0]?.includes('Make the canvas walk trustworthy'), queued.map(prompt => [prompt.text, prompt.steps?.length])]).toEqual([
     true,
     [['Make the canvas walk trustworthy', 2]],
+  ])
+})
+
+// Seen 2026-12-14 (issue #223): in a side session before its first turn ended, the app had no turn of the conversation
+// to fork, $.model.fork answered nothing-to-fork, and /queue placed nothing.
+const SAID_IN_CHAT = 'Make the performance overlay show each tier'
+
+/** A chat whose conversation the app cannot fork yet: the fork answers nothing-to-fork, the session reads its messages,
+ * and a completion answers with reply; each completion asked, its system and prompt joined, is kept in asked. */
+function nothingToFork(on: TestOn, reply: string) {
+  const asked: string[] = []
+  on('model.fork', () => ({ value: { isAnswered: false, reason: 'nothing-to-fork', usage: NO_USAGE } }) as never)
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.messages', () => ({ value: [{ role: 'user', text: SAID_IN_CHAT, toolUses: [] }, { role: 'assistant', text: 'I will start on it.', toolUses: [] }] }) as never)
+  on('model.complete', (_, e) => {
+    const { system, prompt } = e as { system?: string; prompt: string }
+    asked.push(`${system ?? ''}\n${prompt}`)
+    return { value: { isAnswered: true, text: reply, usage: NO_USAGE } }
+  })
+  return asked
+}
+
+test('/queue given a draft in a chat with nothing to fork yet places it by a completion that reads the conversation', async ($, on) => {
+  const store = seedQueue(on, false, '', [])
+  const asked = nothingToFork(on, JSON.stringify([{ card: 'Run this though' }]))
+
+  const ran = await $.command.run({ command: 'queue', args: 'this though', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect([ran.text, (store.prompts as { text: string }[]).map(prompt => prompt.text), asked[0]?.includes(SAID_IN_CHAT), asked[0]?.includes('this though')]).toEqual([
+    'Placed 1 piece(s) of the draft on the queue.',
+    ['Run this though'],
+    true,
+    true,
+  ])
+})
+
+test('/queue in a chat with nothing to fork yet plans the conversation into prompts by a completion that reads it', async ($, on) => {
+  const store = seedQueue(on, false, '', [])
+  const asked = nothingToFork(on, JSON.stringify(['Show each tier on the overlay']))
+
+  const ran = await $.command.run({ command: 'queue', args: '', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect([ran.text, (store.prompts as { text: string }[]).map(prompt => prompt.text), asked[0]?.includes(SAID_IN_CHAT)]).toEqual([
+    'Queued 1 prompt(s) from this conversation.',
+    ['Show each tier on the overlay'],
+    true,
   ])
 })
 
@@ -3310,7 +3475,7 @@ test('a message carries no note while the queue holds no card', async ($, on) =>
 })
 
 test('a message carries no note from the queue the mod last read when the cdd server cannot answer for it now', async ($, on) => {
-  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_whole'))
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_segment'))
 
   expect(carried.join()).not.toContain('on no card')
 })
@@ -3477,6 +3642,21 @@ test('Accept all on the Outstanding decisions heading approves every review on t
   const seeded = await acceptAllPressed($, on, 'outstanding-accept-all')
 
   expect([seeded.calls.filter(call => call.tool.endsWith('accept_reviews')).map(call => call.tool), decisionsLeft(seeded)]).toEqual([['queue.accept_reviews'], [['d', 0]]])
+})
+
+// Card 0be7520af059: the person approved everything, and reviews on cards marked done stayed waiting where nothing shows them.
+test('Accept all names each review it left on a card marked done, with why', async ($, on) => {
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(JSON.stringify(e))
+    return { value: undefined }
+  })
+  groupedQueue(on, [...REVIEWING_ROBOTS, { description: 'Refuse the rename', prompts: ['Refuse the rename'], name: 'Atlas' }], [...REVIEWS_WAITING, { id: 'e', text: 'Refuse the rename', is_done: true, steps: [{ text: 'Fix it', state: 'pending' }, { text: '[human review] Is it refused now?', state: 'pending' }] } as Prompt])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'outstanding-accept-all' })
+  await ui.unmount()
+
+  expect(['Accepted 2', 'Is it refused now?', 'its card is marked done'].map(words => toasts[0]?.includes(words))).toEqual([true, true, true])
 })
 
 test('a robot line with no review waiting shows no Accept all', async ($, on) => {
@@ -3833,19 +4013,19 @@ test('starts no bot whose cards all wait on the person', async ($, on) => {
   expect([asked[0]?.includes('Sparky'), asked[0]?.includes('Bolt')]).toEqual([false, true])
 })
 
-/** Six robots, each with one card that waits. */
-const SIX_ROBOTS = ['Sparky', 'Bolt', 'Gizmo', 'Rivet', 'Pixel', 'Cog'].map(robot => ({ id: robot.toLowerCase(), text: `${robot}'s card`, robot })) as Prompt[]
+/** Eight robots, two more than run at once, each with one card that waits. */
+const EIGHT_ROBOTS = ['Sparky', 'Bolt', 'Gizmo', 'Rivet', 'Pixel', 'Cog', 'Zap', 'Gears'].map(robot => ({ id: robot.toLowerCase(), text: `${robot}'s card`, robot })) as Prompt[]
 
-test('starts at most four bots at once, the first on the queue first', async ($, on) => {
-  const { asked } = await handOut($, on, SIX_ROBOTS)
+test('starts at most six bots at once, the first on the queue first', async ($, on) => {
+  const { asked } = await handOut($, on, EIGHT_ROBOTS)
 
-  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([true, true, true, true, false, false])
+  expect(EIGHT_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([true, true, true, true, true, true, false, false])
 })
 
-test('counts the bots already working against the four', async ($, on) => {
-  const { asked } = await handOut($, on, SIX_ROBOTS, { Sparky: 'sparky', Bolt: 'bolt' })
+test('counts the bots already working against the six', async ($, on) => {
+  const { asked } = await handOut($, on, EIGHT_ROBOTS, { Sparky: 'sparky', Bolt: 'bolt' })
 
-  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([false, false, true, true, false, false])
+  expect(EIGHT_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([false, false, true, true, true, true, false, false])
 })
 
 test('with an open card on no bot the hand-out hands out no card', async ($, on) => {
@@ -3885,7 +4065,7 @@ async function agentStarted($: TestEngine, on: TestOn, description: string, prom
     started.push(e.description)
     return { model: 'sonnet', agentId: 's1' }
   })
-  await $.agent.spawn({ description, prompt, ...(subagentType ? { subagent_type: subagentType } : {}) } as never)
+  await $.agent.spawn({ description, prompt, ...(subagentType ? { subagentType } : {}) } as never)
   return { seeded, started }
 }
 
@@ -4826,7 +5006,7 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
+  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 6 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
@@ -5316,6 +5496,8 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
   on('turn.start', (_, e) => e)
   on('turn.complete', () => ({ text: 'Done.' }))
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
+  // The turn's progress check, which its end makes stale: these examples are about the waits set once it stopped.
+  waits.splice(0, waits.length)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)
   await unawaitedWorkSettled()
   return { asked, waits, seeded }
@@ -5503,6 +5685,109 @@ test('a robot whose sub-agent started again before the check is not checked on',
   expect(asked).toEqual([])
 })
 
+// Card 0b97ea5540f5 (the stall check of .sessions/main/task-steps-sync.md): a robot that works on and on with its card's
+// steps unchanged has drifted from its plan, or is stuck, and the person reads a band that no longer says what it does.
+const STALL_MS = 1_200_000
+const SPARKY_PLANNED = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, steps: [{ text: 'Read the stories', state: 'in_progress' }, { text: 'Write the scenarios', state: 'pending' }] } : card)) as Prompt[]
+
+/** A robot's sub-agent starts a turn on its card while this chat plays in sub-agent mode, and is still working. */
+async function robotWorking($: TestEngine, on: TestOn, prompts: Prompt[] = SPARKY_PLANNED) {
+  const seeded = seedQueue(on, true, '', prompts)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1', Bolt: 's2' }, version: 1 }
+  const waits = heldClock(on)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: 'Done.' }))
+  await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  return { asked, waits, seeded }
+}
+
+test("a robot's sub-agent that starts a turn on its card is checked for progress twenty minutes later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  expect([asked, waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS]])
+})
+
+test("a robot working twenty minutes with its card's steps unchanged has this chat ask it where it stands and to re-plan its card", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('Sparky'), asked[0]?.includes('[a]'), asked[0]?.includes('SendMessage to s1'), asked[0]?.includes('item.set_steps')]).toEqual([1, true, true, true, true])
+})
+
+test("a robot that marked, edited or added a step of its card in the twenty minutes is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.state = 'done'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test('a robot still working is checked for progress again every twenty minutes', async ($, on) => {
+  const { waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.text = 'Read the stories: found three to change'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(waits.map(wait => wait.ms)).toEqual([STALL_MS, STALL_MS])
+})
+
+test("a robot whose steps stay unchanged after it was asked about is asked about again at the next check", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+  waits[1]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.length).toEqual(2)
+})
+
+test('a robot whose turn ended before its progress check falls due is not asked about as working', async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.complete({ ...FINISHED_TURN, agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.filter(text => text.includes('item.set_steps'))).toEqual([])
+})
+
+test("a robot whose card is done before its progress check falls due is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.is_done = true
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test("a working robot's unchanged card is not asked about while the lead is in a turn, and is checked again later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.start({ text: 'Plan the next card', turnId: 'l1' })
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.filter(text => text.includes('SendMessage to s1')), waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS, STALL_MS]])
+})
+
 // Reported 2026-12-07 (#154): the graph-fixes lead chat restarted and its robot Sparky died partway through its cards,
 // leaving uncommitted edits; the queue still showed Sparky on them and the lead waited 30 minutes on a dead robot.
 const RESTART_FOLDER = 'C:/dev/abd-cdd-graph-fixes'
@@ -5609,7 +5894,7 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
 })
 
 
-test("in sub-agent mode the note on a new message says the lead runs a finished robot's heavy and e2e specs, and every tier once all robots are done", async ($, on) => {
+test("in sub-agent mode the note on a new message says the lead lists a robot's heavy and e2e specs, and runs them on the person's yes once its cards are done", async ($, on) => {
   groupedQueue(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -5619,7 +5904,7 @@ test("in sub-agent mode the note on a new message says the lead runs a finished 
 
   await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-  expect(['the lead runs the heavy and e2e specs its report names', 'the whole unit, heavy and e2e tiers only once every robot is done'].map(words => carried.join(' ').includes(words))).toEqual([true, true])
+  expect(['the lead adds the heavy and e2e specs its report names to that robot\'s list and runs none of them', 'When a robot has finished all its cards, the lead asks the person', 'on their yes runs those specs alone'].map(words => carried.join(' ').includes(words))).toEqual([true, true, true])
 })
 
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {
@@ -5878,7 +6163,7 @@ test('↓ on a card moves it below the next card on the server', async ($, on) =
 test('↑ on a card moves it on screen before the cdd server answers', async ($, on) => {
   const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
   // The server's answer of the queue never comes back readable, so what the band shows is its own move alone.
-  seeded.garble('queue.show_whole')
+  seeded.garble('queue.show_segment')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })
@@ -6050,6 +6335,14 @@ test("the review's summary goes on the card as a [review summary] step the perso
 
   const review = asked.join('\n')
   expect([review.includes('"[review summary] '), review.includes('[human review]')]).toEqual([true, false])
+})
+
+// Card 53dbd3b2912d (the person, 2026-12-14): "this needs to be readable by a person!"
+test("the review's summary is asked for with its verdict first and its commit ids and file names last, after References", async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  const review = asked.find(text => text.includes('Reviewer: card a')) ?? ''
+  expect([review.indexOf('the verdict or the question, in one sentence') > -1, review.indexOf('the verdict or the question') < review.indexOf('References:')]).toEqual([true, true])
 })
 
 test('a problem the reviewer found is queued as a card on the same robot', async ($, on) => {
@@ -6659,7 +6952,7 @@ async function robotStartedIn($: TestEngine, on: TestOn, isSessionPerRobot: bool
     folders.push((e as { cwd?: string }).cwd)
     return { model: 'sonnet', agentId: 's1' }
   })
-  await $.agent.spawn({ description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', subagent_type: 'strategic-robot' } as never)
+  await $.agent.spawn({ description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', subagentType: 'strategic-robot' } as never)
   return folders
 }
 

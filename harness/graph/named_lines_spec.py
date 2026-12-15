@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import describe, it, before
+from mamba import after, before, describe, it
 
 from harness.graph.file_texts import FileTexts
 from harness.graph.named_lines import NamedLines
@@ -13,9 +13,15 @@ SHAPES = ('story("{name}")', "# Story: {name}")
 
 with describe(NamedLines):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.file = Path(SPEC_FOLDERS.made()) / "add_book_story.test.py"
         self.file.write_text(STORY_TEST, encoding="utf-8")
         self.lines = NamedLines(FileTexts())
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with describe("renamed"):
         with it("writes the new name in each line that writes the old one in a shape"):

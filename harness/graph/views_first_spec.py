@@ -306,6 +306,39 @@ class _ChangesBesideTheRest:
         return _ids_of(graph, "stories")
 
 
+class _EditBehindAWaitingEdit:
+    """A chat's view of Stories made current on the shop, the read of the rest held; then, on a thread of its own, an
+    edit of the shop's class, which waits for the rest; then, on another, an edit of the story, each made while nothing
+    else changes the graph (``GraphReads.unchanging``)."""
+
+    def __init__(self, folder: Path) -> None:
+        self.graph = _shop(folder)
+        self.builds = _BuildsInProcess(self.graph)
+        self.waits = _WaitsForTheRest(self.graph)
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            self.graph.reads.current(True, ["stories"], [folder / _STORY_MAP])
+        self.builds.rest_began.wait(_WAIT_SECONDS)
+        self.class_edited, self.story_edited = threading.Event(), threading.Event()
+        self.classes: list[str] = []
+        threading.Thread(target=self._edited, args=("clean_engineering", self.class_edited), name="class-edit", daemon=True).start()
+        self.class_edit_waited = self.waits.of("class-edit").wait(_WAIT_SECONDS)
+        threading.Thread(target=self._edited, args=("stories", self.story_edited), name="story-edit", daemon=True).start()
+        self.story_edited_before_the_rest = self.story_edited.wait(_EDIT_WAIT_SECONDS)
+        self.class_edited_before_the_rest = self.class_edited.is_set()
+
+    def _edited(self, practice: str, edited: threading.Event) -> None:
+        reads = self.graph.reads
+        with reads.unchanging([practice]):
+            if practice == "clean_engineering":
+                self.classes = [node.name for node in self.graph.practices.opened[practice].reading.in_graph.nodes("OoadClass")]
+        edited.set()
+
+    def rest_read(self) -> None:
+        self.builds.let_go()
+        self.class_edited.wait(_WAIT_SECONDS)
+        _rest_threads_ended()
+
+
 class _BatchOnTheShop:
     """A chat's batch of two edits on the shop with no saved graph, made in one ``GraphReads.unchanging`` naming Stories
     and Clean Engineering, as *NodeBatch* makes it: the story renamed, its node found by making the graph current for
@@ -572,3 +605,22 @@ with description("a graph read whole for a chat's view with no saved graph to ho
 
         with it("should hold the whole working copy when it answers"):
             expect(self.whole).to(be_true)
+
+    # Seen on 2026-12-14: a description's edit waited two minutes for the rest of this repository holding the turn edits
+    # take, so a story's edit, whose practice the graph held, waited the same two minutes behind it (card 9eb5fa46b8a1).
+    with context("that a story edited behind an edit of a class that waits for the rest"):
+        with before.all:
+            self.behind = _EditBehindAWaitingEdit(self.folder / "behind")
+
+        with it("should answer the story's edit before the rest is read"):
+            expect(self.behind.story_edited_before_the_rest).to(be_true)
+
+        with it("should keep the edit of the class waiting for the rest"):
+            expect((self.behind.class_edit_waited, self.behind.class_edited_before_the_rest)).to(equal((True, False)))
+
+        with context("that the rest is read"):
+            with before.all:
+                self.behind.rest_read()
+
+            with it("should find the shop's class for the edit that waited"):
+                expect(self.behind.classes).to(contain("Cart"))

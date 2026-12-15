@@ -47,7 +47,6 @@ node.persist(change)
 |----------|------|------|
 | Stories | story *Add Book* | `story_tests/sell-books/fill-cart/add-book/add_book_story.test.py` |
 | Clean Engineering | class *ChangeLog* | `harness/graph/change_log.py` |
-| DDD | aggregate *Order* | `ordering/order/order.py` |
 | UX | screen *Story Map* | `cdd_guidance/practices/stories/app/story-map/story-map.tsx` |
 | BDD | spec *change log* | `harness/graph/change_log_spec.py` |
 
@@ -159,8 +158,8 @@ node.persist(change)
   -> log.passed("python", change.position)
 ```
 
-*Then* `ordering/order/order.py` declares the {node} under the decorators `{decorators}`, every other line as it was, as the python format's adapter renders the edited class  
-  *And* `.context/domain-model.md` writes `{heading}` as the {node}'s card heading  
+*Then* `ordering/order/order.py` declares the {node} under {decorators}, every other line as it was, as the python format's adapter renders the edited class  
+  *And* `.context/domain-model.md` writes the {node}'s card with {heading}  
   *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++  
   *And* the knowledge graph holds the class, and the building block it is, as a fresh read of `ordering/order/order.py` does
 
@@ -168,9 +167,9 @@ node.persist(change)
 
 | edit | node | named | was | decorators | heading |
 |------|------|-------|-----|------------|---------|
-| makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
-| makes a value object of | root *Order* | `.context/domain-model.md` | `@aggregate_root @entity` | `@value_object` | `#### Order <<Value Object>>` |
-| makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
+| makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+| makes a domain service of | repository *OrderRepository* | `.context/domain-model.md` | `@repository` | the decorator `@domain_service` | `#### OrderRepository <<Domain Service>>` as its heading |
+| makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
 
 #### Scenario Outline: A tactical building block code declares is edited by rendering its declaration through the code format's adapter
 
@@ -260,4 +259,34 @@ node.persist(change)
 *Given* the code format is active for the UX practice, and html is on for its mockups, none of which shows the screen *Catalog*  
 *When* the **Agent** renames the screen *Catalog* through its node tool  
 *Then* the html format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++, with nothing to write
+
+#### Scenario: An aggregate renamed takes the folder of its code along
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `ordering/order/order.py` declares the classes of the aggregate *Order* that `.context/domain-model.md` heads  
+*When* the **Agent** renames the aggregate *Order* to *Purchase* through its node tool  
+*Then* `ordering/purchase/order.py` holds the code with *Purchase* on each line that names the aggregate, every other line as it was, and the folder `ordering/order` is gone  
+  *And* `.context/domain-model.md` heads the aggregate `### Purchase`, every other line as it was  
+  *And* the code format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Scenario: A screen renamed with no pattern overlay in play changes no code file
+
+*Given* the code format is active for the UX practice, and no pattern overlay is in play  
+*When* the Agent renames the screen Catalog through its node tool  
+*Then* no code file changes, since UX writes no code of its own  
+  *And* the code format has passed the rename in the Change Log, with nothing to write
+
+#### Scenario: A scenario added to a story whose story test holds scenarios no scenarios file names
+
+*Given* the code format is active for the Stories practice  
+  *And* the story test of Add Book holds its scenario Add one book, which no scenarios file names  
+*When* the Agent adds the scenario Add two books to the story Add Book through its node tool
+
+```realization
+Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+  -> Story.code_edit_written -> StoryTestBlock.scenario_put_inside(scenario) -> ChangeLog.passed(python)
+```
+
+*Then* the story test holds the new scenario's block as the last of the story's block  
+  *And* every line the story test held is as it was  
+  *And* the code format has passed the scenario in the Change Log
 

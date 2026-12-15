@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from expects import be_below, equal, expect
+from expects import be, be_below, be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -562,3 +562,61 @@ with description("a file of the code read"):
 
         with it("should type the second field as the items of the first"):
             expect(self.catalogue_first).to(equal({"catalogue": "Catalogue", "books": "each Book"}))
+
+
+# Card e18e6bae477d: an after-edit check walked test files with a code index forgotten after every read, so what each
+# file declares at its top and the names it imports from outside the code were worked out again from texts that had
+# not changed, asking the file system about every module each file imports, on every check.
+_KEPT_CART = "import json\nimport widgets\nfrom shop.till import Till\n\nTILL = Till()\n\n\nclass Cart:\n    def total(self) -> int:\n        return json.loads('1')\n"
+_KEPT_TILL = "class Till:\n    def open(self) -> None:\n        pass\n"
+_KEPT_CART_CHANGED = "import os\n" + _KEPT_CART + "\nSHELF = Till()\n"
+
+
+with description("a code index read again") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made())
+        (self.folder / "shop").mkdir()
+        (self.folder / "shop" / "cart.py").write_text(_KEPT_CART, encoding="utf-8")
+        (self.folder / "shop" / "till.py").write_text(_KEPT_TILL, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.folder), ["clean_engineering"], ["shop"])
+        self.index = self.graph.practices.named("clean_engineering").reading.code_index
+        self.declared = lambda: self.index.answers.declarations_of("shop/cart.py")
+        self.outside = lambda: self.index.file("shop/cart.py").receiver_causes.outside_names
+        self.declared_before, self.outside_before = self.declared(), self.outside()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("whose files are as they were"):
+        with before.all:
+            self.index.forget()
+
+        with it("should keep what a file declares at its top"):
+            expect(self.declared()).to(be(self.declared_before))
+
+        with it("should keep the names a file imports from outside the code"):
+            expect(self.outside()).to(be(self.outside_before))
+
+    with context("after a refresh of a file whose text changed"):
+        with before.all:
+            (self.folder / "shop" / "cart.py").write_text(_KEPT_CART_CHANGED, encoding="utf-8")
+            self.graph.refresh([str(self.folder / "shop" / "cart.py")])
+
+        with it("should read again what the file declares at its top"):
+            expect(self.declared().assigned("SHELF")).not_to(be_none)
+
+        with it("should read again the names the file imports from outside the code"):
+            expect(self.outside()).to(contain("os"))
+
+    with context("after a refresh adding a module a file imported from outside the code"):
+        with before.all:
+            self.outside()
+            (self.folder / "widgets.py").write_text("class Widget:\n    pass\n", encoding="utf-8")
+            self.graph.refresh([str(self.folder / "widgets.py")])
+
+        with it("should read the module as part of the code"):
+            expect(self.outside()).not_to(contain("widgets"))
+
+        with it("should keep the other names the file imports from outside the code"):
+            expect(self.outside()).to(contain("json"))

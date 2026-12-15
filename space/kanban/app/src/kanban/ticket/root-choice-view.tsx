@@ -1,50 +1,41 @@
 import type { KeyboardEvent } from 'react'
 
 import { useBoard } from '../shared/board-context'
-import type { PracticeClient } from '../board/practice-client'
-import type { RootChoice } from '../shared/board-store'
-import { TICKET_ROOT } from './root-choice-client'
+import type { RootChoice, ShownAreas } from '../shared/board-store'
+import { AreasView } from './areas-view'
 import type { TicketClient } from './ticket-client'
 
 const WHOLE_REPOSITORY = 'whole repository'
 
 const shownPath = (path: string): string => path || WHOLE_REPOSITORY
 
-function RootLineView({ label, root, standing, onChange, onDefault }: { label: string; root: string; standing: string; onChange: () => void; onDefault?: () => void }) {
+// The folder the ticket's session works in, with what changes it.
+function WorkpathView({ ticket }: { ticket: TicketClient }) {
+  const { page } = useBoard()
+  const workpath = ticket.session.workpath
   return (
-    <div className="root-line">
-      <span className="root-label">{label}</span>
-      <span className="root-path" title={shownPath(root)}>
-        {shownPath(root)}
-        {standing ? <span className="root-standing"> · {standing}</span> : null}
+    <div className="workpath-line">
+      <span className="workpath-label">Works in</span>
+      <span className="folder-path" title={shownPath(workpath)}>
+        {shownPath(workpath)}
       </span>
-      <span className="root-buttons">
-        {onDefault ? (
-          <button className="action small" type="button" onClick={onDefault}>
-            Use default
-          </button>
-        ) : null}
-        <button className="action small" type="button" aria-label={`Change the root of ${label}`} onClick={onChange}>
-          Change
-        </button>
-      </span>
+      <button className="action small" type="button" aria-label="Change the workpath" onClick={() => void page.roots.browse(workpath)}>
+        Change
+      </button>
     </div>
   )
 }
 
-// The ticket's workpath on top; every practice under it writes under its default folder there unless a person chose another practice root.
-function RootsListView({ ticket }: { ticket: TicketClient }) {
+// The ticket's workpath, then the three areas its session narrows the repository's graph to. Where each practice writes
+// is no ticket's to choose: the repository's .context/config.json names it.
+function WorkpathAndAreasView({ ticket, areas }: { ticket: TicketClient; areas: ShownAreas | null }) {
   const { page } = useBoard()
-  const practices = page.board.shownPractices.filter(practice => ticket.session.practices[practice.key])
   return (
     <>
-      <RootLineView label="Session" root={ticket.session.workpath} standing="" onChange={() => void page.roots.browse(TICKET_ROOT, ticket.session.workpath)} />
-      <div className="dialog-group-heading">PRACTICES</div>
-      {practices.map(practice => (
-        <PracticeRootView key={practice.key} ticket={ticket} practice={practice} />
-      ))}
+      <WorkpathView ticket={ticket} />
+      <AreasView areas={areas} />
       <div className="dialog-actions">
-        <button className="action" type="button" title="The ticket's chat proposes roots for the pieces the ticket works on, in every practice, and sets them once you confirm" onClick={() => void setUpWithChat()}>
+        <button className="action" type="button" title="The ticket's chat works the three areas out from the repository's graph and asks you to confirm them" onClick={() => void page.areas.setUpWithChat()}>
           Set up with the chat
         </button>
         <button className="action primary" type="button" autoFocus onClick={() => page.roots.close()}>
@@ -52,26 +43,6 @@ function RootsListView({ ticket }: { ticket: TicketClient }) {
         </button>
       </div>
     </>
-  )
-
-  async function setUpWithChat(): Promise<void> {
-    await ticket.chatPrompts.fillSetUpRoots()
-    page.roots.close()
-  }
-}
-
-// One practice's root: the folder it writes under, chosen or its default, with a way back to the default once chosen.
-function PracticeRootView({ ticket, practice }: { ticket: TicketClient; practice: PracticeClient }) {
-  const { page } = useBoard()
-  const { root, is_root_chosen: isChosen } = ticket.session.practices[practice.key]!
-  return (
-    <RootLineView
-      label={practice.name}
-      root={root}
-      standing={isChosen ? 'chosen' : 'default'}
-      onChange={() => void page.roots.browse(practice.key, root)}
-      onDefault={isChosen ? () => void page.roots.useDefault(practice.key) : undefined}
-    />
   )
 }
 
@@ -83,7 +54,7 @@ function FolderBrowserView({ browsing }: { browsing: NonNullable<RootChoice['bro
         <button className="action small" type="button" disabled={!browsing.path} onClick={() => void page.roots.up()}>
           Up
         </button>
-        <span className="root-path">{shownPath(browsing.path)}</span>
+        <span className="folder-path">{shownPath(browsing.path)}</span>
       </div>
       <FolderListView browsing={browsing} />
       <div className="dialog-actions">
@@ -106,22 +77,21 @@ function FolderListView({ browsing }: { browsing: NonNullable<RootChoice['browsi
     <div className="folder-list" role="list" aria-label="Folders">
       {browsing.folders.length ? (
         browsing.folders.map(folder => (
-          <button key={folder} className="folder-entry-button" role="listitem" type="button" onClick={() => void page.roots.browse(browsing.target, folder)}>
+          <button key={folder} className="folder-entry-button" role="listitem" type="button" onClick={() => void page.roots.browse(folder)}>
             {name(folder)}/
           </button>
         ))
       ) : (
-        <span className="root-standing">No folders inside.</span>
+        <span className="area-note">No folders inside.</span>
       )}
     </div>
   )
 }
 
-function headingOf(choice: RootChoice, ticket: TicketClient | undefined, practiceName: (key: string) => string): string {
+function headingOf(choice: RootChoice, ticket: TicketClient | undefined): string {
   const subject = choice.startingItem ? choice.startingItem.title : (ticket?.title ?? '')
-  if (!choice.browsing) return `Roots of ${subject}`
-  if (choice.startingItem) return `Where ${subject} works`
-  return choice.browsing.target === TICKET_ROOT ? `Session root of ${subject}` : `${practiceName(choice.browsing.target)} root of ${subject}`
+  if (!choice.browsing) return `Areas of ${subject}`
+  return `Where ${subject} works`
 }
 
 export function RootChoiceView() {
@@ -134,9 +104,9 @@ export function RootChoiceView() {
   }
   return (
     <div className="dialog-backdrop" onKeyDown={pressed}>
-      <div role="dialog" aria-modal="true" aria-labelledby="roots-title" className="dialog roots-dialog">
-        <h2 id="roots-title">{headingOf(choice, ticket, key => page.board.practiceNamed(key)?.name ?? key)}</h2>
-        {choice.browsing ? <FolderBrowserView browsing={choice.browsing} /> : ticket ? <RootsListView ticket={ticket} /> : null}
+      <div role="dialog" aria-modal="true" aria-labelledby="areas-title" className="dialog areas-dialog">
+        <h2 id="areas-title">{headingOf(choice, ticket)}</h2>
+        {choice.browsing ? <FolderBrowserView browsing={choice.browsing} /> : ticket ? <WorkpathAndAreasView ticket={ticket} areas={choice.areas} /> : null}
       </div>
     </div>
   )

@@ -234,3 +234,27 @@ with description("the lines an epic headed on a story map is written on"):
 
         with it("should name every node of the map at the lines a read of the file names it at"):
             expect(_map_lines_named(self.graph)).to(equal(_map_lines_named(_map_read(self.root))))
+
+
+_LISTED = "# (E) Shop For Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n### (S) Shopper --> Empty Cart\n\n## (E) Check Out\n\n### (S) Shopper --> Pay\n\n## (E) Return Books\n\nA month to think it over.\n"
+
+
+with description("the lines of a story listed on the line after another's, moved under another sub-epic"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_LISTED, encoding="utf-8")
+        self.graph = _map_read(self.root)
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be put on the line after the last story listed there, the blank lines around both lists left"):
+        moved = HeadingNodeLines(self.nodes["Empty Cart"], self.graph.file_texts).moved_under(self.nodes["Check Out"])
+        expect([moved, self.path.read_text(encoding="utf-8")]).to(equal([True, _LISTED.replace("### (S) Shopper --> Empty Cart\n", "").replace("### (S) Shopper --> Pay\n", "### (S) Shopper --> Pay\n### (S) Shopper --> Empty Cart\n")]))
+
+    with it("should be put apart from what is said under a sub-epic that holds no story"):
+        moved = HeadingNodeLines(self.nodes["Add Book"], self.graph.file_texts).moved_under(self.nodes["Return Books"])
+        expect([moved, self.path.read_text(encoding="utf-8")]).to(equal([True, _LISTED.replace("### (S) Shopper --> Add Book\n", "") + "\n### (S) Shopper --> Add Book\n"]))

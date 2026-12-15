@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:21.886796+00:00",
+  "prompts": [
+    {
+      "id": "676beffd0c9f",
+      "text": "spec.new_spec of class-named-by-its-card-spec took 2.56 s and is still running; its limit is 1 s. What slowed it: it waited beside ooad-class.new_member. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 2.6 s. Running beside it: board.overview (ran Python for 0.0 s), ooad-class.new_member (ran Python for 0.3 s), board.show (ran Python for 0.1 s), description.remove (ran Python for 0.0 s). Its thread stood in: WaitedLock._waited_for_holder (harness/agent_tools/thread_waits.py:414) < WaitedLock.take (harness/agent_tools/thread_waits.py:404) < EditTurn.acquire (harness/graph/change_log.py:282) < EditTurn.__enter__ (harness/graph/change_log.py:291) < GraphReads.unchanging (harness/graph/graph_reads.py:1078) < PersistentNode.load (harness/graph/persistent_node.py:386) < ToolSubjectLoader.given_the_call.<locals>.on_the_call (harness/agent_tools/agent_tools.py:833) < _OperationOnSubject._body.<locals>.on_subject (harness/agent_tools/agent_tools.py:905). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited beside ooad-class.new_member"
+    }
+  ]
+}

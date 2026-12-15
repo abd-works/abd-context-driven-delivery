@@ -9,7 +9,10 @@
 
 from __future__ import annotations
 
-from story_test import and_, given, scenario, story, then, when
+from expects import contain, expect
+
+from cdd_guidance.actions.validate.validate_examples import OrdersAndReturns
+from story_test import and_, but_, given, scenario, story, then, when
 
 
 with story("Validate Artifact Against Rules"):
@@ -56,3 +59,17 @@ with story("Validate Artifact Against Rules"):
             pass
         with and_('no validation report is saved'):
             pass
+    with scenario("Check the files of the session's areas when none is named"):
+        with given("the package ++src/orders++ is in the session's primary area of change"):
+            self.copy = OrdersAndReturns()
+            self.copy.session.add_to_area("primary_area_of_change", "clean_engineering", ["orders"])
+        with and_("++src/returns/refund.ts++, in no area, declares class Refund, whose operation takes five parameters too"):
+            expect(self.copy.files_over_limit(whole=True)).to(contain("src/returns/refund.ts"))
+        with when("Claude Code validates clean-engineering-code, naming no file"):
+            # Validate.validate -> CheckedFidelity.written_folders -> SessionFilter.area_files -> CheckedGraph
+            self.over_limit = self.copy.files_over_limit()
+        with then("the report holds the limit-operation-parameters violation in ++src/orders/order.ts++"):
+            expect(self.over_limit).to(contain("src/orders/order.ts"))
+        with but_("the report holds no limit-operation-parameters violation in ++src/returns/refund.ts++"):
+            expect(self.over_limit).not_to(contain("src/returns/refund.ts"))
+            self.copy.close()

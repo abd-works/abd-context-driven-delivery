@@ -17,9 +17,9 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
-from harness.mcp.tool_calls import HeldCall
 from harness.installation.json_file import JsonFile
-from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
+from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, STATE_HELD_SECONDS, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, ChatStateFileHeld, Chats, RecordedChatOpener
+from harness.process import file_swap
 from harness.installation.data_class import data_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -32,6 +32,8 @@ GONE_CHATS = 5
 # How many chat folders long gone the busy disk holds, and how long each look at a file on it waits.
 BUSY_DISK_GONE_CHATS = 40
 BUSY_DISK_SECONDS = 0.005
+# How long a check-in waits for a state file another process holds, in these examples: short, so each stays fast.
+HELD_SECONDS_IN_SPECS = 0.02
 
 
 def _noting_reads(read: list, real):
@@ -51,6 +53,37 @@ def _waiting_on_a_busy_disk(looked: list, chats: Path, real):
             time.sleep(BUSY_DISK_SECONDS)
         return real(path, *args, **kwargs)
     return stat
+
+
+class _HeldByAnotherProcess:
+    """The operating system refusing every read and every rename of one file, as it does while another process holds
+    the file open without sharing it, until the hold is let go."""
+
+    def __init__(self, held: Path) -> None:
+        self._held = held
+        self._patches = [
+            patch.object(Path, "read_text", self._refused_unless_let_go(Path.read_text, lambda path, *_, **__: Path(path))),
+            patch.object(file_swap.os, "replace", self._refused_unless_let_go(os.replace, lambda _, target, *__, **___: Path(target))),
+        ]
+        self._started = False
+
+    def start(self) -> None:
+        for held in self._patches:
+            held.start()
+        self._started = True
+
+    def stop(self) -> None:
+        if self._started:
+            for held in self._patches:
+                held.stop()
+        self._started = False
+
+    def _refused_unless_let_go(self, real, file_of):
+        def refused(*arguments, **named):
+            if file_of(*arguments, **named) == self._held:
+                raise PermissionError(13, "Permission denied", str(self._held))
+            return real(*arguments, **named)
+        return refused
 
 
 def _said(commands: list) -> list[tuple[str, str]]:
@@ -93,6 +126,7 @@ def _prompt_of(link: str) -> str:
 
 with description("a chat") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.chats = Path(SPEC_FOLDERS.made(prefix="chats-"))
         self.claude_config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         self.projects = self.claude_config / "projects"
@@ -106,24 +140,9 @@ with description("a chat") as self:
         Chat.kept_messages = KEPT_MESSAGES
         os.environ.pop("CDD_CHATS_FOLDER", None)
         os.environ.pop("CLAUDE_CONFIG_DIR", None)
-
-    # Defect #113: a call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why.
-    with context("whose call held a cdd server thread past its budget"):
-        with before.each:
-            Chat.load(CHAT).check_in(is_busy=True, name="repo · first words")
-            call = ToolCall.sent({"paths": ["src"]}, "C:\dev\repo", ToolRequest(tool="validate.validate", chat=ChatPointer(CHAT), answers_a_chat=True))
-            SlowCallRequest().send(call, 60, [HeldCall("board.show", 52.0)])
-            self.sent = Chat.load(CHAT).messages()[0]
-
-        with it("should be sent the debug session's fix as a message it submits, even while its turn runs"):
-            expect(self.sent.kind).to(equal("submit"))
-
-        with it("should be asked to diagnose and fix the call, naming the tool and how long it held the thread"):
-            expect(self.sent.text).to(contain("/space-session-debug-session choice=fix", "validate.validate", "over 60 seconds", "py-spy dump --pid"))
-
-        # #136: the call told about may only have been slowed by another one that held the interpreter.
-        with it("should name the other calls running then, with how long each held its thread"):
-            expect(self.sent.text).to(contain("board.show (52 s)"))
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     # #212: board.overview waited over 10 s on a busy disk while the live chats were found by checking the state file in
     # each of 226 chat folders, one at a time: the read must not grow with the chats ever made.
@@ -223,6 +242,32 @@ with description("a chat") as self:
 
             with it("should list the chat again"):
                 expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT, "damaged-chat"]))
+
+    # Card b11a00a8e062: a cdd server left hung behind the front door kept a chat's chat.json open, and each check-in on
+    # the new server retried its read for about 100 s under the chat's check-in lock, so the check-ins arriving every
+    # second took every worker thread and board.overview never answered.
+    with context("with a state file another process holds open, refusing every read and rename of it"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+            Chat.state_held_seconds = HELD_SECONDS_IN_SPECS
+            self.held = _HeldByAnotherProcess(self.chats / CHAT / STATE_FILE)
+            self.held.start()
+
+        with after.each:
+            self.held.stop()
+            Chat.state_held_seconds = STATE_HELD_SECONDS
+
+        with it("should refuse its check-in, naming the state file held"):
+            expect(lambda: Chat.load(CHAT).check_in(is_busy=True)).to(raise_error(ChatStateFileHeld, contain(str(self.chats / CHAT / STATE_FILE))))
+
+        with it("should take its next check-in once the file is let go"):
+            try:
+                Chat.load(CHAT).check_in(is_busy=True)
+            except ChatStateFileHeld:
+                pass
+            self.held.stop()
+            Chat.load(CHAT).check_in(is_busy=True)
+            expect(Chats.load().list()[0].is_busy).to(equal(True))
 
     # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, and every board reading parsed each
     # one's state to find the few open. A chat the person archived or closed has no Claude Code process any more.
@@ -565,8 +610,14 @@ with description("a chat") as self:
 
 with description("a new chat's link") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.link = Chats(Path(SPEC_FOLDERS.made()), RecordedChatOpener(Path(SPEC_FOLDERS.made()) / "opened.txt")).new_chat(WORKTREE, NEW_CHAT_PROMPT).link
         self.prompt = parse_qs(urlsplit(self.link).query)["q"][0]
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep the prompt it was given first"):
         expect(self.prompt).to(start_with(NEW_CHAT_PROMPT))

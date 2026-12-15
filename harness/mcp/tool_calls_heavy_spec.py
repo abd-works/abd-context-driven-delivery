@@ -13,8 +13,10 @@ from mamba import before, description, it
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerProcess
-from harness.mcp import tool_calls
+from harness.mcp.server_watch import ServerWatch
 from harness.mcp.tool_calls import _ToolCalls
+from harness.metrics.measure_types import SPEED
+from harness.metrics.target import Target
 
 # The budget a run may hold its thread for, and how long its caller waits; the worker runs well past it.
 BUDGET_SECONDS = 0.1
@@ -32,9 +34,11 @@ with description("a chat's call that waits on a worker process past the budget")
 
     with before.each:
         self.told = []
-        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
-        calls = _ToolCalls(_waits_on_a_worker, budget=BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True))
+        watch = ServerWatch()
+        watch.tell_with(self.told.append)
+        watch.hold_to([Target(watch.thread_held(call).node_path, SPEED, BUDGET_SECONDS, "one-chat-call")])
+        calls = _ToolCalls(_waits_on_a_worker, watch)
 
         async def outlive_then_collect():
             await calls.run(call, BUDGET_SECONDS, None)
@@ -43,10 +47,7 @@ with description("a chat's call that waits on a worker process past the budget")
                     await anyio.sleep(0.01)
             return await calls.run(call, BUDGET_SECONDS, None)
 
-        try:
-            self.exit_code = anyio.run(outlive_then_collect)
-        finally:
-            tool_calls.SLOW_CALLS.tell_with(replaced)
+        self.exit_code = anyio.run(outlive_then_collect)
 
     with it("should run the worker to the end"):
         expect(self.exit_code).to(equal(0))

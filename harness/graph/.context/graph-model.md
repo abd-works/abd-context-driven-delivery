@@ -3,7 +3,7 @@
 A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the worker build), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Turn a working copy into a graph of its practices that rules can check and a person can explore.
-- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (CDR 0006, `format_settings.py`), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
+- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (CDR 0006, `format_settings.py`), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)`, listed from one walk of each folder kept in the process (`WALKS`, a *KeptWalks*, whose `walked_once` has a call that lists every practice's candidate files walk each folder once), and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/mcp, harness/guidance
 
 ## Graph
@@ -118,8 +118,18 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + hold_whole(apart: bool = False): None
 + refreshed(paths: list[str], checked: Path, apart: bool = False): None
 + apply_overlays(overlays: list[str], apart: bool): Graph
++ made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
++ holds_checked(practices: list[str]): bool
++ read_landed()
+- _landed_files(changed: list[str]): list[str]
+- _landed_kept()
+- _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
+
+## GraphSynch
+
+One `graph.synch`: it writes every change the change log keeps that an active format has not written, in turns of half a second. Before each turn it has the graph's reads make current, in one read of each practice, the files the waiting changes were made in, and it holds the turn edits take only while it writes, so an edit that waits is made between two of its turns. It keeps what it has written and the formats whose write failed, and answers what still waits.
 
 ## PracticeNodes
 
@@ -299,6 +309,19 @@ The *NodeSchema* is what one node type allows, read from its practice's `model/s
 + edits: list[str]
 	// the node tools its practice class publishes for the type, such as epic.new_story and story.change_actor
 ---<<reads>>--> PracticeSchema
+
+## JudgedRelationship
+
+One relationship a schema type gives its nodes, as the conforms-to-schema rule judges it: the owner type, the field that names it, the node types it may lead to, and the schema that writes it. *RequiredRelationship* is one every node of the type must have, and *SingleRelationship* one that leads a node to one node at most; each says what a node breaks of it.
+
+------
+----
++ findings(context: RuleCheckContext): list[Finding]
++ fault_of(node: Node, context: RuleCheckContext): str
+
+## SingleRelationship : JudgedRelationship
+
+One relationship a schema lets lead a node to one node at most, written alone in `model/schema.yaml` (`root: entityRoot`) instead of as a list (`PracticeSchema.limits`). A node that leads to two or more by it breaks it, at every fidelity.
 
 ## NodeTypeNotAllowed : ValueError
 

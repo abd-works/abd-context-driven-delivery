@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+    from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 
 # What the members a module's own statements reach are reached through, and a class's own statements.
 MODULE_STATEMENTS = "module statements"
@@ -68,19 +69,20 @@ class StatementLinks:
         # its folder keeps is read too.
         imported = {file for folder in folders for file in (folder.get_fact("imported_classes_by_file") or {})}
         for file in sorted(set(held) | imported):
-            if self._is_production(file) and relinked.links(file):
-                self._link_module(file, held.get(file, []), folders)
+            if self._is_production(file):
+                self._link_module(file, held.get(file, []), folders, relinked)
         declared_members: dict[int, list] = {}
         for member in members:
             declared_members.setdefault(id(self._index.class_declaring(member)), []).append(member)
         for declared in classes:
-            if self._is_production(declared.source.file) and relinked.links(declared.source.file):
+            if self._is_production(declared.source.file) and relinked.links_calls_of(declared):
                 self._link_class(declared, declared_members.get(id(declared), []))
 
-    def _link_module(self, file: str, spans: list[tuple[int, int]], folders: "list[Node]") -> None:
-        """Join what the file's own statements reach, as made by the nearest folder that holds the file."""
+    def _link_module(self, file: str, spans: list[tuple[int, int]], folders: "list[Node]", relinked: "RelinkedFiles") -> None:
+        """Join what the file's own statements reach, as made by the nearest folder that holds the file, when the read
+        links them again (``RelinkedFiles.links_statements_of``)."""
         folder = next((node for node in folders if not node.source.file or file.startswith(f"{node.source.file}/")), None)
-        if folder is None:
+        if folder is None or not relinked.links_statements_of(file, folder):
             return
         code_file = self._index.file(file)
         lines = self._index.answers.text_of(file).split("\n")

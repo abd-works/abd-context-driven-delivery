@@ -1,0 +1,57 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:19.767647+00:00",
+  "prompts": [
+    {
+      "id": "dc976d627c8c",
+      "text": "session.check_changed_artifact of 1 file (nodes.py) took 5.03 s and is still running; its limit is 5 s. What slowed it: it waited in ModelHeadings._text. It passed this limit once since the cdd server started. It ran Python for 1.0 s of 5.0 s. Running beside it: queue.show_segment (ran Python for 0.0 s), board.overview (ran Python for 0.1 s), queue.show_segment (ran Python for 0.2 s), board.show (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.2 s), chat.check_in (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: ModelHeadings._text (cdd_guidance/practices/clean_engineering/reading/call_links.py:366) < ModelHeadings.class_at (cdd_guidance/practices/clean_engineering/reading/call_links.py:356) < CallLinks._link_model_call (cdd_guidance/practices/clean_engineering/reading/call_links.py:294) < CallLinks._link_model_calls (cdd_guidance/practices/clean_engineering/reading/call_links.py:284) < CallLinks.link (cdd_guidance/practices/clean_engineering/reading/call_links.py:247) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:422) < PracticeReading.read (harness/graph/practice_reading.py:245) < PracticesReadAgain.read (harness/graph/graph_build.py:1821). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Read the code at the frames on today's main (ModelHeadings._text, class_at, CallLinks._link_model_call) and see whether pushed fixes already remove the cost. Stopped here when the lead handed the queue over: nothing read or changed yet, no uncommitted files. Lead for the next robot: the check ran Python only 1.0 s of 5 s, so it mostly waited for the interpreter; on card 498e030004f5 (commit e7a0a4c8a) a py-spy record of server 19336 found whole garbage collections from SettledHeap.paused, 4.9 s in 25 s, on the board's threads that read validation reports' graphs (FidelityProgress, ReportFile._checked_graph). Those hold the interpreter for every call and likely explain this wait too. Time this check again after a restart onto e7a0a4c8a before changing call_links.py",
+          "state": "in_progress"
+        },
+        {
+          "text": "Profile a check of nodes.py on the live server and name where its 5 s went (it ran Python only 1.0 s, so find what it waited on)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "performance"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the cause with a failing unit example first in the spec beside the code",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "tdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once, commit only my paths, push",
+          "state": "pending"
+        },
+        {
+          "text": "Report to the lead: the heavy budget test and the call to time after the restart",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: it waited in ModelHeadings._text"
+    }
+  ]
+}

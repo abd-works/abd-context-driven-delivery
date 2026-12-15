@@ -8,8 +8,9 @@ import posixpath
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, TypedDict
 
+from harness.annotations.name import Name
 from harness.graph.explorer import FilteredNode, answered_rules
-from harness.graph.node_metric import METRICS_GROUP
+from harness.graph.node_metric import MEASURED_FACTS, METRICS_GROUP
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.installation.data_class import data_field
 from harness.markdown.format import Format
@@ -17,13 +18,17 @@ from harness.markdown.format import Format
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, Source
     from harness.graph.graph_rules_collection import GraphRule
+    from harness.graph.practice_reading import PracticeReading
 
 
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
     for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
-    rules, relationships, whether only violations, path(s), and the format groups a view chose (``formats``, such as
-    ``markdown``, ``code`` or ``diagram``). A key that takes a list also takes one value under its singular name."""
+    rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the format groups a view chose (``formats``, such as
+    ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
+    practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
+    name. A practice and a node type may be written in any case: ``BDD`` or ``Clean Engineering``, ``description`` or
+    ``ooad-class``."""
 
     practices: list[str]
     practice: str
@@ -36,6 +41,7 @@ class FilterRequest(TypedDict, total=False):
     paths: list[str]
     path: str
     formats: list[str]
+    areas: dict[str, list[str]]
 
 
 class FilterChoices:
@@ -95,17 +101,20 @@ class FilterChoices:
         return [*found, METRICS_GROUP] if self._holds_a_metric(types) else found
 
     def _holds_a_metric(self, types: set[str]) -> bool:
-        """Whether a node of types, in a chosen practice, holds a metric: only the node types a practice says can hold
-        one are looked at, so a practice with no limit rule costs nothing."""
+        """Whether a node of types, in a chosen practice, holds a metric: a fact a limit rule reads, looked for only on
+        the node types a practice says can hold one, or a figure measured of it, which a node of any type can hold."""
         opened = self._graph.practices.opened
         readings = [opened[key].reading for key in self._scope() if key in opened]
-        return any(
-            reading.metrics_of(node)
+        return self._holds_a_measured_figure(types, readings) or any(
+            reading.rule_metrics_of(node)
             for reading in readings
             for node_type in reading.metric_node_types
             if node_type in types
             for node in reading.in_graph.nodes(node_type)
         )
+
+    def _holds_a_measured_figure(self, types: set[str], readings: list[PracticeReading]) -> bool:
+        return any(node.has_fact(MEASURED_FACTS) for reading in readings for node_type in types for node in reading.in_graph.nodes(node_type))
 
     @property
     @data_field
@@ -141,8 +150,14 @@ class Filter:
     def __init__(self, graph: Graph, request: FilterRequest | None = None) -> None:
         request = request or {}
         self.graph = graph
-        self.practices = self._listed(request, "practices", "practice")
+        # A practice and a node type are named by their words, as a chat writes them: "BDD" or "Clean Engineering" is the
+        # practice keyed bdd or clean_engineering, and "description" or "ooad-class" the type Description or OoadClass
+        # (card 43239d6315c9: return_nodes found nothing for practice "BDD" and type "description").
+        self.practices = [Name(practice).snake for practice in self._listed(request, "practices", "practice")]
         self.node_types = self._listed(request, "types", "type")
+        self._node_type_words = {Name(node_type).snake for node_type in self.node_types}
+        # Whether each node type the graph holds is chosen, worked out once for this request, since every node asks.
+        self._type_chosen: dict[str, bool] = {}
         self.name = request.get("name") or ""
         self.paths = self._listed(request, "paths", "path")
         # The paths as a node names its file, made once: a page listing every file of a repository names thousands, and
@@ -167,6 +182,12 @@ class Filter:
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
         self.formats = list(request.get("formats") or [])
+        # The node paths a session narrows its views to, by practice key: a node is kept only at or under one of them.
+        self.areas = {key: list(paths) for key, paths in (request.get("areas") or {}).items() if paths}
+        # The ids of the nodes at the areas' paths, found once for this request, and whether each node asked sits at or
+        # under one of them, by node id, since every node below a node asks it again on its way up.
+        self._area_ids: set[str] | None = None
+        self._in_area: dict[str, bool] = {}
 
     def _listed(self, request: FilterRequest, many: str, one: str) -> list[str]:
         """A request key that takes a list or a single value, such as ``types`` or ``type``."""
@@ -179,7 +200,7 @@ class Filter:
             return False
         if self.name and node.name != self.name:
             return False
-        if self.node_types and node.type not in self.node_types:
+        if self.node_types and not self._of_chosen_type(node.type):
             return False
         if self.practices and node.practice.key not in self.practices:
             return False
@@ -187,7 +208,49 @@ class Filter:
             return False
         if self.relationships and not self._on_relationship(node):
             return False
+        if self.areas and not self._in_areas(node):
+            return False
         return not self.paths or self._listed_or_below_listed(node)
+
+    def _of_chosen_type(self, node_type: str) -> bool:
+        """Whether node_type is one the request chose, named in any case: Description, description or ooad-class."""
+        chosen = self._type_chosen.get(node_type)
+        if chosen is None:
+            chosen = self._type_chosen[node_type] = Name(node_type).snake in self._node_type_words
+        return chosen
+
+    def _in_areas(self, node: Node) -> bool:
+        """Whether node sits at the path of a node an area names, or under one: a session's areas name an epic, a
+        package or a class, and everything it holds is in the area with it. The walk up keeps its own list, as
+        ``_listed_at_or_above`` does, since a chain of nodes runs deeper than Python's call stack."""
+        if node.practice.key not in self.areas:
+            return False
+        named = self._area_node_ids()
+        unknown: list[Node] = []
+        above: Node | None = node
+        while above is not None and above.node_id not in self._in_area:
+            if above.node_id in named:
+                self._in_area[above.node_id] = True
+                break
+            unknown.append(above)
+            above = above.parent
+        inside = above is not None and self._in_area[above.node_id]
+        for passed in unknown:
+            self._in_area[passed.node_id] = inside
+        return inside
+
+    def _area_node_ids(self) -> set[str]:
+        """The id of every node at a path the areas name, in the practices the graph holds open: one node as each file
+        it is written in reads it, such as a story on the story map and in its scenarios file."""
+        if self._area_ids is None:
+            opened = self.graph.practices.opened
+            self._area_ids = {
+                found.node_id
+                for key, paths in self.areas.items() if key in opened
+                for path in paths
+                for found in opened[key].reading.in_graph.nodes_at_path(path)
+            }
+        return self._area_ids
 
     def lists(self, file: str) -> bool:
         """True when file, named as a viewer lists it, is one of the chosen paths or sits under one: the same test a
@@ -374,4 +437,4 @@ class _FilterWalk:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
-            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules))))
+            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules)), node.practice.reading.metrics_of(node)))

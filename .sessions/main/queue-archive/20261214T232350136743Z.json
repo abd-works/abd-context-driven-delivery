@@ -1,0 +1,722 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-14T23:23:50.136743+00:00",
+  "prompts": [
+    {
+      "id": "277f7e1f10eb",
+      "text": "From the Graph robot on card f872a04f3ef5, item (b); lead's decision: yes, a card of its own. On a slice, 51 of 304 story files read every story file when changed on their own (16.6 s against about 1 s); each is in a sub-epic holding a story that only a story test holds and that is missing from the story map (for example Choose Ticket Practices, Nest Backlog Items, Write Ticket Handoff, Choose Action And Formats). Make such a story readable on its own. References: stories_read_again.py files_with (lines 64 and 79); StoryRecording.write_stories_read_again (story_recording.py:259). Failing example first.",
+      "steps": [
+        {
+          "text": "Failing examples first, done: stories_off_the_map_spec.py (new, uncommitted), 28 examples on the Bookshop; 18 failed before the change. It also gave fixtures/bookshop_project.py read_whole and map_parts_in_order, which map_read_alone_spec.py now uses",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done and pushed, ac24bffab. On a copy of this repository (before the crash fix) the 19 files that hold a story off the map took 4.98 s at most with Stories, DDD and Clean Engineering open, and left the Stories nodes, edges and order a whole read leaves. Fixed on the way, each with a Bookshop example first: files in code that write a scenario are all read with it; two stories of one name are told apart by their files; a sub-epic's heading goes to the map's sub-epic alone; a sub-epic under no epic no longer fails the refresh (what leaves one was not found, see card 55f0218e9885)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, e4b6dddab: the six classes are in story-model.md, written by ooad-class.new_class_after. Their members are not, but for StoriesOffTheMap.holds: ooad-class.new_member took out the blank line before the next class's heading and answered that next class, so no more were added; sent to the lead",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Written, not run, e4b6dddab: an example in map_read_alone_heavy_spec.py holds one such story test to 5 s and records its measured fact. The lead runs it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done: the six specs pass, CDR 0005 updated, ac24bffab and e4b6dddab pushed and on origin/main; the heavy specs are named in the report",
+          "state": "done"
+        },
+        {
+          "text": "Sub-epic's rename fixed, uncommitted: a refresh of one scenarios file never gave the sub-epic the \"# Sub-epic:\" heading it holds (a gap the whole read used to hide), nor a story its new scenario count. StoryRecording now gives both (_take_what_files_give, _head_epics_again) and StoryMapFiles.scenario_files_among keeps the reading order. 3 failing examples first in story_file_refresh_spec; all 401 of story_map_edits_spec pass",
+          "state": "done",
+          "title": "A sub-epic's rename works again with the uncommitted files"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "A story only a story test holds is read on its own when its file changes"
+    },
+    {
+      "id": "29eec4f84d4a",
+      "text": "[sent back] The person sent back step 4 of card [d05b37f5f4df]: \"hw often oo wn ed to rea  d stoy ma? ph is iso lotgwhy o rad thmap theneread theindi ual stroiuisas a seonf dpass\". It asked: Are these the right targets on the right scenarios, and how long may graph.synch take when one edit waits behind a file changed by hand: as long as a refresh (5 s a file, 10 s the story map), 1 s as an edit, or no target?",
+      "steps": [
+        {
+          "text": "What makes the map be read, found in the code and counted over the last 7 days of chats on this repository: 109 refreshes of the map and 45 checks of it, against 419 single edits and 58 batches made on the map with the node tools, which do not read it again. It is read whole once when the server has no saved graph, when it is refreshed or checked after its file changed, and by graph.synch when it was changed by hand. Refreshing a story's file also reads the map's headings, 0.03 s, to place the story",
+          "state": "done"
+        },
+        {
+          "text": "Measured on a throwaway copy with the whole map and every story test, the repository's other code left out: 0.8 s when a description changed, 1.5 to 1.7 s when a story was added, 1.3 s through the chat tool and 4.6 to 4.9 s the first time after a server starts (the worker is handed the whole graph). No second pass over the stories in these. But one story renamed on the map by hand: 17.2 to 17.7 s, since all 163 story test files are read and linked again for the one story. That pass can go: StoriesReading._with_the_maps_story_files (stories/model/graph_reading.py:252) adds every story file, although StoriesReadAgain already named that story's files. For the Stories robot, after card 277f7e1f10eb. graph.synch: 0.9 to 1.0 s behind a scenarios file, 1.9 s behind the map",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] May refreshing or checking the story map take at most 2 seconds, instead of 10?\n\nYour questions first. The map is read again about 20 times a day, when its file changed and someone refreshes or checks it; edits made with the tools do not read it again. It is not slow in most cases: under 2 seconds. The 10 seconds was far too loose. You were right about the second pass: when one story is renamed in the file by hand, every story's tests are read again, and it takes 17 seconds. Only the renamed story's files are needed.\n\n1. Refresh or check of the story map:\n   a. (recommended) 2 seconds, and 5 seconds when a story was renamed or moved in the file by hand. The 17 seconds then counts as a failure and is fixed first.\n   b. 5 seconds for every case, like any other file.\n   c. Keep 10 seconds.\n\n2. graph.synch, when an edit waits behind a file someone changed by hand. It has to read that file again before it can write the edit:\n   a. (recommended) The same as a refresh of that file: 5 seconds a file, 2 for the story map. It takes 1 to 2 seconds today.\n   b. 1 second, as an edit. It would fail today behind the story map.\n   c. No target.\n\n3. The other targets stay as they are: 1, 3 and 5 seconds for batches of 5, 20 and 50 edits, 5 seconds for one file, 1 more for each further file. Yes (recommended), or say which to change. Two are close: a batch of 50 took 5.4 seconds, and the largest story test 4.9 to 5.3.\n\nReferences: the Then steps in keep_node_edit_in_change_log_story.test.md, check_work_in_generate_story.test.md and edit_and_validate_stories_nodes_story.test.md; .context/performance/combinations.md. \u2014 answered 2026-12-14: \"a\" \u2192 card [60b1473f6c4c]",
+          "state": "done",
+          "title": "May refreshing or checking the story map take 2 seconds instead of 10?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Act on \"hw often oo wn ed to rea d stoy ma? ph is iso lotgwhy o rad thmap theneread theindi ual stroiuisas a seonf dpass\": Are these the right time limits, and how long may graph.synch take?",
+      "refers_to": {
+        "item": "d05b37f5f4df",
+        "step": 4,
+        "question": "Are these the right targets on the right scenarios, and how long may graph.synch take when one edit waits behind a file changed by hand: as long as a refresh (5 s a file, 10 s the story map), 1 s as an edit, or no target?",
+        "answer": "hw often oo wn ed to rea  d stoy ma? ph is iso lotgwhy o rad thmap theneread theindi ual stroiuisas a seonf dpass"
+      }
+    },
+    {
+      "id": "d9d60c085bdd",
+      "text": "HIGHEST PRIORITY, after card d05b37f5f4df, which writes the limits as performance targets in the graph. The person, 2026-12-14: \"i think speed limits and memory limits belong in perofrmance measurements as code and possibly as a rule ... any performance limit is continuallly mewasured / sampled; violations are sent to available AI agent (in cdd we have the active chat for the session so easy later on we will adjust for real prpod web coe to call a cli agent ) if a performance bot exists send it to that bot for diagnose; dont flood with same errors from same area, notify user, etc, follow the same erorr-> chat-> fix paradign, but make the perofmrance tool resonsib,le in a generic way\".\n\nThis card is the general part, in harness/metrics, which depends on no practice, no graph, no chat and no CDD server, so any product can use it:\n- A watch that takes each figure as the running product measures it (one action's time, a process's memory sampled at an interval), finds the target of that node and size, and says whether the limit is passed. Limits come only from targets; the watch keeps no numbers of its own.\n- An action is one thing the person asked for, however many calls it took, and the caller says when it waits on somebody else, so an agent's thinking time is never counted (\"that is per action not per call!\"). An action still running at its limit is told then, not when it ends. Memory is told when it stays over its limit, not for one sample.\n- A break is told once for each area and cause: later ones of the same add to its count and its worst figure, and it is told again only when it comes back after being fixed or grows much worse.\n- Who is told is registered from outside, as SLOW_CALLS.tell_with does today (harness/mcp/tool_calls.py), so the same watch can tell a chat now and start a command line agent for a web product later. A teller that fails is logged and stops nothing.\n- Watching must cost next to nothing: give the watch its own target and prove it.\nConnecting CDD to it is the card after this one. Follow the Performance overlay.",
+      "steps": [
+        {
+          "text": "Finish what the earlier robot left uncommitted, then commit it: a step's target is read only in brackets and a docstring's only on a line of its own (graph_overlay.py); the overlay puts each node's measured figures on it, so graph.return_nodes and the explorer show them; no scenario, test or document names a computer any more",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Design the watch's classes in harness/metrics and send the names to the lead. Draft: Watch (the one way in; takes targets, keeps no numbers), WatchedAction (one thing asked for, over all its calls, the caller marking its waits), MemoryWatch (samples, tells only when it stays over), Break (node, cause, size, worst figure, limit, count), ToldBreaks (once per area and cause, again after a fix or when much worse), a teller registered from outside",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing specs: past its limit told while still running; several calls counted as one action; waiting on an agent not counted; memory over its limit for a while; the same cause told once with its count; told again after a fix; a failing teller stops nothing",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build it, with the watch's own target and a heavy budget spec for what watching one action costs",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Validate, run the touched unit specs, commit --only, push, verify, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Any speed or memory limit is watched while the product runs, and a break is told once"
+    },
+    {
+      "id": "898bcc4c4b50",
+      "text": "[sent back] The person sent back step 6 of card [f872a04f3ef5]: \"fo nowyes revis tltea mybea\". It asked: Is a refresh of about 50 changed files fast enough now? The same 50 files on a copy of this repository took 68 seconds before and 20 seconds after the first three fixes. Two more fixes followed, and the 50 files were not timed again after them. On a small part of the repository, changing the story map and one code file went from 7.4 seconds to 0.9, and the story map and one scenarios file from 5.1 seconds to 1.0. Choices: accept it (recommended, since everyday changes of a few files now take about a second on that part), or ask for the remaining 20 seconds to be cut further as a new card.",
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Act on \"fo nowyes revis tltea mybea\": Is a refresh of about 50 changed files fast enough now?",
+      "refers_to": {
+        "item": "f872a04f3ef5",
+        "step": 6,
+        "question": "Is a refresh of about 50 changed files fast enough now? The same 50 files on a copy of this repository took 68 seconds before and 20 seconds after the first three fixes. Two more fixes followed, and the 50 files were not timed again after them. On a small part of the repository, changing the story map and one code file went from 7.4 seconds to 0.9, and the story map and one scenarios file from 5.1 seconds to 1.0. Choices: accept it (recommended, since everyday changes of a few files now take about a second on that part), or ask for the remaining 20 seconds to be cut further as a new card.",
+        "answer": "fo nowyes revis tltea mybea"
+      }
+    },
+    {
+      "id": "1249f42c1626",
+      "text": "Part 1 of removing session roots (card 8844b586850b step 2). Rewrite the stories \"Choose Session And Practice Roots\" and \"Choose Ticket Workpath And Roots\" on the story map and their scenarios as setting the three areas (primary area of change, areas impacted, areas depended on), worked out from the graph and confirmed with the person, through the Stories node tools. Review for the person: the rewritten stories and scenarios.",
+      "steps": [
+        {
+          "text": "Read both stories, their scenarios and story tests, and how set_up_areas, work_out_areas and the area tools behave: the board story becomes Choose Ticket Workpath And Areas (the roots dialog becomes the areas dialog: workpath, the three areas, Set up with the chat); the agent story becomes Work Out Session Areas From Graph (worked out from the graph, confirmed, corrected, a name refused). Their story test .py files use removed root APIs and move with cards e36146ae87e4 to 2c8f831bb29d. Set Up Session Practice Roots, Choose Session Root And Practice Roots and Choose Session Folders From Chat Bar also say roots: asked the lead",
+          "state": "done"
+        },
+        {
+          "text": "Rename both stories and rewrite their descriptions on the story map as setting the session's three areas, with story.rename and story.edit_description",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Rewrite both stories' scenarios with the node tools: done, uncommitted for review. Both stories were renamed back to their old names, the two scenarios files refreshed, then renamed forward, so the tool rewrote their headings (before that the graph held the scenarios under no story). Choose Ticket Workpath And Areas (story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md): Choose a ticket's workpath, Show a ticket's three areas, Ask the ticket's chat to work out its areas, Add a node to an area, Take a node out of an area. Work Out Session Areas From Graph (story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md): six scenarios and its note. Left for card 2c8f831bb29d: open-ticket-sessions.story.shared.py still says Choose Ticket Workpath And Roots, Choose a ticket's root",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Validate stories-scenarios on the two files: run, judged in .sessions/main/validation-reports/stories-scenarios-20261214T204539.md. In the rewritten scenarios one rule fails, then-observes-an-example: 24 Thens link no example (74 in the two files, the older scenarios alike); not fixed. 3 other hits judged noise. Map, thin slice, their drawings and both scenarios files all hold the new names, no edit half-made. The lead commits them on the person's word before the review. Left over: the map line of Work Out Session Areas From Graph has no link to its scenarios",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Do the two rewritten stories say what you meant by a session setting its three areas? Approved by the person on 2026-12-14: \"1 yes\", \"2 yes\" (story 1, the agent works the areas out from the graph; story 2, the person sees and changes them on the board). The queue first filed this answer as sent back, by mistake; the lead corrected it.",
+          "state": "done",
+          "title": "Do the session stories now read as setting the three areas?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "The session stories say a session sets its three areas"
+    },
+    {
+      "id": "b177820c70d4",
+      "text": "server.log, 2026-12-14 about 15:43: python could not write change 1952 (new_scenario on move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/choose-ticket-workpath-and-areas) to story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md: python cannot write one Story's own lines yet; the change waits in the log, and graph.synch writes it once python can. Made by the Session robot's story.new_scenario for card 1249f42c1626. Later Stories changes wait behind it for Python. GitHub 179 (closed) and 188 (open) are near it: read them first.",
+      "steps": [
+        {
+          "text": "Found, and the likely cause in the report is disproved: reproduced on a plain project where the map, the scenarios file and the story test all agreed. A shared story file (*.story.shared.py) gives a story no block of its own: each scenario's decorator names it, @shared_stories.scenario(\"Story\", \"Scenario\"). The rename looks only for the story's own block, finds none and passes as nothing to write. New scenarios fail there for the same reason, then pass unwritten once the file is read again under the old name",
+          "state": "done"
+        },
+        {
+          "text": "Written in python/shared_story_file_edits_spec.py in the robot's scratch worktree (scratchpad folder story-tests-b177820c70d4/wt), 11 failing for the right reasons: a story's rename, a new scenario and a step in it, a file left with the old name and synched, its waiting removal, an edit before the synch, and the removal's message. Committed with the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done in e50ac9017. A story's rename writes each scenario's decorator in a shared story file; an edit under a story a file still names as before waits, naming the file and the old name; graph.synch first writes the new name in each file a rename passed over, then the waiting changes; a removal with nothing to take out names the code file and the path. Also found on a copy of the real files: an old \"# Epic:\" comment in neighbouring story tests moved the stories to another path, so the folder alone now gives the path. On that copy one synch wrote change 1978 and the 41 after it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Decided from stories.md node-tools-first (a node tool writes the scenarios file and the story test code together): a new scenario is written into the existing Python story test. It goes once: in the story's own block where a story test writes one, else in the shared story file after the story's last scenario, its body pass until a step is added. A story no Python story test writes has nothing to write and passes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done: 18 touched spec files pass in the main checkout, e50ac9017 is on origin/main, issue 231 is commented and left open. Heavy specs are left for the lead, and graph.synch on the real session waits for the server's restart",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "A new scenario made on a scenarios file reaches the story's Python test"
+    },
+    {
+      "id": "5db4edae90fe",
+      "text": "Second part of card 64f2e3cf61c3, the person's 'straight add/edit/delete/move for ALL edges, facts and parent child'. The base node gets one move: moved_under(parent, before=\"\"), into an empty parent, before a named child, or last, which moved_before cannot do. It writes the node and everything under it in the parent's file (HeadingNodeLines.moved_under in harness/graph/heading_node_lines.py already moves a heading; UX's records do it in ux/model/json/nodes.py moved_under, without before; Stories' epics in stories/model/moved_in_graph.py moved_under), and MovedInGraph takes it as a read of the files would, every link and path kept. A parent the practice's schema does not allow the kind under is refused before any line is written. UxNode.moved_under (ux_node.py) goes once the base has it. Each practice card wires its kinds' move_under tool to it.",
+      "steps": [
+        {
+          "text": "Read how each practice moves a node under another parent: markdown headings (HeadingNodeLines.moved_under, refused a parent ending its file), UX records (put in, then taken out, so the graph made new nodes), Stories epics (their own graph move). The schema says a parent by the child's belongsTo, else by a parent's child list",
+          "state": "done"
+        },
+        {
+          "text": "The spec of the base move, harness/graph/moves_under_spec.py: an empty parent, before a named child, last, the parent it has, every refusal, the graph equal to a fresh read, the drawing with no cell under an old path",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "PersistentNode.moved_under(parent, before), HeadingNodeLines.moved_under with before, MovedInGraph.made_under, PracticeSchema.holds_under, NodeMove and NodeNotMovable (74750c824). A drawing is drawn after a move as after a rename, stale cells taken off (3cdc2a390). A parent in another file is refused",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "UX's regions and controls move through the base operation, with before, also in a map kept as the graph's slice; UxNode.moved_under, PartNameTaken and PartNotMovable removed (3cdc2a390). Stories' epics keep their own move until card 3612f27dce87",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Model and module context say it; touched unit specs passed; both commits on origin/main",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Any node moves under any parent its schema allows, at any place"
+    },
+    {
+      "id": "11111d3f4095",
+      "text": "Third part of card 64f2e3cf61c3. The base node gets linked(relation, target), unlinked(relation, target) and relinked(relation, old, new), for each relation the practice's schema declares and its source writes as a link: the relation's line rendered through each format's adapter as field_edited renders a field (commit 118c6fc12, harness/graph/persistent_node.py), and the graph's edge recorded or dropped as a read of the span would, joined by the target's path, never its name. A kind names the relations its formats write, as it names editable_fields. A relation worked out from the source (facts_not_edited) and a target of a type the schema does not allow are refused before any line is written.",
+      "steps": [
+        {
+          "text": "Design, from the code. Decided: a kind declares editable_links, each relation with a WrittenLinks (the fact that holds the links as the formats write them, and the relation the linked node records back), in the new harness/graph/node_links.py beside NodeMove. LinkEdit is one link added, taken out or put in another's place; its checked() refuses, before any line is written, a relation the kind does not declare (naming its tool, or why none edits it), a path no node is at, a node of a type the schema does not allow, and a link not held. UX's screens and controls are the first kinds; their add_shown, remove_shown and relink_shown go, with no second name left.",
+          "state": "done"
+        },
+        {
+          "text": "Failing unit spec link_edits_spec.py beside the base node, then the code: node_links.py, PersistentNode.linked/unlinked/relinked, MovedInGraph's links, the schema's link targets, and the coverage check counting the link tools",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "UX's screens and controls publish link, unlink and relink in place of add_shown, remove_shown and relink_shown, with no second way left; guidance, rule messages, specs and the story test that name the old tools follow",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Hold each link edit to the person's limits with a heavy budget test that records a measured fact (link_budgets_heavy_spec.py, committed). Found: one link edit 0.04 to 0.39 s, met; batches on a nested map met; a batch on a map kept as the graph's slice misses (5 nodes 1.8 s of 1 s, 20 nodes 7 s of 3 s, 50 nodes 17.6 s of 5 s), because each edit writes the whole slice again (profile: JsonRecordNode._placed_again, UxGraphSlice.written). Now: write the slice once for a batch, time it again, and list the cells in .context/performance/combinations.md's form.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Say the link edits in the graph module's context and model; run the touched unit specs; commit --only, push, verify on origin/main; name the heavy specs for the lead",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Any link the source writes between two nodes is added, changed and removed by one set of tools"
+    },
+    {
+      "id": "2c8f831bb29d",
+      "text": "Part 4 (card 8844b586850b step 2). The board's roots dialog and the Files app become the three areas: see, set and confirm them. Review for the person: the board showing a ticket's three areas.",
+      "steps": [
+        {
+          "text": "Read the approved scenarios of Choose Ticket Workpath And Areas, the roots dialog, the Files app and session.areas: found. The dialog shows only the workpath; the Files app's roots went already in d45b29d8d (no story says what areas do there, so that part becomes a card of its own, scenarios first); session.areas answers paths without names",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: a session answers its areas' nodes by name and path and finds nodes to add (session_filter_spec), and the board's areas dialog (area choice client spec, ticket-client.spec)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The areas dialog replaces the roots dialog: workpath, three areas with each node's name and path, add and take out a node, Set up with the chat; roots wording leaves the board and the Files app; models and module context say it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "ux-front-end-code",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs including ticket-client.spec.ts, look at the dialog in a browser; commit --only, push, verify on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Does the board show a ticket's three areas the way you want to see and change them?\nChoices: accept it (recommended, it does what the scenarios you approved say), or say what to change.\nTo look, once the lead has installed and restarted CDD: open the board, pick a ticket, and press \"areas\" in its details at the bottom of the page. A window opens named \"Areas of\" and the ticket. It shows the folder the ticket works in, then Primary area of change, Areas impacted and Areas depended on. Each thing in an area shows its name, what it is (such as Story or Class), and its path in small letters, with the colour of its practice at its left.\nTo change an area: press Add beside it, type part of a name, press Find, and press Add beside the one you want. Take out removes one. Change picks another folder for the ticket. \"Set up with the chat\" closes the window and writes the request in the ticket's chat for you to send.\nGood to know: paths show at once, and names follow when the knowledge graph has opened, which can take a while the first time. A thing that was renamed or removed since shows \"no longer in the graph\", so you can take it out.\nThe Files app has no areas of its own yet. What they should do there is a separate card, which starts with scenarios for you to approve.\nReferences: story Choose Ticket Workpath And Areas, commit 644617e22. \u2014 answered 2026-12-14: \"i cn ven load a borad righe njo howe e fuk should i knpcw\" \u2192 card [7757cc7a7d30]",
+          "state": "done",
+          "title": "Does the board show a ticket's three areas the way you want?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "The board shows a session's areas where it showed roots",
+      "is_open": true
+    },
+    {
+      "id": "6a49c46a2354",
+      "text": "[decision required] From the Sweep (card d2c445eabbdd), passes the 2026-12-11 plan found and left unfixed (.sessions/main/performance-plan-20261211.md): lines 1083-1086 StoryMap.record records the whole map again for one description (5.3-7 s in batched runs); 1087-1089 the story map parsed three times a refresh; 1090-1091 _parts_by_story walks every Stories node and edge; 1092-1093 links between documents relink the 124 story files naming the map on each map edit (1.5-2.0 s batched); 1094-1095 modelled areas and term links look at every step (0.7-0.9 s); 1105 the 9.7 s first story map edit with rules after the graph opens. Profile on a throwaway slice, fix each with a failing budget example first. Review for the person: a story map edit timed before and after.",
+      "steps": [
+        {
+          "text": "Profiled on a throwaway slice (story map, thin slice, story_tests, harness/graph; 5 practices; own CDD_HOME; script profile_edits.py in the robot's scratchpad folder stories-6a49c46a2354). Before, plain warm: story map description by hand 1.02-1.14 s (cProfile 3.04 s), scenarios step by hand 0.51-0.55 s (1.13 s), code file by hand 0.66-0.68 s, first 1.92 s (1.59 s). Story map edit profile: StoryMap.record 0.42, document links 0.40 (107 files relinked), carry_edges 0.30, _forget 0.22, map parsed three times 0.25, modelled areas 0.26, term links 0.19, keep_rules_not_run 0.16. Step edit: term links 0.17, modelled areas 0.18, _parts_by_story 0.15, document links 0.10. Code edit: Stories code links 0.21 (Links robot), term links 0.17, modelled areas 0.19",
+          "state": "done"
+        },
+        {
+          "text": "Modelled areas and term links, done: a refresh reads steps' term links only when it read a model document again, and finds Givens only for the Thens under a Given it links again (relinked_steps_spec, example_observations_spec). Fixed while checking it: the answer kept for each model was keyed by an object id Python can reuse",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "StoryMap.record reads again only the map nodes whose own lines changed (matched to the parsed map by path identity, the rest kept with their edges), the map is parsed once a refresh, and _parts_by_story finds a story file's stories and parts through the by-file index (naming_lines_of), not every Stories node and edge; a failing budget example first for each",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Measured on a copy of the whole repository (14,186 Stories nodes). NOT BUILT, on purpose: links between documents still relink the story files naming the map on each map edit (about 0.15 s of 0.5 s), since the refresh meets its 10 s target and the Performance overlay changes code only against a missed one. First story map edit with rules after the graph opens: 3.2 s (3.1 to 4.4 s before, 9.7 s in the plan of 2026-12-11), within 10 s; its time is the rules run on 19,056 nodes and the TDD overlay, not the Stories read. Heavy budget spec map_read_alone_heavy_spec.py written and pushed (34ddfde2b), not run: the lead runs it. Left for card 277f7e1f10eb: a story the map does not hold, about 20 s for one story test",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Is a story map edit fast enough now? Timed before and after on the same slice",
+          "state": "pending",
+          "title": "Is a story map edit fast enough now?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "The story map's left-over whole passes from the performance plan are fixed"
+    },
+    {
+      "id": "e2115c404d86",
+      "text": "Found by the lead on 2026-12-14, running the heavy specs before a restart: harness/graph/story_map_budgets_heavy_spec.py fails 15 of 15 with RepoConnectError: Cannot connect git: git log --reverse --format=%h failed, fatal: not a git repository. GraphBuild._read_working_copy calls PerformanceOverlay.read, then Measurements.checked, MeasuredFactLog.facts_of and CommitHistory.order, which runs git log; so one written target stops the whole graph of a project that is not a git repository from being read. Came in with the Performance overlay (merged 3db2cb080). Done: such a project reads whole, its targets shown with no measured fact, and a git failure never stops a graph read; the spec passes with no git repository made for it just to get past this. Also see how often the overlay runs git log over every commit (a refresh, a check), and keep the answer for a commit if it runs each time, naming the time it took. Follow the Performance overlay's own rules.",
+      "steps": [
+        {
+          "text": "Failing unit example: a project outside git with one target is read",
+          "state": "done"
+        },
+        {
+          "text": "Fix it in harness/metrics or the overlay; measure the git log each refresh runs",
+          "state": "done"
+        },
+        {
+          "text": "Touched unit specs and story tests pass; pushed in 9e7bdf93b. Still to pass, run by the lead: story_map_budgets_heavy_spec, commit_history_heavy_spec, performance_graph_heavy_spec",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "A project outside git can hold a performance target and still be read"
+    },
+    {
+      "id": "4e71c74eafa5",
+      "text": "Told by graph.synch on 2026-12-14: \"markdown could not write change 2100 (new_member on harness/graph/graph) to harness/graph/graph.py: markdown cannot write one PythonClass's own lines yet; the change waits in the log, and graph.synch writes it once markdown can\". The call was ooad-class.new_member \"synch_turn(): Iterator\" on Graph in harness/graph/graph.py; its card in harness/graph/.context/graph-model.md never got it. Clean Engineering's modules and model markdown wait at change 2100, and the new class GraphSynch (change 2104) waits behind it. Find whether the card was changed by hand in a6a13eb7a, whether the graph places Graph in the model document, and why the write did not find it. Log it on GitHub as the debug session does. Follow the Performance overlay.",
+      "steps": [
+        {
+          "text": "Cause found, with a failing example first",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it; touched unit specs; commit --only, push, verify",
+          "state": "pending"
+        },
+        {
+          "text": "After the lead's restart, graph.synch leaves nothing waiting",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "A member added to a class through its code file reaches the class's card"
+    }
+  ]
+}

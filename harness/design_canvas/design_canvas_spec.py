@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from mamba import description, context, it, before
+from mamba import after, before, context, description, it
 from expects import contain, equal, expect, have_keys, raise_error
 
 from harness.design_canvas.canvas import Artboard, CanvasJsonUnreadable, DesignCanvas, Place, artboard_stem, text_on_canvas
@@ -46,6 +46,7 @@ with description("Design canvas") as self:
 
 with description("a design canvas made with its project folder"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.project = Path(SPEC_FOLDERS.made(prefix="canvas-"))
         (self.project / "screens").mkdir()
         (self.project / "screens" / "plan.dc.html").write_text(
@@ -54,6 +55,11 @@ with description("a design canvas made with its project folder"):
             encoding="utf-8",
         )
         self.canvas = DesignCanvas("Story Map", self.project)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should list the artboards already in a folder of the project"):
         expect(self.canvas.project.artboards_in("screens")).to(equal(["screens/plan.dc.html"]))
@@ -95,6 +101,7 @@ def _redrawn(project: Path) -> dict:
 
 with description("a design canvas drawn again over a canvas.json people edited"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.project = Path(SPEC_FOLDERS.made(prefix="canvas-"))
         (self.project / "screens").mkdir()
         (self.project / "screens" / "plan.dc.html").write_text("<plan>", encoding="utf-8")
@@ -113,6 +120,11 @@ with description("a design canvas drawn again over a canvas.json people edited")
             "designSystems": [{"id": "abd"}],
         }), encoding="utf-8")
         self.redrawn = _redrawn(self.project)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep a board where people moved it"):
         expect({key: self.redrawn["boards"]["screens/plan.dc.html"][key] for key in ("x", "y")}).to(equal({"x": 55555, "y": 77}))

@@ -15,14 +15,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.pattern_overlays import GraphOverlay
-from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationship
+from harness.graph.practice_node_types import NODE_TYPE_TABLES
+from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationship, SingleRelationship
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.rule import RulesCollection
-from harness.guidance.schema import Schema, SchemaType
+from harness.guidance.schema import Schema, SchemaRelationship, SchemaType
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+
+# The field a schema type names the types it hangs under by.
+_BACK_EDGE = "belongsTo"
 
 
 class PracticeSchema:
@@ -122,6 +126,46 @@ class PracticeSchema:
             key = self._local_supertypes.get(key, "")
         return None
 
+    def holders_of(self, node_type: str) -> tuple[str, ...]:
+        """The node types whose nodes hold a node of node_type under them: those its type, or the nearest type its
+        ``is:`` chain reaches, says it ``belongsTo``; for a type that says none, as a module, those whose child list
+        names it. A type that only lists a node another type holds, as an increment lists the stories it delivers,
+        holds it nowhere."""
+        declared = self.declaring(node_type, _BACK_EDGE)
+        if declared is not None:
+            keys = [key for relationship in declared.relationships if relationship.name == _BACK_EDGE for key in relationship.targets]
+        else:
+            keys = [key for schema in (self._base, *self._added.schemas) for key, kind in schema.types.items() if _lists_child(kind, node_type)]
+        return tuple(dict.fromkeys(SchemaKey(key).node_type for key in keys))
+
+    def holds_under(self, parent_type: str, node_type: str) -> bool:
+        """Whether the schema puts a node of node_type under a node of parent_type (``holders_of``), itself or a type
+        its ``is:`` chain names, as a story demo control is a control."""
+        named = (*self.types_it_is(parent_type), SchemaKey.from_node_type(parent_type).node_type)
+        return any(holder in named for holder in self.holders_of(node_type))
+
+    def linked_types(self, node_type: str, relation: str) -> tuple[str, ...]:
+        """The node types relation may lead to from a node of node_type, in any practice, as the schema type that writes
+        relation for it names them (``declaring``), the extended practice's for a type anchored there; none when none
+        writes it. A node of a type that is one of them (``types_it_is``) may be led to as well."""
+        relationship = self._relationship(node_type, relation)
+        references = relationship.references if relationship is not None else ()
+        return tuple(dict.fromkeys(named for reference in references for named in SchemaKey(reference.rpartition(".")[2]).node_types))
+
+    def leads_to_one(self, node_type: str, relation: str) -> bool:
+        """Whether relation leads a node of node_type to one node at most (``SchemaRelationship.leads_to_one``)."""
+        relationship = self._relationship(node_type, relation)
+        return relationship is not None and relationship.leads_to_one
+
+    def _relationship(self, node_type: str, relation: str) -> SchemaRelationship | None:
+        """relation as the schema type that writes it for a node of node_type does (``declaring``), the extended
+        practice's for a type anchored there; none when none writes it."""
+        declared = self.declaring(node_type, relation)
+        if declared is None:
+            anchor = self.anchor_type(node_type) if self._anchor_words else None
+            return self._extended_schema._relationship(anchor, relation) if anchor else None
+        return next((each for each in declared.relationships if each.name == relation), None)
+
     def fidelities_for(self, node_type: str) -> list[str]:
         """The fidelity that creates this node type and every higher one; empty when the schema gives none."""
         return list(self._fidelities.get(SchemaKey.from_node_type(node_type).key, []))
@@ -178,16 +222,32 @@ class PracticeSchema:
     def requirements(self) -> list[RequiredRelationship]:
         """Every relationship the practice's schema and each applied pattern's schema for it require of a node of one
         of their types, with the stage of the fidelity that creates the owner and the earliest target."""
-        sources = [(f"{self.key} practice", self._base), *((f"{name} pattern", schema) for name, schema in self._added.named_schemas)]
         return [
             RequiredRelationship(
                 SchemaKey(key), field, self._node_types_named(references),
                 source, self._stage_of(key), self._earliest_stage(references),
             )
-            for source, schema in sources
+            for source, schema in self._sources
             for key, kind in schema.types.items()
             for field, references in kind.required_relationships.items()
         ]
+
+    @cached_property
+    def limits(self) -> list[SingleRelationship]:
+        """Every relationship the practice's schema and each applied pattern's schema for it let lead a node of one of
+        their types to one node. The owner a node hangs under is left out: the graph holds it in one place."""
+        return [
+            SingleRelationship(SchemaKey(key), relationship.name, self._node_types_named(relationship.references or relationship.targets), source)
+            for source, schema in self._sources
+            for key, kind in schema.types.items()
+            for relationship in kind.relationships
+            if relationship.leads_to_one and relationship.name != _BACK_EDGE
+        ]
+
+    @property
+    def _sources(self) -> list[tuple[str, Schema]]:
+        """The practice's schema and each applied pattern's for it, each with how a finding names it."""
+        return [(f"{self.key} practice", self._base), *((f"{name} pattern", schema) for name, schema in self._added.named_schemas)]
 
     @property
     def current_stage(self) -> int | None:
@@ -389,6 +449,12 @@ def _by_node_type(rules_by_key: dict[str, tuple[str, ...]]) -> dict[str, tuple[s
         node_type = SchemaKey(key).node_type
         found[node_type] = _merged(found.get(node_type, ()), slugs)
     return found
+
+
+def _lists_child(kind: SchemaType, node_type: str) -> bool:
+    """Whether one of kind's child lists names node_type; the type kind belongs to is its holder, no child of it."""
+    listed = (relationship for relationship in kind.relationships if relationship.name != _BACK_EDGE and NODE_TYPE_TABLES.is_child_list(relationship.name))
+    return any(node_type in SchemaKey(key).node_types for relationship in listed for key in relationship.targets)
 
 
 def _type_names(schema: Schema) -> set[str]:

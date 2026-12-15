@@ -32,7 +32,7 @@ with story("Tick Off Prompt Step"):
             # Agent -> item-step.done -> ItemStep.done()
             self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).step(1).done()
         with then("the queue answers WRITE_THE_SCENARIOS with READ_THE_EPIC done and the other two not done"):
-            expected = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "pending"), (VALIDATE_THE_SCENARIOS, "pending"))
+            expected = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "in_progress"), (VALIDATE_THE_SCENARIOS, "pending"))
             expect(steps_of(self.queue, WRITE_THE_SCENARIOS)).to(equal(expected))
     with scenario("Leave the prompt on the queue once every step is done"):
         with given("WRITE_THE_SCENARIOS has three steps, two of them done"):

@@ -54,6 +54,9 @@ export type FailureJson = object | null
 // owner writes a value, so the board reads it and shows it on this one failure line. id grows with each failure, so a
 // newer failure shows again after an older one was fixed or dismissed.
 export type QueueFailureJson = { id: number; failure: string; context: string } | null
+// The stage a chat reports its fix of the queue's failure at, as last read through failure-fix.of, with the id and words
+// of that failure; fix is null while no chat reports one, and the whole value null until the first read.
+export type QueueFailureFixJson = { id: number; failure: string; fix: { state: string; root_cause: string; note: string } | null } | null
 
 // Which of the chat bar's boxes is open above the line. closing holds the branch the active session's work is on,
 // checked out, whose work the close dialog offers to commit and push, or null. leaveChoices is what the Python Ticket
@@ -131,6 +134,7 @@ declare module 'claude-code' {
       failure: FailureJson
       // The id of the prompt queue's failure that Fix or ✕ last handled, which the line no longer shows.
       handledQueueFailure: number
+      queueFailureFix: QueueFailureFixJson
       // The failure whose message the person opened from its icon, by its words; empty while none is open.
       openedFailure: string
       // The failure that just arrived, by its words, and how many beats of its icon's pulse are left; none once it ends.

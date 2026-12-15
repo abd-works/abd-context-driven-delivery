@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:25.225331+00:00",
+  "prompts": [
+    {
+      "id": "d046fd3e291a",
+      "text": "graph.synch running Python on a cdd server thread took 10.45 s and is still running; its limit is 10 s. What slowed it: the work of graph.synch itself. It passed this limit once since the cdd server started. It ran Python for 10.5 s of 10.5 s. Running beside it: spec.new_spec (ran Python for 0.8 s), board.show (ran Python for 0.0 s). Its thread stood in: PracticeGuidance._session_roots_now (harness/guidance/guidance.py:614) < HeldForAnswer.get (harness/process/answer_reads.py:91) < PracticeGuidance.session_roots (harness/guidance/guidance.py:610) < PracticeReading.folders_read (harness/graph/practice_reading.py:330) < PracticeReading.folders_taken_from (harness/graph/practice_reading.py:346) < PracticeReading.scope (harness/graph/practice_reading.py:375) < OutsideScope.__init__ (cdd_guidance/practices/clean_engineering/reading/code_read.py:288) < CodeRead.read (cdd_guidance/practices/clean_engineering/reading/code_read.py:128). Server process 19336. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/thread-held, for dataset one-chat-call. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in the cdd server's threads: the work of graph.synch itself"
+    }
+  ]
+}

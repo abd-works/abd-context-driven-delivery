@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from harness.graph.file_lines import text_at
+
 from cdd_guidance.practices.source_code import SourceText
 
 # A gateway or service address in browser code: an Apigee base path (`/v1/...`), a Cloud Run URL, or an Apigee host.
@@ -79,7 +81,7 @@ class OssFile:
 
     @classmethod
     def at(cls, root: Path, path: Path) -> OssFile:
-        return cls(path.read_text(encoding="utf-8"), path.relative_to(root).as_posix())
+        return cls(text_at(path), path.relative_to(root).as_posix())
 
     # Browser tier --------------------------------------------------------------------------------------------------
 
@@ -226,7 +228,7 @@ class ProxyFolder:
 
     def facts(self) -> dict:
         files = sorted(self.folder.rglob("*.xml"))
-        texts = {file.relative_to(self.root).as_posix(): file.read_text(encoding="utf-8") for file in files}
+        texts = {file.relative_to(self.root).as_posix(): text_at(file) for file in files}
         declared = self._declared_policies(texts)
         steps = [name for text in texts.values() for name in _STEP_NAME.findall(text)]
         return {

@@ -382,9 +382,15 @@ with description("a practice's whiteboard format that keeps the document a board
 
 with description("a whiteboard file's board in Claude") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that was published"):
         with before.each:
@@ -494,6 +500,10 @@ with description("an element's id"):
     with it("should be the id an element read back from a board holds"):
         board = Whiteboard.from_text(board_of_two_cards().save())
         expect(board.element("story.a1").id.role).to(equal("story"))
+
+    with it("should tell an id a render gives from one a person's element has"):
+        ids = ["story.user.0aedc74188", "lane.0aedc74188~2", "person-note", "order", "note.draft"]
+        expect([written for written in ids if ElementId.read(written).is_given_by_a_render]).to(equal(ids[:2]))
 
 
 with description("a board drawn over the file it replaces"):

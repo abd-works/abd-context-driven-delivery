@@ -4,6 +4,7 @@ file would name it at."""
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -11,7 +12,7 @@ from mamba import after, before, context, description, it
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph
 from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
+from harness.graph.node_lines import LinesNotHeld, NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -98,6 +99,36 @@ with description("the lines a node of the graph is written on"):
         with it("should move every node below it up"):
             expect(self.nodes["Close Board"].source.start_line).to(equal(10))
 
+    # Card 6cbc4231c3a7: an example's row its writer could not find gave the span (0, 0), and taking it out wrote the
+    # whole file into the middle of itself, since line 0 cut the file one line short of its end and kept it all again.
+    with context("taken out at a span that holds no line of the file"):
+        with before.each:
+            self.refused = None
+            try:
+                NodeLines(self.nodes["Draw Columns"], self.graph.file_texts, Location(_MAP_FILE, 0, 0)).take_out()
+            except LinesNotHeld as refusal:
+                self.refused = str(refusal)
+
+        with it("should refuse, naming the node, its file and the span"):
+            expect(self.refused).to(equal(f"no line of {_MAP_FILE} holds Draw Columns: its lines 0 to 0 are not lines of the file, so nothing is written"))
+
+        with it("should leave the file as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP))
+
+    with context("written over at a span that runs past the file's last line"):
+        with before.each:
+            self.refused = None
+            try:
+                NodeLines(self.nodes["Draw Columns"], self.graph.file_texts, Location(_MAP_FILE, 11, 40)).write_over(["### (S) Board Pane --> Draw Lanes"])
+            except LinesNotHeld as refusal:
+                self.refused = str(refusal)
+
+        with it("should refuse, naming the node, its file and the span"):
+            expect(self.refused).to(equal(f"no line of {_MAP_FILE} holds Draw Columns: its lines 11 to 40 are not lines of the file, so nothing is written"))
+
+        with it("should leave the file as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP))
+
     with context("taken out above a heading a fact of its practice keeps"):
         with before.each:
             # A heading a story is written under in the file, as Stories keeps one for a story test's story call.
@@ -146,6 +177,25 @@ with description("the lines a node of the graph is written on"):
 
         with it("should put the lines just after the other's"):
             expect(self.path.read_text(encoding="utf-8").splitlines()[6:9]).to(equal(["### (S) Person --> Open Board", "", "Opening shows the columns."]))
+
+    # Card 9b99bbcde8f2: the lines between the two changes were written as changed with them, so the story between kept the
+    # line it had, and the next edit of it was refused.
+    with context("whose whole file is written again with a line put in above a story and another taken out below it"):
+        with before.each:
+            held = self.graph.file_texts.of(self.path)
+            self.text = "".join([*held[:7], f"It opens.{self.graph.file_texts.new_line(self.path)}", *held[7:9], *held[10:]])
+            self.written, write = [], self.graph.file_texts.write
+            with patch.object(self.graph.file_texts, "write", lambda path, lines: (self.written.append(Path(path).resolve()), write(path, lines))):
+                self.lines["Display Board"].rewrite_file(self.text)
+
+        with it("should name the story between the two at the line it moved to"):
+            expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Open Board": 7, "Draw Columns": 10, "Close Board": 11}))
+
+        with it("should end the last story on the file's last line"):
+            expect(self.nodes["Close Board"].source.end_line).to(equal(len(self.path.read_text(encoding="utf-8").splitlines())))
+
+        with it("should write the file once"):
+            expect((self.written, self.path.read_bytes().decode("utf-8"))).to(equal(([self.path.resolve()], self.text)))
 
 
 # Seed: the Ordering part of the trip example's bookshop code, which Clean Engineering reads as classes and DDD as an

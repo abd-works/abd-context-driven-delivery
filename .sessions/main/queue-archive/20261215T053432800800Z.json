@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:32.800800+00:00",
+  "prompts": [
+    {
+      "id": "d05cc860a82e",
+      "text": "Review fix for card fd950eebb615 (5aae2fc7f). python_imports.py with_name_moved and lines_read_by walk only the top-level statements: rewrite imports of the moved class found under `if TYPE_CHECKING:` blocks and inside functions, carry the TYPE_CHECKING imports the moved class reads to its new file, and rewrite every matching import of the name from the old module, not just the first. Failing examples first in python_imports_spec.py; run that spec and class_moved_spec once.",
+      "robot": "Class tools",
+      "title": "Class move rewrites every import of the class"
+    }
+  ]
+}

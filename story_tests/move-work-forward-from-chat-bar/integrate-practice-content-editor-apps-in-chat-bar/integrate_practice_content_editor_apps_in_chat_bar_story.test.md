@@ -19,7 +19,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 - ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
 - ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
 - ++design view++ — the Claude Design link recorded for the latest version of the session's design canvas ([PracticeSessionOutput.design_view](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practicesessionoutput-extended)).
-- ++practice root++ — the folder a session names for one of its enabled practices ([PracticeGuidance.session_root](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
+- ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_folders](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
 - ++violation++ — a rule a node in the latest graph breaks, with its file and the lines it covers.
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
@@ -42,9 +42,9 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | ++not running++ | not running | launches it, opens it in the side panel |
 | ++running++ | running :{port} | opens it in the side panel |
 
-### sessions ([Session](../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_root](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### sessions ([Session](../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_folders](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
-| session | practices enabled | practice roots | stories it names |
+| session | practices enabled | practice folders | stories it names |
 | --- | --- | --- | --- |
 | ++checkout-flow++ | Stories, UX, Clean Engineering | harness/.context/stories, harness/.context/ux, harness/.context | Open Story UI Side Panel From Chat Bar, Open Kanban Side Panel From Chat Bar |
 | ++billing-report++ | Stories, DDD | billing/.context/stories, billing/.context | Report Billing By Month |
@@ -146,7 +146,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md:807-809` | Requested (2026-11-12, "same but for KG"): the status row lists the Graph app; a press installs, launches and opens it; the graph loads the folders the session's practice roots name and follows the session open in the project |
+| `.context/story-map.md:807-809` | Requested (2026-11-12, "same but for KG"): the status row lists the Graph app; a press installs, launches and opens it. What the graph shows of a session moved to Open Any UI (d45b29d8d): a practice writes in the folder the repository's `.context/config.json` names for it, not in roots a session chooses |
 | `harness/graph/app/ports.json` | the Graph app's ports, 5173 to 5176 |
 | `space/session/sessions.py:268-313` | Observed: a call that names no chat, as the Graph app's do, works in the session open in its project: the ticket of the worktree it names, else the project's own open session, the one the board shows as active. Decided (2026-11-12): no field records the session activated last ([Graph](../../../harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended)) |
 
@@ -166,24 +166,6 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | not installed | not installed | is installed, launched and opened in the side panel |
 | not running | not running | is launched and opened in the side panel |
 | running | running :5173 | is opened in the side panel |
-
-#### Scenario: The graph loads the folders the session's practice roots name
-
-*Given* ++checkout-flow++ is the session open in the project  
-  *And* its practice roots are harness/.context/stories, harness/.context/ux and harness/.context  
-*When* the Person opens the ++Graph app++ from the app status row  
-*Then* the knowledge graph shows the Stories tree read from harness/.context/stories  
-  *And* it shows the UX tree read from harness/.context/ux  
-  *And* it shows the Clean Engineering tree read from harness/.context  
-  *And* it shows no folder of ++billing-report++
-
-#### Scenario: The open graph follows the session open in the project
-
-*Given* the knowledge graph is open in the side panel on ++checkout-flow++'s practice roots  
-*When* ++billing-report++'s session is opened in the project  
-*Then* the knowledge graph shows the Stories tree read from billing/.context/stories  
-  *And* it shows the DDD tree read from billing/.context  
-  *And* it shows no folder of ++checkout-flow++
 
 ## Story: Open Kanban Side Panel From Chat Bar
 

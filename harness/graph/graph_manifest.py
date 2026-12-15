@@ -2,9 +2,10 @@
 never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
 
 - The **graph key** names the saved shape, each practice with the folder it was read from, and the pattern overlays
-  applied. Any difference means the whole graph is made again, and says why. The code that made the graph is not in it:
-  a cdd server restarted onto other code, as a repin restarts it, holds the saved graph as it is, its rule results with
-  it, and reads again only the files whose content changed on disk.
+  applied. Any difference means the whole graph is made again, and says why. The code that read the files is not in it:
+  a cdd server restarted onto other code, as a repin restarts it, holds the saved graph's nodes as they are, and reads
+  again only the files whose content changed on disk. The results of its rules do not stand: a whole check runs every
+  rule again when other code made them (*RulesCode*, ``GraphReads.made_whole``).
 - The **file key** keeps, for every file a full read of the graph reads (each practice's ``candidate_files``), its path
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
@@ -24,15 +25,19 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
+from harness.git.git import Git, RepoConnectError
 from harness.git.git_facts import GitFolder
 from harness.graph.file_lines import long_path
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
+from harness.process.texts_waiting import text_waiting
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
 _HASH_DIGEST_BYTES = 16
 # A file whose modification time falls within this of the last check is hashed again whatever its size and time say:
 # it may have changed again within the same clock tick the check read it in.
 RACY_WINDOW_NS = 2_000_000_000
+# The size a file that waits to be written is kept with, which no file has.
+_WAITS = -1
 
 
 class GraphManifestUnreadable(ValueError):
@@ -44,9 +49,23 @@ class GraphManifestUnreadable(ValueError):
 
 
 def content_hash(path: Path) -> str:
-    """The blake2b-128 hash of the bytes of the file at path, as hex."""
+    """The blake2b-128 hash of the bytes of the file at path, as hex, or of those it waits to be written with, which the
+    graph reads (``text_waiting``): one that waits has changed, and has not once it is written."""
+    waiting = text_waiting(path)
+    if waiting is not None:
+        return hash_of(waiting.encode("utf-8", "surrogateescape"))
     with long_path(path).open("rb") as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
+
+
+def hash_of(data: bytes) -> str:
+    """The content hash of a file that holds data."""
+    return hashlib.blake2b(data, digest_size=_HASH_DIGEST_BYTES).hexdigest()
+
+
+def _same_lines(one: Path, other: Path) -> bool:
+    """Whether the files at one and other hold the same, whatever line endings each is written with."""
+    return long_path(one).read_bytes().replace(b"\r\n", b"\n") == long_path(other).read_bytes().replace(b"\r\n", b"\n")
 
 
 class FileState:
@@ -61,7 +80,8 @@ class FileState:
     @classmethod
     def from_file(cls, path: Path, stat: os.stat_result) -> FileState:
         """The file at path, whose stat is given, with its content hashed now."""
-        return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+        # The stat of a file that waits says nothing of the text it waits for, so it is hashed at each check.
+        return cls(_WAITS if text_waiting(path) is not None else stat.st_size, stat.st_mtime_ns, content_hash(path))
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> FileState:
@@ -114,6 +134,21 @@ class FileKey:
         states = {str(path): FileState.from_record(state) for path, state in dict(record["files"]).items()}
         return cls(project, states, int(record["checked_ns"]))
 
+    def moved_to(self, checkout: Path) -> FileKey:
+        """This key as checkout, another of the same repository, keeps it: each file named there at the same place, kept
+        as it is there when the two differ in their line endings alone, as git writes them anew in a new worktree, since
+        every practice reads the same from both: on Windows 1,600 files of this repository did, so a graph that started
+        from another checkout's was read whole all the same."""
+        moved = FileKey(checkout, self._states, self._checked_ns)
+        for name, kept in self._states.items():
+            there = moved._state_now(moved._project / name, None, every=True)
+            if there is None or there.content_hash == kept.content_hash:
+                continue
+            here = self._state_now(self._project / name, None, every=True)
+            if here is not None and here.content_hash == kept.content_hash and _same_lines(self._project / name, moved._project / name):
+                moved._states[name] = there
+        return moved
+
     @property
     def record(self) -> dict[str, Any]:
         return {"checked_ns": self._checked_ns, "files": {path: self._states[path].record for path in sorted(self._states)}}
@@ -123,6 +158,12 @@ class FileKey:
         """Each file the key keeps, by its path from the project, sorted."""
         return sorted(self._states)
 
+    @property
+    def names(self) -> frozenset[str]:
+        """Each file the key keeps, by its path from the project: the same for a key after a read of files it keeps
+        again, as an edit's read of its own file gives."""
+        return frozenset(self._states)
+
     def written_last_first(self) -> list[Path]:
         """Each file the key keeps, as an absolute path, the one written last first, by the time the key keeps for it."""
         return [self._project / name for name in sorted(self._states, key=lambda name: self._states[name].mtime_ns, reverse=True)]
@@ -131,20 +172,31 @@ class FileKey:
         """What the key keeps of the file at path, from the project; none for a file it does not keep."""
         return self._states.get(path)
 
+    def keeps(self, path: Path) -> bool:
+        """Whether the key keeps the file at path, whatever it holds now."""
+        return self.name_of(path) in self._states
+
     def keeps_as_is(self, path: Path) -> bool:
         """Whether the key keeps the file at path with the content it holds now."""
-        kept = self._states.get(self._name_of(path))
+        kept = self._states.get(self.name_of(path))
         return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
+
+    def kept_text(self, name: str, text: str) -> bool:
+        """Whether the key keeps the file of name with text for its content, whatever line endings it was written with,
+        and with or without a new line at its end."""
+        kept = self._states.get(name)
+        ended = (text, text.removesuffix("\n"))
+        return kept is not None and any(hashlib.blake2b(each.encode("utf-8"), digest_size=_HASH_DIGEST_BYTES).hexdigest() == kept.content_hash for lines in ended for each in (lines, lines.replace("\n", "\r\n")))
 
     def changed_since_read(self, path: Path) -> bool:
         """Whether the key keeps the file at path and the file no longer holds what it kept, as after a hand edit; a file
         the key does not keep was never read, so it has not changed since."""
-        return self._states.get(self._name_of(path)) is not None and not self.keeps_as_is(path)
+        return self._states.get(self.name_of(path)) is not None and not self.keeps_as_is(path)
 
     def added_since_read(self, path: Path) -> bool:
         """Whether the file at path is on disk and the key does not keep it, as a file created by hand after the graph
         read its folder; one stat, and no hash."""
-        return self._states.get(self._name_of(path)) is None and long_path(path).is_file()
+        return self._states.get(self.name_of(path)) is None and long_path(path).is_file()
 
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
@@ -155,7 +207,7 @@ class FileKey:
         changed: list[str] = []
         added: list[str] = []
         for path in files:
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             if name in states:
                 continue
             state = self._state_now(Path(path), self._states.get(name), every)
@@ -176,7 +228,7 @@ class FileKey:
         the key keeps outside files is not looked at, so it stays as kept until a check of every file."""
         found: list[str] = []
         for path in self._files_among(files):
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             kept = self._states.get(name)
             state = self._state_now(Path(path), kept, every=False)
             if state is not None and (kept is None or state.content_hash != kept.content_hash):
@@ -187,7 +239,7 @@ class FileKey:
         """Each file the key keeps, by its path from the project, that is no longer there, of those not among listed,
         the candidate files as they are listed now, which are there: what a graph reading only some practices' files
         reads again so the nodes it read from them go. Only files outside listed are looked for, one stat each."""
-        there = {self._name_of(Path(path)) for path in listed}
+        there = {self.name_of(Path(path)) for path in listed}
         return sorted(name for name in self._states if name not in there and not (self._project / name).exists())
 
     def read_again(self, files: Iterable[Path]) -> FileKey:
@@ -195,7 +247,7 @@ class FileKey:
         them: each file it keeps that is still there hashed now, before the read, and each that is gone left out. A file
         it never kept stays out, so the next check finds it added and reads it again: reading a file twice is safe,
         while keeping an old hash for a file the graph read since would let a change back to that content go unseen."""
-        return self._hashed_now([path for path in files if self._name_of(Path(path)) in self._states])
+        return self._hashed_now([path for path in files if self.name_of(Path(path)) in self._states])
 
     def read_with_added(self, files: Iterable[Path]) -> FileKey:
         """This key after a graph reading one practice's files read files again outside a check, each hashed now, before
@@ -210,7 +262,7 @@ class FileKey:
         a read then found gone is kept again, so the next check finds it removed and its nodes go."""
         states = dict(self._states)
         for path in [*self._files_among(files), *before._files_among(files)]:
-            name = self._name_of(path)
+            name = self.name_of(path)
             kept = before.state_of(name)
             if kept is None:
                 states.pop(name, None)
@@ -222,7 +274,7 @@ class FileKey:
         """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
         for path in self._files_among(files):
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             state = self._state_now(Path(path), None, every=True)
             if state is not None:
                 states[name] = state
@@ -238,7 +290,7 @@ class FileKey:
             if not long_path(path).is_dir():
                 found.append(path)
                 continue
-            under = self._name_of(path).rstrip("/") + "/"
+            under = self.name_of(path).rstrip("/") + "/"
             found.extend(self._project / name for name in self._states if name.startswith(under))
         return found
 
@@ -246,13 +298,13 @@ class FileKey:
         """The file at path as it is now, hashed unless kept and its stat say it is unchanged; none when it is gone."""
         try:
             stat = long_path(path).stat()
-            if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns):
+            if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns) and text_waiting(path) is None:
                 return kept
             return FileState.from_file(path, stat)
         except FileNotFoundError:
             return None
 
-    def _name_of(self, path: Path) -> str:
+    def name_of(self, path: Path) -> str:
         """path as the key names it: from the project, with forward slashes; a path outside the project whole."""
         absolute = path.absolute()
         try:
@@ -301,6 +353,31 @@ class GitKey:
         return hash(tuple(self.record.values()))
 
 
+class CheckoutCommits:
+    """The commits of the checkout a graph is read from, as git tells them: the one its HEAD names, and the files changed between two of them."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+
+    @property
+    def head(self) -> str:
+        """The commit the checkout's HEAD names, read from its git folder with no git run (``GitKey.of_checkout``);
+        empty for a folder in no checkout."""
+        return GitKey.of_checkout(self.folder).commit
+
+    def changed_between(self, since: str, until: str) -> list[str] | None:
+        """Each file under the checkout's folder, by its path from that folder, that git says changed between the
+        commits since and until, a rename as the file removed and the file added; none when git cannot tell, as for a
+        commit it no longer knows once a history is rewritten, or a since that names none: the graph then compares every
+        file instead (``GraphReads.catch_up``), which is slower and never wrong."""
+        if not since:
+            return None
+        try:
+            return Git(self.folder).listed("diff", "--name-only", "--no-renames", "--relative", since, until)
+        except RepoConnectError:
+            return None
+
+
 def _read_from(root: Path, folders: list[Path]) -> str:
     """Where a practice is read from, as a graph's key names it: its root, and the folders under it the read keeps to."""
     named = Path(root).resolve().as_posix()
@@ -310,9 +387,9 @@ def _read_from(root: Path, folders: list[Path]) -> str:
 class GraphKey:
     """What makes a saved graph the graph a full read would make now: the shape it was saved in, each practice by key
     with the folder it was read from, and the overlays applied. A key whose shape, practices, roots or overlays differ
-    gives the reasons the whole graph is made again. The code that made the graph is not part of it: a saved graph and
-    the rule results in it stand after a repin onto other code, and a reader change every saved node must meet raises
-    the saved shape instead."""
+    gives the reasons the whole graph is made again. The code that read the files is not part of it: what it
+    read stands after a repin onto other code, and a reader change every saved node must meet raises the saved shape
+    instead. What the rules found does not stand: it is kept with the code that found it (*RulesCode*)."""
 
     def __init__(self, shape: int, practices: dict[str, str], overlays: list[str]) -> None:
         self.shape = shape
@@ -442,3 +519,11 @@ class GraphManifest:
         if changed > files * REBUILD_SHARE_OF_CHANGED_FILES:
             return GraphRebuilt.from_changes(changed, files)
         return None
+
+    def landed_at(self, commit: str) -> GraphManifest:
+        """This manifest of a graph that read the files a commit changed once it landed on the branch its checkout has
+        checked out (``GraphReads.read_landed``): commit kept as the one the graph was read from, the hashes of the
+        checkout's HEAD and index as they were. A commit changes the index, so the next check still finds the git key
+        changed and hashes every file, as it must: a file changed outside any commit is not read by a commit's read."""
+        git_key = GitKey(self.git_key.head_hash, self.git_key.index_hash, self.git_key.head, commit)
+        return GraphManifest(self.project, self.graph_key, self.file_key, git_key, self._hashed_since_open)

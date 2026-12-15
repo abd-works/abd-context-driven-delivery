@@ -1,0 +1,168 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T20:15:59.732530+00:00",
+  "prompts": [
+    {
+      "id": "89dfd44e949c",
+      "text": "The person: \"this is not a robot rule! it needs to be a core rule in the tool! If the robots keep ignoring it then put it in the robot but it needs to go in the clean engineering tool guidance 1st and foremost in a way that anybody using clean engineering uses the tools 1st! same goes with story acceptance tests and BDD implementation all implementation tools need to be used\". Write a rule in each implementation fidelity's guidance (Clean Engineering code, Stories acceptance tests, BDD development, DDD tactics, UX front-end code; and the TDD supplement where it applies), written to the practice template with its rationale: change what the graph holds (a class, member, rename, removal, bases; a story test's scenario, step or example; a spec's describe and it) through that practice's node tools first, so the graph stays current and every format is written; write by hand only what no node tool writes (method bodies, flow control) and, when a node tool fails, report the call as mcp-fail-loud says. Each fidelity's instructions name its node tools by name. Then a short line in .cdd/global-robot-brief.md pointing at the rule, only as a reminder. Validate each changed practice file. Review for the person: the rule as each fidelity's guidance now reads.",
+      "steps": [
+        {
+          "text": "Read: found the root cause in the tool, not only the guidance. A node class's tools went only to the fidelity that creates its type (PracticeNodeTools.of_fidelity), so the code, acceptance tests and development fidelities' instructions named no node tool at all; and DDD's node toolsets were never found (a toolset annotated again on a subclass did not carry the flag). Fixed in commit bcb49e769: an implementation or hardening fidelity's \"Node tools\" section lists every node tool of its practice (PracticeNodeTools.every) and says to use them first, writing by hand only what no tool writes. Also found: Clean Engineering's and DDD's model fidelities name no class tools, because a node class is matched to its schema type by its class name (ooadClass) while the schema says class; added to card e79cde695769.",
+          "state": "done"
+        },
+        {
+          "text": "Rule node-tools-first written as the first rule of Clean Engineering code, then Stories acceptance tests, BDD development, DDD tactics and UX front-end code, each naming its tools, saying to write by hand only bodies and to report a missing or failing tool; TDD gets test-structure-through-node-tools; the CDD architecture pattern's actions-name-each-fidelity-s-node-tools says an implementation fidelity lists every tool of its practice. Commit 370ce0cf7.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "stories",
+              "bdd",
+              "ddd",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "stories-acceptance-tests",
+              "bdd-development",
+              "ddd-tactics",
+              "ux-front-end-code"
+            ]
+          }
+        },
+        {
+          "text": "Validated: validate clean-engineering-code on the six practice files and the two changed Python files reported nothing new (guidance.py's class-size errors were there before); the practice specs (bdd, clean_engineering, ddd, stories, tdd, ux) and model_files_spec, guidance_spec, guidance_instructions_spec, generate_spec, agent_tools_spec pass. One reminder line in .cdd/global-robot-brief.md. Pushed; an install is needed so .claude/rules carries the new rules.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does each implementation fidelity now make its user reach for the node tools first? Read the first rule, node-tools-first, of the code fidelity in Clean Engineering's guidance, then the same rule in Stories acceptance tests, BDD development, DDD tactics and UX front-end code: each names the tools to use, says to write only bodies by hand, and to report a tool that is missing or fails. Also, every implementation fidelity's instructions now end with a \"Node tools\" list of all its practice's tools, which they did not have before. Recommend: accept, and reinstall so the IDE rules carry it. References: cdd_guidance/practices/clean_engineering/clean_engineering.md (code Rules), stories.md, bdd.md, ddd.md, ux.md, tdd.md; commits bcb49e769, 370ce0cf7. \u2014 answered 2026-12-14: \"yes as well as ovelays\"",
+          "state": "done",
+          "title": "Does each implementation fidelity make its user reach for the node tools first?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Every implementation fidelity tells its user to write code through the node tools first"
+    },
+    {
+      "id": "2f59d5e59009",
+      "text": "From the Sweep (card d2c445eabbdd). 1) Every Files app call lists every candidate file: 9 walks of the whole tree, one per practice and overlay, no cache, 3,145 files, 0.7 s a call, on graph_trees, graph_branch (every expand click), graph_fix_prompt, graph_node_ranges, file reaches with cross_file, render, callout_alignment, all through session_graph.current() with no practice (graph_sources.py:39 GraphSources.files; graph_reads.py:731 manifest.check; space/session/files/session_explorer.py:47-89). Fix: one walk shared by every practice, each filtering by its own suffixes, kept between calls like KeptScans. 2) The file viewer walks every node of every practice to find one file's nodes (session_file.py:346 reaches through Graph.member_nodes, :456 _in_session_graph): ask NodesByFile. Failing specs first with a budget. Review for the person: an expand click in the Files app timed before and after.",
+      "steps": [
+        {
+          "text": "Read the code: GraphSources.files makes 9 whole-tree walks (BDD 3, Clean Engineering 2, DDD, UX, TDD overlay, Stories 2-4 smaller), 0.25-0.35 s warm standalone, most of it building and sorting Path lists; each folder's listing is already kept by its time (KeptListings). The viewer's reaches and _in_session_graph read every node of every practice",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs with budgets, failing for the right reasons: skipped_folders_spec.py (WALKS missing); graph_sources_spec.py 600 files walked 9 times, listed again in 57 ms against 25; session_file_spec.py the viewer read every node of a practice 10 times for one file's folds. Committed with the code in step 3, so main never holds a failing spec",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Shared and kept the walk: scanned_files lists from KeptWalks (WALKS) in skipped_folders.py, one walk of each folder kept in the process, listed again only when a folder changed; GraphSources holds walked_once so each folder is walked once a call. The viewer's folds and reaches find the file's nodes with naming_lines_where (NodesByFile). Commit 3dbdc39f8",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran skipped_folders, graph_sources, kept_scans, build_order, session_practice_roots and session_file specs: 6/6 pass. GraphSources.files on this repository's every practice, in a process of its own: 0.25-0.35 s before, 0.035 s after. Pushed 3dbdc39f8, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Files",
+      "title": "The Files app and file viewer stop walking the whole repository and graph on every call"
+    },
+    {
+      "id": "9dd645c9121d",
+      "text": "From the Stories robot on card 13ae4a805e89: epic.move_story_tests moved only story files and left Show Tickets On Board's walk screenshots behind; make it move every file of the folder. And fix the live pointers to the old folder move-work-forward-on-session-board through node tools where they are node text: choose_and_hand_off_session_story.test.md line 10; work_in_a_session_story.test.md lines 111, 112, 232; the Scenarios: lines in choose-and-hand-off-session.story.shared.py, act-on-violations-in-the-violations-window.story.shared.py, read-violations-in-the-violations-window.story.shared.py.",
+      "steps": [
+        {
+          "text": "Failing example in story_map_edits_spec.py: epic.move_story_tests on a folder holding a walk screenshot beside the story files moves the screenshot too and leaves the old folder gone",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Move every file of the folder: OpenedStoryMap.story_folder_moved_whole (was story_tests_moved_in_other_languages), called from StoryNode.written_everywhere, moves the other languages' story tests then every file left (StoryFolderMoved with no suffix), telling the graph only of files it holds and the folders it took away, never reading a screenshot again. story_map_edits_spec 401 pass, story_folder_moved_spec pass. Commit a94ea36aa",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed the old-folder pointers: three story Evidence tables through story.edit_description; Choose And Hand Off Session's description by hand (epic.edit_description refused: no Epic 'interact-with-generated-content-using-guidance-panel/choose-and-hand-off-session' on its story map); the Scenarios: and header lines of 31 story test files. \"Moved on / moved from / > From ... generated\" notes left as history. Commit edd6b0c98",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Moving an epic's story tests moves every file in the folder, and nothing points at the old folder"
+    }
+  ]
+}

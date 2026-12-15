@@ -2,38 +2,20 @@
 
 from __future__ import annotations
 
-import json
-from typing import Any, List, Optional
+from pathlib import Path
+from typing import Any, Callable, List, Optional
 
 from harness.graph.edit_write import EditWrite
 from harness.markdown.format import Format
+from harness.graph.node_add import NodeAdd
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
 
 # The edits a drawing that lists a node's order or what it serves draws again: a move, a screen's stories and scenarios
-# moved, taken off or relinked, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
-_DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_shown", "relink_shown", "add_shown", "remove_steps_served_alone",
-                      "remove_step_served_alone", "relink_step_served_alone", "move_under")
-
-
-class FieldNotEditable(ValueError):
-    """A field edit names a field this kind of node has no tool to write, such as a screen's regions, which their own
-    tools change."""
-
-    def __init__(self, node: "UxNode", field: str) -> None:
-        super().__init__(f"{type(node).__name__} {node.name!r} has no field {field!r} to edit; its fields are {', '.join(node.editable_fields)}")
-        self.field = field
-
-
-class FieldNotAMapping(ValueError):
-    """An edit of one of a node's mapping fields, such as a map's production_views or a screen's state, whose text is
-    no JSON object."""
-
-    def __init__(self, node: "UxNode", field: str, text: str) -> None:
-        super().__init__(f"{type(node).__name__} {node.name!r} keeps {field} as a mapping; write it as a JSON object, such as "
-                         f'{{"page": "cart"}} or {{"BoardView": "space/kanban/app/src/board/BoardView.tsx"}}, not {text!r}')
-        self.field = field
+# moved, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
+_DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_steps_served_alone",
+                      "remove_step_served_alone", "relink_step_served_alone")
 
 
 class UxNode(PersistentNode):
@@ -51,13 +33,8 @@ class UxNode(PersistentNode):
         ("StoryDemoControl", "Region"),
         ("Interaction", "Control"),
         ("Interaction", "StoryDemoControl"),
+        ("Interaction", "Screen"),
     }
-    # The fields of this kind its edit_field tool writes, each a single value its record keeps; none for a kind with no
-    # such tool.
-    editable_fields: tuple[str, ...] = ()
-    # The fields of editable_fields its kind keeps as a mapping, whose edit's text is that mapping written as a JSON
-    # object.
-    MAPPING_FIELDS: tuple[str, ...] = ()
 
     @property
     def node_path(self) -> str:
@@ -74,44 +51,19 @@ class UxNode(PersistentNode):
         """How format writes edit of a UX node: a field is written by rendering the node's record through each format's
         adapter (``PersistentNode.rendered``); a move is drawn again in a drawing that holds the order, as a region's
         strip of controls in draw.io lists them in the order the map keeps them, a drawing that keeps each element
-        where it was placed passing it (``edit_left_out_by``); a screen's stories and scenarios moved to another screen
-        or taken off, and a field or one link of steps it served alone taken out or relinked, are drawn again too, as draw.io's callout under
+        where it was placed passing it (``edit_left_out_by``); a screen's stories and scenarios moved to another screen, and a field or one link of steps it served alone taken out or relinked, are drawn again too, as draw.io's callout under
         each screen lists them; code writes nothing of a region or a control moved under another holder, as it writes
         nothing of a move before a sibling; any other edit as every node's."""
         if edit in _DRAWN_AGAIN_EDITS and format in DRAWN_FORMATS and format != self.lines_format:
             return EditWrite.DRAWN_AGAIN
         if edit == "move_under" and Format(format).is_code:
             return EditWrite.NOTHING
-        return self._renders_in(format, edit) if edit == "edit_field" else super().writes_edit_in(format, edit)
+        return super().writes_edit_in(format, edit)
 
-    def field_edited(self, field: str, text: str) -> UxNode:
-        """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering its record through
-        its format's adapter, and have the knowledge graph take it; answer the node. A field its kind does not edit is
-        refused before any line is written (*FieldNotEditable*), and so is text for a mapping field that is no JSON object
-        (*FieldNotAMapping*)."""
-        if field not in self.editable_fields:
-            raise FieldNotEditable(self, field)
-        return self.rendered("edit_field", field=field, text=self._mapping_of(field, text) if field in self.MAPPING_FIELDS else text)
-
-    def _mapping_of(self, field: str, text: str) -> dict:
-        """text, the edit of a mapping field, read as the JSON object it writes."""
-        try:
-            mapping = json.loads(text)
-        except json.JSONDecodeError as unread:
-            raise FieldNotAMapping(self, field, text) from unread
-        if not isinstance(mapping, dict):
-            raise FieldNotAMapping(self, field, text)
-        return mapping
-
-    def part_put_in(self, node_type: str, name: str, **fields: str) -> "UxNode":
-        """Put a new node of node_type, called name and with fields, under this node in its file: a format that writes
-        each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
-        raise OwnLinesNotWritten(self, f"new {node_type}")
-
-    def moved_under(self, holder: "UxNode") -> "UxNode":
-        """Move this node, with every node under it, to be the last of its kind under holder: a format that writes each
-        node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
-        raise OwnLinesNotWritten(self, "move_under")
+    def child_written(self, add: NodeAdd) -> Any:
+        """Write the new node add puts under this one in its file: a format that writes each node's record on lines of
+        its own, as the JSON document does, says how; any other refuses it."""
+        raise OwnLinesNotWritten(self, f"new {add.kind}")
 
     def holds_screens_in(self, format: str) -> bool:
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""
@@ -119,18 +71,44 @@ class UxNode(PersistentNode):
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
-        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write; nor in a
+        their parts, as the UX context holds only the map's scope and notes: there only an edit of one of them is
+        written (``_context_written_in``); nor in a
         format of another fidelity that places the node nowhere (``_placed_nowhere_in``). A field
         written in a drawing is drawn as a rename is (``_drawn_renamed``), each element of the drawing paired with the id
         the render now gives it, since a field can be part of that id, as a board keys a region by its area: drawn again
         without the pairing, the element under its old id would stay beside the new one."""
         if not self.holds_screens_in(format):
-            return True
+            return self._context_written_in(format, change)
         if format in DRAWN_FORMATS and change.operation == "edit_field":
             return self._drawn_renamed(format, change)
         if self._placed_nowhere_in(format):
             return self._nothing_to_write_in(format)
         return super().lines_written_in(format, change)
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format's file, which holds the map's scope, notes and invariants alone: nothing for a node
+        that holds none of them."""
+        return True
+
+    def _context_file_written(self, format: str, edited: Callable[[Any, str], str]) -> bool:
+        """Write the map's context file of format (``_context_file_in``) as edited makes its text with format's adapter;
+        nothing when the project keeps none there."""
+        adapter, file = self._formats_writing(format).adapter_class(format)(), self._context_file_in(format)
+        if not file.is_file():
+            return True
+        texts = self.persisted_on.file_texts
+        before = "".join(f"{line.rstrip()}\n" for line in texts.of(file))
+        after = edited(adapter, before)
+        if after != before:
+            ending = texts.new_line(file)
+            texts.write(file, [line + ending for line in after.splitlines()])
+        return True
+
+    def _context_file_in(self, format: str) -> Path:
+        """The map's context file of format, where its fidelity places it beside the map's own file or else where its
+        adapter does (``context_beside``)."""
+        own = Path(self._source_root) / self.change_file
+        return self._drawing_beside(own, format) or self._formats_writing(format).adapter_class(format)().context_beside(own)
 
     def _placed_nowhere_in(self, format: str) -> bool:
         """Whether format is a format besides its own file's, neither drawn again from the graph nor code, in which the

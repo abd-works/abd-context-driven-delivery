@@ -353,12 +353,13 @@ export class StoryOnPage extends StoryNodeOnPage<StoryClientGenerated> {
     return this.story.story_type
   }
 
-  // The one the story's heading points from, such as Customer; empty when no one is named.
+  // Who the story's heading points from, such as Customer, or every one of several, `Customer, Clerk`; empty when no one
+  // is named.
   get actor(): string {
     return this.story.actor
   }
 
-  // Name actor as the one the story serves, shown at once and saved through the story's own tool.
+  // Name actor as the one the story serves, or each of several, in place of every one it had, shown at once and saved through the story's own tool.
   changeActor(actor: string): Answer {
     return this.edited(changed(this.id, story => ({ ...story, actor })), tools => tools.changeActor(actor))
   }

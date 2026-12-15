@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:36.184315+00:00",
+  "prompts": [
+    {
+      "id": "8376b53921e2",
+      "text": "Review fix for card 971e99fb3a85. Add a heavy budget test for renaming a class other files import and a member other files call, recording a measured fact through harness/metrics at the 1 s target, and update the two rename lines in .context/performance/combinations.md (now 'at most 5 s, unmeasured'). Write it and see it fail or pass once; list it for the lead to run after the server restart.",
+      "robot": "Class tools",
+      "title": "Time the two renames against 1 s"
+    }
+  ]
+}

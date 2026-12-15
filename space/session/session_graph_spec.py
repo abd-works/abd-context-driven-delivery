@@ -19,16 +19,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be, be_below, be_none, contain, equal, expect, raise_error
+from expects import be, be_below, be_none, contain, contain_only, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, which a ticket's stage reads
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat
+from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
@@ -37,6 +39,9 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
+from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn
+from harness.graph.writes_after_answer import WritesAfterAnswer
+from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
@@ -335,11 +340,16 @@ with description("a session's graph"):
     # The first graph a process reads imports every practice's graph reading, which later reads use as it is; read
     # once here, so the first example does not pay for that import.
     with before.all:
+        # Most contexts read a project of their own, made once for their examples; each is removed once they all ran.
+        self.made = SPEC_FOLDERS.since()
         warmed_home = ExampleHome()
         _session_with_code().graph_trees([TICKET_FILE, BOARD_FILE])
         # The first graph made current in a process loads what every later one uses.
         _session_with_code().session_graph.current()
         warmed_home.close()
+
+    with after.all:
+        self.made.remove()
 
     with context("asked for the trees of both code files"):
         with before.all:
@@ -348,7 +358,41 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
-    # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below.
+    with context("that draws a drawing, in a checkout of two sessions"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            self.drawing = self.session.checkout.root / "map.drawio"
+            self.session.graph.render_stamps.places.redrawn(self.drawing, "", "<mxfile/>", CellsPlaced())
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            self.other = sessions.current().graph.render_stamps.places
+
+        with after.all:
+            self.home.close()
+
+        with it("should keep where it drew the cards for the other session's graph too"):
+            expect(self.other.last(self.drawing)).not_to(be_none)
+
+    # CDR 0007, kept by the whole check since a session's graph opens by names.
+    with context("checked whole for the first time, in a repository whose main session was"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            sessions.switch("main")
+            sessions.current().graph.reads.checked_whole().reads.save_whole()
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
+                self.found = {node.name for node in Sessions(self.session.checkout.root).current().graph.reads.checked_whole().member_nodes()}
+
+        with after.all:
+            self.home.close()
+
+        with it("should start from what the main session's check saved, reading nothing whole"):
+            expect(self.found).to(contain("Ticket", "Board"))
+
+    # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
+    # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
+    # and screens, and nothing whole, so no graph saved is no reason to read the whole working copy.
     with context("made current with no graph saved"):
         with before.all:
             self.current_home = ExampleHome()
@@ -361,21 +405,21 @@ with description("a session's graph"):
         with after.all:
             self.current_home.close()
 
-        with it("should answer that it rebuilt the whole graph, and why"):
-            expect(self.rebuilt).to(equal(GraphRebuilt("no graph is saved yet")))
+        with it("should answer that it rebuilt nothing, since it opened by names"):
+            expect(self.rebuilt).to(be_none)
 
-        with it("should write a graph line in the session log naming why"):
-            expect(self.logged).to(contain("graph rebuilt the whole graph: no graph is saved yet"))
+        with it("should write no line of a whole graph read in the session log"):
+            expect(self.logged).not_to(contain("graph rebuilt the whole graph"))
 
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):
                 expect(self.again).to(be_none)
 
-            with it("should write no other graph line"):
-                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
+            with it("should write no graph line"):
+                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(0))
 
-    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the whole read runs on a thread of its own, and
-    # a view asking while it runs waits for that read instead of starting a second one.
+    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the read runs on a thread of its own, and a view
+    # asking while it runs waits for that read instead of starting a second one.
     with context("warmed, then made current while the warm read runs"):
         with before.all:
             def warmed_then_current(session):
@@ -385,11 +429,11 @@ with description("a session's graph"):
 
             self.rebuilt, self.logged = _read_once(warmed_then_current)
 
-        with it("should answer that it rebuilt nothing, since the warm read made it current"):
+        with it("should answer that it rebuilt nothing"):
             expect(self.rebuilt).to(be_none)
 
-        with it("should read the whole graph once"):
-            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
+        with it("should read no whole graph, since it opens by names"):
+            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(0))
 
     # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
     # about 8 s of Python on this repository that every other call waited behind. The warm read places them.
@@ -435,28 +479,6 @@ with description("a session's graph"):
 
         with it("should read the graph as the chat's call, so its changes are written once they stop"):
             expect(self.answered).to(equal([True]))
-
-    # Card c68d1011c2f3: a render made just after a restart waited minutes for the warm read the server began as it
-    # started, heard nothing, and Claude Code gave up on it after five.
-    with context("warmed, then made current by a call that listens to its progress while the warm read runs on"):
-        with before.all:
-            def warmed_then_heard(session):
-                heard: list[str] = []
-
-                def slow_read(*_):
-                    report_progress("Reading the working copy")
-                    time.sleep(0.05)
-
-                with patch.object(Graph, "load_json", side_effect=slow_read), patch("space.session.session_graph.WAIT_REPORT_SECONDS", 0.01):
-                    session.session_graph.warm()
-                    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=heard.append)):
-                        session.session_graph.current()
-                return heard
-
-            self.heard = _read_once(warmed_then_heard)
-
-        with it("should tell its caller, while it waits, what the warm read last said it is doing"):
-            expect(self.heard).to(contain("Waiting for the session's graph read begun as it opened: Reading the working copy"))
 
     # Card f9404bdee491: an edit holding the Change Log's turn loaded a story map, which waited for the warm read, while
     # the warm read's replay of the log waited for that turn, and every tool waited behind them.
@@ -828,7 +850,7 @@ with description("a session's graph"):
 
     # ryder-04 (card b8576717bdd3): the folds of a file made the session's whole graph current, which read the whole
     # working copy again (fifteen minutes and more on this repository) once the Graph app had narrowed the graph to its
-    # practice roots, and held the Graph app's next open behind it. A file's folds come from that one file.
+    # practices' folders, and held the Graph app's next open behind it. A file's folds come from that one file.
     with context("asked, as the viewer asks, for the folds of a code file and what its lines open, with no rules"):
         with before.all:
             def read(session):
@@ -886,6 +908,9 @@ with description("a session's graph"):
         with after.all:
             self.home.close()
 
+        with it("should count no graph of the session among those the process holds open"):
+            expect(self.session.session_graph.node_counter).to(be_none)
+
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
 
@@ -898,21 +923,20 @@ with description("a session's graph"):
                     self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                 expect(settles).to(equal([]))
 
-        # A change answered for a chat is written to graph.json only once the changes stop (*PutOffSave*), so a graph
-        # let go before then would lose it: the next ask opens the graph from its file.
-        with context("that holds a change its file does not"):
+        # A graph opened by names holds what its files write and no more (card baf9af6cecfc): the files are what the next
+        # ask reads, so letting it go writes no graph file.
+        with context("that was opened by names and changed"):
             with before.all:
-                def let_go_unsaved(session):
+                def let_go_changed(session):
                     session.session_graph.current()
-                    session.session_graph.saved_file.unlink()
-                    session.session_graph.graph.reads.saving.add()
+                    session.session_graph.graph.reads.changed_unsaved()
                     session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                     return session.session_graph.saved_file.is_file()
 
-                self.saved = _read_once(let_go_unsaved)
+                self.saved = _read_once(let_go_changed)
 
-            with it("should write the graph to its file before letting it go"):
-                expect(self.saved).to(be(True))
+            with it("should write no graph file as it lets it go"):
+                expect(self.saved).to(be(False))
 
         # Card e7b35642083b: the session gives its graph the session's own practices, which it keeps; each practice's
         # reading went on holding the graph and its nodes after the session let go of it, so no collection freed it.
@@ -937,6 +961,11 @@ with description("a session's graph"):
 
         with it("should keep the graph it holds"):
             expect(self.session.session_graph.graph).to(be(self.held))
+
+        with it("should count its nodes as the process's, for its repository"):
+            nodes = sum(len(practice.reading.in_graph.nodes()) for practice in self.held.practices.opened.values())
+            sessions = self.session._sessions
+            expect([(each.repository, each.session, each.count_nodes()) for each in sessions.held.graphs_open()]).to(equal([(sessions.repo.main_clone.root, self.session.name, nodes)]))
 
     # Card ef3fb5c98c36: a session forgets its graph when its root or work folder moves, and its practices then hold none
     # of the graph's nodes (card e7b35642083b), while a call that began on the graph, such as a catch-up after a restart,
@@ -1025,3 +1054,38 @@ with description("a session's graph"):
 
         with it("should tell the person to free space, with nothing to call again"):
             expect(json.loads(self.sent[0].text)["context"]).to(equal("Free space on the drive; nothing needs calling again."))
+
+    # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
+    # the chat the checkout was assigned to, or to the server's log alone.
+    with context("drawing a chat's edit after its answer, in another chat's call"):
+        with before.all:
+            home = ExampleHome()
+            session = _session_with_code()
+            chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
+            change = NodeChange("", "sell-books", ".context/story-map.md", "rename", {}, position=4)
+            told = [lambda: session.session_graph.places_put_back(PutBackOn("story-map.drawio", ("'Add Book' stood elsewhere.",))),
+                    lambda: session.session_graph.kept_by_hand(KeptByHand("story-map.drawio", ("'Add a Book' stays.",))),
+                    lambda: session.session_graph.hand_edit(HandEdit(change, "story-map.drawio", "drawio", "")),
+                    lambda: session.session_graph.failed(FailedWrite(change, "drawio", "story-map.drawio", "it is read only"))]
+            try:
+                with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}), patch.object(CALLS_BEING_ANSWERED, "once_answered", lambda follow: None):
+                    asking = {}
+                    for name in ("chat-editing", "chat-rendering"):
+                        Chat(chats_folder / name).check_in(folder=str(session.checkout.root))
+                        asking[name] = ToolCall(request=ToolRequest(chat=ChatPointer(name)))
+                    writes = WritesAfterAnswer(ChangeLog(None))
+                    with CALLS_BEING_ANSWERED.answering(asking["chat-editing"]):
+                        for each in told:
+                            writes.add(each)
+                    with CALLS_BEING_ANSWERED.answering(asking["chat-rendering"]):
+                        writes.write_waiting()
+                    self.sent = {name: [json.loads(message.text)["failure"] for message in Chat(chats_folder / name).messages()] for name in asking}
+            finally:
+                shutil.rmtree(chats_folder, ignore_errors=True)
+                home.close()
+
+        with it("should tell the chat that made the edit which places were put back, what a person's words there hid, that the drawing was changed by hand, and that it was not written"):
+            expect(self.sent["chat-editing"]).to(contain_only(contain("stood elsewhere"), contain("'Add a Book' stays"), contain("was changed by hand"), contain("it is read only")))
+
+        with it("should tell the other chat nothing"):
+            expect(self.sent["chat-rendering"]).to(equal([]))

@@ -7,6 +7,9 @@
 **/graph.json
 **/edited-graph.json
 **/change-log.jsonl
+**/render-stamps.jsonl
+**/drawn-places/
+**/last-drawn/
 **/session.err
 **/last-chat-injected-rules.md
 **/injected-rules.txt

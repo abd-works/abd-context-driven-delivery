@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import List
+from typing import List, Optional
+
+from cdd_guidance.practices.source_code import quotes_filled
 
 
 
@@ -40,6 +42,20 @@ def is_primitive_type(type_name: str) -> bool:
     if type_name.lower().strip() in _PRIMITIVE_TYPE_NAMES:
         return True
     return type_name[0].islower()
+
+
+def default_apart(written: str) -> tuple[str, Optional[str]]:
+    """written, a member's or a parameter's `name: type = default`, as what stands before the default, and the default:
+    none when it writes no `=`, and empty when it writes one with nothing after it."""
+    depth = 0
+    for at, character in enumerate(quotes_filled(written)):
+        if character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+        elif character == "=" and not depth and written[at + 1:at + 2] not in (">", "="):
+            return written[:at].strip(), written[at + 1:].strip()
+    return written.strip(), None
 
 
 def parse_parameter(name_and_type: str) -> tuple[str, str]:

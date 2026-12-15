@@ -123,7 +123,7 @@ class ReportText:
         """How many graph violations the report holds, across how many rules, how many candidates the rules that require
         a judge listed, which are counted apart since nothing has decided they are wrong, how many it leaves out because a person
         accepted them, and how many rules the AI judges; with no graph checked, that the judgment covers the files
-        alone; and each named path the graph read no node from."""
+        alone; each path to check the graph read no node from; and each fidelity nothing was checked of."""
         found = self._checked.violations()
         violations = [violation for violation in found if not violation.is_candidate]
         candidates = [violation for violation in found if violation.is_candidate]
@@ -136,17 +136,21 @@ class ReportText:
             lines.append(self._accepted_line(accepted))
         if unread:
             lines.append(self._unread_line(unread))
+        if self._checked.files_left:
+            lines.append(self._files_left_line(self._checked.files_left))
+        if self._checked.outside_areas:
+            lines.append(self._outside_areas_line(self._checked.outside_areas))
         lines.extend([f"**AI rules in scope:** {len(self._rules_in_scope())}", ""])
         return lines
 
     def _graph_result_lines(self, violations: list[Violation], unread: list[str]) -> list[str]:
         """What the graph rules found: that no graph was checked, how many violations across how many rules, or that
-        every rule passed; nothing when the graph read no node from any named path, which the unread line says."""
+        every rule passed; nothing when the graph read no node from any path it was to check, which the unread line says."""
         if not self._checked.files:
             return ["**No graph checked.** The judgment covers the checked files."]
         if violations:
             return [f"**Total graph violations:** {len(violations)}", f"**Rules with graph hits:** {len(Violation.by_rule(violations))}"]
-        if len(unread) < len(self._checked.edited) or not unread:
+        if len(unread) < len(self._checked.files_built_from) or not unread:
             return ["**No graph rule violations.** All scanned graph rules passed."]
         return []
 
@@ -157,10 +161,21 @@ class ReportText:
         return f"**Accepted violations left out:** {len(accepted)}. A person accepted them as they are, in `{kept}`; do not report them again."
 
     def _unread_line(self, unread: list[str]) -> str:
-        """That no graph rule ran on the named paths the graph read no node from, so nobody reads a report with no
+        """That no graph rule ran on the paths the graph read no node from, so nobody reads a report with no
         violation as those files passing the graph rules."""
         named = ", ".join(f"`{path}`" for path in unread)
         return f"**No graph rule ran on:** {named}. The graph read no node from them, so only the AI rules judge them."
+
+    @staticmethod
+    def _files_left_line(left: int) -> str:
+        """That the report is of the files named alone: how many other changed files are read only after it."""
+        files = "1 other file changed and is" if left == 1 else f"{left} other files changed and are"
+        return f"**Not a check of everything:** {files} read after this answer. None of them uses what the checked files declare, or declares what they use."
+
+    def _outside_areas_line(self, fidelities: list[FidelityGuidance]) -> str:
+        """That nothing was checked of fidelities, so nobody reads a report with no violation as their files passing."""
+        named = ", ".join(f"`{fidelity.slug}`" for fidelity in fidelities)
+        return f"**Not checked:** {named}. The session's areas hold no file of it: name its files in paths, put its nodes in an area, or pass whole: true."
 
     def _rules_in_scope(self) -> list[Rule]:
         """The rules the judge judges: the one the call names, else every rule the listed guidance checks."""

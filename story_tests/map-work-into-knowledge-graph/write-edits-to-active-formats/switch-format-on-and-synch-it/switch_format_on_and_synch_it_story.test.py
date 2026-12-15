@@ -82,6 +82,10 @@ class FormatsProject:
     def drawn(self) -> str:
         return (self.root / STORY_MAP_DRAWING).read_text(encoding="utf-8")
 
+    def cells_named(self, name: str) -> int:
+        """How many cells of the drawing show name: a cell that links to its node keeps its words as its label."""
+        return sum(self.drawn.count(f'{words}="{name}"') for words in ("value", "label"))
+
 
 # Story: Switch Format On And Synch It
 # Actor: Person
@@ -95,11 +99,11 @@ with story("Switch Format On And Synch It"):
             self.project.call("story.rename", file=STORY_MAP, read_path=REMOVE_BOOK, name="Remove One Book")
         with when("the Person switches the drawio format on in the Story UI"):
             # Person -> story-map.activate_format("drawio") -> FidelitySessionOutput.choose_format -> Graph.synch
-            #   -> Graph._synched(FidelityFormat stories/story_map/drawio) -> PersistentNode.written_behind_in("drawio", change)
-            #   -> ChangeLog.passed(stories/story_map/drawio, position)
+            #   -> Graph._synched(FidelityFormat stories/story_map/drawio) -> DrawingsCaughtUp.draw_next()
+            #   -> DrawnAgain.caught_up(...) -> ChangeLog.wrote(stories/story_map/drawio, position)
             self.project.call("story-map.activate_format", file=STORY_MAP, format="drawio")
         with then(".context/story-map.drawio holds both changes"):
-            expect((self.project.drawn.count('value="Add One Book"'), self.project.drawn.count('value="Remove One Book"'))).to(equal((1, 1)))
+            expect([self.project.cells_named(name) for name in ("Add One Book", "Remove One Book", "Add Book", "Remove Book")]).to(equal([1, 1, 0, 0]))
         with and_("the drawio badge shows caught up"):
             expect((self.project.badge("drawio")["active"], self.project.badge("drawio")["behind"])).to(equal((True, 0)))
 

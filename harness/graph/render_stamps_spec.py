@@ -85,12 +85,14 @@ with description("a render-format file the graph wrote"):
         with it("should still be read as it is, the hand edit included"):
             expect(self.stamps.as_it_is(self.drawing)).to(equal(_DRAWN.replace('id="0"', 'id="moved"')))
 
-        with context("then taken as it is by a synch"):
-            with before.each:
-                self.taken = self.stamps.taken_as_they_are()
+        with context("then a synch run"):
+            with it("should still refuse a write over the hand edit"):
+                self.stamps.let_go_of_deleted()
+                expect(lambda: self.stamps.write(self.drawing, _DRAWN)).to(raise_error(FileChangedOutside))
 
-            with it("should name the file taken"):
-                expect(self.taken).to(equal([self.drawing.resolve()]))
+        with context("then rendered again, as the Render action stamps it"):
+            with before.each:
+                self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
 
             with it("should be written over again"):
                 self.stamps.write(self.drawing, _DRAWN)
@@ -335,7 +337,7 @@ with description("the stamps of a graph, kept with its saved graph and restored 
             self.restored = RenderStamps(clock=_LATE)
             self.restored.write(self.drawing, _DRAWN, RenderedBy("ux", "mockup"))
             self.drawing.unlink()
-            self.restored.taken_as_they_are()
+            self.restored.let_go_of_deleted()
 
         with it("should give a save that keeps no stamp of it over the file's"):
             expect(self.restored.saved(self.root).over(SavedStamps(self.root.resolve(), self.kept)).stamps).to(equal({}))

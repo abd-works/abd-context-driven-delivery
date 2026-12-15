@@ -2,7 +2,7 @@
 practice works at, by its practice's schema and the schemas of the patterns its graph applies."""
 
 from expects import have_len, be_empty, contain, equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
@@ -98,6 +98,19 @@ with description("conforms to schema"):
 
         with it("should be a rule of every node"):
             expect(self.clear.rules.slugs).to(contain(ConformsToSchema.slug))
+
+        with context("with a relationship that leads to two targets"):
+            with it("should fail naming both and the schema that lets it lead to one"):
+                for name in ("Line", "Payment"):
+                    self.graph.edges.relate("target", self.lines, _node(self.practice, "OoadClass", name))
+                expect([gap for gap in _gaps(self.practice) if "'lines'" in gap]).to(equal([
+                    "Relationship 'lines' leads by target to 2 nodes, Line and Payment, and the clean_engineering practice schema lets it lead to one."
+                ]))
+
+        with it("should pass two nodes where the schema lets a relationship lead to many"):
+            for name in ("Line", "Payment"):
+                self.graph.edges.relate("dependsOn", self.cart, _node(self.practice, "OoadClass", name))
+            expect([gap for gap in _gaps(self.practice) if "dependsOn" in gap]).to(be_empty)
 
     with description("a scenario of a story test read from its file"):
         with before.each:

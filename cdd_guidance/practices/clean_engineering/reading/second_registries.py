@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
-from cdd_guidance.practices.source_code import BracketStructure
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, BracketStructure
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -41,6 +41,7 @@ _EXPORT_LISTS = frozenset({"__all__"})
 _CLOSERS = {"[": "]", "(": ")", "{": "}"}
 # A collection must name at least two classes to be a registry worth comparing.
 _FEWEST_CLASSES_COMPARED = 2
+_CODE_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 
 
 class SecondRegistries:
@@ -48,7 +49,7 @@ class SecondRegistries:
     file keeps the pairs its files take part in, with the classes they share (``second_registries``)."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads((SECOND_REGISTRIES,), types=frozenset({"Module", "Package"}), facts=frozenset({"imported_classes_by_file"}), texts=True, with_classes=True)
+    reads = FactReads((SECOND_REGISTRIES,), types=frozenset({"Module", "Package"}), facts=frozenset({"imported_classes_by_file"}), texts=True, with_classes=True, for_rules=True)
 
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses") -> None:
         self._test_code = in_graph.practice.reading.test_code
@@ -64,11 +65,11 @@ class SecondRegistries:
     def reads_text_as_before(cls, reading: "GraphReading", files: "set[str]") -> bool:
         """Whether each of files, the code files a refresh read again, assigns the collections it assigned when these
         were last compared, so comparing the collections of every file again would find what it found. Test code's are
-        never compared."""
+        never compared, and a module card or a model document assigns none."""
         if not reading.collections_read:
             return False
         kept, root = reading.code_index.kept_files, Path(reading.in_graph.source_root)
-        texts = {file: kept.file(root / file) for file in files if not reading.test_code.is_test_code(file)}
+        texts = {file: kept.file(root / file) for file in files if Path(file).suffix in _CODE_SUFFIXES and not reading.test_code.is_test_code(file)}
         return all(file in reading.collections_read and text is not None and _KEPT_COLLECTIONS(text.text, file.endswith(".py")) == reading.collections_read[file] for file, text in texts.items())
 
     def record(self) -> None:

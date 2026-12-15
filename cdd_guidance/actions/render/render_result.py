@@ -8,6 +8,7 @@ person in a file already there, and ``board``, ``batches`` and ``publish`` for a
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +17,18 @@ from harness.installation.data_class import data_field
 from harness.markdown.format import Format
 
 
+# How many of the things a render added an entry it kept names as what may have replaced it, those sharing the most
+# words with it: a story map drawn again kept 75 cells and named the same 105 added cells with each, 1.25 MB of answer.
+CLOSEST_ADDED = 5
+_WORD = re.compile(r"[^\W_]+")
+
 # What a result that kept something tells the agent to do with each entry of migrate. The person's ruling of
 # 2026-11-22: no rule tells what a render drew from what a person added; an agent decides each entry by reading it.
 DECIDE_EACH = (
     "Each entry of migrate is something a file held that the source it was rendered from no longer holds, or writes "
     "otherwise. The render kept it where it was, so nothing is lost, and hands it to you to decide. Go through every "
     "entry of migrate, open its file, and decide by reading the leftover against what the source now holds and against "
-    "may_have_replaced_it, the things the render added: its functionality or content moved somewhere, so move it there "
+    "may_have_replaced_it, the things the render added that share the most words with it: its functionality or content moved somewhere, so move it there "
     "and take the leftover out; it was merged into something else, so fold it in and take the leftover out; it is no "
     "longer needed, so remove it; or it is still wanted and the source is behind, so put it back in the source and "
     "render again. An entry that names signature_differs is decided the same way: whether the file's line or the "
@@ -33,7 +39,9 @@ DECIDE_EACH = (
     "identity and stands at no place of a node the file held, so it took none of the file's words, links or identity: "
     "open the file, find the node the file held for it, if any, under another name or at another place, and give the "
     "written node what that one held, then give the source the identity the file wrote it with, so the next render joins "
-    "them. Decide each by reading both: who added it or who "
+    "them. An entry that names place_not_kept is a card or bar the person moved or sized in the drawing, which the render "
+    "drew where its node belongs: tell the person, with the place it had; to move a story to another sub-epic, move it in "
+    "the story map itself and render again. Decide each by reading both: who added it or who "
     "removed it plays no part, and no rule decides it for you. Where reading both does not tell you, ask the person, "
     "naming the file, the leftover and what may have replaced it. Until you have decided an entry, it stays where it is."
 )
@@ -94,6 +102,15 @@ class KeptMember(Migration):
         self._kept = kept
         self._replaced_by = list(may_have_replaced_it or [])
 
+    @classmethod
+    def from_added(cls, file: Path, kept: str, added: list[str]) -> KeptMember:
+        """What only the file held, kept, with the few of added, what the render added, that share the most words with
+        it (``CLOSEST_ADDED``), most first and in added's order among equals; none that shares no word."""
+        words = _words_of(kept)
+        shared = [(len(words & _words_of(each)), place, each) for place, each in enumerate(added)]
+        closest = sorted((entry for entry in shared if entry[0]), key=lambda entry: (-entry[0], entry[1]))
+        return cls(file, kept, [each for _count, _place, each in closest[:CLOSEST_ADDED]])
+
     @property
     @data_field
     def kept(self) -> str:
@@ -107,6 +124,10 @@ class KeptMember(Migration):
     @property
     def member(self) -> str:
         return self._kept
+
+
+def _words_of(text: str) -> set[str]:
+    return {word.casefold() for word in _WORD.findall(text)}
 
 
 class DroppedCell(Migration):
@@ -145,6 +166,24 @@ class UnjoinedNode(Migration):
     @property
     def member(self) -> str:
         return self._unjoined
+
+
+class PlaceNotKept(Migration):
+    """A card, bar or lane of the drawing already there that the render drew elsewhere, or smaller, than a person left
+    it (*DrawnPlaces*). Named with the place it had, so nobody finds their own change undone without a word."""
+
+    def __init__(self, file: Path, place: str) -> None:
+        super().__init__(file)
+        self._place = place
+
+    @property
+    @data_field
+    def place_not_kept(self) -> str:
+        return self._place
+
+    @property
+    def member(self) -> str:
+        return self._place
 
 
 class SignatureDiffers(Migration):

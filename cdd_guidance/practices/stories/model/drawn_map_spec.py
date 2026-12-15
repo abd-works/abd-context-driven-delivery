@@ -3,15 +3,17 @@ render of the whole map writes them, in every drawn format, for the story map an
 are found from only the part of the map that holds the removed node (card 2f5349326f11)."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.stories.model.drawn_map import DrawnMap
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.stories_formats import EpicDrawnAlone, ThinSlicedMap
 from harness.annotations.name import Name
+from harness.catalog_generator.git_citation import GitCitation
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.spec_support import GraphOfModel
@@ -101,6 +103,7 @@ class _PartsOfMaps(_WholeMaps):
     alone = 0
 
 
+@SPEC_FOLDERS.cleaned
 def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> tuple[list[str], object]:
     """The drawing after node is renamed, and after it is renamed back, and the cells the next edit of node keeps of it
     then (*DrawnBefore* ``of_its_edit``)."""
@@ -158,6 +161,7 @@ def _with_actor_changed() -> StoryMap:
 _EDITS = {"a story added": _with_story_added, "two stories swapped": _with_stories_swapped, "a story given another actor": _with_actor_changed}
 
 
+@SPEC_FOLDERS.cleaned
 def _drawn_after(formats: _WholeMaps, format: str, edited) -> str:
     """The story map's drawing in format, drawn whole, then drawn again once the map is edited."""
     root = Path(SPEC_FOLDERS.made())
@@ -184,6 +188,18 @@ with description("an edit inside one epic at the top of a story map, in each dra
 
 
 with description("a removal of a story, a sub-epic and an epic, its cells found from the part of a story map that holds it, in each drawing") as self:
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        # What git answers in a folder of no checkout, without starting it for each board drawn.
+        self.no_checkout = patch.object(GitCitation, "from_branch", return_value=None)
+        self.no_checkout.start()
+
+    with after.each:
+        self.no_checkout.stop()
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
+
     with it("should find the cells a render of the whole map draws for it"):
         formats, found = Stories().formats, {}
         for drawing, (format, sliced) in _RENDERS.items():

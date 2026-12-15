@@ -9,8 +9,7 @@ import shutil
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.chat_pointer import ChatPointer
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import ToolCall
 from harness.graph.change_log import NodeChange
 from harness.graph.persistent_node import OwnLinesNotWritten
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -89,9 +88,11 @@ class _Project:
         self.call = ToolCall({}, self.root)
 
     def story(self, file: str, name: str):
-        """The story called name, on the map the session's graph holds of file."""
+        """The story called name, on the map the session's graph holds of file, loaded as a tool loads it, so a graph
+        opened by names has read the files behind it, its scenarios file and story tests (``StoryNode.load``)."""
         story_map = StoryMap.load(file, call=self.call)
-        return next(story for epic in story_map.epics for sub_epic in epic.epics for story in sub_epic.stories if story.name == name)
+        found = next(story for epic in story_map.epics for sub_epic in epic.epics for story in sub_epic.stories if story.name == name)
+        return Story.load(file, found.read_path, call=self.call)
 
     def write(self, file: str, text: str) -> None:
         """file written with text before the graph is first read."""
@@ -514,8 +515,6 @@ with description("a story map opened in a session, an edit of one of its nodes s
             expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
 
 
-_CHAT = "c0ffee00-1111-2222-3333-444455556666"
-
 
 # Bolt's finding: OpenedStoryMap.shown made the graph current without the tool's call, so a story map's first load after
 # a restart read the whole graph in the server's own process, never a worker, and its log line named no chat.
@@ -563,17 +562,4 @@ with description("a story map two of whose stories one call names, as a move nam
 
         with it("should load both from one map, made once"):
             expect(self.moved.story_map is self.before.story_map).to(equal(True))
-
-
-with description("a story map loaded first by a chat's call, no graph saved yet"):
-    with before.all:
-        self.project = _Project()
-        StoryMap.load(_MAP_FILE, call=ToolCall({}, self.project.root, ToolRequest(chat=ChatPointer(_CHAT))))
-        self.logged = [line for log in self.project.root.rglob("session.log") for line in log.read_text(encoding="utf-8").splitlines() if "rebuilt the whole graph" in line]
-
-    with after.all:
-        self.project.removed()
-
-    with it("should read the graph for that call, its log line naming the chat"):
-        expect([_CHAT in line for line in self.logged]).to(equal([True]))
 

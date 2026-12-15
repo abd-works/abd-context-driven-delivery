@@ -1,0 +1,145 @@
+{
+  "name": "kanban-planning-practice",
+  "title": "Kanban Planning Practice",
+  "scope": "feature",
+  "workpath": "",
+  "branch": "kanban-planning-practice",
+  "worktree": "C:\\dev\\abd-cdd-kanban-planning-practice",
+  "guidance": {
+    "stages": [
+      "discovery"
+    ],
+    "version": 8,
+    "chips": {
+      "diagram": false,
+      "markdown": true,
+      "code": true
+    }
+  },
+  "practices": {
+    "stories": {
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "scenarios": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "acceptance_tests": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "fidelities": {
+        "bounded_context": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "model": {
+          "formats": [
+            "drawio",
+            "markdown",
+            "python"
+          ]
+        },
+        "tactics": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "ux": {
+      "fidelities": {
+        "ia": {
+          "formats": [
+            "json",
+            "markdown"
+          ]
+        },
+        "mockup": {
+          "formats": [
+            "claude_artifact",
+            "html"
+          ]
+        },
+        "front_end_code": {
+          "formats": [
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "model": {
+          "formats": [
+            "drawio",
+            "markdown",
+            "python"
+          ]
+        },
+        "code": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "fidelities": {
+        "realization": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "behavior": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        },
+        "development": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    }
+  },
+  "test_tiers": {
+    "cdd_guidance/practices": {
+      "unit": "mamba"
+    }
+  },
+  "stage": "Hardening",
+  "stage_mark": "in-progress"
+}

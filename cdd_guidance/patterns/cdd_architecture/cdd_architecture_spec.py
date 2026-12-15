@@ -73,6 +73,20 @@ with description("a CDD architecture pattern"):
         with it("should keep lowdb for what CDD does not own"):
             expect(_MARKDOWN).to(contain("**lowdb is for state CDD does not own.**"))
 
+    # A pattern is followed while code is written, so its instructions name the node tools of each practice its graph
+    # overlay works on (its practices/ folders), as each implementation fidelity's do.
+    with context("whose instructions an agent reads"):
+        with it("should name the node tools of each practice it works on"):
+            expect(CddArchitecture().instructions).to(contain("#### Node tools", "`ooad-class.new_member`", "`epic.new_story`"))
+
+        with it("should say to use them first and to report a tool that fails or is missing"):
+            expect(CddArchitecture().instructions).to(contain("through these MCP tools first", "`mcp-fail-loud`"))
+
+        with it("should name DDD's domain class tools in the Claude Code mod pattern, which works on DDD"):
+            from cdd_guidance.patterns.cdd_claude_mod.cdd_claude_mod import CddClaudeMod
+
+            expect(CddClaudeMod().instructions).to(contain("`domain-class.new_member`"))
+
     with context("whose rules collection injects on matching paths"):
         with before.all:
             self.rules = CddArchitecture().rules

@@ -1,0 +1,18 @@
+{
+  "chat": "3da305fd-8205-4a34-aa1a-c6ee4d4ac523",
+  "taken_off": "2026-12-14T21:26:58.741130+00:00",
+  "prompts": [
+    {
+      "id": "d7a92fde673d",
+      "text": "[sent back] The person sent back step 5 of card [1249f42c1626]: \"1 yes\n\n2 yes\". It asked: Do the two rewritten stories say what you meant by a session setting its three areas?",
+      "robot": "Session",
+      "title": "Act on \"1 yes 2 yes\": Do the session stories now read as setting the three areas?",
+      "refers_to": {
+        "item": "1249f42c1626",
+        "step": 5,
+        "question": "Do the two rewritten stories say what you meant by a session setting its three areas?",
+        "answer": "1 yes\n\n2 yes"
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import itertools
 import re
 import textwrap
 from typing import Callable, Iterable, List, Optional, Tuple, Union
@@ -14,10 +15,13 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.block_links import links_read, links_written
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.bdd.model.spec_source import SIGNATURE
 
 _SPEC = "spec"
+# The module mamba's blocks are imported from.
+_MAMBA = "mamba"
 _MAMBA_BLOCKS = {"description": "description", "describe": "description", "context": "context", "it": "it", "_it": "it"}
 # Playwright names its blocks through `test`: `test.describe(...)`, `test.describe.serial(...)`, and `test(...)`.
 _SCRIPT_BLOCK = re.compile(
@@ -182,6 +186,7 @@ class CodeBddModel(BddModel):
             opened.append(f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}")
             closing = self._foreign(node.written and node.written.closing_body, inner)
             closed = [f"{indent}{line}" for line in self.block_close()]
+        opened.extend(f"{inner}{self.language.comment(line)}" for line in links_written(node))
         if isinstance(node, Observation):
             return opened + self._render_body(node, path, written) + closed
         return opened + self._render_inside(node, path, written) + closing + closed
@@ -207,6 +212,11 @@ class CodeBddModel(BddModel):
     def default_imports(self) -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must spell default_imports")
 
+    def blocks_imported(self, text: str) -> str:
+        """text, a spec in this language, with every name its blocks open imported, so a block a node edit added, such
+        as a context, does not stop the spec loading; text as it is in a language whose blocks need no import."""
+        return text
+
     def top_level_gap(self) -> List[str]:
         return [""]
 
@@ -226,6 +236,8 @@ class CodeBddModel(BddModel):
         """Read the lines inside one block: setup before the first child, each child with the lines above it,
         and return the lines after the last child. Every line between two children belongs to the child below it, and
         the comment and blank lines right above the first child belong to that child (``_comment_above_first``)."""
+        if not isinstance(node, BddModel):
+            inside = (inside[0] + links_read(node, self._lines[slice(*inside)]), inside[1])
         setup, leads, closing = InsideLines(self._lines, inside).split([(first, last) for first, last, _ in children])
         if children:
             setup, leads[0] = self._comment_above_first(setup, leads[0])
@@ -238,12 +250,36 @@ class CodeBddModel(BddModel):
 
     def _gap_read(self, holder: Union[BddModel, Description, Context], index: int) -> Optional[List[str]]:
         """The blank lines holder was read with above the block at index among those it holds, when it was read in this
-        language; none for a block past those it was read with, or a holder read in another format, as a spec read from
-        markdown is."""
+        language: for a block past those it was read with, put in since, those above its last, or the gap this language
+        leaves when it held one block or none; none for a holder read in another format, as a spec read from markdown
+        is."""
         written = holder.written
-        if written is None or written.language is not self.language or index >= len(holder.read_gaps):
+        if written is None or written.language is not self.language:
             return None
-        return holder.read_gaps[index]
+        if index < len(holder.read_gaps):
+            return holder.read_gaps[index]
+        if len(holder.read_gaps) > 1:
+            return holder.read_gaps[-1]
+        return self._gap(0 if isinstance(holder, BddModel) else 1, first=index == 0 and not self._statements(written.inside))
+
+    def _statements(self, lines: List[str]) -> List[str]:
+        """What each of lines says besides a comment, blank lines and whole comments left out."""
+        said = (line.split(self.language.line_comment)[0].strip() for line in lines)
+        return [line for line in said if line]
+
+    def block_indented(self, block: BehaviorBlock, depth: int) -> None:
+        """Have the lines block and every block under it were read with stand at depth levels, the indent of the place
+        block was moved to, each line by as much; a line that does not open with block's own indent is inside a text
+        of several lines, and stays as it is."""
+        first = block.written.heading[0]
+        was, now = first[: len(first) - len(first.lstrip())], self.language.indent * depth
+        pending = [block]
+        while pending:
+            each = pending.pop()
+            pending.extend(each.children_blocks())
+            for part in ("lead", "heading", "inside", "closing", "close"):
+                lines = getattr(each.written, part)
+                setattr(each.written, part, [now + line[len(was):] if line.strip() and line.startswith(was) else line for line in lines])
 
     def _numbered_from(self, first: int) -> None:
         """Number every block this spec read at the lines of its file, the text it read starting at line first of the
@@ -276,12 +312,16 @@ class CodeBddModel(BddModel):
         body = node.setup.in_language_of(kept.setup if kept is not None else CodeBody(), self.language)
         as_read = written.inside_for(body) if written is not None and body.language is self.language else None
         setup = as_read if as_read is not None else body.lines_in(self.language, inner, "")
+        children, statements = node.children_in_order(), self._statements(setup)
+        if children and statements and statements == self.empty_block():
+            # What the language writes in a block that holds nothing, such as `pass`, goes once it holds a block.
+            setup = []
         lines = list(setup)
-        for index, child in enumerate(node.children_in_order()):
+        for index, child in enumerate(children):
             lines.extend(self._render_block(child, path, first=index == 0 and not setup, gap=self._gap_read(node, index)))
-        if lines or as_read is not None:
+        if children or statements:
             return lines
-        return [f"{inner}{line}" for line in self.empty_block()]
+        return lines + [f"{inner}{line}" for line in self.empty_block()]
 
     def _written(self, node: Union[BddModel, BehaviorBlock], path: tuple) -> Optional[WrittenBlock]:
         """The node's own lines when it was read in this language, else the previous file's for the same block at the
@@ -338,7 +378,8 @@ class CodeBddModel(BddModel):
 
     def _read_observation(self, observation: Observation, inside: List[str]) -> Observation:
         """What an `it` holds inside: its realization's call graph when its lines are comments above the signature
-        marker, else its test body."""
+        marker, else its test body; the links it opens with are its own (``links_read``)."""
+        inside = inside[links_read(observation, inside):]
         observation.written.inside = inside
         text = "\n".join(inside)
         call_graph = self._kept_lines.call_graph(text)
@@ -400,6 +441,27 @@ class PythonBddModel(CodeBddModel):
 
     def default_imports(self) -> List[str]:
         return ["from mamba import description, context, it", "from expects import expect"]
+
+    def blocks_imported(self, text: str) -> str:
+        """text, a mamba spec, with each mamba name its blocks open that it neither imports nor defines added to its
+        import from mamba: among the names in their order when the import lists them in order, else after them, on a
+        line of its own when the import is written over several lines, every line and comment it had kept. A spec that
+        imports nothing from mamba imports the names on a line of its own after its other imports. A spec that imports
+        everything from mamba (``from mamba import *``) needs no name added, and one that does not parse is left as it
+        is, for ``check_readable`` refuses it."""
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return text
+        from_mamba = [each for each in tree.body if isinstance(each, ast.ImportFrom) and each.module == _MAMBA and not each.level]
+        missing = sorted(_mamba_names_opened(tree) - _names_bound(tree))
+        if not missing or any(alias.name == "*" for each in from_mamba for alias in each.names):
+            return text
+        lines = text.splitlines(keepends=True)
+        ending = "\r\n" if "\r\n" in text else "\n"
+        if not from_mamba:
+            return "".join(_mamba_import_put(lines, tree, missing, ending))
+        return "".join(_MambaImport(lines, from_mamba[0], ending).extended(missing))
 
     def top_level_gap(self) -> List[str]:
         return ["", ""]
@@ -631,3 +693,102 @@ class DescribeCalls:
 
 def _escape(name: str) -> str:
     return name.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _mamba_names_opened(tree: ast.Module) -> set:
+    """The mamba names the blocks of tree open, such as context for `with context("..."):`."""
+    calls = (item.context_expr for each in ast.walk(tree) if isinstance(each, ast.With) for item in each.items)
+    return {call.func.id for call in calls if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id in _MAMBA_BLOCKS}
+
+
+def _names_bound(tree: ast.Module) -> set:
+    """The names tree imports anywhere, or defines or assigns at its top."""
+    imported = {alias.asname or alias.name.split(".")[0] for each in ast.walk(tree) if isinstance(each, (ast.Import, ast.ImportFrom)) for alias in each.names}
+    defined = {each.name for each in tree.body if isinstance(each, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    assigned = {target.id for each in tree.body if isinstance(each, ast.Assign) for target in each.targets if isinstance(target, ast.Name)}
+    return imported | defined | assigned
+
+
+class _MambaImport:
+    """A spec's import from mamba, among the spec's lines, which takes the names a node edit's blocks open."""
+
+    def __init__(self, lines: List[str], imported: ast.ImportFrom, ending: str) -> None:
+        self._lines = lines
+        self._imported = imported
+        self._ending = ending
+        self._first, self._last = imported.lineno - 1, imported.end_lineno - 1
+        held = [alias.name for alias in imported.names]
+        self._in_order = held == sorted(held)
+
+    def extended(self, missing: List[str]) -> List[str]:
+        """The spec's lines with the import naming missing as well: among its names when they are in order, else
+        after them."""
+        if self._first == self._last:
+            return [*self._lines[:self._first], self._line_extended(missing), *self._lines[self._last + 1:]]
+        return self._names_put_on_lines(missing)
+
+    def _line_extended(self, missing: List[str]) -> str:
+        """The import's one line naming missing as well, its parentheses, if it has them, and what follows it kept."""
+        line, imported = self._lines[self._first], self._imported
+        spelled = {alias.name: f"{alias.name} as {alias.asname}" if alias.asname else alias.name for alias in imported.names}
+        names = sorted([*spelled, *missing]) if self._in_order else [*spelled, *missing]
+        listed = ", ".join(spelled.get(name, name) for name in names)
+        if "(" in line[imported.col_offset:imported.end_col_offset]:
+            listed = f"({listed})"
+        return f"{line[:imported.col_offset]}from {_MAMBA} import {listed}{line[imported.end_col_offset:]}"
+
+    def _names_put_on_lines(self, missing: List[str]) -> List[str]:
+        """The spec's lines with each of missing on a line of its own inside the import's parentheses, every line the
+        import had kept as it was, with its comments."""
+        lines, last = list(self._lines), self._imported.names[-1]
+        put: dict = {}
+        for name in missing:
+            put.setdefault(self._place_of(name), []).append(name)
+        if any(index >= last.end_lineno for index in put):
+            lines[last.end_lineno - 1] = self._comma_after_last()
+        for index in sorted(put, reverse=True):
+            indent = self._indent_at(index)
+            lines[index:index] = [f"{indent}{name},{self._ending}" for name in put[index]]
+        return lines
+
+    def _place_of(self, name: str) -> int:
+        """The index of the line name goes before: the line of the first name after it, when the names are in order and
+        that one has a line of its own, else the line after the last name, or that last name's own line when the
+        closing parenthesis follows it there."""
+        later = next((alias for alias in self._imported.names if alias.name > name), None) if self._in_order else None
+        if later is not None and later.lineno - 1 > self._first:
+            return later.lineno - 1
+        last = self._imported.names[-1]
+        return last.end_lineno if last.end_lineno - 1 < self._last else last.lineno - 1
+
+    def _indent_at(self, index: int) -> str:
+        """The indent of a name put before the line at index: that line's, the name's it goes before, or the last
+        name's when it goes after them; four spaces when that name shares the opening parenthesis's line."""
+        last = self._imported.names[-1]
+        line_index = index if index < last.end_lineno else last.lineno - 1
+        return re.match(r"\s*", self._lines[line_index]).group(0) if line_index != self._first else "    "
+
+    def _comma_after_last(self) -> str:
+        """The line of the import's last name with a comma after the name, so a name put after it is one more name."""
+        last = self._imported.names[-1]
+        line = self._lines[last.end_lineno - 1]
+        if line[last.end_col_offset:].lstrip().startswith(","):
+            return line
+        return f"{line[:last.end_col_offset]},{line[last.end_col_offset:]}"
+
+
+def _mamba_import_put(lines: List[str], tree: ast.Module, missing: List[str], ending: str) -> List[str]:
+    """lines with an import of missing from mamba of its own: after the imports the spec opens with, else after its
+    doc comment, else first."""
+    statement = f"from {_MAMBA} import {', '.join(missing)}{ending}"
+    opening = list(itertools.takewhile(lambda each: isinstance(each, (ast.Import, ast.ImportFrom)) or _is_doc_comment(each), tree.body))
+    imports = [each for each in opening if isinstance(each, (ast.Import, ast.ImportFrom))]
+    if imports:
+        return lines[:imports[-1].end_lineno] + [statement] + lines[imports[-1].end_lineno:]
+    if opening:
+        return lines[:opening[0].end_lineno] + [ending, statement] + lines[opening[0].end_lineno:]
+    return [statement, ending, *lines]
+
+
+def _is_doc_comment(statement: ast.stmt) -> bool:
+    return isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)

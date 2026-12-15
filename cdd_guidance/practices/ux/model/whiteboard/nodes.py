@@ -217,11 +217,13 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     document_suffixes = (Whiteboard.SUFFIX,)
     holds_whole_map = False
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
-    # a screen's layout, description, image and prototype, and a control's label and interactions, as the fidelity's
-    # ``leaves_out`` says, the order of screens, regions and controls, since the board keeps each element where it
+    # a screen's layout, description, image and prototype, and a control's label, states, bound field and interactions, what
+    # a Story Demo control fills and shows, the tab a screen is of and its inactive tabs, and the map's settings and
+    # references, as the fidelity's ``leaves_out`` says, the order of screens, regions and controls, since the board keeps each element where it
     # was placed, and what a screen or a control serves, its stories and scenarios and any field of steps it still
     # serves alone: the board writes them on its cards when it is drawn again, at the next render.
-    facts_left_out = ("interactions", "shown_steps", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "steps_served_alone", "layout", "label", "order", "shown")
+    facts_left_out = ("interactions", "showsSteps", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "steps_served_alone", "layout", "label", "order", "shows", "showsScenarios",
+                      "chromeOf", "bound_field", "bound_property", "states", *Control.STORY_DEMO_FIELDS, "inactive_tabs", "position_settings", "story_references", "object_references")
     first_left = 80
     first_top = 120
     # The label above the screens that names the map, so a board read back is the same map, at the same paths, as the

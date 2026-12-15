@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import be, be_false, be_none, be_true, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.guidance.declared_outputs import DeclaredOutputs
 from harness.guidance.format_trip import (
@@ -46,11 +46,17 @@ class _Lines(FormatAdapter):
 
 with description("a format's adapter") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.project = Path(SPEC_FOLDERS.made())
         (self.project / "notes").mkdir()
         self.file = self.project / "notes" / "cart.lines"
         self.file.write_text("add a book\ncheck out\n", encoding="utf-8")
         self.heard: list[str] = []
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that opens a file with the read every format has"):
         with before.each:
@@ -100,6 +106,10 @@ with description("what a render answers") as self:
     with context("that placed the cells of the drawing it is saved onto itself"):
         with it("should say it kept that drawing's layout"):
             expect(Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).layout_kept).to(be_true)
+
+        with it("should still say so when a render's worker process hands it back"):
+            answered = Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).answer
+            expect(Rendered.from_data(answered).layout_kept).to(be_true)
 
 
 with description("a render request") as self:
@@ -455,10 +465,16 @@ with description("a fidelity's example taken to one of its formats and back") as
 
 with description("the example a fidelity names in its practice document") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "_examples" / "cart").mkdir(parents=True)
         (self.folder / "_examples" / "cart.md").write_text("# Cart\n", encoding="utf-8")
         (self.folder / "_examples" / "cart" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that is a file"):
         with before.each:

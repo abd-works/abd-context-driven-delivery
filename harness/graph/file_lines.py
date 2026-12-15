@@ -1,9 +1,10 @@
-"""FileLines. The lines of each source file a graph build reads, read from disk once per build; this process's reach of
-a path of any length by its plain form (``LONG_PATH_REACH``), switched on as the module is imported; and the
-extended-length form of a path for a Windows that has no such reach (``long_path``)."""
+"""FileLines. The lines of each source file a graph build reads, read from disk once per build, by the file's plain
+path, which Windows opens at any length with its long paths switched on, and a named failure on a machine with them off
+(``LONG_PATHS``); and the extended-length form of a path, which Windows opens either way (``long_path``)."""
 
 from __future__ import annotations
 
+import io
 import ntpath
 import os
 import time
@@ -12,9 +13,10 @@ from contextvars import ContextVar, Token
 from enum import Enum
 from pathlib import Path
 from types import TracebackType
-from typing import Iterator
+from typing import Callable, Iterator
 
 from harness.markdown.markdown import MarkdownText
+from harness.process.texts_waiting import read_as_text, tell_read, text_waiting
 
 # The length from which Windows refuses a plain path when long paths are switched off (LongPathsEnabled 0): a folder
 # can be no longer than 247 characters (MAX_PATH, 260, less the 12 a file name inside it needs), and a file no longer
@@ -26,69 +28,70 @@ _EXTENDED_UNC_PREFIX = EXTENDED_LENGTH_PREFIX + "UNC\\"
 _UNC_PREFIX = "\\\\"
 
 
-class LongPathsNotReached(OSError):
-    """Raised when Windows was asked to let this process open paths of any length and still refuses them: every read
-    of a file deep in the working copy would then answer that nothing is there, and a refresh would drop its nodes."""
+class LongPathsSwitchedOff(Exception):
+    """Raised when a file whose path is too long for Windows to open plainly is not there by that path, on a machine
+    whose long paths are switched off: Windows answers that nothing is there though the file may be, so the read would
+    take a file it cannot see for one that is gone and drop its nodes. Names the file, and the command that switches long
+    paths on."""
 
-    def __init__(self) -> None:
-        super().__init__("this process was marked long-path aware (IsLongPathAwareProcess) and Windows still answers that long paths are off (RtlAreLongPathsEnabled 0)")
+    SWITCH_ON = 'Set-ItemProperty -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem" -Name LongPathsEnabled -Value 1'
+
+    def __init__(self, path: Path | str) -> None:
+        super().__init__(
+            f"{path} is {len(str(path))} characters long, and Windows opens a path that long only with its long paths "
+            f"switched on (LongPathsEnabled is 0), so it answers that the file is not there. Switch them on in PowerShell "
+            f"run as administrator: {self.SWITCH_ON}, then restart Windows."
+        )
+        self.path = path
 
 
-class LongPathReach:
-    """Whether this process opens a path of any length by its plain form, ``C:\\...``, whoever opens it: CDD's own reads,
-    pathlib, ``os.walk``, and every library the process loads. Windows opens a plain path of 260 characters or more only
-    in a process marked long-path aware, and marks a process only when its program asks for it and the machine's
-    ``LongPathsEnabled`` is 1; with that 0, a story test git wrote at 262 characters was read as gone by validate, a
-    refresh and the graph (card b32499681082). ``reach()`` marks this process, and only it, in the block Windows keeps
-    for it (the PEB's ``IsLongPathAwareProcess``, read at every path a call names through ``RtlAreLongPathsEnabled``), so
-    the machine's setting stays as the person chose it, and no read anywhere has to remember to prefix its path.
-    Elsewhere, and on a Windows older than 10 1607, which has no such mark, it does nothing: there ``long_path`` and
-    ``walk`` are what reach a long path."""
+class FileNotUtf8(ValueError):
+    """Raised when a file a graph build reads is not UTF-8, such as a file saved in Windows-1252: its text cannot be
+    read as it is written, and read as empty its nodes would show lines it does not hold. Names the file, and the byte
+    that is not UTF-8 and where it sits, so a reading records it on the file and reads past it."""
 
-    # Where the byte of flags holding the mark sits in the process's environment block, and the mark's bit in it.
-    _FLAGS_OFFSET = 3
-    _LONG_PATH_AWARE = 0x80
-    _PROCESS_BASIC_INFORMATION = 0
+    def __init__(self, path: Path | str, error: UnicodeDecodeError) -> None:
+        byte = error.object[error.start : error.start + 1].hex()
+        super().__init__(f"{path} is not UTF-8: byte 0x{byte} at position {error.start} starts no UTF-8 character. Save it as UTF-8.")
+        self.path = path
 
-    def reach(self) -> bool:
-        """Mark this process long-path aware, and answer whether it now opens a plain path of any length."""
-        if os.name != "nt":
-            return False
-        import ctypes
 
-        ntdll = ctypes.WinDLL("ntdll")
-        enabled = getattr(ntdll, "RtlAreLongPathsEnabled", None)
-        if enabled is None:
-            return False
-        enabled.restype = ctypes.c_ubyte
-        if enabled():
-            return True
-        flags = ctypes.c_ubyte.from_address(self._environment_block(ntdll) + self._FLAGS_OFFSET)
-        flags.value |= self._LONG_PATH_AWARE
-        if not enabled():
-            raise LongPathsNotReached()
+def _long_paths_enabled() -> bool:
+    """Whether Windows' long paths are switched on for this machine (``LongPathsEnabled`` 1); always so elsewhere, where
+    no such limit exists. Windows reads the setting as it starts, so it is read once."""
+    if os.name != "nt":
         return True
+    import winreg
 
-    def _environment_block(self, ntdll) -> int:
-        """The address of this process's environment block, as Windows answers it for the process itself."""
-        import ctypes
-
-        class BasicInformation(ctypes.Structure):
-            _fields_ = [("exit_status", ctypes.c_void_p), ("environment_block", ctypes.c_void_p), ("affinity", ctypes.c_void_p), ("priority", ctypes.c_void_p), ("process", ctypes.c_void_p), ("parent", ctypes.c_void_p)]
-
-        information = BasicInformation()
-        query = ntdll.NtQueryInformationProcess
-        query.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
-        query.restype = ctypes.c_long
-        status = query(ctypes.c_void_p(-1), self._PROCESS_BASIC_INFORMATION, ctypes.byref(information), ctypes.sizeof(information), None)
-        if status != 0 or not information.environment_block:
-            raise LongPathsNotReached()
-        return information.environment_block
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return winreg.QueryValueEx(key, "LongPathsEnabled")[0] == 1
+    except FileNotFoundError:
+        return False
 
 
-# Every process that reads the working copy imports this module, so it reaches long paths from its first read.
-LONG_PATH_REACH = LongPathReach()
-LONG_PATH_REACH.reach()
+class LongPathsSetting:
+    """Windows' long paths as this machine sets them. CDD reads a file of any length by its plain path, which Windows
+    opens only with them switched on (card 1007893c108e); with them off, a file too long to open plainly is answered as
+    not there, which ``refuse_unseen`` turns into *LongPathsSwitchedOff*."""
+
+    def __init__(self, enabled: Callable[[], bool] = _long_paths_enabled) -> None:
+        self._enabled = enabled
+        self._on: bool | None = None
+
+    def refuse_unseen(self, path: Path | str) -> None:
+        """Raise *LongPathsSwitchedOff* for path, a file Windows answered is not there, when its path is too long to
+        open plainly and long paths are switched off; a shorter path, or one on a machine with them on, is missing."""
+        if len(os.path.abspath(path)) < WINDOWS_PATH_LIMIT:
+            return
+        if self._on is None:
+            self._on = self._enabled()
+        if not self._on:
+            raise LongPathsSwitchedOff(path)
+
+
+# This machine's long paths, read the first time a long path is not there.
+LONG_PATHS = LongPathsSetting()
 
 
 def extended_length_form(path: str, limit: int = WINDOWS_PATH_LIMIT) -> str:
@@ -207,6 +210,27 @@ class KeptListings:
 _LISTINGS = KeptListings()
 
 
+def bytes_at(path: Path) -> bytes:
+    """The bytes of the file at path as the knowledge graph goes by them: those it waits to be written with, else those
+    on disk. Every reader of a file a node is written in reads it here or through ``text_at``, or one screen shows
+    the edit that waits while another does not."""
+    waiting = text_waiting(path)
+    return _read_from_disk(path) if waiting is None else waiting.encode("utf-8", "surrogateescape")
+
+
+def text_at(path: Path, encoding: str = "utf-8", errors: str = "strict") -> str:
+    """The text of the file at path as ``bytes_at`` gives its bytes, each line ending read as one new line, as
+    ``Path.read_text`` reads it."""
+    waiting = text_waiting(path)
+    return io.StringIO(_read_from_disk(path).decode(encoding, errors), newline=None).read() if waiting is None else read_as_text(waiting, encoding, errors)
+
+
+def _read_from_disk(path: Path) -> bytes:
+    data = long_path(path).read_bytes()
+    tell_read(path, data)
+    return data
+
+
 class PathKind(Enum):
     FILE = "file"
     FOLDER = "folder"
@@ -286,10 +310,14 @@ class FileLines:
         return kept[key]
 
     def _read(self) -> tuple[PathKind, list[str]]:
-        path = long_path(self.path)
+        path = Path(self.path)
         if path.is_file():
-            return PathKind.FILE, path.read_text(encoding="utf-8").splitlines()
+            try:
+                return PathKind.FILE, text_at(path).splitlines()
+            except UnicodeDecodeError as error:
+                raise FileNotUtf8(path, error) from error
         if not path.is_dir():
+            LONG_PATHS.refuse_unseen(path)
             return PathKind.MISSING, []
         lines: list[str] = []
         folder = Path(os.path.abspath(self.path))

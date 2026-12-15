@@ -47,8 +47,9 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, REPOSITORY_IN_ROOT, ClassCard, member_declared
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, ClassCardLines, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
+from cdd_guidance.practices.clean_engineering.model.markdown.module_card_lines import ModuleCardLines, ModuleFactNotWritable
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import heading_anchor
@@ -70,6 +71,9 @@ _CARD_HEADING = re.compile(r"^(#{2,6})\s+(?:\*\*[^*]+\*\*|[A-Za-z_]\w*\s*<<)")
 # A heading a class may be written under, in a card document or a plain model document: `## ChangeLog`.
 _CLASS_HEADING = re.compile(r"^#{2,6}\s+\S")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+# A class's name in a heading with the file that declares it in brackets after it, with a word before the file or none:
+# `ClassCard (markdown/class_card.py)`, `ThinSlice (new, stories/thin_slice.py)`.
+_NAME_AND_FILE = re.compile(r"^(?P<name>[A-Za-z_]\w*)\s+\((?P<file>(?:\w+,\s*)?[\w./\\-]+\.\w+)\)$")
 # A call code writes on a class in its words, `Ledger.record` or `Ledger.record(entry)`: the class, then the rest.
 _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<rest>[A-Za-z_].*)$")
 # An HTML comment written after a heading's words, as a template marks the fidelities that write the heading
@@ -89,21 +93,26 @@ class ClassHeading:
 
     The name comes first, then the class's stereotypes as `<<Mark>>`s, then its base classes after ` : `. A card may
     end with a note, which is kept as written so a card the model did not change reads the same. A card names its class
-    in bold unless it was read from a heading that named it plainly."""
+    in bold unless it was read from a heading that named it plainly. The file that declares the class, written in
+    brackets after its name, is no part of the name: read as one, `ClassCard (markdown/class_card.py)` was a class of
+    its own beside the code's `ClassCard` (card e8ba6f4fecb3, from 3d9b1ed796bd)."""
 
     name: str
     stereotypes: List[str] = field(default_factory=list)
     bases: List[str] = field(default_factory=list)
     note: str = ""
     bold: bool = True
+    file: str = ""
 
     @classmethod
     def read(cls, raw: str) -> "ClassHeading":
         text = _heading_words(raw)
         bold = re.match(r"^\*\*([^*]+)\*\*", text)
         if bold is None:
-            name, _, bases = without_marks(text.replace("**", "")).partition(" : ")
-            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)
+            # A person may write the colon straight after the name, `BranchLedger: Ledger`.
+            words = re.sub(r"^([\w$]+):\s+", r"\1 : ", without_marks(text.replace("**", "")))
+            name, _, bases = words.partition(" : ")
+            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)._file_apart()
         rest = without_marks(text[bold.end():])
         bases, note = (rest[1:], "") if rest.startswith(":") else ("", rest)
         if " — " in bases:
@@ -115,6 +124,13 @@ class ClassHeading:
         self.bases = [base.strip() for base in split_top_level(written) if base.strip()]
         return self
 
+    def _file_apart(self) -> "ClassHeading":
+        """This heading with the file written in brackets after its name kept apart from it."""
+        found = _NAME_AND_FILE.match(self.name)
+        if found is not None:
+            self.name, self.file = found["name"], found["file"]
+        return self
+
     def text(self) -> str:
         return f"{self.name}{self._tail()}"
 
@@ -124,15 +140,17 @@ class ClassHeading:
         return f"{name}{self._tail()}{note}"
 
     def _tail(self) -> str:
-        marks = "".join(f" <<{item}>>" for item in self.stereotypes)
+        file = f" ({self.file})" if self.file else ""
+        marks = file + "".join(f" <<{item}>>" for item in self.stereotypes)
         bases = f" : {', '.join(self.bases)}" if self.bases else ""
         return f"{marks}{bases}"
 
 
 class MarkdownOoadClass(OoadClass):
 
-    # Its own lines in a class model document are its card.
+    # Its own lines in a class model document are its card, whose description is every line its read takes as one.
     span_is_card = True
+    heading_lines_class = ClassCardLines
     graph_facts = (*OoadClass.graph_facts, "members_above_divider")
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
@@ -149,6 +167,8 @@ class MarkdownOoadClass(OoadClass):
         # Whether its card writes the operations' rule with no operation under it: a card read writes it only when it
         # wrote it, so a card given its first property writes no rule for operations it has none of.
         self._divides_no_operations = True
+        # Whether its card was read with the ``------`` that opens its members, which a card of none may write.
+        self._divides_no_members = False
         # Whether its card is a `**Name** «Repository»` block inside its root's card rather than under its own heading.
         self._in_root = False
         # The level of the heading its card was read under, which a card rendered again keeps.
@@ -158,7 +178,7 @@ class MarkdownOoadClass(OoadClass):
         lines: List[str] = [f"## {self.heading(known_names or []).text()}", ""]
         if self.intent:
             lines.extend([self.intent, ""])
-        if self.properties or self.operations or self.dependencies:
+        if self.properties or self.operations or self.dependencies or self._divides_no_members:
             lines.extend(ClassCard([], writes_constructor=self._writes_constructor, divides_no_operations=self._divides_no_operations).lines_of(self))
         lines.append("")
         return "\n".join(lines)
@@ -192,19 +212,27 @@ class MarkdownOoadClass(OoadClass):
             return None
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
+        read._divides_no_members = any(line.strip() == PROPERTIES for line in lines)
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
         # A card renders a constructor line only when it was written with one, as a card read whole keeps it.
         read._writes_constructor = any(read.is_constructor(operation) for operation in read.operations)
         return read
 
+    def member_put_on(self, member: "Property | Operation") -> None:
+        """Add member to this class; a constructor is written on the card's constructor line, which the card then has."""
+        super().member_put_on(member)
+        self._writes_constructor = self._writes_constructor or any(self.is_constructor(each) for each in self.operations)
+
     def span_render(self, read: "MarkdownOoadClass") -> List[str]:
-        """read's card as the markdown format writes it from the model (``card_rendered``), at the level it was read."""
-        return read.card_rendered(read.card_level).splitlines()
+        """read's card as the markdown format writes it from the model (``card_rendered``), at the level it was read, up
+        to its last written line: the blank lines that part it from the next heading are the document's, so a member
+        added last is written above them."""
+        return read.card_rendered(read.card_level).rstrip().splitlines()
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
         written = self._card_heading
-        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold)
+        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold, written.file)
 
     def keep_card(self, card: str, heading: ClassHeading) -> None:
         """Remember the card this class was read from, so an unchanged class writes it back as is, and a changed one
@@ -253,6 +281,7 @@ class MarkdownOoadClass(OoadClass):
         loaded = cls(name=heading.name, sequential_order=sequential_order)
         loaded.stereotypes = list(heading.stereotypes)
         loaded.bases = list(heading.bases)
+        loaded._card_heading.file = heading.file
         loaded.read_body(body)
         return loaded
 
@@ -283,6 +312,8 @@ class MarkdownModule(Module):
         # for a module no plain document held.
         self._read_text: Optional[str] = None
         self._read_as = ""
+        # Each fact of the module as its own card said it when it was read alone, which an edit is compared with.
+        self._card_read: dict = {}
 
     def start_card(self, heading: str) -> None:
         """Begin the module as a card document writes it, under its heading line."""
@@ -351,63 +382,78 @@ class MarkdownModule(Module):
         text = "\n".join(lines)
         read.read_body(text[len(lines[0]):].lstrip("\n"))
         read.keep_text(text)
-        read._card_read = (read.name, read.description, list(read.dependencies))
+        # On its card a module's language is the lines that open it alone, since the prose below its bullets, which the
+        # model holds with them, stands apart.
+        if read.language:
+            read.language = ModuleCardLines(lines).language
+        read._card_read = read._card_facts()
         return read
 
     def span_render(self, read: "MarkdownModule") -> List[str]:
-        """read's card as it was read, with each of its name, purpose and dependencies the model changed since written
-        in its own line, so every line the model does not hold stays as the person wrote it."""
+        """read's card as it was read, with each of its facts the model changed since written in its own place, so every line the model does not hold stays as the person wrote it."""
         return read.card_kept()
 
     def card_kept(self) -> List[str]:
-        """The card's lines as read, its heading naming the module, its `**Purpose:**` bullet its description and its
-        `**Dependencies (one-way):**` bullet its dependencies, where the model changed them: a bullet the card lacked is
-        put after its other bullets, else after its opening paragraph, and a dependencies bullet left with none is taken
-        out, as a card that names none has none."""
-        lines = (self._read_text or "").rstrip("\n").split("\n")
-        name, description, dependencies = getattr(self, "_card_read", (self.name, self.description, list(self.dependencies)))
-        if self.name != name:
-            at = lines[0].rfind(name)
-            lines[0] = lines[0][:at] + self.name + lines[0][at + len(name):] if at >= 0 else f"# {self.name}"
-        if self.description != description:
-            self._bullet_written(lines, ModuleMeta._PURPOSE, f"- **Purpose:** {self.description}")
-        if self.dependencies != dependencies:
-            self._bullet_written(lines, ModuleMeta._DEPENDENCIES, f"- **Dependencies (one-way):** {', '.join(self.dependencies)}" if self.dependencies else None)
-        return lines
+        """The card's lines as read, with each fact the model changed since written in its place there
+        (*ModuleCardLines*). A fact the card would then read otherwise is refused (*ModuleFactNotWritable*)."""
+        card = ModuleCardLines((self._read_text or "").rstrip("\n").split("\n"))
+        was = self._card_read
+        # The fact the edit changed, which a refusal names: the edit may change others of the card with it.
+        edited = next((fact for fact, held in self._card_facts().items() if held != was[fact]), "name")
+        if self.name != was["name"]:
+            card.rename(was["name"], self.name)
+        if self.language != was["language"]:
+            card.write_language(self.language)
+        if self.description != was["description"]:
+            card.write_purpose(self.description)
+            # A card that wrote its purpose as its opening lines keeps them as its language beside the bullet.
+            self.language = self.language or card.language
+        if self.seam != was["seam"]:
+            card.write_seam(self.seam)
+            self.seam_terms = listed_terms(self.seam)
+        elif self.seam_terms != was["seam_terms"]:
+            self.seam = ", ".join(self.seam_terms)
+            card.write_seam(self.seam)
+        if self.dependencies != was["dependencies"]:
+            card.write_dependencies(self.dependencies)
+        if self.constraint != was["constraint"]:
+            card.write_constraint(self.constraint)
+        self._refused_if_read_otherwise(card, edited)
+        return card.lines
 
-    @staticmethod
-    def _bullet_written(lines: List[str], bullet: "re.Pattern[str]", written: Optional[str]) -> None:
-        """Write written over the line bullet matches in lines, or take that line out when written is none; a bullet the
-        lines lack goes after their last bullet, else after the paragraph under the heading."""
-        found = next((at for at, line in enumerate(lines) if bullet.match(line.strip())), None)
-        if found is not None:
-            lines[found:found + 1] = [written] if written is not None else []
-            return
-        if written is None:
-            return
-        bullets = [at for at, line in enumerate(lines) if line.strip().startswith("- **")]
-        if bullets:
-            lines.insert(bullets[-1] + 1, written)
-            return
-        at = 1
-        while at < len(lines) and not lines[at].strip():
-            at += 1
-        while at < len(lines) and lines[at].strip() and not lines[at].startswith("#"):
-            at += 1
-        # The bullet stands apart from the paragraph above it and from a heading below it, each by one blank line.
-        lines[at:at] = ["", written, ""] if at < len(lines) and lines[at].startswith("#") else ["", written]
+    def _card_facts(self) -> dict:
+        """Each fact of the module its card says, as the module now holds it."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "language": self.language,
+            "seam": self.seam,
+            "seam_terms": list(self.seam_terms),
+            "dependencies": list(self.dependencies),
+            "constraint": self.constraint,
+        }
+
+    def _refused_if_read_otherwise(self, card: ModuleCardLines, edited: str) -> None:
+        """Refuse card, naming the fact edited, when a read of it does not give a fact as the module holds it. A
+        dependency may say more than the module it names, commas among it, so the dependencies are compared as a card
+        lists them."""
+        held, read = self._card_facts(), self.span_read(card.lines, type(self))._card_facts()
+        held["dependencies"] = listed_terms(", ".join(self.dependencies))
+        for fact in held:
+            if held[fact] != read[fact]:
+                raise ModuleFactNotWritable(self.name, edited, fact, held[fact], read[fact], card.has_purpose)
 
     def take_preamble(self, text: str) -> None:
         """The module's description, seam terms, and dependencies, from the prose and bullets under its heading."""
         if not text:
             return
         meta = ModuleMeta(text)
-        self.description = meta.purpose or meta.leftover or text
+        self.description = meta.purpose or meta.leftover
         self.language = meta.language
         self.seam_terms = meta.seam_terms
         self.dependencies = meta.dependencies
-        if meta.seam_terms and not self.seam:
-            self.seam = ", ".join(meta.seam_terms)
+        self.seam = self.seam or meta.seam
+        self.constraint = meta.constraint
 
     def render(self) -> str:
         """The module as its document wrote it while the model has not changed it; otherwise written from the model."""
@@ -533,7 +579,7 @@ class MarkdownModule(Module):
             self.description = meta.purpose
         if meta.seam_terms:
             self.seam_terms = meta.seam_terms
-            self.seam = self.seam or ", ".join(meta.seam_terms)
+            self.seam = self.seam or meta.seam
         if meta.dependencies:
             self.dependencies = meta.dependencies
 

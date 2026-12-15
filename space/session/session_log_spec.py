@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -46,10 +47,14 @@ def _append_as_another_process(log: Path) -> None:
 # (E) Record Session Log
 with description("a session loop"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     with context("whose log line points at a chat"):
         with it("should place the transcript text under that line"):
@@ -114,23 +119,23 @@ with description("a session loop"):
             self.answers = sessions.answers
             self.answers.begin()
             self.session.log.record(LogLine("generate", subject="first"))
-            self.session.log.entries
+            self.session.log.reading.lines
 
         with after.each:
             shutil.rmtree(self.repo, ignore_errors=True)
 
         with it("should read the lines the answer first read, once for it"):
             _append_as_another_process(self.session.log.path)
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("generate"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("generate"))
 
         with it("should read what another process appended in the next answer"):
             _append_as_another_process(self.session.log.path)
             self.answers.begin()
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("validate"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("validate"))
 
         with it("should read a line it wrote itself in the same answer"):
             self.session.log.record(LogLine("render", subject="third"))
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("render"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("render"))
 
     with context("read by two calls from two chats"):
         with it("should be one session object, which holds no chat of either"):
@@ -201,6 +206,7 @@ with description("a session loop"):
 
         with after.all:
             self.marking_home.close()
+            shutil.rmtree(self.repo, ignore_errors=True)
 
         with it("should answer the number of the loop it marked"):
             expect(self.number).to(equal("2"))
@@ -258,6 +264,55 @@ with description("a session loop"):
             expect(log).to(contain(f"note loop 1: fixed chat-n {transcript} 4"))
 
 
+# Every call writes a tool line before its tool runs. Each file system call lets go of the interpreter and waits at least
+# the 5 ms switch interval to have it back from the calls running Python beside it, so the ten or so a line takes cost a
+# graph.batch a second beside six busy calls on server 19336 (card 41fa7704143d): the call only hands its line over.
+with description("a tool line a call logs"):
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        repo = Path(SPEC_FOLDERS.made())
+        Sessions(repo).switch("alpha", repo, create=True)
+        self.session = Sessions(repo).current()
+        self.session.log.entries
+        self.opened_on: list[int] = []
+        real_open = Path.open
+
+        def open_noted(path: Path, *args, **kwargs):
+            if path.name in ("session.log", "injected-rules.txt"):
+                self.opened_on.append(threading.get_ident())
+            return real_open(path, *args, **kwargs)
+
+        self.noted = patch.object(Path, "open", open_noted)
+        self.noted.start()
+
+    with after.each:
+        self.noted.stop()
+        self.made.remove()
+
+    with it("should open no file of the log on the call's thread"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(threading.get_ident() in self.opened_on).to(equal(False))
+
+    with it("should be read back once the log is read"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.entries[-1].text).to(contain("tool graph.batch"))
+
+    with it("should stand before a line written after it"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        self.session.log.record(LogLine("note", subject="after"))
+        expect([entry.verb for entry in self.session.log.entries[-2:]]).to(equal(["tool", "note"]))
+
+    with it("should name the rules a hook gave since the last line"):
+        self.session.log.injected_rules.note(self.session.practice("bdd").fidelities["development"].rules, "a.md")
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.entries[-1].text).to(contain("bdd development hierarchy-preservation a.md"))
+
+    with it("should leave no rule for the next line to name"):
+        self.session.log.injected_rules.note(self.session.practice("bdd").fidelities["development"].rules, "a.md")
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.injected_rules.pending).to(equal([]))
+
+
 with description("a log timestamp"):
     with context("of a moment in another time zone"):
         with it("should write the moment in UTC to the second, as session logs do"):
@@ -277,10 +332,14 @@ with description("a log timestamp"):
 # (E) Record Session Log
 with description("a hook log"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
     with context("of a session that two hooks append to"):
         with before.each:
@@ -319,43 +378,45 @@ with description("a hook log"):
 # (E) Record Session Log
 with description("a session a chat switches to"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made())
         (self.repo / ".git").mkdir()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
+        self.made.remove()
 
-    with context("whose practices write under their default folders"):
-        with it("should tell the chat to point each practice at where its artifacts already are"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("practice-session-output.choose_root"))
+    with context("with no primary area of change yet"):
+        with before.each:
+            self.answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
 
-        with it("should tell the chat to give a fidelity kept apart, such as the story tests, a root of its own, as local as it can"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("fidelity-session-output.choose_root", "most local folder"))
+        with it("should tell the chat to set up its three areas with session.set_up_areas before generating anything"):
+            expect(self.answer).to(contain("session.set_up_areas", "Before generating anything"))
 
-        with it("should tell the chat to set up its roots from the ticket and its branch and confirm them with the person"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("session.set_up_roots", "fidelity-session-output.propose_roots", "confirm"))
+        with it("should tell the chat to read the repository's graph and work the areas out from its links"):
+            expect(self.answer).to(contain("repository's graph", "session.work_out_areas"))
 
-        with it("should tell the chat to add each further folder beside a fidelity's root"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("fidelity-session-output.add_root"))
+        with it("should tell the chat to confirm the areas with the person"):
+            expect(self.answer).to(contain("confirm all three with the person"))
 
-    with context("whose every practice has a chosen root"):
-        with it("should not ask about roots"):
+        with it("should tell the chat to add new work to the models already there, never a new, empty one"):
+            expect(self.answer).to(contain("never to a new, empty one"))
+
+    with context("whose primary area of change is set"):
+        with it("should not ask about its areas"):
             Sessions(self.repo).switch("alpha", self.repo, create=True)
             session = Sessions(self.repo).current()
-            for practice in session.own_practices.values():
-                practice.choose_root("work")
+            session.record.update(lambda fields: setattr(fields, "filter", {"primary_area_of_change": {"stories": ["sell-books"]}}), "filter")
             answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect("Output roots" in answer).to(equal(False))
+            expect("session.set_up_areas" in answer).to(equal(False))
 
     with context("that is main"):
-        with it("should not ask about roots"):
+        with it("should not ask about its areas"):
             answer = Sessions(self.repo).switch("main")
-            expect("Output roots" in answer).to(equal(False))
+            expect("session.set_up_areas" in answer).to(equal(False))
 
 
 with description("a log line"):
@@ -451,6 +512,23 @@ with description("a session log read again"):
 
         with it("should find nothing appended after an earlier read in that read"):
             expect(self.first.places_of_verb("generate")).to(equal([]))
+
+    # Card 8b800c87c21c: the cdd server kept every session's log parsed line by line, about 90 MB, though a board reads
+    # only its moves, marks and the lines naming a fidelity: 265 of the 41,312 lines on disk on 2026-12-14, the rest
+    # tool calls and errors.
+    with context("with tool calls and errors appended since it was read"):
+        with before.each:
+            _append_to_log(self.path, "2026-12-12T00:00:03Z tool item.set_steps no-chat\n2026-12-12T00:00:04Z error session.err 3 no-chat\n2026-12-12T00:00:05Z tool board.show no-chat\n")
+            self.again = self.parsed.read()
+
+        with it("should keep none of them, since a board never reads them"):
+            expect([line.verb for line in self.again.lines]).to(equal(["---", "move"]))
+
+        with it("should count every line of the log"):
+            expect(self.again.count).to(equal(5))
+
+        with it("should give the time of the log's last line"):
+            expect(self.again.last_time).to(equal("2026-12-12T00:00:05Z"))
 
     with context("whose last line was read before its end was written"):
         with before.each:

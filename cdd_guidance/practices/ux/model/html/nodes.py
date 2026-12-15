@@ -185,7 +185,7 @@ class HtmlUxMap(JsonUxMap):
     written any other way is not a parse source. Its controls are HtmlControls, which write their own markup."""
 
     document_suffixes = (".html",)
-    facts_left_out = ("shown_steps",)
+    facts_left_out = ("showsSteps",)
     not_a_map_failures = (*JsonUxMap.not_a_map_failures, UxMapNotEmbedded)
 
     def document_line(self, lines: list[str]) -> int:
@@ -301,7 +301,8 @@ class PageShell:
     again only the parts its screens are drawn in, each found between the lines of the template around it."""
 
     # The markers whose parts a node edit can change: what the page shows of its screens.
-    DRAWN = frozenset({"@@TITLE@@", "@@SCREENS@@", "@@EXPLORER_TREE@@", "@@TRANSITIONS_JS@@"})
+    DRAWN = frozenset({"@@TITLE@@", "@@SCREENS@@", "@@EXPLORER_TREE@@", "@@TRANSITIONS_JS@@",
+                       "@@STORY_IMPORTS@@", "@@OBJECT_IMPORTS@@", "@@ENSURE_HINT@@"})
 
     def __init__(self) -> None:
         self._template = _SHELL_PATH.read_text(encoding="utf-8")

@@ -104,8 +104,8 @@ kanban_tools_spec         that starts the item again
 ```
 kanban_tools_spec   that opens a new ticket
 kanban_tools_spec   that opens a ticket on a folder in the repository
-root-choice-client.spec  describe Choose Session Root
-story-actions.spec       describe Choose Session Root
+root-choice-client.spec  describe Choose Ticket Workpath And Areas
+story-actions.spec       describe Choose Ticket Workpath And Areas
 ```
 
 ### Close Active Session
@@ -246,7 +246,7 @@ tile-client.spec  it should keep Run off until a format is chosen
 
 ```
 harness/guidance/fidelity_outputs_spec.py
-space/session/session_spec.py  it should put each format's file under the practice's root folder
+space/session/session_spec.py  it should put each format's file under the practice's folder
 ```
 
 ### Generate Fidelity Output

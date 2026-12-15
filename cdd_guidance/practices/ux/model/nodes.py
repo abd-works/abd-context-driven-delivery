@@ -7,19 +7,23 @@ when a child is appended. Links from one screen to another hold the Screen itsel
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
+from harness.graph.field_text import FieldNotEditable
 from harness.graph.location import Location
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_links import LinkText, links_relinked
 from harness.markdown.format import Format
-from harness.graph.persistent_node import persisted
+from harness.graph.node_add import NodeAdd
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 
@@ -27,8 +31,9 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .shown_steps import ShownSteps, names_step
-from .story_link import SERVED_KINDS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
+from .screen_links import ScreenLinks
+from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_LINKS
+from .story_link import SERVED_KINDS, SHOWS_STEPS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
 # The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
@@ -75,6 +80,7 @@ class StoryStep:
         return {"kind": self.kind, "label": self.label, "step": self.run_target}
 
 
+@agent_toolset
 class Interaction(UxNode):
     """One When→Then pair of a scenario carried out on a screen: the When, with its And and But, is what sets it off
     (its trigger), and the Thens that answer that When, with theirs, are what it shows (its effect). It belongs to the
@@ -84,6 +90,19 @@ class Interaction(UxNode):
 
     _semantic_type_name = "Interaction"
     graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
+    editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
+    editable_links = {"destination": ScreenLinks("destination", "destination")}
+    movable_under = ("Control", "StoryDemoControl", "Screen")
+    ordered_under = ("Screen", "Control")
+    tool_details = {
+        "edit_field": "The state is where the screen is while its pair runs, such as {\"page\": \"plans\"}, and example_states each outline "
+                      "example's own state, by the example's node id. Its pair is set on the screen or control that carries it out "
+                      "(``screen.set_interaction_pair``, ``control.set_interaction_pair``).",
+        "link": "The destination is the one screen of the map it goes to, so relink it to another; linking a second is refused.",
+        "remove": "Its links to its When→Then pair go with it.",
+    }
+    fact_tools = {"step_pair": "control.set_interaction_pair", "whenStep": "control.set_interaction_pair", "thenSteps": "control.set_interaction_pair"}
+    facts_not_edited = {"step_pair_broken": "a read works it out from the pair and the story's steps"}
     # The trigger of an interaction a bound list's items each set off, the When an item runs with its words filled in.
     EACH_ITEM = "each item"
 
@@ -136,6 +155,16 @@ class Interaction(UxNode):
         """The name of the screen it goes to; blank while it goes to none."""
         return self.destination.name if self.destination is not None else ""
 
+    def fact_edited(self, change: Any) -> str:
+        """The interactions of the screen or control that carries it out, which is what every edit of one changes, so a
+        drawing or a board, which draws no interaction, passes it."""
+        return "interactions"
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its interactions as, such as the JSON document's."""
+        return adapter.interaction_type
+
 
 class InteractionNotFound(ValueError):
     """An edit names an interaction the screen or control does not carry out."""
@@ -148,64 +177,32 @@ class InteractionNotFound(ValueError):
 
 
 class LinkNotShown(ValueError):
-    """An edit names a link the screen or control does not show."""
+    """A move names a link the screen does not show."""
 
     def __init__(self, holder: "ServesStories", written: str) -> None:
-        shown = [link for links in holder._shown_links().values() for link in links]
+        shown = [link for links in holder.editable_links.values() for link in links.held_by(holder)]
         super().__init__(f"{holder.name!r} does not show {written!r}; it shows {', '.join(shown) or 'nothing'}")
 
 
-# The fact each kind a screen or control shows is kept in, as every format writes it.
-_SHOWN_FACTS = {"Story": "story_keys", "Scenario": "scenario_keys"}
-# The tools that change which stories and scenarios a screen or control shows, each an edit of its one ``shown`` fact.
-SHOWN_EDITS = ("move_shown_to", "remove_shown", "relink_shown", "add_shown")
 # The tools that change the old fields of steps a screen or control still serves alone, each an edit of its one
 # ``steps_served_alone`` fact.
 STEPS_ALONE_EDITS = ("remove_steps_served_alone", "remove_step_served_alone", "relink_step_served_alone")
 
 
 class LinkReachesNothing(ValueError):
-    """A shows link pointed at a path no node of the story map it can show is at."""
+    """A step link of an old field pointed at a path no step of the story map is at."""
 
     def __init__(self, holder: "ServesStories", written: str, kind: str) -> None:
         super().__init__(f"{written!r} names no {kind.lower()} on the story map, so {holder.name!r} cannot show it: point it at "
                          f"the path of the {kind.lower()} as the story map holds it, such as one a rename or a move gave it.")
 
 
-class StepNotShowable(ValueError):
-    """A step given to a screen or a control to show that it cannot: its map is kept in a format that holds a step only in
-    an interaction's pair, or no interaction of it carries the step out."""
-
-    def __init__(self, holder: "ServesStories", written: str, why: str) -> None:
-        tool = "screen" if holder._graph_node.type == "Screen" else "control"
-        super().__init__(f"{holder.name!r} cannot show the step {written!r}: {why} Add the When and the Thens that answer it as one "
-                         f"interaction's pair ({tool}.new_interaction, or on the control that sets it off).")
-
-
-class StepOnlyAddedOrRemoved(ValueError):
-    """A move or a relink names a step the screen or control shows, which is only added or taken out."""
+class StepNotMoved(ValueError):
+    """A move names a step the screen or control shows: only a story or a scenario is moved to another screen."""
 
     def __init__(self, holder: "ServesStories", written: str) -> None:
-        tool = "screen" if holder._graph_node.type == "Screen" else "control"
-        super().__init__(f"{holder.name!r} shows the step {written!r}, and only a story or a scenario is moved or relinked: take the step "
-                         f"out ({tool}.remove_shown) and add the other where it is shown ({tool}.add_shown). A link whose step was "
-                         "reworded since is pointed at it by ux-map.relink_stale_step")
-
-
-class PartNameTaken(ValueError):
-    """A region or a control is moved under a screen or a region already holding one of its kind and name, so one path
-    would name two nodes on the graph and in every format."""
-
-    def __init__(self, part: "UxNode", holder: "UxNode") -> None:
-        super().__init__(f"{holder.name!r} already holds a {part._graph_node.type.lower()} called {part.name!r}; rename one of them "
-                         f"before moving {part.name!r} under {holder.name!r}")
-
-
-class PartNotMovable(ValueError):
-    """A region or a control is moved under the screen or region it is under already, or into another map's file."""
-
-    def __init__(self, part: "UxNode", holder: "UxNode", why: str) -> None:
-        super().__init__(f"Cannot move {part.name!r} under {holder.name!r}: {why}")
+        super().__init__(f"{holder.name!r} shows the step {written!r}, and only a story or a scenario is moved: take the step off with "
+                         f"screen.unlink and show it on the other screen with screen.link, each by {SHOWS_STEPS}")
 
 
 class StepNotServedAlone(ValueError):
@@ -254,19 +251,6 @@ def when_path_of(written: Optional[Mapping[str, Any]]) -> str:
         return ""
 
 
-def _relinked(links: List[str], path: str, to: str) -> List[str]:
-    """links with to in the place of the first link to path, and every other link to path or to to's path taken out, so
-    the list holds one link to each path."""
-    target, replaced = _when_named(to), []
-    for link in links:
-        named = _when_named(link)
-        if named not in (path, target):
-            replaced.append(link)
-        elif to not in replaced:
-            replaced.append(to)
-    return replaced
-
-
 def _step_links_in(value: Any) -> List[str]:
     """The step links an old field holds: each text of a list, or each key of a mapping."""
     if isinstance(value, dict):
@@ -279,9 +263,9 @@ def _step_links_in(value: Any) -> List[str]:
 def _step_taken_out(value: Any, path: str) -> Any:
     """value, an old field, without its links to path."""
     if isinstance(value, dict):
-        return {key: kept for key, kept in value.items() if not (isinstance(key, str) and _when_named(key) == path)}
+        return {key: kept for key, kept in value.items() if not (isinstance(key, str) and LinkText(key).path == path)}
     if isinstance(value, list):
-        return [item for item in value if not (isinstance(item, str) and _when_named(item) == path)]
+        return [item for item in value if not (isinstance(item, str) and LinkText(item).path == path)]
     return value
 
 
@@ -291,20 +275,12 @@ def _step_relinked(value: Any, path: str, to: str) -> Any:
     if isinstance(value, dict):
         relinked: Dict[Any, Any] = {}
         for key, kept in value.items():
-            relinked.setdefault(to if isinstance(key, str) and _when_named(key) in (path, _when_named(to)) else key, kept)
+            relinked.setdefault(to if isinstance(key, str) and LinkText(key).path in (path, LinkText(to).path) else key, kept)
         return relinked
     if isinstance(value, list):
         strings = [item for item in value if isinstance(item, str)]
-        return _relinked(strings, path, to) + [item for item in value if not isinstance(item, str)]
+        return links_relinked(strings, path, to) + [item for item in value if not isinstance(item, str)]
     return value
-
-
-def _when_named(interaction: str) -> str:
-    """The When path interaction names: the target of a markdown link to the When, else interaction itself."""
-    try:
-        return StoryLink.from_shown("Step", interaction).path
-    except StoryLinkWithoutTarget:
-        return interaction
 
 
 # The tools that add, pair or take out a screen's or a control's interaction.
@@ -340,15 +316,14 @@ class ServesStories(UxNode):
         self.links_without_path: Dict[str, List[str]] = {}
 
     def fact_edited(self, change: Any) -> str:
-        """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; the steps it
-        shows, for an add or a take-out of steps alone; else as every node's."""
+        """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; the stories it
+        shows, for a move of what it serves, which each format that leaves out its stories leaves out whole; else as
+        every node's."""
         if change.operation in INTERACTION_EDITS:
             return "interactions"
         if change.operation in STEPS_ALONE_EDITS:
             return "steps_served_alone"
-        if change.operation in ("add_shown", "remove_shown") and all(names_step(self._graph_node, written) for written in json.loads(change.arguments["shown"])):
-            return "shown_steps"
-        return "shown" if change.operation in SHOWN_EDITS else super().fact_edited(change)
+        return SERVED_LINKS[0].relation if change.operation == "move_shown_to" else super().fact_edited(change)
 
     def show_story(self, story: Node | str) -> None:
         """A story this node serves: the Story, or the link a format writes to it, ``[Story](#epic/story)``."""
@@ -373,9 +348,24 @@ class ServesStories(UxNode):
         ``[Browse Books](#shop/browse-books)``."""
         return self._keys("Story")
 
+    @story_keys.setter
+    def story_keys(self, written: Iterable[str]) -> None:
+        self._serve_only("Story", written)
+
     @property
     def scenario_keys(self) -> List[str]:
         return self._keys("Scenario")
+
+    @scenario_keys.setter
+    def scenario_keys(self, written: Iterable[str]) -> None:
+        self._serve_only("Scenario", written)
+
+    def _serve_only(self, kind: str, written: Iterable[str]) -> None:
+        """Serve each link of written, as a file holds it, in place of the links of kind this node served."""
+        self._story_links = [link for link in self._story_links if link.kind != kind]
+        self.links_without_path.pop(kind, None)
+        for link in written:
+            self.serve_as_read(kind, link)
 
     def show_what(self, other: "ServesStories") -> None:
         """Serve the stories and scenarios other serves: each Stories node other finds on its own graph, else
@@ -433,7 +423,8 @@ class ServesStories(UxNode):
         taken = next((each for each in self._interactions() if Name(name).kebab in (each.local_name, Name(each.name).kebab)), None)
         if taken is not None:
             raise InteractionNameTaken(self, name, taken)
-        self.part_put_in("Interaction", name, step_pair=pair.as_record(), **({"state": dict(state)} if state else {}))
+        fields = {"step_pair": pair.as_record(), **({"state": dict(state)} if state else {})}
+        self.child_written(NodeAdd(self, "Interaction", name, fields=fields).named_apart())
         reading.pair_linked(self.interaction_named(Name(name).kebab))
         return self
 
@@ -454,116 +445,39 @@ class ServesStories(UxNode):
         found = self.interaction_named(interaction)
         return self.rendered("set_interaction_example_states", interaction=self._interaction_key(found), example_states=dict(example_states))
 
-    def shown_added(self, shown: List[str]) -> "ServesStories":
-        """Show each story, scenario and step link of shown, a markdown link to its path, after the links this node shows,
-        once for each path, written on its record and linked on the knowledge graph as a read links it; answer this
-        node. A link whose path names no story, scenario or step of the story map (*LinkReachesNothing*), and a step this
-        node cannot show (*StepNotShowable*), are refused before any line is written."""
-        held = self._shown_links()
-        for written in shown:
-            kind = self._kind_reached_by(written)
-            if kind == "Step":
-                self._check_showable(written)
-            if _when_named(written) not in map(_when_named, held[kind]):
-                held[kind].append(written)
-        return self._shown_set(held)
-
-    def _shown_links(self) -> Dict[str, List[str]]:
-        """What this node shows, by kind: each story and scenario link its record writes, and, on a map kept as the
-        knowledge graph's slice, each step (*ShownSteps*)."""
-        links = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
-        return {**links, "Step": ShownSteps(self._graph_node).links if self._holds_shown_steps() else []}
-
-    def _shown_set(self, held: Dict[str, List[str]]) -> "ServesStories":
-        """Show what held names, by kind, in place of what this node shows."""
-        return self.rendered("set_shown", story_keys=held["Story"], scenario_keys=held["Scenario"], step_links=held["Step"])
-
-    def _holds_shown_steps(self) -> bool:
+    @property
+    def holds_shown_steps(self) -> bool:
         """Whether the file this node is written in holds the steps it shows on its own: only a map kept as the knowledge
         graph's slice does."""
         return False
-
-    def _check_showable(self, written: str) -> None:
-        """Refuse written, a step link, when this node's file holds no step on its own, or no interaction of this node
-        carries the step out (*StepNotShowable*)."""
-        if not self._holds_shown_steps():
-            raise StepNotShowable(self, written, f"{self.change_file} is a nested map, and it holds a step only in the When→Then pair an "
-                                                 "interaction carries out; only a map kept as the knowledge graph's slice links a screen to a step itself.")
-        if not ShownSteps(self._graph_node).pairs(written):
-            raise StepNotShowable(self, written, "no interaction of it carries the step out, and a step reaches a screen through a pair.")
-
-    def _kind_reached_by(self, written: str) -> str:
-        """Story, Scenario or Step, the kind of node written's path names on the story map; refused when it names none
-        (*LinkReachesNothing*). While the graph reads no Stories, a link whose text names a scenario under its story
-        (``Story › Scenario``) is a scenario link, any other a story link."""
-        story_tree = StoryTree.of_graph(self._graph_node.practice.reading.graph)
-        if story_tree is None:
-            return "Scenario" if " › " in written.split("](", 1)[0] else "Story"
-        for kind in ("Scenario", "Story", "Step"):
-            try:
-                if StoryLink.from_shown(kind, written).found_in(story_tree) is not None:
-                    return kind
-            except (StoryLinkWithoutTarget, StepPlaceOutOfRange):
-                break
-        raise LinkReachesNothing(self, written, "story, scenario or step")
 
     def shown_moved_to(self, other: "ServesStories", shown: List[str]) -> "ServesStories":
         """Move each story and scenario link of shown, a markdown link this node shows, found by its path, to other,
         after the links other shows: written on both records and linked on the knowledge graph as a read links them,
         each moved story and scenario then shownOn other alone of the two; answer this node. A link this node does not
         show is refused before any line is written (*LinkNotShown*)."""
-        held = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
-        moving = {kind: [] for kind in _SHOWN_FACTS}
-        for written in shown:
-            path = _when_named(written)
-            kind = next((kind for kind, links in held.items() if any(_when_named(link) == path for link in links)), None)
-            if kind is None:
+        paths = [LinkText(written).path for written in shown]
+        held = {links.relation: links.held_by(self) for links in SERVED_LINKS}
+        moving = {relation: [link for link in links if LinkText(link).path in paths] for relation, links in held.items()}
+        found = {LinkText(link).path for links in moving.values() for link in links}
+        for written, path in zip(shown, paths):
+            if path not in found:
                 raise self._not_shown(written)
-            moving[kind] += [link for link in held[kind] if _when_named(link) == path and link not in moving[kind]]
-        kept = {kind: [link for link in links if link not in moving[kind]] for kind, links in held.items()}
-        theirs = {kind: list(other._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
-        added = {kind: theirs[kind] + [link for link in moving[kind] if _when_named(link) not in map(_when_named, theirs[kind])] for kind in _SHOWN_FACTS}
+        added = {links.relation: links.held_by(other) for links in SERVED_LINKS}
+        for relation, links in moving.items():
+            there = {LinkText(link).path for link in added[relation]}
+            added[relation] += [link for link in links if LinkText(link).path not in there]
+        kept = {relation: [link for link in links if link not in moving[relation]] for relation, links in held.items()}
         # The links are written on other first, then taken off this node, each found again as the graph holds it now:
         # a write that fails, or a read of the file between the two, then leaves a link on both, never on neither.
-        other.again().rendered("set_shown", story_keys=added["Story"], scenario_keys=added["Scenario"])
-        return self.again().rendered("set_shown", story_keys=kept["Story"], scenario_keys=kept["Scenario"])
-
-    def shown_removed(self, shown: List[str]) -> "ServesStories":
-        """Take each story, scenario and step link of shown, a markdown link this node shows, found by its path, or a
-        stale step link by the old id it names, off this node: written on its record and unlinked on the knowledge graph as
-        a read links what it shows; answer this node. A link this node does not show is refused before any line is written
-        (*LinkNotShown*)."""
-        held = self._shown_links()
-        for written in shown:
-            path = _when_named(self._step_shown(written) or written)
-            if not any(_when_named(link) == path for links in held.values() for link in links):
-                raise LinkNotShown(self, written)
-            held = {kind: [link for link in links if _when_named(link) != path] for kind, links in held.items()}
-        return self._shown_set(held)
-
-    def _step_shown(self, written: str) -> Optional[str]:
-        """The link this node shows the step written names by (``ShownSteps.named``); none when it shows no such step."""
-        return ShownSteps(self._graph_node).named(written) if self._holds_shown_steps() else None
+        other.again().rendered("set_shown", **added)
+        return self.again().rendered("set_shown", **kept)
 
     def _not_shown(self, written: str) -> ValueError:
-        """Why a move or a relink of written is refused: a step this node shows, or a link it does not show."""
-        return StepOnlyAddedOrRemoved(self, written) if self._step_shown(written) else LinkNotShown(self, written)
-
-    def shown_relinked_to(self, shown: str, to: str) -> "ServesStories":
-        """Put to, a markdown link to the path of a story or scenario, in the place of shown, a link this node shows,
-        found by its path, of the same kind: written on its record and linked on the knowledge graph as a read links it;
-        answer this node. A link this node does not show (*LinkNotShown*), and one whose path names no node of its kind on
-        the story map (*LinkReachesNothing*), are refused before any line is written."""
-        held = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
-        path = _when_named(shown)
-        kind = next((kind for kind, links in held.items() if any(_when_named(link) == path for link in links)), None)
-        if kind is None:
-            raise self._not_shown(shown)
-        story_tree = StoryTree.of_graph(self._graph_node.practice.reading.graph)
-        if story_tree is not None and StoryLink.from_shown(kind, to).found_in(story_tree) is None:
-            raise LinkReachesNothing(self, to, kind)
-        held[kind] = _relinked(held[kind], path, to)
-        return self.rendered("set_shown", story_keys=held["Story"], scenario_keys=held["Scenario"])
+        """Why a move of written is refused: a step this node shows, or a link it does not show."""
+        steps = self.editable_links[SHOWS_STEPS]
+        shows_step = steps.named_by(self, written) in (LinkText(link).path for link in steps.held_by(self))
+        return StepNotMoved(self, written) if shows_step else LinkNotShown(self, written)
 
     def steps_served_alone_removed(self, field: str) -> "ServesStories":
         """Take field, an old field of steps this node still serves on their own (``step_keys``, ``step_states``,
@@ -606,9 +520,9 @@ class ServesStories(UxNode):
         """The old fields this node holds, and step's path, once some field holds a link to that path; else refused
         (*StepNotServedAlone*)."""
         held = dict(self._graph_node.get_fact("steps_served_alone") or {})
-        path = _when_named(step)
+        path = LinkText(step).path
         links = [link for value in held.values() for link in _step_links_in(value)]
-        if not any(_when_named(link) == path for link in links):
+        if not any(LinkText(link).path == path for link in links):
             raise StepNotServedAlone(self, step, links)
         return held, path
 
@@ -627,7 +541,7 @@ class ServesStories(UxNode):
         A name that interactions set off by different Whens share is refused (*InteractionNameShared*), since it says
         nothing about which; *InteractionNotFound* for none."""
         held = self._interactions()
-        when = _when_named(interaction)
+        when = LinkText(interaction).path
         found = next((each for each in held if when and when_path_of(each.get_fact("step_pair")) == when), None)
         if found is not None:
             return found
@@ -686,7 +600,27 @@ class Control(ServesStories):
 
     _semantic_type_name = "Control"
     graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
-    editable_fields = ("control_type", "label", "bound_field", "bound_property")
+    schema_types = ("control", "storyDemoControl")
+    # The fields a Story Demo control holds besides, which a plain control refuses.
+    STORY_DEMO_FIELDS = ("set_input", "item_value", "item_label")
+    editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str, "states": list, **dict.fromkeys(STORY_DEMO_FIELDS, str)}
+    editable_links = SHOWN_LINKS
+    movable_under = ("Region",)
+    ordered_under = ("Region",)
+    tool_details = {
+        **SHOWN_LINK_DETAILS,
+        "edit_field": "The bound_property is a link to the heading of the class whose property it shows, the link's term the property's name. "
+                      "Only a Story Demo control holds set_input, the scenario input its value fills, item_value, the field of an item that is "
+                      "the value picked, and item_label, the template each item shows.",
+    }
+    fact_tools = {"storyDemoControl.boundField": "edit_field"}
+
+    def field_edited(self, field: str, text: str) -> PersistentNode:
+        """Write text as field, as every node does; a field only a Story Demo control holds is refused on a plain one
+        before any line is written (*FieldNotEditable*)."""
+        if field in self.STORY_DEMO_FIELDS and self._graph_node.type != StoryDemoControl._semantic_type_name:
+            raise FieldNotEditable(self, field)
+        return super().field_edited(field, text)
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -697,40 +631,6 @@ class Control(ServesStories):
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its controls as, such as the JSON document's."""
         return adapter.control_type
-
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_field(self, field: str, text: str) -> Control:
-        """Write text as the control's field, one of control_type, label, bound_field and bound_property, in its record,
-        and answer the control (``UxNode.field_edited``)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Control) -> Control:
-        """Move this control to just before other, a control of the same region, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_under(self, parent: Region) -> Control:
-        """Move this control, with its fields, the stories and scenarios it shows and its interactions with their pairs
-        and states, to be the last control of parent, a region of this or another screen of the map: written in both
-        records and held under it on the knowledge graph, every link kept; answer the control (``moved_under``). A
-        region already holding a control of its name (*PartNameTaken*), and its own region (*PartNotMovable*), are
-        refused before any line is written."""
-        return self.moved_under(parent)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Control:
-        """Take this control, with its interactions, out of its region and off the knowledge graph, and answer it."""
-        return self.removed()
 
     @mcp
     @agent_tool
@@ -776,42 +676,6 @@ class Control(ServesStories):
         the control. interaction names it by the path of the When that sets it off, or a markdown link to that When,
         else by its name; *InteractionNotFound* answers for none."""
         return self.interaction_example_states_set(interaction, example_states)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def add_shown(self, shown: list[str]) -> Control:
-        """Show each story, scenario and step of shown, each a markdown link to its path such as
-        ``[Browse Books](#shop/browse-books)``, ``[Browse Books › Pick a book](#shop/browse-books/pick-a-book)`` or
-        ``[Browse Books › Pick a book › Dune is shown](#shop/browse-books/pick-a-book/step-3)``, on this control, after
-        what it shows and once for each path: written on its record and on the knowledge graph, each shown story and
-        scenario recording shownOn it; answer the control. A step is shown only once an interaction of the control
-        carries it out, and only in a map kept as the knowledge graph's slice, whose showsSteps links hold
-        it; a nested map refuses it, and a drawing, a board or a mockup's page leaves it out (*StepNotShowable*). A link
-        whose path names no story, scenario or step of the story map is refused (*LinkReachesNothing*). Each is refused
-        before any line is written."""
-        return self.shown_added(shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove_shown(self, shown: list[str]) -> Control:
-        """Take each story, scenario and step this control shows, of shown, each a markdown link to its path such as
-        ``[Browse Books](#shop/browse-books)``, off it: written on its record and on the knowledge graph; answer this
-        control. For a link whose path names nothing on the story map (``shown-links-name-a-node``), and a step link
-        left stale by a step that is gone (``step-links-reach-a-step``), named by the old id the finding gives. A link it
-        does not show is refused before any line is written (*LinkNotShown*)."""
-        return self.shown_removed(shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def relink_shown(self, shown: str, to: str) -> Control:
-        """Point shown, a story or scenario link this control shows, at to, a markdown link to the path of a story or
-        scenario of the same kind, in its place, such as a scenario a rename or a move gave a new path: written on its
-        record and on the knowledge graph; answer this control. A link it does not show (*LinkNotShown*), and one whose
-        path names nothing on the story map (*LinkReachesNothing*), are refused before any line is written."""
-        return self.shown_relinked_to(shown, to)
 
     @mcp
     @agent_tool
@@ -912,54 +776,16 @@ class Region(UxNode):
 
     _semantic_type_name = "Region"
     graph_facts = ("area", "view")
-    editable_fields = ("area", "view")
+    editable_fields = {"area": str, "view": str}
+    child_kinds = {"Control": {"control_type": str}}
+    movable_under = ("Screen",)
+    ordered_under = ("Screen",)
+    tool_details = {"edit_field": "The view is the path of the view component it draws, from the UX map's folder."}
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its regions as, such as the JSON document's."""
         return adapter.region_type
-
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_field(self, field: str, text: str) -> Region:
-        """Write text as the region's field, its area or its view (the path of the view component it draws, from the UX
-        map's folder), in its record, and answer the region (``UxNode.field_edited``)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_control(self, name: str, control_type: str = "") -> Region:
-        """Add a control called name, of control_type when one is given, after this region's controls, in its record,
-        and answer the region (``part_put_in``)."""
-        return self.part_put_in("Control", name, control_type=control_type)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Region) -> Region:
-        """Move this region to just before other, a region of the same screen, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_under(self, parent: Screen) -> Region:
-        """Move this region, with its fields and its controls, each with the stories and scenarios it shows and its
-        interactions, to be the last region of parent, another screen of the map: written in both records and held
-        under it on the knowledge graph, every link kept; answer the region (``moved_under``). A screen already
-        holding a region of its name (*PartNameTaken*), and its own screen (*PartNotMovable*), are refused before any
-        line is written."""
-        return self.moved_under(parent)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Region:
-        """Take this region, with its controls, out of its screen and off the knowledge graph, and answer it."""
-        return self.removed()
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -978,7 +804,7 @@ class Screen(ServesStories):
 
     _semantic_type_name = "Screen"
     graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "state",
-                   "domain_terms", "image", "prototype", "view", "steps_served_alone")
+                   "domain_terms", "domain_concepts", "inactive_tabs", "image", "prototype", "view", "steps_served_alone")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once
@@ -1005,8 +831,22 @@ class Screen(ServesStories):
 
     # The component a screen's view declares is called by the screen's name in Pascal case, then View.
     view_component = "{name}View"
-    editable_fields = ("slug", "layout", "image", "prototype", "view", "state")
-    MAPPING_FIELDS = ("state",)
+    editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict,
+                       "inactive_tabs": list, "domain_terms": list, "domain_concepts": list}
+    editable_links = {**SHOWN_LINKS, "chromeOf": ScreenLinks("chromeOf", "chrome_of")}
+    child_kinds = {"Region": {"area": str}}
+    ordered_under = ("UxMap",)
+    tool_details = {
+        **SHOWN_LINK_DETAILS,
+        "link": f"{SHOWN_LINK_DETAILS['link']} ``chromeOf`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
+                "belongs to, so relink it to another; linking a second is refused.",
+        "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}. "
+                      "Each of domain_terms is a link to a class's heading in the domain model, ``[Book](../.context/domain-model.md#book-entity)``, "
+                      "which joins the screen to that class.",
+        "remove": "Refused while a transition, an interaction, a navigation component or a tab refers to it.",
+    }
+    fact_tools = {"domainTerms": "edit_field"}
+    facts_not_edited = {"belongsTo": "a screen belongs to the one map its file holds"}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a screen: its description too is written by rendering its record through each
@@ -1019,24 +859,6 @@ class Screen(ServesStories):
     def edit_description(self, description: str) -> Screen:
         """Write description as what the screen is for in its record, and answer the screen."""
         return self.rendered("edit_description", description=description)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_field(self, field: str, text: str) -> Screen:
-        """Write text as the screen's field, one of slug, layout, image, prototype, view and state, in its record, and
-        answer the screen (``UxNode.field_edited``). The state is where the screen opens for its story before any
-        interaction's pair runs, written as a JSON object, such as {"page": "plans"}; text that is no JSON object is
-        refused before any line is written (*FieldNotAMapping*)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_region(self, name: str, area: str = "") -> Screen:
-        """Add a region called name, filling area when one is given, after this screen's regions, in its record, and
-        answer the screen (``part_put_in``)."""
-        return self.part_put_in("Region", name, area=area)
 
     @mcp
     @agent_tool
@@ -1086,42 +908,6 @@ class Screen(ServesStories):
     @mcp
     @agent_tool
     @persisted
-    def add_shown(self, shown: list[str]) -> Screen:
-        """Show each story, scenario and step of shown, each a markdown link to its path such as
-        ``[Browse Books](#shop/browse-books)``, ``[Browse Books › Pick a book](#shop/browse-books/pick-a-book)`` or
-        ``[Browse Books › Pick a book › Dune is shown](#shop/browse-books/pick-a-book/step-3)``, on this screen, after
-        what it shows and once for each path: written on its record and on the knowledge graph, each shown story and
-        scenario recording shownOn it; answer the screen. A step is shown only once an interaction of the screen or of a control on it
-        carries it out, and only in a map kept as the knowledge graph's slice, whose showsSteps links hold
-        it; a nested map refuses it, and a drawing, a board or a mockup's page leaves it out (*StepNotShowable*). A link
-        whose path names no story, scenario or step of the story map is refused (*LinkReachesNothing*). Each is refused
-        before any line is written."""
-        return self.shown_added(shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove_shown(self, shown: list[str]) -> Screen:
-        """Take each story, scenario and step this screen shows, of shown, each a markdown link to its path such as
-        ``[Browse Books](#shop/browse-books)``, off it: written on its record and on the knowledge graph; answer this
-        screen. For a link whose path names nothing on the story map (``shown-links-name-a-node``), and a step link
-        left stale by a step that is gone (``step-links-reach-a-step``), named by the old id the finding gives. A link it
-        does not show is refused before any line is written (*LinkNotShown*)."""
-        return self.shown_removed(shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def relink_shown(self, shown: str, to: str) -> Screen:
-        """Point shown, a story or scenario link this screen shows, at to, a markdown link to the path of a story or
-        scenario of the same kind, in its place, such as a scenario a rename or a move gave a new path: written on its
-        record and on the knowledge graph; answer this screen. A link it does not show (*LinkNotShown*), and one whose
-        path names nothing on the story map (*LinkReachesNothing*), are refused before any line is written."""
-        return self.shown_relinked_to(shown, to)
-
-    @mcp
-    @agent_tool
-    @persisted
     def remove_steps_served_alone(self, field: str) -> Screen:
         """Take field, an old field of steps this screen still serves on their own (``step_keys``, ``step_states``,
         ``story_steps`` or ``item_story_steps``), out of its record, once each of its steps is paired as an interaction
@@ -1158,22 +944,6 @@ class Screen(ServesStories):
         on both screens' records and on the knowledge graph, each moved one then shown on other; answer this screen. A
         link this screen does not show is refused before any line is written (*LinkNotShown*)."""
         return self.shown_moved_to(other, shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Screen) -> Screen:
-        """Move this screen to just before other, a screen of the same map, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Screen:
-        """Take this screen, with its regions and controls, out of the map and off the knowledge graph, and answer it;
-        refused while a transition, an interaction, a navigation component or a tab refers to it."""
-        return self.removed()
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -1295,11 +1065,35 @@ class UxComponent(UxNode):
     """A structural peer of the screens on the map: a transition, a content type, or a nav component."""
 
     _semantic_type_name = "UxComponent"
+    facts_not_edited = {"belongsTo": "a transition, content type or nav component belongs to the one map its file holds, as a screen does"}
 
 
+@agent_toolset
 class Transition(UxComponent):
+    """A way from one screen of the map to another: the screen it leaves (``from``), the screen it goes to (``to``),
+    what sets it off (*trigger*) and the kind of navigation it is (*nav_type*)."""
+
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
+    editable_fields = {"trigger": str, "nav_type": str}
+    editable_links = {"from": ScreenLinks("from", "from_screen"), "to": ScreenLinks("to", "to_screen")}
+    # The screens it joins are links, not fields: a field edit of one is refused naming the tools that set it.
+    _SCREEN_TOOLS = "transition.link or transition.relink"
+    ordered_under = ("UxMap",)
+    fact_tools = {"from": _SCREEN_TOOLS, "to": _SCREEN_TOOLS, "from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
+    tool_details = {
+        "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
+                      "screens it leaves from and goes to are no fields: transition.link sets each, with relation from or to, and "
+                      "transition.relink puts another screen in the place of the one it has.",
+        "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so relink it to "
+                "another; linking a second is refused.",
+        "remove": "Its links to the screens it joins go with it.",
+    }
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its transitions as, such as the JSON document's."""
+        return adapter.transition_type
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A transition called name; the screens it joins, its trigger, and its kind of navigation are set on it once
@@ -1354,9 +1148,24 @@ class Transition(UxComponent):
         self._trigger = trigger
 
 
+@agent_toolset
 class ContentType(UxComponent):
+    """A kind of content the map's screens show, such as a book or a review: where it stands among the others
+    (*hierarchy*) and what a user does with it (*key_actions*)."""
+
     _semantic_type_name = "ContentType"
     graph_facts = ("hierarchy", "key_actions")
+    editable_fields = {"hierarchy": str, "key_actions": list}
+    ordered_under = ("UxMap",)
+    tool_details = {
+        "edit_field": "hierarchy is where it stands among the map's content, such as ``Book > Review``; key_actions are what a user "
+                      "does with it, such as ``[\"open\", \"buy\"]``.",
+    }
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its content types as, such as the JSON document's."""
+        return adapter.content_type_type
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -1364,9 +1173,26 @@ class ContentType(UxComponent):
         self.key_actions: List[str] = []
 
 
+@agent_toolset
 class NavComponent(UxComponent):
+    """A navigation component of the map, such as a top nav or a footer: the kind of navigation it is (*ux_type*) and
+    the screens it leads to (``destinations``)."""
+
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
+    editable_fields = {"ux_type": str}
+    editable_links = {"destinations": ScreenLinks("destinations", "destinations")}
+    ordered_under = ("UxMap",)
+    tool_details = {
+        "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",
+        "link": "``destinations`` leads to every screen of its map it takes the user to, in their order.",
+        "remove": "Its links to the screens it leads to go with it.",
+    }
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its nav components as, such as the JSON document's."""
+        return adapter.nav_component_type
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -1374,13 +1200,127 @@ class NavComponent(UxComponent):
         self.destinations: List[Screen] = []
 
 
+# The edit that empties a map's context, every note and invariant taken out at once.
+EMPTIED_EDIT = "emptied"
+# The edits of a map's context its context file, ux-context.md, writes: it holds the context's notes and invariants, and
+# not its name.
+_CONTEXT_FILE_EDITS = ("edit_field", EMPTIED_EDIT)
+
+
+class ContextNameNotWritten(OwnLinesNotWritten):
+    """A map's context was renamed in a file that writes no name for it, as a UX context file or a drawing kept as the
+    map's one file, whose next read would give the context its default name back; nothing is written."""
+
+    def __init__(self, context: UxContext) -> None:
+        super().__init__(context, "rename")
+        self.args = (f"{self.file} writes no name for its map's context, so the context stays {context.name!r}: only a map kept in its JSON document or a mockup page keeps one",)
+
+
+class ContextLinesNotWritten(Exception):
+    """The notes or invariants a context file was to read as cannot be written without changing other text a person wrote
+    there; it carries the first and last line, from 1, of those that cannot."""
+
+    def __init__(self, first: int, last: int) -> None:
+        super().__init__(f"line {first}" if first == last else f"lines {first} to {last}")
+
+
+class ContextShapeNotKept(OwnLinesNotWritten):
+    """The notes or invariants of a map's context were edited so that its context file could hold them only with other text
+    changed, such as a note moved away from the one it is nested under; nothing is written there."""
+
+    def __init__(self, context: UxContext, file: str, lines: ContextLinesNotWritten) -> None:
+        super().__init__(context, "edit")
+        self.file = file
+        self.args = (f"{file} keeps the notes or invariants at {lines} as they are: the edit would change other text a person wrote there, "
+                     "such as a note nested under another; nothing was written there, so move or reshape those lines in the file first",)
+
+
+@agent_toolset
 class UxContext(UxNode):
-    """Optional notes - invariants / thinking not on screens."""
+    """The map's one context: the notes its screens are designed around and the invariants every screen keeps, drawn on
+    none of them. A map makes its context with itself, and every read of a map makes one, so a context is never added
+    to a map or moved to another; ``remove`` empties it. Its name is kept by a map's JSON document and a mockup page alone."""
 
     _semantic_type_name = "UxContext"
+    DEFAULT_NAME = "context"
     graph_facts = ("notes", "invariants")
+    editable_fields = {"notes": list, "invariants": list}
+    facts_not_edited = {"belongsTo": "a map makes its one context with itself, so a context is never moved to another map"}
+    tool_details = {
+        "edit_field": "notes are what the map's screens are designed around, such as ``[\"Cart opens from every screen\"]``; invariants "
+                      "are what every screen keeps true, such as ``[\"Tab states are separate screens\"]``.",
+        "rename": "Refused, naming the file, when the map is kept in a UX context file or a drawing alone, which writes no name for it.",
+    }
 
-    def __init__(self, name: str = "context", sequential_order: int = 0, graph: Optional[Graph] = None) -> None:
+    def __init__(self, name: str = DEFAULT_NAME, sequential_order: int = 0, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.notes: List[str] = []
         self.invariants: List[str] = []
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its context as, such as the JSON document's."""
+        return adapter.context_type
+
+    @mcp
+    @agent_tool
+    def remove(self) -> UxContext:
+        """Take every note and invariant out of this context in one edit, and answer it. The map keeps its one context,
+        which every read of the map makes, so the context stays on the map and the knowledge graph, empty, and the
+        change log keeps one edit that empties it (``emptied``), not a removal."""
+        return self.emptied()
+
+    @persisted
+    def emptied(self) -> UxContext:
+        """Write each list this context keeps empty, all in one edit, so no failed write leaves one emptied and the
+        other as it was; answer the context."""
+        return self.rendered(EMPTIED_EDIT, **{field: [] for field in self.editable_fields})
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a map's context: emptying it is written by rendering its record, as a field edit is;
+        any other edit as every UX node's."""
+        return self._renders_in(format, edit) if edit == EMPTIED_EDIT else super().writes_edit_in(format, edit)
+
+    def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation's edit on read, the context as a format read it: emptying it empties each list it keeps,
+        whichever arguments it is replayed with, since the change log keeps none for it."""
+        if operation != EMPTIED_EDIT:
+            super().span_edited(read, operation, arguments)
+            return
+        for field in self.editable_fields:
+            setattr(read, field, [])
+
+    def renamed_on_own_lines(self, lines: Any, name: str) -> None:
+        """Refuse the rename (*ContextNameNotWritten*): a file writes no name for its map's context, unless its format's
+        own kind of context says how."""
+        raise ContextNameNotWritten(self)
+
+    def lines_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format as every UX node does, but in a drawing, which leaves the context out, as the
+        fidelity's ``leaves_out`` says: an edit of the context writes nothing there."""
+        if format in DRAWN_FORMATS:
+            return True
+        return super().lines_written_in(format, change)
+
+    def keeps_drawn_before(self, operation: str) -> bool:
+        """No edit of the context keeps what a drawing drew before it, since no drawing draws the context."""
+        return False
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write a field edit, or the context emptied, on the bullets of the map's context file
+        (``_context_file_written``): the context's invariants and notes as the knowledge graph now holds them; a rename
+        writes nothing there, which holds no name, and the map's own file keeps it."""
+        if change.operation not in _CONTEXT_FILE_EDITS:
+            return True
+        node = self._graph_node
+        invariants, notes = list(node.get_fact("invariants") or []), list(node.get_fact("notes") or [])
+        with self.shape_kept_of(self._context_file_in(format).as_posix()):
+            return self._context_file_written(format, lambda adapter, text: adapter.context_written(text, invariants, notes))
+
+    @contextmanager
+    def shape_kept_of(self, file: str) -> Iterator[None]:
+        """Refuse this context's edit, naming file and its lines, when file cannot hold it with its other text kept."""
+        try:
+            yield
+        except ContextLinesNotWritten as lines:
+            raise ContextShapeNotKept(self, file, lines) from lines

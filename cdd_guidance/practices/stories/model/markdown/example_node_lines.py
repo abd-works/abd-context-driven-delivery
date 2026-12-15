@@ -7,6 +7,8 @@ import re
 
 from harness.graph.node_lines import NodeLines
 
+from cdd_guidance.practices.stories.model.markdown.scenario_file import heading_of
+
 # The line of dashes under a table's header row.
 _DASHES = re.compile(r"^\|[\s:|-]+\|$")
 
@@ -37,14 +39,16 @@ class ExampleNodeLines(NodeLines):
 
     def _rows_under(self, heading: int) -> list[int]:
         """The rows of the tables under the scenario's heading at line heading, such as those under its ``Examples``
-        heading, up to the next heading of its level or above: each table line but its header and the line of dashes
-        under it."""
+        heading, up to the next heading of its level or above but an Examples heading, which a scenarios file's reading
+        reads as the scenario's own at any level (*ExamplesTable*): each table line but its header and the line of
+        dashes under it. 37 of this repository's scenarios files write ``#### Examples`` under ``#### Scenario
+        Outline`` (card af5f9589588c)."""
         lines = self._stripped
         level = _level(lines[heading - 1])
         rows = []
         for at in range(heading + 1, len(lines) + 1):
             line, above = lines[at - 1].lstrip(), lines[at - 2].lstrip()
-            if line.startswith("#") and _level(line) <= level:
+            if line.startswith("#") and _level(line) <= level and heading_of(line)[0] != "examples":
                 break
             if line.startswith("|") and above.startswith("|") and not _DASHES.match(line):
                 rows.append(at)

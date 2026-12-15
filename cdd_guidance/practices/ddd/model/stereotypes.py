@@ -31,6 +31,17 @@ KIND_OF_STEREOTYPE = (
     ("service", "DomainService"),
     ("factory", "Factory"),
 )
+# The stereotypes a new block of each kind is marked with, as a card writes them.
+STEREOTYPES_OF_KIND = {
+    "EntityRoot": ("Aggregate Root", "Entity"),
+    "Entity": ("Entity",),
+    "ValueObject": ("Value Object",),
+    "Repository": ("Repository",),
+    "DomainEvent": ("Domain Event",),
+    "DomainService": ("Domain Service",),
+    "Factory": ("Factory",),
+    "Specification": ("Specification",),
+}
 # The kinds of class a building block can be, which the tactical rules check.
 BUILDING_BLOCK_KINDS = ("EntityRoot", "Entity", "ValueObject", "Repository", "DomainService", "Factory", "Specification")
 # A class marked as another system's is not one of this domain's building blocks.
@@ -87,6 +98,12 @@ def kind_named_by(stereotypes: Iterable[str]) -> Optional[str]:
     return next((kind for stereotype, kind in KIND_OF_STEREOTYPE if stereotype in lowered), None)
 
 
+def root_marks(stereotypes: Iterable[str], is_root: bool) -> List[str]:
+    """The stereotypes of an entity that carries stereotypes, once it is its aggregate's root, or an entity inside it."""
+    left = [item for item in stereotypes if item.lower() not in ("aggregate root", "entity")]
+    return [*(["Aggregate Root"] if is_root else []), "Entity", *left]
+
+
 def named_as_no_building_block(name: str) -> bool:
     """Whether a class's name says it is no building block: a tier's node or client, a view or screen, routes, or an
     error, which a pattern names that way and the domain's rules leave alone."""
@@ -138,8 +155,9 @@ class TacticalClass:
             return _REPOSITORY
         if self.name.endswith(_NON_TACTICAL_SUFFIXES):
             return None
-        if self.name.endswith(_NAME_ENDINGS["ValueObject"]):
-            return "ValueObject"
+        named_for = next((kind for kind in ("ValueObject", "DomainService") if self.name.endswith(_NAME_ENDINGS[kind]) and self.name not in _NAME_ENDINGS[kind]), None)
+        if named_for is not None:
+            return named_for
         return "EntityRoot" if self.repository_name in set(peer_names) else None
 
     @property

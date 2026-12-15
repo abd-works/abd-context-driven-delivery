@@ -1,0 +1,34 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:52.204431+00:00",
+  "prompts": [
+    {
+      "id": "d0fcc70b5ec0",
+      "text": "Clean Engineering cards: relationships (composition, aggregation, association, cardinality) and dependency arrows through link/unlink; concepts (the responsibility bullets that group members: new, rename, move a member into one, remove); invariants on an operation or property (new, change, remove). Written on the card and drawn again in the drawio and whiteboard. Failing specs first.",
+      "steps": [
+        {
+          "text": "Relationships, concepts, a property's invariants and dependency arrows edited by tools, 13 facts in class_facts_spec.py's table (30b57945c, model/class_parts.py), committed early because DDD builds on it",
+          "state": "done"
+        },
+        {
+          "text": "An invariant of an operation that code declares: a comment in its body, written on the member's own lines (MemberHead, MemberLines); refused by name until then (_refused_in_a_body)",
+          "state": "pending"
+        },
+        {
+          "text": "An edit of a part made again from the change log counts as written where it is already so (span_holds_edit for PART_EDITS)",
+          "state": "pending"
+        },
+        {
+          "text": "Drawn again in the drawio and whiteboard: an example for each",
+          "state": "pending"
+        },
+        {
+          "text": "The coverage check lists no Clean Engineering entry; touched unit specs once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Class tools",
+      "title": "A class card's relationships, concepts and invariants are edited by tools"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:44.477651+00:00",
+  "prompts": [
+    {
+      "id": "d474a5501e07",
+      "text": "session.check_changed_artifact of 1 file (ddd_rules_spec.py) took 5.01 s and is still running; its limit is 5 s. What slowed it: the work of session.check_changed_artifact itself. It passed this limit once since the cdd server started. It ran Python for 3.5 s of 5.0 s. Running beside it: board.overview (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.3 s), queue.show_segment (ran Python for 0.1 s), board.show (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.1 s). Its thread stood in: CodeFolders.public_files.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_read.py:791) < CodeFolders.public_files.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_read.py:792) < CodeFolders.public_files (cdd_guidance/practices/clean_engineering/reading/code_read.py:792) < CodeRead._record_public_sources (cdd_guidance/practices/clean_engineering/reading/code_read.py:202) < CodeRead.read (cdd_guidance/practices/clean_engineering/reading/code_read.py:127) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:420) < PracticeReading.read (harness/graph/practice_reading.py:245) < PracticesReadAgain.read (harness/graph/graph_build.py:1821). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile. On the live server (py-spy record, 19336) the check was put off twice behind other robots' graph.batch refreshes (CallLinks.link > CodeFile.reach_of) and four other put-off checks, so its own work never ran in the 110 s recorded. In process on this checkout, opened by names as the server is (cProfile, scratch CDD home): the first read of ddd_rules_spec.py took 3.3 s (TDD overlay 1.4 s reading about 2,600 code files into KeptCodeFiles for the first time, rules 0.6 s, Clean Engineering 0.3 s of which public_files is a few ms); a check of a sibling with those files kept took 1.0 to 1.2 s, the largest part DDD's read (0.52 s), whose _hold_documents walks every folder of the repository on every check (os.walk of 1,829 folders, 2,105 scandir and 3,086 stat calls). The sample in CodeFolders.public_files was where the thread happened to stand: on the busy server each of those file system calls waits for the interpreter lock behind queue.show_segment and board.show (the convoy effect measured on card 41fa7704143d), which turns about 1 s of reading into 5 s",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "performance"
+            ]
+          }
+        },
+        {
+          "text": "Fix belongs to DDD's reading (lead to decide which robot): DddReading _hold_documents should list the domain documents once and keep them, or walk only .context folders the kept scan lists, instead of walking 1,829 folders on every check; and the queue band's and board's Python (queue.show_segment, board.show) should not hold the interpreter beside node edits and checks. Handed to the lead",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "performance"
+            ]
+          }
+        },
+        {
+          "text": "Domain design robot: DDD's read takes the bounded-context files and domain documents from the kept scan of the working copy (KeptScans, which now takes entering_context), so a refresh or check naming only files walks no folder; it scans again only when a refresh names a folder or the graph is read whole. Done in 32ebdf0dc, pushed: graph_reading.py (_context_documents), kept_scans.py, failing examples first in kept_scans_spec and graph_reading_spec (the two the Story tests robot left uncommitted on e4d0abf2ac40). The figure on this repository is for the lead to time with session.check_changed_artifact after the next restart. The other half, queue.show_segment and board.show holding the interpreter, is not done here",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd",
+              "performance"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": false,
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: the work of session.check_changed_artifact itself"
+    }
+  ]
+}

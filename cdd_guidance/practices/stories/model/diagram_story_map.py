@@ -3,21 +3,30 @@
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Collection
 from functools import cached_property
-from typing import Any, Callable, Dict, List, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
-from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
+from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
+from harness.whiteboard import Box
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.story_map_places import RoomMade
+
 
 def drawn_shape(epic: Epic) -> tuple:
-    """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
-    order, and each sub-epic's shape in order. A drawing whose kept places read back with another shape is laid out
+    """What a drawing shows of epic and reads back by where its cards sit: its name, whether it has an estimate, each
+    story's name and actors in order, and each sub-epic's shape in order. A drawing whose kept places read back with another shape is laid out
     afresh where it differs, so a moved story is drawn where the map now puts it."""
-    return (epic.name, [(story.name, list(story.actors)) for story in epic.stories], [drawn_shape(child) for child in epic.epics])
+    return (epic.name, bool((epic.estimate or "").strip()), [(story.name, list(story.actors)) for story in epic.stories], [drawn_shape(child) for child in epic.epics])
 
 
-# A leaf epic with an estimate widens by a column for about this many characters of the estimate: wider for an epic
-# that has stories beside it, as its estimate shares their columns.
+# A sub-epic with an estimate widens by a column for about this many characters of the estimate: wider for one that has
+# stories or sub-epics beside it, as its estimate shares their columns.
 _ESTIMATE_CHARACTERS_PER_COLUMN = 18
 _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN = 22
 _ESTIMATE_LEAD_CHARACTERS = 12
@@ -134,27 +143,44 @@ class DiagramStoryCell:
     def story_type(self) -> StoryType:
         return StoryType.from_mark(self.kind or None)
 
+    @property
+    def box(self) -> Box:
+        return Box(self.x, self.y, self.width, self.height)
+
     def spans(self, across: float) -> bool:
         return self.x <= across < self.x + self.width
 
     def beneath(self, bars: List["DiagramStoryCell"], across: Optional[float] = None) -> Optional["DiagramStoryCell"]:
-        """The deepest bar spanning this cell's center, or ``across`` when given; the nearest bar when the cell was
-        dragged past every bar's edge."""
+        """The deepest bar spanning this cell's center, or ``across`` when given; the bar whose edge is nearest, the
+        deepest of those, when the cell was dragged past every bar's edge."""
         where = self.center if across is None else across
         spanning = [bar for bar in bars if bar.spans(where)]
         if spanning:
             return max(spanning, key=lambda bar: bar.depth)
-        return min(bars, key=lambda bar: abs(bar.center - where), default=None)
+        return min(bars, key=lambda bar: (max(bar.x - where, where - bar.x - bar.width), -bar.depth), default=None)
 
-    def owner_among(self, bars: "_BarsInColumns") -> Optional["DiagramStoryCell"]:
-        """The bar that holds this story. The bar its id names holds it while the story sits under that bar, under one
-        of the bars over that bar, or under no bar at all, so a story drawn past its bar's edge stays where it was
-        written. A story a person dragged under another bar, and one whose id names no bar, goes by where it sits."""
+    @property
+    def estimate(self) -> str:
+        """The estimate the cell's words say, without its markup and the `*` it is written after."""
+        return re.sub(r"<[^>]+>", "", self.text).strip().removeprefix("*").strip()
+
+    def owner_among(self, bars: "BarsInColumns", across: Optional[float] = None) -> Optional["DiagramStoryCell"]:
+        """The bar that holds this story or estimate, which sits at across when given, else at its center. The bar its
+        id names holds it while it sits under that bar, under one of the bars over that bar, or under no bar at all, so
+        a story drawn past its bar's edge stays where it was written. One a person dragged under another bar, and one
+        whose id names no bar, goes by where it sits."""
+        where = self.center if across is None else across
         named_id = self.cell_id.rpartition("/")[0]
-        named, over = bars.named(named_id), bars.deepest_at(self.center)
+        named, over = bars.named(named_id), bars.deepest_at(where)
         if named is not None and (over is None or over is named or named_id.startswith(f"{over.cell_id}/")):
             return named
-        return over if over is not None else self.beneath(bars.cells)
+        return over if over is not None else self.beneath(bars.cells, across=where)
+
+    def estimate_owner(self, owners: "BarsInColumns") -> Optional["DiagramStoryCell"]:
+        """The epic or sub-epic among owners whose estimate this cell is, by the bar its left edge stands under."""
+        if self.kind == "epic":
+            return self.beneath([owner for owner in owners.cells if owner.depth < 0], across=self.x)
+        return self.owner_among(owners, across=self.x)
 
 
 class _CellsInColumns:
@@ -202,7 +228,7 @@ class _StoriesInColumns(_CellsInColumns):
         return min(column, key=lambda each: (each[0], each[1]))[2] if column else None
 
 
-class _BarsInColumns(_CellsInColumns):
+class BarsInColumns(_CellsInColumns):
     """The epic and sub-epic bars of a drawing, which each story is held by one of."""
 
     def __init__(self, bars: List[DiagramStoryCell]) -> None:
@@ -249,6 +275,9 @@ class DiagramEpic(Epic, DiagramStoryNode):
     nested_fill = "#d5e8d4"
     stroke = "#9673a6"
     nested_stroke = "#82b366"
+    estimate_columns = 1
+    """The fewest story columns a sub-epic's estimate takes beside its stories and sub-epics: those whose width its
+    format writes an estimate in."""
 
     @cached_property
     def columns(self) -> EpicColumns:
@@ -261,9 +290,28 @@ class LaidOutStory(DiagramStory):
     the epic each taking one pitch. Every drawn format places its stories this way, with its own pitch and padding."""
 
     column_pad = 0
+    placed: Optional[Box] = None
+    """Where the card goes on a drawing people laid out that does not hold it in its place (*StoryMapPlaces*); none where
+    it is laid out."""
+
+    @property
+    def drawn_id(self) -> str:
+        """The id the story's card has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its card")
+
+    @property
+    def drawn_ids(self) -> List[str]:
+        """The id of each element the story is drawn as: its card, its actor and its screens."""
+        raise NotImplementedError(f"{type(self).__name__} must name what it is drawn as")
+
+    def reach_at(self, card: Box) -> Box:
+        """The room the story takes with its card at card: what its format draws above and below it too."""
+        raise NotImplementedError(f"{type(self).__name__} must say the room it takes")
 
     @property
     def x(self) -> int:
+        if self.placed is not None:
+            return self.placed.x
         parent = self.parent
         if not isinstance(parent, Epic):
             return 0
@@ -271,12 +319,40 @@ class LaidOutStory(DiagramStory):
 
     @property
     def y(self) -> int:
-        return self._story_line_y()
+        return self.placed.y if self.placed is not None else self._story_line_y()
 
 
 class LaidOutEpic(DiagramEpic):
     """An epic bar in a drawn map: as wide as the story columns it spans at its format's story pitch, a sub-epic one
     bar lower for each level it is nested. Every drawn format places its bars this way, with its own pitch."""
+
+    placed_bar: Optional[Box] = None
+    placed_estimate: Optional[Box] = None
+    """Where its bar and its estimate go on a drawing people laid out (*StoryMapPlaces*); none where they are laid out."""
+
+    @property
+    def drawn_id(self) -> str:
+        """The id the epic's bar has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its bar")
+
+    @property
+    def estimate_id(self) -> str:
+        """The id the epic's estimate has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its estimate")
+
+    @property
+    def laid_bar(self) -> Box:
+        """Where the epic's bar is laid out."""
+        raise NotImplementedError(f"{type(self).__name__} must lay out its bar")
+
+    @property
+    def bar_box(self) -> Box:
+        return self.placed_bar or self.laid_bar
+
+    @property
+    def estimate_box(self) -> Box:
+        """Where the epic's estimate is laid out."""
+        raise NotImplementedError(f"{type(self).__name__} must lay out its estimate")
 
     @property
     def width(self) -> int:
@@ -312,6 +388,21 @@ class DiagramStoryMap(StoryMap):
     # the whole map places it (``StoriesFormats.part_drawn_alone``); empty when the whole map is drawn.
     alone = ""
 
+    def drawn_keeping(self, fresh: Collection[str]) -> Tuple[str, List[Epic]]:
+        """This map drawn over the drawing it replaces, each element that held where it stood but those fresh names, with
+        the top epics that has to place again: each it reads back otherwise, or one of whose new cards stands over
+        another."""
+        raise NotImplementedError(f"{type(self).__name__} must draw itself over a drawing")
+
+    def take_room(self, room: Optional[RoomMade]) -> None:
+        """Draw this map from now on as if the drawing it replaces had the room made on it: each element it held, a
+        person's own too, where the room puts it; as that drawing stood with none."""
+        raise NotImplementedError(f"{type(self).__name__} must draw itself over a drawing with room made on it")
+
+    def element_ids(self, epics: List[Epic]) -> frozenset[str]:
+        """The id of every element epics are drawn as."""
+        raise NotImplementedError(f"{type(self).__name__} must name what epics are drawn as")
+
     @property
     def drawn_epics(self) -> List[Epic]:
         """The epics at the top of the map a render draws: the one drawn alone, else every one."""
@@ -346,7 +437,7 @@ class DiagramStoryMap(StoryMap):
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
-        actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), _BarsInColumns(owners)
+        actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), BarsInColumns(owners)
         for cell in stories:
             owner = cell.owner_among(bars)
             if owner is None:
@@ -354,7 +445,7 @@ class DiagramStoryMap(StoryMap):
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
-                story.actors = [actor]
+                story.actors = actors_in(actor)
             owner.node.stories.append(story)
 
     def _actors_of(self, stories: List[DiagramStoryCell], actors: List[DiagramStoryCell]) -> Dict[int, DiagramStoryCell]:
@@ -385,6 +476,18 @@ class DiagramStoryMap(StoryMap):
             return None
         return own
 
+    def _epics_overlaid(self, cards: Dict[str, Dict[str, Box]], kept: Callable[[str], bool]) -> set[str]:
+        """Each top epic, of those whose cards and estimates cards holds by the epic's id and then their own, one of
+        whose cards new to the drawing stands over another: a drawing keeps the cards it held (kept) where people put
+        them, and one the map has since gained is laid out where an older one may stand."""
+        placed = [(epic, box, kept(cell_id)) for epic, boxes in cards.items() for cell_id, box in boxes.items()]
+        taken, overlaid = TakenPlaces(self.story_class.pitch, [box for _, box, held in placed if held]), set()
+        for epic, box in ((epic, box) for epic, box, held in placed if not held):
+            if taken.overlaps(box):
+                overlaid.add(epic)
+            taken.append(box)
+        return overlaid
+
     # Whether its story map, and its thin slice, place the cells of the file they are drawn over themselves, so the
     # save leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
     # places to the save, which puts each back where the file had it, though the map has since moved it.
@@ -393,7 +496,8 @@ class DiagramStoryMap(StoryMap):
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as the format's thin slice over the file written holds. A format that keeps no
-        layout of its own draws it afresh, and the render puts back the places only the file held."""
+        layout of its own, such as Miro's table, draws it afresh, and the render puts back the places only the file held;
+        draw.io and the whiteboard keep each lane and card where that file had it (*ThinSlicePlaces*)."""
         return self.save_thin_slice()
 
     def save_thin_slice(self) -> str:
@@ -481,23 +585,24 @@ class EpicColumns:
         return max(len(self._epic.stories) + nested, 1)
 
     def diagram_span(self) -> int:
-        """Bar width in story-pitch columns. Stories and nested epics both take columns; an estimate widens a leaf
-        epic."""
+        """Bar width in story-pitch columns. Stories and nested epics both take columns, and so does an estimate after
+        them."""
         return self._once("diagram_span", self._diagram_span_found)
 
+    def filled(self) -> int:
+        """The columns a sub-epic's own stories and nested epics fill, which its estimate is written after."""
+        return len(self._epic.stories) + sum(child.columns.diagram_span() for child in self._epic.epics)
+
     def _diagram_span_found(self) -> int:
-        nested = sum(child.columns.diagram_span() for child in self._epic.epics)
-        story_columns = len(self._epic.stories)
-        if self._epic.epics:
-            return max(nested + story_columns, 1)
+        filled = self.filled()
         estimate = self._epic.estimate.strip()
         if not estimate:
-            return max(story_columns, 1)
-        if story_columns == 0:
+            return max(filled, 1)
+        if filled == 0:
             fewest, most = _EMPTY_EPIC_COLUMNS
             return max(fewest, min(most, (len(estimate) + _ESTIMATE_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_COLUMN))
         fewest, most = _EXTRA_EPIC_COLUMNS
-        return story_columns + max(fewest, min(most, (len(estimate) + _ESTIMATE_EXTRA_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN))
+        return filled + max(fewest, self._epic.estimate_columns, min(most, (len(estimate) + _ESTIMATE_EXTRA_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN))
 
     def tree_depth(self) -> int:
         """The depth of the deepest sub-epic under the epic; its own depth when it has none."""
@@ -546,6 +651,7 @@ class ThinSliceLayout:
     (``draw_on``), at its own pitch and from its own left edge."""
 
     def __init__(self, story_map: "DiagramStoryMap", spacing: CardSpacing) -> None:
+        self.spacing = spacing
         self._epics = list(story_map.epics)
         held = [(epic, sub, node) for epic in self._epics for sub in (epic.epics or [epic]) for node in self._columns_of(sub)]
         columns = self._column_of_name(held)
@@ -600,6 +706,13 @@ class ThinSliceLayout:
         held = [epic, *epic.descendants.epics()]
         return [column for column in self.columns if any(column.node is node for node in held)]
 
+    @property
+    def headers(self) -> List[Tuple[Epic, List[ThinSliceColumn], float]]:
+        """Each epic and sub-epic with the columns its header is over, and the top of its header row."""
+        tops = [(epic, DiagramEpic.row_y) for epic in self._epics]
+        subs = [(sub, self.header_y(sub.depth)) for epic in self._epics for sub in epic.descendants.epics()]
+        return [(epic, self.columns_under(epic), top) for epic, top in [*tops, *subs]]
+
     def draw_on(self, surface: "ThinSliceSurface") -> None:
         """Draw the layout on surface: each epic's header, then the header of each sub-epic in it, nested ones after the
         one they are nested in, then each lane in the increments' order."""
@@ -611,8 +724,61 @@ class ThinSliceLayout:
             surface.lane(lane, self)
 
 
+class KeptSlice:
+    """The thin slice drawing a render is drawn over, as it stood: the box of each cell it held, by its id, the ids of
+    the cells of its lanes, which only a render draws, and, of those, its story cards, by the place it listed each at."""
+
+    def __init__(self, boxes: Dict[str, Box], lane_cells: List[str], cards: List[str]) -> None:
+        self._boxes = boxes
+        self._lane_cells = lane_cells
+        self.cards = {cell_id: place for place, cell_id in enumerate(cards)}
+
+    def box_of(self, cell_id: str) -> Optional[Box]:
+        """The box the cell cell_id stood in; none for one the drawing did not hold."""
+        return self._boxes.get(cell_id)
+
+    @property
+    def boxes(self) -> Dict[str, Box]:
+        """The box of each cell it held, by its id."""
+        return dict(self._boxes)
+
+    def card(self, cell_id: str) -> Optional[Box]:
+        """The box of the story card cell_id; none for one the drawing did not hold as a card of a lane."""
+        return self._boxes[cell_id] if cell_id in self.cards else None
+
+    def note_taken_off(self, drawn: Collection[str]) -> None:
+        """Note (*RewrittenLines*) each cell of a lane the drawing held that the render, which drew the cells drawn, no
+        longer draws: the card of a story its increment delivers no more, and the lane of an increment removed. The save
+        would put each back, since it keeps what only the file holds; a cell a person drew has no lane cell's id."""
+        for cell_id in self._lane_cells:
+            if cell_id not in drawn:
+                RewrittenLines.note(cell_id)
+
+
 class ThinSliceSurface:
-    """Where a format draws a thin slice: a header for each epic and sub-epic, and each lane."""
+    """Where a format draws a thin slice: a header for each epic and sub-epic, and each lane; and the measures and the
+    cell ids *ThinSlicePlaces* places them by."""
+
+    # How wide and tall a story card is, where the lanes start, how tall a lane is laid out, how far below the headers the
+    # first one starts and below another the next, and how far short of the next column a header stops.
+    card_size = 0.0
+    lanes_left = 0.0
+    lane_height = 0.0
+    lane_gap = 0.0
+    header_gap = 0.0
+    header_inset = 0.0
+
+    def header_cell(self, epic: Epic) -> str:
+        """The id of the header epic is drawn as."""
+        raise NotImplementedError(f"{type(self).__name__} must name an epic's header")
+
+    def lane_cell(self, increment: Increment) -> str:
+        """The id of the background increment's lane is drawn on."""
+        raise NotImplementedError(f"{type(self).__name__} must name an increment's lane")
+
+    def card_cell(self, increment: Increment, story: Story) -> str:
+        """The id of story's card in increment's lane."""
+        raise NotImplementedError(f"{type(self).__name__} must name a story's card in a lane")
 
     def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
         raise NotImplementedError(f"{type(self).__name__} must draw an epic's header")

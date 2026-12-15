@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import errno
+import os
 import shutil
 import threading
 import time
@@ -15,7 +16,7 @@ from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerAnswerNotWritten, WorkerBuild
+from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerAnswerNotWritten, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedPractice, file_stamp
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -34,9 +35,27 @@ def _where_built(graph: Graph) -> list[str]:
     return places
 
 
-# Defect #113: a caller that did not say its call answers a chat built the whole working copy on the cdd server's own
-# thread, holding the interpreter for minutes, so every other chat's call timed out. The build now finds out for itself.
-with describe("a graph build that does not ask for a worker process"):
+def _checking_while_read(graph: Graph, checks: bool) -> list[bool]:
+    """Whether graph's build says it runs the rules, asked while a refresh that runs them as checks says reads its files,
+    and once it is done; the read is stood in for, so no file is read."""
+    said: list[bool] = []
+    with patch.object(graph.build, "_carry_out", lambda task: said.append(graph.build.checking)):
+        graph.build._build(BuildTask(BuildStep.REFRESH, checks=checks), None)
+    return [*said, graph.build.checking]
+
+
+# Card 4cf85933af2c: a body changed by hand measured every file of its module, though no rule was to read the measures.
+with describe("a graph build asked, while it reads, whether it then runs the rules"):
+    with it("should say so of a refresh that runs them, and no longer once it is done"):
+        expect(_checking_while_read(Graph(), checks=True)).to(equal([True, False]))
+
+    with it("should say it does not of a refresh that runs none"):
+        expect(_checking_while_read(Graph(), checks=False)).to(equal([False, False]))
+
+
+# One graph, in the cdd server, with no helper process (card baf9af6cecfc): a build runs in this process whatever call
+# asks for it, and a graph opened by names reads only the files a node opened names.
+with describe("a graph build"):
     with before.each:
         self.graph = Graph()
         self.places = _where_built(self.graph)
@@ -48,65 +67,10 @@ with describe("a graph build that does not ask for a worker process"):
             expect(self.places).to(equal(["in process"]))
 
     with context("while a chat's call is being answered on its thread"):
-        with it("runs in a worker process, so the server keeps answering every other chat"):
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(self.task)
-            expect(self.places).to(equal(["worker"]))
-
-    # A save that writes a story's lines refreshes two or three files, and a worker took the whole graph to read them
-    # and handed it back, which took longer than the edit. Reading a few files holds the interpreter for milliseconds.
-    with context("that refreshes a few files with no rules to run, while a chat's call is being answered"):
-        with it("runs in this process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md", "b.md"])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["in process"]))
-
-    # Card b1069f11a6e8: the files other calls changed while a validate's worker built were read again on the server's
-    # thread, two code files linking every call over the code index while every other chat waited.
-    with context("that reads again a few files other calls changed while its worker built, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
-            expect(self.places).to(equal(["worker"]))
-
-    with context("that reads again a few files other calls changed meanwhile, for a call made in process that answers no chat"):
-        with it("runs in this process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
-            self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
-            expect(self.places).to(equal(["in process"]))
-
-    with context("that refreshes more files than a call can read in a moment, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), [f"{index}.md" for index in range(FILES_REFRESHED_IN_PROCESS + 1)])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["worker"]))
-
-    # Debug 2026-12-08 (#165): an edit read its story map again after an outside change, two files, in the server's
-    # turn, and Stories read its whole working copy for them, holding the interpreter for over 60 seconds.
-    with context("that refreshes a few files a practice reads with its whole working copy, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["story-map.md"])
-            self.graph.practices.named("stories").reading.reads_whole_for = lambda files: True
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["worker"]))
-
-    with context("that refreshes a few files and runs the rules on them, while a chat's call is being answered"):
-        with it("runs in a worker process, since the rules can run over the whole graph"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md"])
+        with it("runs in this process, since there is no helper process"):
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
                 self.graph.build.run(BuildTask(BuildStep.REFRESH))
-            expect(self.places).to(equal(["worker"]))
-
-    with context("while a call made in process, which answers no chat, is being answered"):
-        with it("runs in this process"):
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=False))):
-                self.graph.build.run(self.task)
             expect(self.places).to(equal(["in process"]))
-
 
 
 class _RecordingOverlay:
@@ -250,7 +214,7 @@ def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
     take: as a build that let the graph's reads go waits for them before it takes its worker's answer."""
     graph = Graph()
     build = WorkerBuild(graph, _AnsweringWorker(exit_code), threading.Lock(), None, answer)
-    build._take_answer = lambda answer_file, changes_file: None
+    build._take_answer = lambda answer_file: None
     folder = Path(SPEC_FOLDERS.made())
     try:
         build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), folder / "answer-2.json")
@@ -542,15 +506,53 @@ with describe("the graph's saved file, holding what the graph holds"):
         self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.saved = _saved_file_in(self.folder)
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+        self.link = self.answer.file
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.link.parent, ignore_errors=True)
 
     with it("stands for the graph, so a worker's order names it instead of holding the graph written in"):
-        expect(self.answer.file).to(equal(self.saved))
+        expect(os.path.samefile(self.answer.file, self.saved)).to(be_true)
+
+    with it("stands by a link to it in the graph's own answers folder, which no other server saves again"):
+        expect(self.answer.file.parent).not_to(equal(self.folder))
 
     with it("names the file's time and size, so a worker reads it only as it was saved"):
         expect(self.answer.saved_stamp).to(equal(file_stamp(self.saved)))
+
+    # #225: the server a restart replaced saved the shared file again as it ended, and the graph standing on that file
+    # had no file left to name, so its next refresh wrote the whole graph on the server's thread.
+    with context("swapped for a new file by another cdd server saving the same session's graph"):
+        with before.each:
+            staged = self.folder / "graph.json.staged"
+            staged.write_text('{"version": 0}', encoding="utf-8")
+            os.replace(staged, self.saved)
+
+        with it("still stands for the graph, by its link that keeps the bytes the graph was saved as"):
+            expect(self.answer.file).to(equal(self.link))
+
+        with it("leaves the graph's link holding what the graph was saved as"):
+            expect(self.link.read_text(encoding="utf-8")).to(equal("{}"))
+
+    with context("in a folder the graph's answers folder cannot link to, as on another drive"):
+        with it("stands for the graph itself, while it holds what it was saved as"):
+            with patch("os.link", side_effect=OSError(errno.EXDEV, "Not the same device")):
+                self.answer.changed()
+                self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            expect(self.answer.file).to(equal(self.saved))
+
+    with context("saved again, as the graph is after an edit"):
+        with before.each:
+            self.answer.changed()
+            _saved_file_in(self.folder, '{"version": 0}')
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+
+        with it("removes the link to the save before at once, so no older save's bytes stay on disk"):
+            expect(self.link.is_file()).to(be_false)
+
+        with it("stands for the graph by a new link to the file as saved again"):
+            expect(os.path.samefile(self.answer.file, self.saved)).to(be_true)
 
     with context("that the graph changed in place since, as an edit writing a file changes it"):
         with before.each:
@@ -562,7 +564,7 @@ with describe("the graph's saved file, holding what the graph holds"):
             expect(self.answer.file).to(equal(None))
 
         with it("stands for the graph once the files the edit wrote are read again"):
-            expect(self.answer.file_with_edits).to(equal((self.saved, [self.folder / "story-map.md"])))
+            expect(self.answer.file_with_edits).to(equal((self.link, [self.folder / "story-map.md"])))
 
     with context("written again since by another hand, as another cdd server saving the same session's graph writes it"):
         with it("stands for the graph no longer"):
@@ -570,23 +572,21 @@ with describe("the graph's saved file, holding what the graph holds"):
             expect(self.answer.file).to(equal(None))
 
     with context("that a worker's answer replaced, once another build takes the worker's turn"):
-        with it("stays on disk, since the graph's own saved file is never one of the worker's answers to remove"):
+        with before.each:
             self.answer.keep(_answer_on_disk(self.folder, "answer-1.json"))
             self.answer.keep(_answer_on_disk(self.folder, "answer-2.json"))
             _answered_another(self.answer, 0)
+
+        with it("stays on disk, since the graph's own saved file is never one of the worker's answers to remove"):
             expect(self.saved.is_file()).to(equal(True))
+
+        with it("has its link removed, as one of the graph's own files"):
+            expect(self.link.is_file()).to(be_false)
 
     with context("whose order a worker found gone"):
         with it("stands for the graph no longer"):
             self.answer.answer_gone()
             expect([self.answer.file, self.answer.saved_stamp]).to(equal([None, None]))
-
-    with context("saved again at once"):
-        with it("stands for the graph as saved again"):
-            self.answer.changed()
-            _saved_file_in(self.folder, '{"version": 0}')
-            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
-            expect(self.answer.file).to(equal(self.saved))
 
 
 # #217: right after a restart, the server it replaced saved the shared file again as it stopped, so the graph had no
@@ -644,7 +644,10 @@ with describe("the graph's saved file, saved while a worker's answer stands for 
             self.answer.changed()
             saved = _saved_file_in(self.folder)
             self.answer.saved_as(saved, file_stamp(saved), self.answer.revision)
-            expect(self.answer.file).to(equal(saved))
+            standing = self.answer.file
+            stands_on_saved = os.path.samefile(standing, saved)
+            shutil.rmtree(standing.parent, ignore_errors=True)
+            expect(stands_on_saved).to(be_true)
 
 
 with describe("the graph's saved file, saved at a count of changes the graph has gone past since"):
@@ -831,18 +834,20 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
             expect(self.read).to(equal([]))
 
+    # UX and BDD read after Stories: UX links its screens to stories and steps, and BDD links each block to the nodes its
+    # links name, stories among them (4ee2db3ef), so each reads again once Stories holds other nodes.
     with context("that names a story map drawn as a drawio diagram, as a render writes one"):
         with it("reads again Stories, which reads it, and those that read after it, never Clean Engineering's code"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
                 self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     with context("that names a story map in a .context, as a render of the map reads it first"):
         # Issue #140: DDD reads no story map, so a refresh of one no longer reads DDD's documents again.
         with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code or DDD's documents"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
                 self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Issue #165: Stories links each epic to the modules its steps reach, an edge Clean Engineering's module holds, so a
     # refresh of the map dropped it and read all of Clean Engineering's code again, though Stories makes the edge again.
@@ -854,7 +859,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             module = clean.add_file("Module", "src", "src")
             self.graph.edges.relate("usedBy", module, epic)
             self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Card 2f5349326f11: a practice read again only because it reads after one that was is read to link to it again, so
     # when that one holds what it held, as after a comment added to a code file, the read would give it again.
@@ -945,11 +950,34 @@ class _ReadsTaken:
             graph.reads.changing.release()
 
 
+class _AnsweringChanges(_HeldWorker):
+    """A kept worker that answers at once that its step changed nothing, as changes, written where the order says."""
+
+    def run(self, files: list[str]) -> int:
+        Path(files[2]).write_text('{"practices": {}}', encoding="utf-8")
+        return 0
+
+
+def _reads_free_while_decoded(graph: Graph) -> bool:
+    """Whether another call could take graph's reads while a build that lets them go decodes its worker's answer, the
+    decoding held until that call took them or gave up."""
+    free: list[bool] = []
+    decode = GraphChanges.from_text
+
+    def held_back(text: str) -> GraphChanges:
+        free.append(_ReadsTaken(graph).taken.wait(0.05))
+        return decode(text)
+
+    with patch.object(GraphChanges, "from_text", held_back):
+        _carried_out(graph, WorkerBuild(graph, _AnsweringChanges(), graph.build._worker_turn, ChangedMeanwhile())).join(10)
+    return free == [True]
+
+
 def _worker_build(graph: Graph, worker: _HeldWorker, lets_reads_go: bool) -> WorkerBuild:
     """A build of graph carried out by worker, whose answer is taken as nothing, noting what other calls change
     meanwhile when it lets the reads go (``meanwhile``)."""
     build = WorkerBuild(graph, worker, graph.build._worker_turn, ChangedMeanwhile() if lets_reads_go else None)
-    build._take_answer = lambda answer, changes_file: None
+    build._take_answer = lambda answer: None
     return build
 
 
@@ -989,6 +1017,12 @@ with describe("a worker build of a graph"):
 
         with it("ends once the worker answers"):
             expect(self.thread.is_alive()).to(equal(False))
+
+    # GitHub #237: as the worker was filled after a restart, the server took the reads back before it decoded the worker's
+    # answer, giving way to every other call as it did, and a check of five files waited over 40 s for the graph.
+    with context("whose worker has answered, while the answer is decoded"):
+        with it("lets another call take the reads, since decoding it reads nothing of the graph"):
+            expect(_reads_free_while_decoded(self.graph)).to(be_true)
 
     with context("that keeps the graph's reads while its worker runs"):
         with before.each:
@@ -1083,7 +1117,7 @@ with describe("a worker's build whose order starts from an answer removed before
         held.keep(removed)
         self.worker = _WorkerFindingItsAnswerGone()
         build = WorkerBuild(graph, self.worker, threading.Lock(), None, held)
-        build._take_answer = lambda answer_file, changes_file: None
+        build._take_answer = lambda answer_file: None
         state = lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), held.file or SavedGraph.from_graph(graph))
         build.carry_out(state, self.folder / "answer-12.json")
 
@@ -1131,7 +1165,7 @@ def _saved_again(graph: Graph) -> None:
 with describe("a graph build that saves the graph it built"):
     with before.each:
         self.graph = Graph()
-        self.graph.build._carry_out = lambda step, checks=True, rules_batch=None: None
+        self.graph.build._carry_out = lambda task: None
 
     with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
         with before.each:
@@ -1176,6 +1210,50 @@ def _loaded(root: Path) -> Graph:
     graph = Graph()
     graph.load_files(str(root), ["clean_engineering", "ddd"], ["src"])
     return graph
+
+
+def _answered_while_decoded(graph: Graph, checked: Path) -> list[str]:
+    """The calls on graph, each made on another thread, answered while a build that lets its reads go decodes its worker's
+    answer, the decoding held back until they are: an edit of its class, a refresh of its file, and the check of it."""
+    file = str(Path(graph.scope.folder) / "src" / "cart.ts")
+    reads, decode = graph.reads, GraphChanges.from_text
+    answered: list[str] = []
+
+    def edited() -> None:
+        with reads.unchanging(["clean_engineering"]):
+            graph.practices.held["clean_engineering"].reading.in_graph.nodes("OoadClass")[0].set_fact("description", "Holds the books.")
+
+    def called() -> None:
+        for name, call in (("edit", edited), ("refresh", lambda: reads.refresh([file], apart=False, checks=False)), ("check", lambda: reads.refreshed([file], checked, joins=True))):
+            call()
+            answered.append(name)
+
+    def held_back(text: str) -> GraphChanges:
+        calls = threading.Thread(target=called, daemon=True)
+        calls.start()
+        calls.join(2)
+        while_decoded.extend(answered)
+        return decode(text)
+
+    while_decoded: list[str] = []
+    with patch.object(GraphChanges, "from_text", held_back):
+        _carried_out(graph, WorkerBuild(graph, _AnsweringChanges(), graph.build._worker_turn, ChangedMeanwhile())).join(10)
+    return while_decoded
+
+
+# GitHub #237: each of these waited for the graph until the answer that fills the worker after a restart was decoded.
+with describe("the calls on a graph whose worker's answer is being decoded"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("are answered, an edit, a refresh and a check alike"):
+        expect(_answered_while_decoded(self.graph, self.root / "checked.json")).to(equal(["edit", "refresh", "check"]))
 
 
 # Card 6f44516a7acf: a one-file check placed every practice's explorer tree still to place before its worker ran, then
@@ -1287,40 +1365,6 @@ def _built_apart(graph: Graph, answered: Callable[[WorkerBuild], None]) -> None:
             graph.build.run(BuildTask(BuildStep.REFRESH, apart=True, stays_apart=True))
     finally:
         WorkerBuild.carry_out = carry_out
-
-
-# Card 6f44516a7acf: every build carried out apart gave the frozen graph back to the collector and walked it whole, 1.2 s
-# of a one-file check on this repository, for the few nodes the worker's changes replaced.
-with describe("the heap after a build carried out apart"):
-    with before.each:
-        self.root = Path(SPEC_FOLDERS.made())
-        (self.root / "src").mkdir()
-        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
-        self.graph = _loaded(self.root)
-        before_change = SavedGraph.from_graph(self.graph)
-        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
-        self.changes = GraphChanges.between(before_change, SavedGraph.from_graph(_loaded(self.root)))
-
-    with after.each:
-        shutil.rmtree(self.root, ignore_errors=True)
-
-    with context("whose worker answered only the changes of a few nodes"):
-        with it("should settle only what was made since the last settle"):
-            with _Settles() as made:
-                _built_apart(self.graph, lambda build: build._take(self.changes))
-            expect(made).to(equal(["new"]))
-
-    with context("whose worker's changes, with those since the last whole settle, replaced more nodes than are worth keeping"):
-        with it("should settle the whole heap, so the nodes they replaced are freed"):
-            with _Settles() as made, patch("harness.graph.graph_build.NODES_REPLACED_WORTH_SETTLING", 1):
-                _built_apart(self.graph, lambda build: build._take(self.changes))
-            expect(made).to(equal(["whole"]))
-
-    with context("whose worker answered the whole graph"):
-        with it("should settle the whole heap"):
-            with _Settles() as made:
-                _built_apart(self.graph, lambda build: build._graph.practices.hold(SavedGraph.from_graph(self.graph)))
-            expect(made).to(equal(["whole"]))
 
 
 # Card 1fe90e0e984f: a refresh in the server's own process, as a view's read of drawings changed by hand, read most of the

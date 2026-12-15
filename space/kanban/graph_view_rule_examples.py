@@ -16,7 +16,6 @@ CHECKOUT_FLOW_WITH_DDD = SessionSeed(
     "Checkout flow",
     fields={
         "practices": {key: {"enabled": False} for key in ("ux", "bdd")},
-        "outputs": {"stories": {"root": ".context"}},
     },
 )
 # Seed: Ticket in ticket.py, stereotyped as an aggregate root, so DDD reads it as an entity root.

@@ -14,7 +14,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import ClassHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.source_code import CodeBody, CodeLanguage
+from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, ScriptProse
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
 
@@ -35,8 +35,9 @@ _NOT_MEMBERS = frozenset({"if", "for", "while", "switch", "catch", "return", "su
 # A class's heritage clause: `extends Basket implements Auditable, ICart`.
 _HERITAGE_RE = re.compile(r"\b(?:extends|implements)\s+(.+?)(?=\s+implements\b|$)", re.S)
 # A parameter list, whose parameters may hold brackets of their own one deep, as a function type does:
-# `(timed: (send: Send) => Send = send => send)`.
-_PARAMETERS = r"\(((?:[^()]|\([^()]*\))*)\)"
+# `(timed: (send: Send) => Send = send => send)`; a bracket in a comment or a quoted text is none of them.
+_UNREAD = r"""//[^\n]*|/\*(?:[^*]|\*(?!/))*\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+_PARAMETERS = rf"\(((?:{_UNREAD}|[^()]|\((?:{_UNREAD}|[^()])*+\))*+)\)"
 _METHOD_RE = re.compile(
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:public|private|protected|static|async|override)?\s*"
@@ -64,8 +65,6 @@ _CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 # A name after ``new`` is constructed, not called.
 _CONSTRUCTION_RE = re.compile(r"\bnew\s+$")
 _STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`')
-# A comment or a string, read left to right so a `//` inside a string, or a quote inside a comment, stays inside it.
-_COMMENT_OR_STRING_RE = re.compile(r"//[^\n]*|/\*.*?\*/|" + _STRING_RE.pattern, re.S)
 
 
 # What a file exports a name by: `export function name`, `export const name`, `export default async function name`;
@@ -85,29 +84,30 @@ def _exported_names(text: str) -> frozenset[str]:
 
 
 def _code_only(text: str) -> str:
-    """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
+    """text with each comment, string and regular expression blanked, every line and offset kept where it is, so only
+    its code is read."""
+    return ScriptProse(text).without()
 
 
 def _without_comments(text: str) -> str:
     """text with each comment blanked and its strings kept, so the doc comments of a parameter list, whose words can
     hold a comma, are not read as parameters, while a string a type or a default writes (`provider: Operator | ''`)
     stays as it is."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: found.group(0) if found.group(0)[0] in "'\"`" else re.sub(r"[^\n]", " ", found.group(0)), text)
+    return ScriptProse(text).without("comment")
 
 # A declared field, `name: Type;` or `name: Type = value;`, with its modifiers. Like `_BODILESS_RE`, its start stays on
 # its own line.
 _FIELD_RE = re.compile(
-    r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)*)(?P<name>\w+)\s*:\s*(?P<type>[^;=\n]+?)(?:\s*=\s*[^;\n]*)?\s*;",
+    r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)*)(?P<name>\w+)[?!]?\s*:\s*(?P<type>[^;=\n]+?)(?:\s*=\s*[^;\n]*)?\s*;",
     re.M,
 )
 _ASSIGN_FIELD_RE = re.compile(
     r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)+)(?P<name>\w+)\s*=",
     re.M,
 )
-# A field declared with no type and no modifier, `name;` or `name = value;`, as JavaScript writes one: at the top of a
+# A field declared with no type, `name;`, `name = value;` or `static name;`, as JavaScript writes one: at the top of a
 # class body only a field ends at a semicolon this way, since a method's statements are inside its braces.
-_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
+_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>(?:static\s+)?)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
 # Names a method header pattern also matches that declare no method: control statements, and the constructor, which
 # the constructor pattern reads.
 _NOT_METHOD_NAMES = frozenset({"if", "for", "while", "switch", "catch", "class", "constructor"})
@@ -473,9 +473,10 @@ class CFamilyParse:
         return found
 
     def _parameter(self, part: str) -> str | None:
-        """One parameter as a model line writes it, `name: Type`, without its default or access modifier; None for a
-        receiver such as `this` or a part that names no parameter."""
-        default_at = BracketStructure(part).top_level_index("=")
+        """One parameter as a model line writes it, `name: Type = default`, with its default when it has one and
+        without its access modifier; None for a receiver such as `this` or a part that names no parameter."""
+        default_at = next((at for at in BracketStructure(part).top_level_indexes("=") if part[at + 1:at + 2] not in (">", "=") and part[at - 1:at] not in ("=", "!", "<", ">")), -1)
+        default = part[default_at + 1:].strip() if default_at >= 0 else ""
         if default_at >= 0:
             part = part[:default_at].strip()
         part = re.sub(r"^\s*(public|private|protected|readonly)\s+", "", part)
@@ -488,7 +489,8 @@ class CFamilyParse:
         name = name.lstrip("@")
         if not name or name in {"this", "self"} or not re.match(r"^[\w$]+\??$", name):
             return None
-        return f"{name}: {type_hint}" if type_hint else name
+        written = f"{name}: {type_hint}" if type_hint else name
+        return f"{written} = {default}" if default else written
 
     def _fields_from_body(self) -> list[Property]:
         """Each field the class body declares, with its line, in the order it declares them: typed declarations first,

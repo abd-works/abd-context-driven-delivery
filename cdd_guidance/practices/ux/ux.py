@@ -17,8 +17,10 @@ from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderC
 from harness.guidance.worked_session import NamedPaths
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import long_call, mcp
+from harness.process.answer_reads import HeldForAnswer
 
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -95,13 +97,18 @@ class UxFormats(PracticeFormats):
     keeps_target_by_graph = True
 
     def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
-        """The map graph's UX reading holds of the one UX map file among files; none when graph reads no UX, or the
-        file holds no UX map."""
+        """The map graph's UX reading holds of the one UX map file among files; for a map kept as the knowledge graph's
+        slice, which the reading holds only as nodes, the map they make (``UxGraphSlice.ux_map_of``); none when graph
+        reads no UX, or the file holds no UX map."""
         loaded = graph.practices.loaded(type(self._practice))
         if loaded is None or len(files) != 1:
             return None
         reading = loaded.reading
-        return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
+        file = os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/")
+        held = reading.maps.of(file)
+        if held is not None or not any(node.source is not None and node.source.file == file for node in reading.in_graph.nodes("UxMap")):
+            return held
+        return UxGraphSlice(graph).ux_map_of(file)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one UX map file in a current format, whose whole map the reading keeps as it read it
@@ -176,8 +183,10 @@ class Ux(PracticeGuidance):
     first_fidelity = "ia"
 
     default_workspace_folder = "ux"
-    # The folder default_folder found under each root the session worked in, held on this instance once searched.
+    # The folder default_folder found under each root the session worked in, held on this instance once found.
     _default_folders: dict[Path, str] | None = None
+    # Each root searched where no folder was found, held for one answer of the session alone.
+    _roots_without_one: HeldForAnswer[set[Path]] | None = None
     # A Claude artifact is drawn as a Claude Whiteboard board at the information architecture and as the Claude Design
     # canvas at the mockup (CDR 0006), so each fidelity names its own adapter of it (``PracticeFormats.at``).
     format_adapters = {
@@ -198,8 +207,10 @@ class Ux(PracticeGuidance):
         """The folder UX writes into while nobody chose a root for it: the folder under the session's root that holds
         the project's UX map (``ux.json``) or its design canvas (``design-canvas/``), the nearest first, else ``ux``.
         A project that keeps its UX work elsewhere is then read where it is, rather than in an empty ``ux`` folder.
-        Searched once for each root the session works in, since the session asks for its practices' folders often; a
-        root not there yet answers ``ux`` without being searched, and is searched once it is there."""
+        A folder found is kept for each root the session works in, since the session asks for its practices' folders
+        often; a root that holds none is searched once for each answer the session gives, since opening its graph asks
+        before the project's first UX map is written, and the map is then found wherever it is. A root not there yet
+        answers ``ux`` without being searched, and is searched once it is there."""
         if self.session is None:
             return self.default_workspace_folder
         root = self.session.work_root
@@ -211,15 +222,19 @@ class Ux(PracticeGuidance):
             # once it is there.
             return self.default_workspace_folder
         if self._default_folders is None:
-            self._default_folders = {}
-        if root not in self._default_folders:
+            self._default_folders, self._roots_without_one = {}, HeldForAnswer()
+        without_one = self._roots_without_one.get(self.session.answer, set)
+        if root not in self._default_folders and root not in without_one:
             found = UxFolderSearch(root).nearest()
-            self._default_folders[root] = self.default_workspace_folder if found is None else Path(found).relative_to(root).as_posix()
-        return self._default_folders[root]
+            if found is None:
+                without_one.add(root)
+            else:
+                self._default_folders[root] = Path(found).relative_to(root).as_posix()
+        return self._default_folders.get(root, self.default_workspace_folder)
 
     def placed_under(self, declared: PurePosixPath, root: Path) -> Path | None:
         """Where a path a UX fidelity declares lands under root. A design canvas (``design-canvas/...``) lands in the
-        UX practice's own root, the folder the session names for it (``ux`` by default), where
+        UX practice's own root, the folder the repository's ``.context/config.json`` names for it (``ux`` by default), where
         ``CanvasVersions.in_practice_root`` keeps its versions, rather than in the session's root."""
         if declared.parts[:1] == (DESIGN_CANVAS_FOLDER,) and self._session_output is not None:
             return Path(self._session_output.folder) / declared

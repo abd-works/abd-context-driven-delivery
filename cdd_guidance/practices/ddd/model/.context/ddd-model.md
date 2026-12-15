@@ -42,9 +42,9 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the context a place's labels name, opened the first time, in bounded_context_type
 + aggregate_at(path: str): Aggregate
 	// the aggregate a module path names, `Sales | custom/ShoppingCart`
-+ wire_events(entries: list[str]): None
++ wire_events(entries: list[str]): list[DomainEvent | None]
 	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
-+ write_classes(model: CleanEngineeringModel, draws_repository_in_root: bool = False): None
++ write_classes(model: CleanEngineeringModel, as_aggregate_view: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
 	-> Aggregate.write_classes_into(module, draws_repository_in_root)
 + read_class_model(model: CleanEngineeringModel): BoundedContextMap
@@ -52,6 +52,8 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	-> Aggregate.take_class(oclass)
 	-> Aggregate.take_root_from_classes()
 + append_context(context: BoundedContext): None
++ holder_of(context: BoundedContext): BoundedContext | None
++ anchored(numbered: dict[int, str]): bool
 
 ## BoundedContext : Module
 
@@ -89,6 +91,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// this context's aggregate called name, opened the first time in this context's aggregate_type
 + load_context_folder(folder: Path): None
 	// the name is the title of .context/bounded-context.md, else the folder's name; its mappings are that file's `Local → Remote` lines
++ nest_in(holder: BoundedContext | None): None
 + mappings: list[ContextMapping]
 
 ## Aggregate : Module
@@ -124,6 +127,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the place labels as one module name, joined by ` · ` (`joined_module_path`)
 + module_path: str
 	// its context's module_path, then its name: `Sales | custom/ShoppingCart`
++ coded_blocks: set[str]
 ----
 + take_root(entity: Entity): None
 	// the entity becomes the root, its only way in, and records this aggregate
@@ -141,7 +145,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// each labelled arrow a class drawing shows to another aggregate's class: a call by the operation it names, else an integration
 + take_root_from_classes(): None
 	// once its cards are read: the relationships their types name, then the root card, else a root named after it
-+ write_classes_into(module: Module, draws_repository_in_root: bool = False): None
++ write_classes_into(module: Module, as_aggregate_view: bool = False): None
 	// each card as module's own class, kept in the aggregate's place; the root depends on each class an integration reaches; drawn, the repository is folded into the root's class (OoadClass.fold), however the document writes it, and code keeps it a class of its own
 	-> DomainClass.write_into
 	-> Integration.as_dependency
@@ -150,6 +154,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + load_root(): None
 	// -> take_root(root)
 	// -> root.load_invariant_objects()
++ drawn_on_aggregate_view(card: DomainClass): bool
 
 ## Integration
 
@@ -262,6 +267,9 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + heading: str
 + plain_properties: list[Property]
 	// what the class holds, not its events or invariant objects
++ reactions_taken_out: list[str]
++ names_left_alone: list[str]
++ code_left_alone: list[str]
 ----
 + take_words_from(earlier: DomainClass, drawn_in: dict[str, str]): None
 	// keeps its own words and takes earlier's where it has none: invariants, intent, member notes, each operation's calls, a call to another aggregate kept while an arrow still reaches the card its class is drawn in
@@ -273,6 +281,10 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + DomainClass.from_heading(heading: str): DomainClass
 + DomainClass.from_code(oclass: OoadClass): DomainClass
 	// the card a class read from code or a class drawing is, holding its own members and intent, without its constructor
++ written_everywhere(change: NodeChange): None
++ references_renamed(format: str, old: str, new: str): None
++ {static} replayed_at(change: NodeChange, call: ToolCall): PersistentNode
++ reference_renamed(old: str, name: str): None
 
 ## Entity : DomainClass
 
@@ -319,6 +331,8 @@ their order, a repository drawn inside its root's card, and the invariants it li
 
 ## DomainEvent : Property
 
+A fact one aggregate publishes and others react to, named in the past tense (*EventName*). Each edit is made in every place its document writes it, and in the code its aggregate's classes are declared in (*ClassInCode*).
+
 + DomainEvent(name: str, sequential_order: int)
 ------
 + producer: Aggregate | None
@@ -326,10 +340,188 @@ their order, a repository drawn inside its root's card, and the invariants it li
 	// one or many
 + subject: Property
 	// the state of the event. A domain event always has one
++ reactions_taken_out: list[str]
++ code_left_alone: list[str]
+----
++ rename(name: str): DomainEvent
++ remove(): DomainEvent
++ set_payload(payload: list[str]): DomainEvent
++ moved_under(parent: PersistentNode, before: str = ""): DomainEvent
+
+## ClassInCode
+
+A building block or a domain event as the code of its aggregate declares it, before an edit of it (`class_in_code.py`): the class it is by, or none. Each edit is of its own kind, *ClassRenamedInCode*, *ClassRemovedInCode*, *ClassLinkedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainNode.edited_with_code` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesOfEdit*) or would lose something a person wrote (*CodeKept*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the block's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
+
+------
++ files: list[str]
++ left_alone: list[str]
+----
++ made(): None
++ written(): None
+
+## CodeKept
+
+A code file before an edit of a building block or an event writes it (`code_kept.py`). Each edit in code is checked against it: the file must still read in its language, and every word a person wrote must still be there but the names the edit takes out, with the lines that only declare or set them. Where a whole class is taken out or moved, its words are not looked at. Any other edit is refused (*CodeNotKept*).
+
+------
+----
++ check(after: list[str], taken: Iterable[str] | None = None): None
+
+## CodeNotKept
+
+The refusal of an edit that would leave a code file its language cannot read, or take out a word a person wrote there that the edit does not change (`code_kept.py`). It names the file and what would be wrong, and every file of the edit is as it was.
+
+## ClassRenamedInCode : ClassInCode
+
+The block called by a new name in the code: its class, each import of it and each use an import gives it, and each card of another model document that names it.
+
+## ClassRemovedInCode : ClassInCode
+
+The block taken out of the code: its class, with its decorators and its doc comment. Refused while other code imports the class or makes one, naming each file, since that code would no longer run.
+
+## ClassLinkedInCode : ClassInCode
+
+A factory, a specification or a domain service linked to another domain object in the code: the operation it makes, judges or works by takes that object, with the import of its type, every other line as a person wrote it. Taking an object out is refused while the block's code still uses it (*ClassNamesUsed*), naming each line. Each line of other code that calls an operation declared again is left for a person, and the answer names it.
+
+------
+----
++ made_on(card: DomainClass): None
+
+## ClassNamesUsed
+
+The names the code of a class uses on the lines that declare it (`class_names_used.py`), asked by an edit that would take away what they name: each line that names a class, and each line of an operation's body that reads one of its parameters. What a comment or a string says is no use. It reads a brace language.
+
+------
+----
++ naming(name: str): list[int]
++ reading(operation: Operation, parameters: list[str]): list[int]
+
+## PythonNamesUsed : ClassNamesUsed
+
+The names a Python class uses, read from its syntax tree, the types it writes as text among them.
+
+## DescribedBlock
+
+A factory, a specification or a domain service as the document that describes the domain writes it (`described_block.py`): its card, each card whose members name it and, for a domain service, the event map's reactions. Another block of its name, in another aggregate, keeps every place that may mean either, since the document says only the name there.
+
+------
++ reactions: list[str]
++ cards_naming: list[str]
+----
++ renamed(name: str, naming: set[str]): None
++ removed(): None
+
+## WholeCard
+
+The card of a class or an event in the document that describes the domain, from its heading to the next one, with every word a person wrote in it (`whole_card.py`). An edit that takes the card out names those words in its answer, and one that moves it to another aggregate takes them along, so nothing a person wrote is lost without being told.
+
+------
++ words: list[str]
+----
++ written_plain(): None
++ words_put_back(): None
+
+## EventUnlinkedInCode : ClassInCode
+
+The event an aggregate reacts to no more. It changes no code, so it is refused while that aggregate's code still reads the event's class, naming each file, since the code would react to the event and the document say it does not.
+
+## EventPayloadInCode : ClassInCode
+
+The event carrying the properties of its card and no other: a field for each, its methods as they were. A constructor that only stores or declares the fields does so for the new ones; one a person wrote more in keeps what it does, and takes and sets the new ones too (*PayloadFields*). An event with no class yet is declared beside the aggregate's classes once it carries something (*BlockInCode*).
+
+## PayloadFields
+
+The fields of an event's class on the lines that declare it, and the constructor that gives them (`payload_fields.py`). Its language's own writer says what a constructor that only stores the fields looks like, so one a person wrote more in is told apart and kept, and given the new fields by *PayloadConstructor*. Each line left for a person to look at is found once the class is written: a constructor that sets a new field nowhere, and a line that still names a field taken off.
+
+------
++ is_given_other: bool
+----
++ carrying(card: DomainClass): list[str]
++ left_alone_in(lines: list[str]): list[int]
+
+## PayloadConstructor
+
+The constructor of an event's class that a person wrote more in (`payload_constructor.py`). A field the event carries from now on is taken after the last one it takes and sets the same way, and set on the line after that one's, or declared by the parameter where a TypeScript constructor declares the others so; every other character stays. Where no field is set that plainly, or its language could not read the result, it stays as it was and the answer names it.
+
+------
++ text: str
+----
++ taking(name: str, parameter: str): str | None
+
+## TypesToImport
+
+The types an edit of a building block or an event puts in its code that no file of the project gives it (`types_to_import.py`). A TypeScript file does not compile until a person imports each, and Python fails where something asks for the type, so the edit's answer names the file, the line and the type. A type the code named before the edit is not told.
+
+------
+----
++ unimported(path: str): list[str]
+
+## UnmarkedClass
+
+The class that has a building block's or an event's name in the code of its aggregate while nothing marks it as one: no decorator, and no name the naming convention reads (`unmarked_class.py`). A read joins the block to no such class, so an edit of the block is made in the document alone, and its answer names the class, its file and line, and the decorator to give it. Code written for the block would declare its name a second time.
+
+------
++ told: list[str]
+----
++ {static} of(block: Node): UnmarkedClass | None
++ {static} left_without(aggregate: Node, name: str): list[str]
++ told_of(undeclared: str): list[str]
+
+## EventMovedInCode : ClassInCode
+
+The event published by another aggregate: its class in the code that declares that aggregate's classes, each import of it written again (*BlockClassMove*). Refused when no code declares one, since a read would put the event back in the aggregate whose folder its class stayed in.
+
+## EventName
+
+The name an edit gives an event (`event_name.py`): a fact in the past tense, such as `OrderPlaced`, that no other aggregate of the same document publishes, since each aggregate that reacts to an event names it alone. Any other name is refused before a line is written (*AggregateRuleBroken*).
+
+------
++ tells_a_fact: bool
+----
++ checked(): EventName
 
 ## Specification : DomainClass
 
 ## Factory : DomainClass
+
+## BlockInCode
+
+A new building block of an aggregate as the code that declares the aggregate's classes declares it (`block_in_code.py`): its class, after the last class that file declares of the aggregate, as the code's language writes a class, its stereotypes its decorators and the aggregate's place its doc comment. Each type and decorator the file does not have is imported with it, and it is exported beside exported classes, so the file still loads. A factory, a specification, a domain service or an event that carries something is declared in that code as a tool adds it, so the domain model never holds a block its code lacks.
+
+------
++ code: str
+----
++ declared(card: DomainClass, place: list[str]): None
++ checked(): BlockInCode
+
+## DecoratorImports
+
+The imports a Python file of an aggregate's classes has of their decorators (`decorator_imports.py`). A new class is marked with a decorator from the module that gives the others; when that module, a file of the project, has no such decorator, the add is refused before a line is written, since the file would not load.
+
+------
+----
++ needed_by(name: str, lines: list[str]): list[str]
+
+## BlockClassMove
+
+A building block's class moved with its card to the code that declares the classes of another aggregate (`block_in_code.py`): its class and decorators as they stand, the `Module:` line of its doc comment naming the aggregate it joins, and each import of it written again (*ClassMove*). A read joins a block to its aggregate by the folder of its code, so a card moved without its class would be read back under the aggregate it left; a move to an aggregate no code declares is refused before a line is written.
+
+------
++ files: list[str]
+----
++ checked(): BlockClassMove
++ made(left: list[str], joined: list[str]): None
+
+## DomainNode
+
+A node of the DDD model (`building_blocks.py`): what every context, aggregate and building block shares as it is edited. An edit of the document that describes the domain is written there whole, and each file one edit writes is kept with the others, so they all hold it or none does.
+
+------
++ imports_missing: list[str]
+----
++ files_together(others: list[str]): FilesOfEdit
++ parent_at(path: str): PersistentNode
++ edited_with_code(operation: str, edit: Callable[[DescribedSections, int], None], in_code: ClassInCode, taken: Callable[[], None] | None = None): None
 
 ## MarkdownBoundedContextMap : BoundedContextMap
 
@@ -390,6 +582,31 @@ the section's own card, then the repository a `**Name** «Repository»` line wri
 + read_body(body: list[str]): None
 	// its members in the class-card notation, then the invariants its **Invariants** lists
 + lines(): list[str]
+
+## EventMapSection
+
+The `## Event map` section of a domain document, written as a list or as the table of `templates/tactics.md` (`markdown/event_map.py`): each event, the aggregate that emits it and those that react to it, joined by the links an entry writes to their headings. An edit writes again only the entries it changes, so the section keeps the shape and the other columns a person gave it; the first event of a document that has no event map begins one. A change to an entry that names its aggregates in words is refused (*EventMapInWords*).
+
+------
++ entries: list[str]
+----
++ line_of(name: str): int | None
++ joined(events: list[DomainEvent | None], aggregates: list[Aggregate]): None
++ reacting_by_name(events: list[DomainEvent], aggregates: list[Aggregate]): None
++ lines(events: list[DomainEvent], aggregates: list[Aggregate]): list[str]
++ refuse_reaction(name: str, reacting: Aggregate): None
+
+## EventMapInWords
+
+The refusal of an edit that changes what a line of the event map says while that line names its event or an aggregate in words, without a link to its heading (`markdown/event_map.py`). It names the line and gives it written with its links, so the edit can be made again.
+
+## CardNodeLines : HeadingNodeLines
+
+The lines of one building block's card in a document (`card_node_lines.py`), up to the next card or the aggregate's own arcs and events. The `**Name** «Repository»` line that opens a repository inside its root's card is a heading one level below the root's: an edit of the root's own lines leaves the repository's, one that moves the root or takes it out takes them along, and an edit of the repository writes only its own.
+
+------
+----
++ moved_before(other: Node): bool
 
 ## AggregateLines
 

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.file_lines import FileNotUtf8, text_at
 from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -20,6 +21,8 @@ from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.skipped_folders import skips_folder
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
@@ -27,13 +30,25 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
 from cdd_guidance.practices.source_code.test_files import TestFileName
-from cdd_guidance.practices.bdd.model.realization import RealizationSpec, is_bdd_realization
+from cdd_guidance.practices.stories.stories import Stories
+from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, BLOCK_LINKS
+from cdd_guidance.practices.bdd.model.realization import RealizationSpec
+from cdd_guidance.practices.bdd.model.spec_source import is_bdd_realization
 from cdd_guidance.practices.bdd.model.relinked_specs import RelinkedSpecs
 
 if TYPE_CHECKING:
     from harness.graph.model_node import ModelNode
 
     from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+
+class SpecNotRead(LookupError):
+    """A spec file written for a new spec gave the knowledge graph no spec when it was read: it is not on disk, or
+    cannot be read there."""
+
+    def __init__(self, file: str) -> None:
+        super().__init__(f"no spec could be read from {file}, the file written for a new spec")
+        self.file = file
+
 
 _BEHAVIOR_EDGES = {"Description": "descriptions", "Context": "contexts", "Observation": "observations"}
 # The edges the observation links record from a spec's blocks.
@@ -53,6 +68,13 @@ _SCRIPT_TEARDOWN = re.compile(r"^\s*after(?:Each|All)\s*\(")
 _REALIZED_SPEC = re.compile(r"^\s*<!--\s*spec:\s*(\S+?)\s*-->")
 # The fidelity a BDD realization is written at.
 _REALIZATION = "realization"
+# The fact a spec keeps when its file is not UTF-8, the failure that names the file and the byte: its describe tree is
+# read with the byte replaced, but its blocks' own lines cannot be, so none of them is linked to the code it drives.
+NOT_UTF8_FACT = "not_utf8"
+
+
+# The facts of a spec its whole file gives, which an edit of one block changes, as a signature added to a finished spec.
+_FACTS_OF_THE_WHOLE_SPEC = ("patches_infrastructure", "signature_marker", "developed", "top_level_describes", "private_probe")
 
 
 class BddNodeTypes(PracticeNodeTypes):
@@ -66,13 +88,13 @@ class BddNodeTypes(PracticeNodeTypes):
 
 
 class BddGraphReading(HoldsProjectTestCode, PracticeReading):
-    """How BDD takes part in the graph: it reads each spec file's describe tree, after Clean Engineering's code, then
-    links each observation to the code it drives."""
+    """How BDD takes part in the graph: it reads each spec file's describe tree, after Clean Engineering's code and the
+    stories, then links each observation to the code it drives, and each block to the nodes its links name."""
 
-    reads_after = (CleanEngineering,)
+    reads_after = (CleanEngineering, Stories)
     # Read again only because Clean Engineering was, it follows the calls between its nodes from what each observation
     # reaches, and reads of the rest only which nodes it holds and the class that owns each member a toolset names.
-    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"}), edge_kinds=frozenset({"invokes", "invokedBy"}))}
+    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"}), edge_kinds=frozenset({"invokes", "invokedBy"})), Stories: EarlierReads()}
     node_types = ("Spec", "Description", "Context", "Observation")
     types = BddNodeTypes()
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.
@@ -120,7 +142,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         code it drives, when the graph reads Clean Engineering too."""
         root = Path(self.in_graph.source_root)
         self._realizations = None
-        specs = [file for file in self.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file)]
+        specs = [file for file in self.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file) and _read_as_code(file, root)]
         with schema_sync_paused():
             for index, file in enumerate(specs, start=1):
                 relative = file.relative_to(root).as_posix()
@@ -132,6 +154,53 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         clean = self.clean_engineering_reading
         if clean is not None:
             ObservationLinks(self, clean).link()
+        for links in BLOCK_LINKS:
+            links.related(self.in_graph.nodes("Description" if links is ALIGNS_WITH else "Observation"))
+
+    def block_taken(self, file: str, path: str) -> None:
+        """Keep what a read of file works out from the whole spec once an edit put the block at path where it now is:
+        the spec's own facts, whether each block is in a finished spec, and what each `it` of the block drives there."""
+        spec = next((spec for spec in self.in_graph.nodes("Spec") if spec.path == path.split("/", 1)[0] and any(place.file == file for place in spec.places.values())), None)
+        if spec is None:
+            return
+        if not is_bdd_realization(Path(file)):
+            self.graph.file_texts.write_held()
+            text = text_at(Path(self.in_graph.source_root) / file)
+            read = self.spec_as_read(Path(self.in_graph.source_root) / file, text)
+            read.load_source_facts(text)
+            given = MovedInGraph(self.in_graph, file)
+            for fact in _FACTS_OF_THE_WHOLE_SPEC:
+                given.fact_given(spec, fact, getattr(read, fact))
+            # An edit may import what the block it added opens (*CodeBddModel* ``blocks_imported``).
+            given.fact_given(spec, "imported_classes", self._imported_classes(Path(self.in_graph.source_root) / file, text))
+        self._record_developed_specs()
+        clean = self.clean_engineering_reading
+        if clean is not None and not is_bdd_realization(Path(file)):
+            ObservationLinks(self, clean).link_again(spec, path)
+
+    def align_by_name(self, described: Node) -> None:
+        """Align described, a describe left with no link to a class, with the class its words name, as a read does."""
+        clean = self.clean_engineering_reading
+        if clean is not None:
+            ObservationLinks(self, clean).align(described)
+
+    def spec_added(self, relative: str) -> Node:
+        """The spec the new file at relative holds, read into the graph as a read of the file records it; its node. The
+        file is read from disk, so the writes a batch of edits holds are written first: graph.batch held the new file's
+        until its last edit, nothing was read, and spec.new_spec answered a bare StopIteration (card 000a78a7ea66).
+        Refused when the file cannot be read (*SpecNotRead*)."""
+        self.graph.file_texts.write_held()
+        file = Path(self.in_graph.source_root) / relative
+        with schema_sync_paused():
+            if is_bdd_realization(file):
+                self._add_realization(file, relative)
+            else:
+                self._add_spec(file, relative)
+        self._record_developed_specs()
+        added = next((spec for spec in self.in_graph.nodes("Spec") if spec.source.file == relative), None)
+        if added is None:
+            raise SpecNotRead(relative)
+        return added
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at; a spec shows, besides, each BDD realization near
@@ -187,8 +256,22 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         spec = self.spec_as_read(file, text)
         self.specs.hold(relative, spec)
         spec.load_source_facts(text)
-        spec.imported_classes = [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
+        spec.imported_classes = self._imported_classes(file, text)
         self._add_tree(spec, text.splitlines(), relative)
+
+    def _imported_classes(self, file: Path, text: str) -> list[list[str]]:
+        """The module and the name of each class text, the spec at file, imports."""
+        return [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
+
+    def files_read_with(self, path: Path) -> list[Path]:
+        """The code spec a BDD realization at path names in its spec comment, from the project's top: the two are read
+        as one spec only when the code spec is read with it (``_add_realization``), so an edit of the realization is
+        written into the code too."""
+        if not is_bdd_realization(path):
+            return []
+        root = Path(self.in_graph.source_root)
+        named = [found.group(1) for line in text_at(path).splitlines() if (found := _REALIZED_SPEC.match(line))]
+        return [(root / spec).resolve() for spec in named if (root / spec).is_file()]
 
     def _realization_files(self, root: Path) -> list[Path]:
         """The BDD realization documents a read reads: every one in a ``.context`` folder under the folders the scope
@@ -238,7 +321,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         """The spec file's text, a byte that is not UTF-8 read as a replacement character, so a spec saved in another
         code page is still read and checked; none for a file gone since the scan listed it."""
         try:
-            return file.read_text(encoding="utf-8", errors="replace")
+            return text_at(file, errors="replace")
         except OSError:
             return None
 
@@ -290,13 +373,20 @@ class SpecAsRead:
         self._reading = reading
         self._relative = relative
         file = Path(reading.in_graph.source_root) / relative
-        text = file.read_text(encoding="utf-8")
+        text = text_at(file)
         self._lines = text.splitlines()
         self._spec = reading.spec_as_read(file, text)
 
     def part_at_line(self, line: int) -> "ModelNode | None":
         """The describe, context or `it` whose own lines begin at line; none when no block begins there."""
         return next((node for node in self._spec.behavior_nodes() if node.line == line), None)
+
+    def line_at(self, path: str) -> int | None:
+        """The line the file writes the block at path on, its spec's path first; none when it writes none there."""
+        names, found = path.split("/")[1:], self._spec
+        for name in names:
+            found = next((block for block in found.held_blocks() if Name(block.name).kebab == name), None) if found is not None and hasattr(found, "held_blocks") else None
+        return found.line if found is not None else None
 
     def recorded(self, part: "ModelNode", parent: Node) -> None:
         self._reading.behavior_added(part, parent, self._lines, self._relative)
@@ -326,7 +416,7 @@ class SpecsRead:
             return self._held[relative]
         if not file.is_file() or not self._reading.reads_spec(file):
             return None
-        self.hold(relative, self._reading.practice.formats.for_file(file).parse_code(file.read_text(encoding="utf-8", errors="replace")))
+        self.hold(relative, self._reading.practice.formats.for_file(file).parse_code(text_at(file, errors="replace")))
         return self._held[relative]
 
     @property
@@ -363,10 +453,28 @@ class ObservationLinks:
         specs = {spec.source.file: spec for spec in self.bdd.in_graph.nodes("Spec")}
         for file, nodes in by_file.items():
             nodes.sort(key=lambda node: node.source.start_line)
-            spec = specs[file]
-            imports = [ClassReference(*pair) for pair in spec.get_fact("imported_classes") or []]
-            _SpecLinks(self, nodes, self.clean.code_index.file(file, imports), spec.file_language == _PYTHON).link()
+            try:
+                self._links_of(specs[file], nodes).link()
+            except FileNotUtf8 as unreadable:
+                specs[file].set_fact(NOT_UTF8_FACT, str(unreadable))
 
+    def link_again(self, spec: Node, path: str) -> None:
+        """Link again each `it` of spec at path or under it, dropping what it drove where it was before."""
+        nodes = sorted((node for node in self.bdd.in_graph.nodes() if node.type in _BEHAVIOR_EDGES and node.source.file == spec.source.file), key=lambda node: node.source.start_line)
+        moved = {id(node) for node in nodes if node.type == "Observation" and (node.path == path or node.path.startswith(f"{path}/"))}
+        self._forget_links_of(moved)
+        self._links_of(spec, nodes).link(moved)
+
+    def align(self, described: Node) -> None:
+        """Align described, a describe of a spec in code, with the class its words name."""
+        spec = next((spec for spec in self.bdd.in_graph.nodes("Spec") if spec.source.file == described.source.file), None)
+        if spec is not None and not is_bdd_realization(Path(spec.source.file)):
+            self._links_of(spec, [described]).align(described)
+
+    def _links_of(self, spec: Node, nodes: list[Node]) -> _SpecLinks:
+        """The links of nodes, blocks of spec, read through its file with the classes it imports."""
+        imports = [ClassReference(*pair) for pair in spec.get_fact("imported_classes") or []]
+        return _SpecLinks(self, nodes, self.clean.code_index.file(spec.source.file, imports), spec.file_language == _PYTHON)
 
     def _forget_links_of(self, blocks: set[int]) -> None:
         """Drop the edges this linking records for blocks: each block's ``invokes`` and ``alignsWith``, and each
@@ -387,10 +495,13 @@ class _SpecLinks:
         self._file = code_file
         self._is_python = is_python
 
-    def link(self) -> None:
+    def link(self, only: set[int] | None = None) -> None:
+        """Link each block, or only those of the ids only names, each read with the blocks around it."""
         for index, node in enumerate(self._nodes):
+            if only is not None and id(node) not in only:
+                continue
             if node.type == "Description":
-                self._align(node)
+                self.align(node)
             if node.type != "Observation":
                 continue
             enclosing = self._enclosing(index)
@@ -459,9 +570,11 @@ class _SpecLinks:
             and (member.file_language == _PYTHON) == self._is_python
         ]
 
-    def _align(self, described: Node) -> None:
-        """A describe aligns with the imported class its subject opens with, `an order` or `a cart line that is new`;
-        the longest name when several fit, none when no imported class is named."""
+    def align(self, described: Node) -> None:
+        """A describe that writes no link to its class aligns with the imported class its subject opens with, `an order`
+        or `a cart line that is new`; the longest name when several fit, none when no imported class is named."""
+        if described.get_fact(ALIGNS_WITH.fact):
+            return
         words = described.name.strip().lower()
         words = next((words[len(article):] for article in _ARTICLES if words.startswith(article)), words)
         imported = [node for node in self._file.imported_classes if not self._test_code.is_test_code(node.source.file)]
@@ -495,6 +608,13 @@ class _SpecCode:
         self.tools = [(toolset, operation) for _transport, toolset, operation in named]
         self.transports = {transport for transport, _toolset, _operation in named}
         self.code = _SPEC_STATE.sub(r"\1", _QUOTED.sub('""', CodeSpan.code_of(text)))
+
+
+def _read_as_code(file: Path, root: Path) -> bool:
+    """Whether a read of the whole working copy under root reads file as code: one named by a refresh, such as a file in
+    a ``.context`` folder, where a practice keeps documents, or in an ``external`` folder, is read only where a whole
+    read would read it, so the two reads hold the same specs."""
+    return not any(skips_folder(name) for name in file.parent.relative_to(root).parts)
 
 
 def _names_spec(lines: list[str], spec: str) -> bool:

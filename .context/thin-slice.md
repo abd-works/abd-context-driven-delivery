@@ -213,7 +213,7 @@ section: body
 - *Refactor Knowledge Graph App To Web Domain Access*
 - *Attach Violations To Latest Graph*
 - *Choose Where A Backlog Item Works*
-- *Choose Session And Practice Roots*
+- *Work Out Session Areas From Graph*
 - *List Ticket Context Files*
 - *Open Session Files From Details*
 - *View Files In Rich Viewer*
@@ -391,7 +391,7 @@ section: body
 - *Generate With Overlay Rules*
 - *Validate With Overlay Rules*
 - *Place Ticket In Column*
-- *Choose Ticket Workpath And Roots*
+- *Choose Ticket Workpath And Areas*
 - *Refuse Unusable Ticket Title*
 - *Find Ticket Branch And Worktree*
 - *Protect Work When Closing Session*
@@ -455,7 +455,6 @@ section: body
 - *Accept Report Violation*
 - *Comment On Report Violation*
 - *Delete File Or Folder From File Menu*
-- *Add File Or Folder To Practice*
 - *List Every File In Session Folders*
 - *Keep Folders Open In Files App*
 - *Diagnose And Align Session Formats*
@@ -525,7 +524,6 @@ section: body
 - *Open Session In Chat*
 - *Show Open Session*
 - *Choose Session Workpath*
-- *Set Up Session Practice Roots*
 - *Append Session Log*
 - *Close Work Session*
 - *Commit Checkout With Message*
@@ -561,7 +559,7 @@ section: body
 - *Select Session Branch And Worktree*
 - *Switch Session*
 - *Create Session*
-- *Choose Session Root And Practice Roots*
+- *Choose Session Workpath And Areas*
 - *Restrict Actions To Active Session*
 - *Hand Off Session*
 - *Toggle Stages*
@@ -657,6 +655,7 @@ section: body
 - *View Changes In Panel*
 - *View Changes In Every UI*
 - *Push Change On Accept*
+- *Add File Or Folder To Area*
 
 **Merged on 2026-12-10**, at the person's request: Increment 3 (Graph And Model Shaped UI Components) and Increment 15 (Track Changes In Git) are worked together with this increment, so their stories and notes are part of it now.
 
@@ -907,3 +906,36 @@ section: body
 - *Accept Review In Right Panel*
 - *Answer Decision In Right Panel*
 - *Keep Right Panel Up To Date*
+
+### Increment 16: Hold Work To Measured Targets
+
+**Outcome:** any node of the graph can carry a target and measured facts tied to the commit they measured, checked in for good and compared across commits; the Performance overlay puts speed and memory targets on scenarios, stories and operations and proves each with a heavy budget test.
+
+**Slicing notes:** requested on 2026-12-14 (session performance-overlay). `harness/metrics` first, then the overlay on it. Clean Engineering's own measures becoming targets and measured facts is a later slice of the same stories, so it changes no limit today.
+
+**Stories in this increment:**
+
+- *Record Measured Fact For Commit*
+- *Keep Measured Facts In Repository*
+- *Check Latest Fact Against Node Target*
+- *Report Stale Measurement*
+- *Name Performance Target Where Risk Is Real*
+- *Put Target Figure In Scenario Then Step*
+- *Refuse Target Without Dataset*
+- *Record Speed Fact On Each Commit*
+- *Report Target Without Budget Test*
+- *Refuse Target Raised Without Person*
+- *Trace Missed Scenario Target To Operations*
+- *Set Operation Target From Fixed Figure*
+- *Profile Release On Throwaway Copy*
+- *Measure Memory Growth Over Many Edits*
+
+### Increment 17: Plan Queue With Strategy
+
+**Stories in this increment:**
+
+- *List Strategies*
+- *Read Strategy*
+- *Suggest Strategy For Goal*
+- *Apply Agreed Strategy*
+- *List Next Strategies*

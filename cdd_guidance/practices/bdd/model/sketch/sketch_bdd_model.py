@@ -7,6 +7,7 @@ import re
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from cdd_guidance.practices.source_code import CallGraph, parse_arrow_line
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, SPECIFIES, links_written
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from harness.guidance.guidance import SketchLens
 from harness.guidance.practice_formats import Written
@@ -65,7 +66,7 @@ class SketchBddModel(BddModel):
     def heading_blocks(self, block: Description | Context, depth: int) -> list[str]:
         """The block's heading, its observations in fences, then each state nested in it one heading deeper. A heading
         holds its own observations above its nested headings, since whatever follows a heading belongs to it."""
-        blocks = [f"{'#' * depth} {block.name}", *self._fences(list(block.observations))]
+        blocks = [f"{'#' * depth} {block.name}", *links_written(block), *self._fences(list(block.observations))]
         for nested in block.contexts:
             blocks.extend(self.heading_blocks(nested, depth + 1))
         return blocks
@@ -83,7 +84,7 @@ class SketchBddModel(BddModel):
             if shared is None:
                 shared = []
                 fences.append(shared)
-            shared.append(f"it {observation.name}")
+            shared.extend(self.observation_lines(observation))
         return ["\n".join([_FENCE, *lines, _FENCE]) for lines in fences]
 
     def _realized_lines(self, observation: Observation, pad: str) -> list[str]:
@@ -93,9 +94,13 @@ class SketchBddModel(BddModel):
             f"{pad}```",
             *(f"{pad}-> {surface}" for surface in observation.surface_lines),
             *(f"{pad}{graph_line}" for graph_line in graph_lines),
-            f"{pad}it {observation.name}",
+            *(f"{pad}{line}" for line in self.observation_lines(observation)),
             f"{pad}```",
         ]
+
+    def observation_lines(self, observation: Observation) -> list[str]:
+        """The line that names observation, with its links on the lines under it."""
+        return [f"it {observation.name}", *(f"  {line}" for line in links_written(observation))]
 
     def _is_realized(self, observation: Observation) -> bool:
         return bool(observation.surface_lines or observation.call_graph)
@@ -153,7 +158,10 @@ class _HeadingReader:
             self._read_heading(number, len(heading.group(1)), heading.group(2))
             return
         self._held(number)
-        if stripped.startswith("->"):
+        link = ALIGNS_WITH.read_on(stripped) if self._open and isinstance(self._open[-1], Description) else ""
+        if link:
+            self._open[-1].class_links.append(link)
+        elif stripped.startswith("->"):
             self._read_surface(stripped)
         elif stripped.startswith("it "):
             self._observed(number, stripped[3:].strip())
@@ -201,6 +209,9 @@ class _HeadingReader:
             if stripped.startswith("it "):
                 observation, observed_at = self._observed(number, stripped[3:].strip()), level
                 observation.call_graph, call_graph = call_graph, CallGraph()
+            elif observation is not None and SPECIFIES.read_on(stripped):
+                observation.scenario_links.append(SPECIFIES.read_on(stripped))
+                observation.end_line = number
             elif observation is not None and level > observed_at:
                 arrow = parse_arrow_line(stripped)
                 observation.surface_lines.append(arrow[1] if arrow else stripped)

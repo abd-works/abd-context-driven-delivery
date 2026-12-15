@@ -89,6 +89,7 @@ def _working_copy() -> Path:
     _write(root, "packages/app/dist/bundle.js", _OVER_LIMIT.format(name="DistBundle"))
     _write(root, ".claude/worktrees/copy/src/orders/order.ts", _OVER_LIMIT.format(name="WorktreeOrder"))
     _write(root, "ux/design-canvas/version-1/project/multiline.js", _OVER_LIMIT.format(name="CanvasScript"))
+    _write(root, "src/orders/external/legacy-kanban/apps/order.ts", _OVER_LIMIT.format(name="ExternalOrder"))
     _write(root, "board/.context/story-map.md", _STORY_MAP)
     _write(root, "board/.context/story-map.drawio", _STORY_MAP_DIAGRAM)
     _write(root, "parcels/.context/story-map.md", _OTHER_STORY_MAP)
@@ -141,6 +142,11 @@ with description("a working copy scan") as self:
         with it("should leave a catalog's examples and an installer's templates out"):
             names = _class_names(self.graph)
             expect([name in names for name in ("CatalogCart", "TemplateConnection")]).to(equal([False, False]))
+
+        # A folder named external holds context brought in from outside the project, such as another team's code kept
+        # for reference, none of it the project's own.
+        with it("should leave a folder named external out, at any depth"):
+            expect("ExternalOrder" in _class_names(self.graph)).to(equal(False))
 
     with context("over module cards"):
         with it("should make a module of a folder with .context/module-context.md"):

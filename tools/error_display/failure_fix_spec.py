@@ -3,7 +3,7 @@ showed it."""
 from pathlib import Path
 
 from expects import equal, expect, raise_error
-from mamba import before, describe, it
+from mamba import after, before, describe, it
 
 from tools.error_display.failure_fix import FailureFixes, FixStateUnknownError
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -12,7 +12,13 @@ FAILURE = "The code format was not changed: LastFormatLeftOut"
 
 with describe(FailureFixes):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.fixes = FailureFixes(Path(SPEC_FOLDERS.made()))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with describe("a failure no chat has reported a fix for"):
         with it("should have no stage"):

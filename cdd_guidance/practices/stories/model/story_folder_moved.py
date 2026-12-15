@@ -7,57 +7,18 @@ module it imports by a relative path."""
 from __future__ import annotations
 
 import os
-import posixpath
 import re
 import stat
 from pathlib import Path
 
-from harness.graph.file_lines import long_path
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from harness.graph.edit_in_log import LOSSLESS
+from harness.graph.file_lines import bytes_at, long_path
+from harness.graph.file_texts import FileTexts
+from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 
 
-# A markdown link's target written relative to the file: not an anchor in the file, an address, or a path from the root.
-RELATIVE_LINK = re.compile(r"\]\((?P<target>(?![#/]|[A-Za-z][A-Za-z0-9+.-]*:)[^)\s#]+)(?P<anchor>#[^)\s]*)?\)")
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
-# A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
-# `import "./setup"`, `require('../steps')`, `import("./lazy")`.
-RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
-SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-
-
-def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> tuple[str, dict[str, str]]:
-    """text, markdown written in old_folder, as written in new_folder, both from story_tests: each relative link reaches
-    from new_folder what it reached from old_folder, a target under old_base, a folder a move takes to new_base, reached
-    at its new place; with each target rewritten, old to new."""
-    rewritten: dict[str, str] = {}
-
-    def reached_from_there(link: re.Match) -> str:
-        target = link.group("target")
-        reached = posixpath.normpath(posixpath.join(old_folder, target))
-        if reached == old_base or reached.startswith(f"{old_base}/"):
-            reached = new_base + reached[len(old_base):]
-        moved = posixpath.relpath(reached, new_folder)
-        if moved != target:
-            rewritten[target] = moved
-        return f"]({moved}{link.group('anchor') or ''})"
-
-    return RELATIVE_LINK.sub(reached_from_there, text), rewritten
-
-
-def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:
-    """text, TypeScript or JavaScript in old_folder, as written in new_folder, both from story_tests: each module it
-    imports by a relative path imported from new_folder as it was from old_folder, a module under old_base, a folder a
-    move takes to new_base, imported at its new place."""
-
-    def imported_from_there(found: re.Match) -> str:
-        reached = posixpath.normpath(posixpath.join(old_folder, found.group("target")))
-        if reached == old_base or reached.startswith(f"{old_base}/"):
-            reached = new_base + reached[len(old_base):]
-        moved = posixpath.relpath(reached, new_folder)
-        moved = moved if moved.startswith(".") else f"./{moved}"
-        return f"{found.group('lead')}{found.group('quote')}{moved}{found.group('quote')}"
-
-    return RELATIVE_IMPORT.sub(imported_from_there, text)
-
 
 def links_to_moved_files(text: str, folder: Path, old_folder: Path, new_folder: Path) -> tuple[str, dict[str, str]]:
     """text, markdown written in folder, such as the story map beside story_tests, with each relative link to a file
@@ -95,8 +56,9 @@ class StoryFolderMoved:
     the same place under the folder its path names now, and every folder the move emptied taken away, up to
     story_tests."""
 
-    def __init__(self, story_tests: Path, old_path: str, new_path: str, suffix: str) -> None:
+    def __init__(self, story_tests: Path, old_path: str, new_path: str, suffix: str, texts: FileTexts) -> None:
         self._story_tests = story_tests
+        self._texts = texts
         self._old = story_tests / old_path
         self._new = story_tests / new_path
         self._suffix = suffix
@@ -113,7 +75,7 @@ class StoryFolderMoved:
         pairs = [(file, self._new / file.relative_to(self._old)) for file in self._files()]
         texts = {file: self._text_moved(file, there) for file, there in pairs}
         for file, there in pairs:
-            if long_path(there).is_file() and long_path(there).read_bytes() != texts[file]:
+            if long_path(there).is_file() and bytes_at(there) != texts[file]:
                 raise StoryFileInTheWay(file, there)
         for file, there in pairs:
             self._move(file, there, texts[file])
@@ -126,7 +88,7 @@ class StoryFolderMoved:
     def _text_moved(self, file: Path, there: Path) -> bytes:
         """What file holds once at there: as it is, but for a markdown file, whose relative links each reach from there
         what they reached from file's folder, a target the move takes too reached at its new place."""
-        held = long_path(file).read_bytes()
+        held = bytes_at(file)
         old_base, new_base = (folder.relative_to(self._story_tests).as_posix() for folder in (self._old, self._new))
         old_folder, new_folder = (folder.relative_to(self._story_tests).as_posix() for folder in (file.parent, there.parent))
         if file.name.lower().endswith(SCRIPT_SUFFIXES):
@@ -139,14 +101,10 @@ class StoryFolderMoved:
         return changed.encode("utf-8")
 
     def _move(self, file: Path, there: Path, text: bytes) -> None:
-        long_path(there.parent).mkdir(parents=True, exist_ok=True)
         if long_path(there).is_file():
-            long_path(file).unlink()
-        elif text == long_path(file).read_bytes():
-            os.replace(long_path(file), long_path(there))
+            self._texts.take_away(file)
         else:
-            long_path(there).write_bytes(text)
-            long_path(file).unlink()
+            self._texts.move(file, there, text.decode("utf-8", LOSSLESS))
 
     def _emptied_folders_taken_away(self) -> None:
         """Take away each folder under the old one that holds nothing now, the deepest first, then the old folder and

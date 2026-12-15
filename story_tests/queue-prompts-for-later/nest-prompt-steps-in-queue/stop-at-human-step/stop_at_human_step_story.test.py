@@ -41,7 +41,7 @@ with story("Stop At Human Step"):
         with then("the card waits on the person: its text starts with [decision required]"):
             expect(self.queue.prompts[0].text).to(equal(f"[decision required] {WRITE_THE_SCENARIOS}"))
         with and_("the queue's pointer passes over it"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+            expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
     with scenario("The agent cannot tick a human step"):
         with given("the agent reached LOOK_AT_THE_STORY_MAP"):
@@ -62,4 +62,4 @@ with story("Stop At Human Step"):
         with then("it is done and RENDER_THE_MAP is the step worked"):
             expect([step["state"] for step in steps_of(self.queue, WRITE_THE_SCENARIOS)]).to(equal(["done", "done", "in_progress"]))
         with and_("the card no longer waits on the person"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(True))
+            expect(self.queue.prompts[0].is_to_do).to(equal(True))

@@ -11,19 +11,28 @@ before it writes the file, whatever the adapter did:
   the file gave it, since people lay a drawing out by hand; unless the render placed the file's cells itself
   (``Rendered.layout_kept``), such as a thin slice that moves columns over to make room for a new one, when each stays
   where the render put it.
-- **A whiteboard**: the same, for its elements.
+- **A whiteboard**: the same, for its elements, each with the size a person gave it when that is larger than the render's,
+  as in a draw.io drawing.
 
 A cell or element is the one the render drew when both have one name: its cell id or element id, which each format
 works out from the node's path, so a node the source renamed is at another path and drawn as a new one; a markdown line
 is the render's when the render wrote the same line.
 
-A cell or element the render does not draw under the name the file gives it is kept, with one exception: a format
-that names its cells anew on every render draws the same cards again under other names, and adding the file's cells
-back would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under
-another name. A cell with no words on it, such as an arrow, cannot be told apart that way: it is kept when the render
-drew at least half of the file's other cells under the names the file gives them, which is a format that keeps its
-names, and left out otherwise. Nothing here asks who made a cell or a line: whether a person added it or an earlier
-render drew it plays no part.
+A cell or element the render does not draw under the name the file gives it is kept, with one exception: a format that
+names its cells anew on every render draws the same cards again under other names, and adding the file's cells back
+would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under another
+name, one the file did not hold. On a whiteboard the element left out is one whose id a render gave
+(``ElementId.is_given_by_a_render``): an element a person drew there, or one whose id does not tell, is kept, since a
+card too many can be deleted and a lost one is gone. In a draw.io drawing too, a cell a person drew is kept, told by
+the form of the id the draw.io editor gives it. A cell a render drew with no words on it, such as an arrow, cannot be
+told drawn again by its words: it is kept when the render drew at least half of the file's other cells under the names
+the file gives them, which is a format that keeps its names, and left out otherwise; a person's own, such as a sketch,
+is always kept. A cell or element the render names by its id as one it
+takes off (``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person
+moved it and whatever they wrote on it, and named as dropped. What is kept joins only what is in the file: a person's
+arrow on a card left out goes to the one drawn again in its place. With none, its end stays where it was in a draw.io
+drawing; a board's arrow has no end but the element it names, so it is left out and named as dropped. Nothing else here asks who made a cell or a line: whether
+a person added it or an earlier render drew it plays no part.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
 file did not hold, which may have replaced it: an agent decides each by reading it against what the source now holds.
@@ -39,10 +48,13 @@ from typing import Optional
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
+from harness.whiteboard import Arrow, ElementId
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
 _PLACE = ("x", "y")
+_SIZE = ("w", "h")
+_ARROW_ENDS = ("from", "to")
 
 
 class ExistingFileUnreadable(ValueError):
@@ -66,7 +78,8 @@ class KeptDocument:
         # The file the render is saved onto, which a refusal names.
         self._path = path
         # The lines of the file the render wrote again in other words (``Rendered.rewritten``), such as the heading of a
-        # story renamed in a drawing: a rename is a move, so the old line is not put back.
+        # story renamed in a drawing: a rename is a move, so the old line is not put back. For a drawing or a board, the
+        # id of each cell or element the render takes off, such as the actor of a story that has none now.
         self._rewritten = frozenset(line.strip() for line in rewritten)
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
@@ -98,37 +111,72 @@ class KeptDocument:
         return Reshaped(text, [line.strip() for line in apart], [line.strip() for line in written], set_apart=len(apart))
 
     def _drawio(self, existing: str, rendered: str) -> Reshaped:
-        return KeptDrawing(existing, rendered, self._layout_kept).reshaped()
+        return KeptDrawing(existing, rendered, self._layout_kept, taken_off=self._rewritten).reshaped()
 
     def _are_mostly_drawn(self, held: dict, drawn: dict) -> bool:
         """Whether the render drew at least half of what the file holds under the names the file gives it: a format that
         keeps its names. One that names its cells anew draws few or none of them."""
         return bool(held) and 2 * sum(1 for name in held if name in drawn) >= len(held)
 
-    def _is_kept(self, words: str, said: set[str], keeps_names: bool) -> bool:
-        """Whether a cell only the file holds goes back into the drawing: one whose words no drawn cell says; one with
-        no words only when the format keeps its names."""
-        return words not in said if words else keeps_names
+    def _drawn_again(self, held: dict, drawn: dict) -> dict[str, str]:
+        """Each element only the file holds that the render drew again under another id, with that id: one a render gave
+        its id, saying the words of an element the file did not hold. A person's own element, and one of an older board
+        whose id does not tell whose it is, is never one: a card too many can be deleted, and a lost one is gone."""
+        new = {str(element.get("text") or ""): name for name, element in drawn.items() if name not in held}
+        words = {name: str(element.get("text") or "") for name, element in held.items() if name not in drawn}
+        return {name: new[said] for name, said in words.items() if said and said in new and ElementId.read(name).is_given_by_a_render}
 
     def _whiteboard(self, existing: str, rendered: str) -> Reshaped:
         before, after = json.loads(existing), json.loads(rendered)
         drawn = after["elements"]
         held = dict(before["elements"])
-        said = {str(element.get("text") or "") for element in drawn.values()}
+        again = self._drawn_again(held, drawn)
         keeps_names = self._are_mostly_drawn(held, drawn)
+        taken_off = [name for name in held if name in self._rewritten and name not in drawn]
         only_in_file = [
             name for name in before.get("order", list(held))
-            if name in held and name not in drawn and self._is_kept(str(held[name].get("text") or ""), said, keeps_names)
+            if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names or not ElementId.read(name).is_given_by_a_render)
         ]
-        moved = [] if self._layout_kept else [name for name in held if name in drawn and any(held[name].get(side) != drawn[name].get(side) for side in _PLACE if side in held[name])]
+        placed = {} if self._layout_kept else {name: self._place_kept(held, drawn, name) for name in held if name in drawn}
+        moved = {name: place for name, place in placed.items() if any(drawn[name].get(side) != at for side, at in place.items())}
+        dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]
+        dropped += [f"{name} '{held[name].get('text', '')}', drawn again as {new}" for name, new in again.items() if name not in taken_off]
         if not only_in_file and not moved:
-            return Reshaped(rendered, [], [])
-        for name in moved:
-            drawn[name].update({side: held[name][side] for side in _PLACE if side in held[name]})
+            return Reshaped(rendered, [], [], dropped=dropped)
+        for name, place in moved.items():
+            drawn[name].update(place)
+        only_in_file, gone = self._joined(held, drawn, only_in_file, again)
+        dropped += gone
         drawn.update({name: held[name] for name in only_in_file})
         after["order"] = [*after.get("order", []), *only_in_file]
         kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
-        return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [])
+        return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
+
+    def _place_kept(self, held: dict, drawn: dict, name: str) -> dict[str, float]:
+        """Where the element called name stands and how large it is, once written onto the board: at the place the file
+        has it, and at its size there when that is larger than the render's. A bar too wide for one element keeps the
+        render's size, since its pieces stand side by side."""
+        place = {side: held[name][side] for side in _PLACE if side in held[name]}
+        if any(f"{ElementId.read(name).whole}~2" in elements for elements in (held, drawn)):
+            return place
+        return {**place, **{side: max(held[name][side], drawn[name][side]) for side in _SIZE if side in held[name] and side in drawn[name]}}
+
+    def _joined(self, held: dict, drawn: dict, kept: list[str], again: dict[str, str]) -> tuple[list[str], list[str]]:
+        """The elements of kept once each arrow joins what the board holds, an end on an element drawn again under
+        another id on that one; and, named, each arrow left out because an end of it is gone."""
+        there, gone = {*drawn, *kept}, {}
+        for name in kept:
+            for end in _ARROW_ENDS:
+                joined = held[name].get(end) if held[name].get("type") == Arrow.TYPE else None
+                if joined is None or joined in there:
+                    continue
+                # A bar too wide for one element is drawn in pieces, and the render may draw fewer than the file held.
+                whole = ElementId.read(joined).whole
+                if joins := next((each for each in (again.get(joined), whole, again.get(whole)) if each in there), None):
+                    held[name] = {**held[name], end: joins}
+                else:
+                    gone[name] = f"{name} '{held[name].get('label', '')}', an arrow on {joined}, which is gone"
+        return [name for name in kept if name not in gone], list(gone.values())
 
     def _placed_new(self, held: dict, drawn: dict) -> list[str]:
         """Each element the render drew whose words no element of the file says, by its id and words: what may have

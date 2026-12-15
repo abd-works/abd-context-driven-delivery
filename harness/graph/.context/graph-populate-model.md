@@ -98,7 +98,7 @@ worker process; the graph's tools work it out from the call they answer.
 + edited_files(apart): GraphLoaded
 	// build from only the edited files the scope names
 + practice_roots(apart): GraphLoaded
-	// every practice on the project's folder, reading the files under each practice's session_roots that are there, as load_files reads them; nothing saved
+	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
 	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
@@ -175,6 +175,10 @@ The practices a whole read for a chat's call reads first, held while the rest is
 	// a batch costs about what its rules cost (card 0a45fcb26c4c): an order that names its answer, holding no graph, is written with each part encoded whole (_NAMED_ORDER_DEPTH); a refresh of no file on a graph unchanged since its overlays read it reads only the overlays it never read (OverlaysRead, overlays_read.py); RulesNotRun keeps the ids not yet run sorted, so a batch takes the first ones (first_nodes) and run_for keeps the rest in order, sorting nothing; SettledHeap.settle_new counts what it freezes as the young objects it collected, never walking the frozen ones (get_freeze_count)
 + OverlaysRead: build_began(since, reads_files), left_to_read(overlays), read(overlays, revision)
 	// the overlays the last builds read and the revision once they had read: what they recorded holds for a build that reads no file while the graph has not changed since
+
+## LinksOwed (links_owed.py)
+
+The practices refreshes made for a chat's edits on a graph opened by names left unread, and the files those refreshes read: each would have been read again only to link its nodes to what a practice the refresh read holds, as DDD, Stories, UX and BDD link to a code file's classes. The graph reads them again over those files in one build (BuildStep.LINK) once the edit answered, in the background, giving way to every call; before a refresh that runs the rules, and before a call naming no practice (card 68a06042552d).
 
 ## PracticeNodes
 ------
@@ -372,6 +376,9 @@ taken within a clock tick of the file's modification time is unsure, since a sav
 the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
 git checks a racily clean entry (card 2dcfb41d162f).
 
+While a batch of edits holds its writes, a file drawn whole from the graph, as a UX map kept as the graph's slice is, is
+drawn once, when its text is next asked for or the batch ends, however many of the edits change it (card 11111d3f4095).
+
 + FileTexts()
 ------
 ----
@@ -380,8 +387,22 @@ git checks a racily clean entry (card 2dcfb41d162f).
 + write(path: Path, lines: list[str]): None
 	// the file written, and its modification time and size kept with its lines
 	// refused (FileChangedOutside) when the file changed since it was kept and the lines given were edited from the old text
++ write_drawn(path: Path, drawn: Callable[[], list[str]]): None
+	// the whole file written as drawn gives its lines from what the graph holds; asked once for a batch, at its end or
+	// when the text is next asked for, after every other file is written
++ kept(path: Path): list[str]
+	// the file's lines as they stood before a drawing that waits, which it does not ask for
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
++ forget(path: Path): None
+
+## EditPartlyTakenBack
+
+An edit failed partway and some of the files it wrote could not be put back (`files_of_edit.py`): changed by another hand since, or refused by the system. It names each with what it holds now, so a person checks it, and never says that nothing changed.
+
+------
++ failure: Exception
++ files: list[Path]
 
 ## ModelChildren
 
@@ -898,36 +919,39 @@ so graph.json is read no extra time, and a drawing changed since keeps no stamp.
 under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
 checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
 8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
-grow with each drawing ever deleted; and a drawing whose stamp `taken_as_they_are` let go, deleted from disk, is
+grow with each drawing ever deleted; and a drawing whose stamp `let_go_of_deleted` let go, deleted from disk, is
 remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
 stamp of it back, which would refuse the drawing made again as a hand edit. A graph.json whose stamps record is not one
 is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that reads such a file for its practices writes
 over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
 3eef3c04272b).
 
-A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
-the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+What a person changed on a drawing by hand stays on it: it is read for a write as a tool last drew it (`read`), and what
+they changed is put onto what is written (`write`), as *DrawingMerge* says, the text it was last drawn with kept by
+*DrawingsLastDrawn* (card 8821c7a75dd6). Where that text is not kept, a drawing changed by hand is refused until it is
+rendered again (`stamp`), as the refusal tells the chat; `graph.synch` leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
+is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
+does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
 tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
 
 + RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
 ------
 ----
 + read(file: Path): str
-	// the file's text from disk for one write, kept nowhere; refused (FileChangedOutside) when changed by hand
+	// the file's text for one write, kept nowhere: a drawing changed by hand as a tool last drew it, each cell where the person put it; refused (FileChangedOutside) when that is not known
 + as_it_is(file: Path): str
 	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
 + revision: int
 	// counted up when whose render wrote a stamped file changes, or a stamp is let go: when rendered_by is worth asking again
-+ write(file: Path, written: str, by: RenderedBy | None): RenderStamp
-	// staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when changed by hand
++ write(file: Path, written: str, by: RenderedBy | None, over: str | None, ids: Mapping[str, str]): RenderStamp
+	// what a person changed on a drawing is put onto written first; staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when what they changed is not known, or the file changed since over was read
+	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).onto(written, ids)
 + stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp
 	// by none keeps whose render the file's stamp already says
 + rendered_by(practice: str): dict[Path, str]
 	// each file still there a render of practice wrote, with the fidelity whose render it was
 + changed_by_hand(file: Path): bool
-	// a file with no stamp has not been written by the graph, so it is read over as it is
-+ taken_as_they_are(): list[Path]
-	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
+	// a file with no stamp is one git ignores or one made since the checkout was opened, so it is read over as it is
 + saved(project: Path): SavedStamps | None
 	// none when nothing is stamped or restored, as a kept worker's graph, so its save keeps the file's; whole once restored
 + kept(): dict[Path, RenderStamp]
@@ -936,7 +960,34 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// the stamps a saved graph kept, each as it was saved, for each drawing this process has not stamped
 + restored_still_matching(stamps: dict[Path, RenderStamp])
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
++ opened_on(in_git: DrawingsInGit)
++ let_go_of_deleted(): list[Path]
++ holds_changes_by_hand(file: Path): bool
+	// changed by hand since the last write, or before and still beside what it wrote
 ---<<keeps>>--> RenderStamp
+
+## DrawingsInGit
+
+The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout.
+
+------
++ is_there: bool
+----
++ all(): list[Path]
++ uncommitted(): list[Path]
+
+## RenderStampsFile
+
+The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is kept in, out of git (card 335eeb2ad3ed). A line is written for each stamp taken and each let go, and the last line of a drawing stands, so the cdd server that ends and the one started in its place both write the file and neither loses a stamp of the other's. *RenderStamps* reads what was written since it last read before it answers anything, so a graph opened by names, which reads no saved graph, refuses to draw over a drawing a person changed before the server started or after, and takes a drawing the other server drew for no hand edit. Each drawing is named from the folder, so the stamps stay true of a checkout moved with it. A line that is no stamp is refused, naming the file and the line (*RenderStampsUnreadable*). Once the file is past a megabyte, the next server writes it again with each drawing's last stamp alone.
+
+------
+----
++ since_read(): dict[Path, RenderStamp | None]
++ keep(drawing: Path, stamp: RenderStamp | None)
+
+## DrawnPlaces
+
+Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` of the checkout's main session, out of git, which every session of the checkout shares (`opened_on`); a new worktree starts from the main clone's record while its drawing is the main clone's (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. For a drawing with no record, as in a new clone, the render says where a layout alone puts each cell (`CellsPlaced.laid_out`): each that stands elsewhere may be a person's, and one the new drawing does not keep is told once as places that may have been put back, for a whole sub-epic dragged together and a bar made wider too; nothing is said when nothing was put back. A record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
 
 ## SavedStamps
 
@@ -985,6 +1036,8 @@ from a person's, about a hundred bytes for each file.
 	// the stamp a saved graph keeps; RenderStampsUnreadable naming the field missing or of the wrong type, never cast
 + record: dict
 	// every field as JSON keeps it in the saved graph's rendered record
++ {static} as_it_is(file: Path, clock: Callable[[], int]): RenderStamp
++ {static} of_no_known_text(): RenderStamp
 
 ## RenderedBy
 

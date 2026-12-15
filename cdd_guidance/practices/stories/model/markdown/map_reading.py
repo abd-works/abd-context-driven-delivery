@@ -13,13 +13,15 @@ from typing import TYPE_CHECKING, List, Optional
 from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
+from harness.markdown.markdown import heading_anchor
 
 
+from cdd_guidance.practices.stories.model.estimate_line import estimate_line, estimate_on
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
 from cdd_guidance.practices.stories.model.markdown.markup import strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN
 from cdd_guidance.practices.stories.model.story_map_files import source_at
-from cdd_guidance.practices.stories.model.story_map import Story, StoryType
+from cdd_guidance.practices.stories.model.story_map import Story, StoryType, actors_in
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
@@ -29,7 +31,6 @@ _BULLET_PATTERN = re.compile(r"^(\s*)-\s+(.+)$")
 _NUMBERED_PATTERN = re.compile(r"^(\s*)\d+\.\s+(.+)$")
 _OUTLINE_EPIC_PATTERN = re.compile(r"^(?P<indent>\s*)(?:(?P<marks>#{1,6})\s+)?\(E\)\s+(?P<name>.+)$")
 _OUTLINE_STORY_PATTERN = re.compile(r"^(?P<indent>\s*)(?:(?P<marks>#{1,6})\s+)?\(S(?::(?P<kind>\w+))?\)\s+(?P<name>.+)$")
-_OUTLINE_ESTIMATE_PATTERN = re.compile(r"^(\s*)\*\s+(\S.+)$")
 # A label is followed by its evidence after a colon, or opens a line and ends its own sentence.
 _EVIDENCE_LABEL = re.compile(r"\b(Observed|Inferred|Intended):|^\s*(Observed|Inferred|Intended)\.", re.IGNORECASE)
 _DOC_TITLE_PREFIXES = ("story map", "thin slic", "acceptance criteria", "specification by example")
@@ -40,16 +41,46 @@ _OUTLINE_INDENT = 4
 # levels that heads no epic or story, such as a discovery document's `## Scope boundary`.
 _DOCUMENT_SECTION = re.compile(r"^(?:-{3,}|#{1,2}\s+(?!\(E\)|\(S[:)]).+)\s*$")
 
+_HEADING = re.compile(r"^(?P<marks>#{1,6})\s+\S")
+# The level of an epic or story written as an indented line, below every marked heading.
+_BELOW_MARKS = 7
+
+
+def opens_section_beside(line: str, heading: str) -> bool:
+    """Whether line heads a section a person wrote beside the epic or story heading heads, not under it: a heading of no
+    epic or story, as high as that one or higher, which ends its lines."""
+    found = _HEADING.match(line)
+    if found is None or heads_outline(line):
+        return False
+    own = _HEADING.match(heading)
+    return len(found.group("marks")) <= (len(own.group("marks")) if own else _BELOW_MARKS)
+
+
+def heads_outline(line: str) -> bool:
+    """Whether line heads an epic or a story of a story map in the outline notation."""
+    return bool(_OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line))
+
+
+def heads_epic(line: str) -> bool:
+    """Whether line heads an epic or a sub-epic of a story map in the outline notation."""
+    return _OUTLINE_EPIC_PATTERN.match(line) is not None
+
+
+def closes_estimates(line: str) -> bool:
+    """Whether line ends the lines an epic's estimate may be written on: a section of the person's own, at any level, or
+    a rule. What is under it is no part of the epic or story above."""
+    return not heads_outline(line) and bool(_HEADING.match(line) or _DOCUMENT_SECTION.match(line))
+
 
 def is_outline(lines: List[str]) -> bool:
     """Whether the lines are a story map in the outline notation."""
-    return any(_OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line) for line in lines)
+    return any(heads_outline(line) for line in lines)
 
 
 def has_map_structure(lines: List[str]) -> bool:
     """Whether any line is a heading, bullet, or outline line a story map is made of."""
-    patterns = (HEADING_PATTERN, _BULLET_PATTERN, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN, _OUTLINE_ESTIMATE_PATTERN)
-    return any(pattern.match(line) for line in lines for pattern in patterns)
+    patterns = (HEADING_PATTERN, _BULLET_PATTERN, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN)
+    return any(pattern.match(line) for line in lines for pattern in patterns) or any(map(estimate_on, lines))
 
 
 def read_map(adapter: "MarkdownStoryMap", lines: List[str], file: str) -> "MarkdownStoryMap":
@@ -238,8 +269,9 @@ class OutlineLines:
         self.heading = heading
         self.lines: List[str] = []
         self.description = ""
-        # Whether its epic's estimate line was read among its lines, under its own heading, where the person wrote it.
-        self.estimate_under = False
+        # Where its epic's estimate line was read among its lines, under its own heading, where the person wrote it; none
+        # when it was read elsewhere or the epic has none.
+        self.estimate_at: Optional[int] = None
         # The story map's own lines after its last epic or story, such as a rule and a scope section: the document's,
         # not the description of the node read last, so they stay when that node is removed or moved.
         self.after: List[str] = []
@@ -256,8 +288,13 @@ class OutlineLines:
 
     def read_from(self, node: "StoryNode") -> None:
         """Give node the description its lines hold, an epic's estimate line aside, and keep that description as read."""
-        self.description = "\n".join(line for line in self.lines if not _OUTLINE_ESTIMATE_PATTERN.match(line)).strip()
+        self.description = "\n".join(line for at, line in enumerate(self._own) if at != self.estimate_at).strip()
         node.description_text = self.description
+
+    @property
+    def _own(self) -> List[str]:
+        """Its lines up to a section a person wrote beside it (``opens_section_beside``)."""
+        return self.lines[:next((at for at, line in enumerate(self.lines) if self.heading and opens_section_beside(line, self.heading)), len(self.lines))]
 
     def written(self, node: "StoryNode", heading: Optional[str]) -> List[str]:
         """The heading, as read while it says what heading says, the links it was written with aside; then the lines
@@ -271,15 +308,18 @@ class OutlineLines:
 
     def _under(self, node: "StoryNode") -> List[str]:
         """The lines under its heading: as read while node's description is unchanged; else its epic's estimate when it
-        was read here, then node's description (``described``), ending as its lines ended (``ending_as_read``)."""
+        was read here, then node's description (``described``), ending as its lines ended (``ending_as_read``), and the
+        sections beside it as read."""
         if node.description_text == self.description:
             return self.lines
-        estimate = ["", f"* {node.estimate}"] if self.estimate_under and node.estimate else []
-        return ending_as_read([*estimate, *described(node.description_text)], self.lines)
+        estimate = ["", estimate_line(node.estimate)] if self.estimate_at is not None and node.estimate else []
+        own = self._own
+        return [*ending_as_read([*estimate, *described(node.description_text)], own), *self.lines[len(own):]]
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
-        same words around it: a renamed story keeps its link to its scenarios file."""
+        same words around it: a renamed story keeps its link to its scenarios file, at the heading that names it there
+        under its new name (``_anchor_renamed``)."""
         read = self.heading.strip()
         links = list(LINK.finditer(read))
         if len(links) != 1:
@@ -289,7 +329,20 @@ class OutlineLines:
         if not heading.startswith(before) or not heading.endswith(after) or len(heading) <= len(before) + len(after):
             return heading
         name = heading[len(before):len(heading) - len(after)]
-        return f"{read[:link.start()]}[{name}]({link.group(2)}){read[link.end():]}"
+        return f"{read[:link.start()]}[{name}]({_anchor_renamed(link.group(2), link.group(1), name)}){read[link.end():]}"
+
+
+def _anchor_renamed(target: str, old: str, new: str) -> str:
+    """target, a link a heading named old carried, leading to the heading that names it new: an anchor that names the
+    heading by old, such as ``#story-trace-story`` for ``Story: Trace Story``, names it by new, which the rename writes
+    on that heading too, so the link does not lead to a heading no longer there (card 13ae4a805e89); the number GitHub
+    gives a second heading of one name (``-1``) is kept. Any other target is as it was."""
+    file, hash_mark, anchor = target.partition("#")
+    words = heading_anchor(old)
+    named = re.fullmatch(rf"(?P<head>.*?){re.escape(words)}(?P<number>-\d+)?", anchor) if hash_mark and words else None
+    if named is None:
+        return target
+    return f"{file}#{named.group('head')}{heading_anchor(new)}{named.group('number') or ''}"
 
 
 class ReplacedOutline:
@@ -365,7 +418,7 @@ def ending_as_read(lines: List[str], read: List[str]) -> List[str]:
 
 class OutlineMapReading(MapReading):
     """A story map written as an outline: `(E)` epics and `(S)` stories, nested by their `#` marks, each story's
-    evidence labels below it, and an epic's estimate as a `*` line. The lines under a heading are the description of
+    evidence labels below it, and an epic's estimate as a `* approx` line. The lines under a heading are the description of
     the epic or story it heads, and the lines before the first epic the story map's own; each node keeps the lines it
     was read with (``outline``)."""
 
@@ -373,6 +426,8 @@ class OutlineMapReading(MapReading):
         super().__init__(adapter, file)
         self.story = None
         self.described = self.story_map
+        # Whether this line is in a section of the person's own, under which no estimate is written (``closes_estimates``).
+        self.in_own_section = False
 
     def read(self, lines: List[str]) -> "MarkdownStoryMap":
         """The story map the lines write, every line kept by the node it is under, blank lines too."""
@@ -406,6 +461,7 @@ class OutlineMapReading(MapReading):
 
     def _read_line(self) -> None:
         under = self.described
+        self.in_own_section = not heads_outline(self.raw) and (self.in_own_section or closes_estimates(self.raw))
         if (self._accept_epic() or self._accept_story()) and self.described is not under:
             self.described.outline = OutlineLines(self.line)
         elif self.described is under:
@@ -416,7 +472,8 @@ class OutlineMapReading(MapReading):
         the person wrote it, the epic's estimate then read there."""
         if estimated and self.described is not self._estimate_holder:
             return
-        self.described.outline.estimate_under |= estimated
+        if estimated:
+            self.described.outline.estimate_at = len(self.described.outline.lines)
         self.described.outline.lines.append(self.line)
         self._accept_evidence()
 
@@ -455,7 +512,7 @@ class OutlineMapReading(MapReading):
         actor, name = self._actor_and_name(match.group("name"))
         self.story = self._story(name, self.sub_epics[-1] if self.sub_epics else self.epic, StoryType.from_mark(match.group("kind")))
         if actor:
-            self.story.actors = [actor]
+            self.story.actors = actors_in(actor)
         return True
 
     def _outline_depth(self, match: "re.Match") -> int:
@@ -481,11 +538,12 @@ class OutlineMapReading(MapReading):
         return strip_backticks(actor), strip_backticks(name)
 
     def _accept_estimate(self) -> bool:
-        match = _OUTLINE_ESTIMATE_PATTERN.match(self.raw)
-        if match is None:
+        """Whether this line writes the estimate of the epic it is under, which then takes it: the first line of it or
+        of its stories, up to its first sub-epic, that does, in no section of the person's own."""
+        holder, estimate = self._estimate_holder, estimate_on(self.raw)
+        if not estimate or holder is None or holder.estimate or self.in_own_section:
             return False
-        if self._estimate_holder is not None:
-            self._estimate_holder.estimate = match.group(2).strip()
+        holder.estimate = estimate
         return True
 
     @property

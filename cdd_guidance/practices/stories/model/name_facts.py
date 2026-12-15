@@ -88,6 +88,31 @@ def _camel_case(name: str) -> bool:
     return bool(_CAMEL_FILE.search(name) or re.search(r"[A-Z]", name.split(".")[0]))
 
 
+def shared_opening(story_names: list[str]) -> str:
+    """The verb every one of story_names, the stories of one epic, opens with; empty for fewer than two names, or
+    names that open with more than one."""
+    names = [name.strip().casefold() for name in story_names if name.strip()]
+    verbs = {name.split()[0] for name in names}
+    return verbs.pop() if len(verbs) == 1 and len(set(names)) > 1 else ""
+
+
+def repeats_later(names: list[str], index: int) -> bool:
+    """Whether a name of names, the stories of one epic in their order, after the one at index has nearly that name."""
+    lowered = [name.strip().lower() for name in names]
+    return any(_nearly_one(lowered[index], right) for right in lowered[index + 1:])
+
+
+def _nearly_one(left: str, right: str) -> bool:
+    if left == right:
+        return True
+    if left.split()[:1] != right.split()[:1]:
+        return False
+    if abs(len(left) - len(right)) > 2:
+        return False
+    shorter, longer = (left, right) if len(left) <= len(right) else (right, left)
+    return longer.startswith(shorter[: max(3, len(shorter) - 1)])
+
+
 class NameFacts:
     """The facts the story map's rules read about one story node, which the node keeps as its own facts
     (``StoryNode.load_map_facts``), so the graph saves them with it: how its name opens (``opening_token``,

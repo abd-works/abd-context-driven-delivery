@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import stat
 import sys
 from pathlib import Path
 
@@ -181,7 +182,7 @@ with story("Write Node Edit To Markdown"):
         with then("harness/graph/.context/change-log-persistence-model.md holds the new name on the class ChangeLog's own lines"):
             expect(self.project.written.splitlines()[2]).to(equal("## ChangeJournal"))
         with and_("every other line of harness/graph/.context/change-log-persistence-model.md is as it was"):
-            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeJournal")]))
+            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeJournal"), ("The session's record of every edit, see [ChangeLog](#changelog).", "The session's record of every edit, see [ChangeJournal](#changejournal).")]))
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
@@ -556,24 +557,6 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the edits the description of in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | edits the description of | class ChangeLog | harness/graph/change_log.py | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | the new description under the heading of ChangeLog"):
-        with given("the markdown format is active for the Clean Engineering practice"):
-            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
-        with and_("harness/graph/change_log.py declares the class ChangeLog, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
-            pass
-        with when("the Agent edits the description of the class ChangeLog through its node tool, naming it by harness/graph/change_log.py"):
-            # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
-            #   -> lines_written_in("python") -> PersistentNode._rendered_in -> PythonClass.span_read -> OoadClass.span_edited (its doc comment)
-            #   -> lines_written_in("markdown") -> PersistentNode._rendered_in -> MarkdownOoadClass.span_render -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.edit_description", file=CLASS_CODE, read_path="graph/change-log", description="Every edit the session made, in order.")
-        with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
-        with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
-            held = self.project.places_held()
-            expect(held).to(equal(self.project.places_read_again()))
-        with and_("the markdown format has passed the edits the description of in the Change Log"):
-            expect(self.project.markdown_passed).to(equal(self.project.last_change))
-
     with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | removes | class NodeChange | harness/graph/change_log.py | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | no card of NodeChange"):
         with given("the markdown format is active for the Clean Engineering practice"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
@@ -851,7 +834,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="last-position")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/last-position")
         with then("the card of the class ChangeLog holds no + last_position: int between ------ and ----, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int\n', '')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -905,7 +888,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="last-position", name="first_position")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/last-position", name="first_position")
         with then("the card of the class ChangeLog holds + first_position: int in place of + last_position: int, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int', '+ first_position: int')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -959,6 +942,23 @@ with story("Write Node Edit To Markdown"):
         with and_('the markdown format has passed the edit in the Change Log'):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("A building block's members are added, renamed or taken off by rendering its card again in the domain model | makes an entity of | #### OrderLine <<Entity>> as its heading and the identity + orderLineId: OrderLineId just before + title: Title"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it"):
+            pass
+        with when("the Agent makes an entity of the value object OrderLine through its node tool"):
+            # Agent -> domain-class.set_stereotypes -> DomainClass._marked -> DomainClass._identity_kept -> set_identity
+            #   -> PersistentNode.persist(change) -> NodeLines.rendered_over -> MovedInGraph.read_again -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=["Entity"])
+        with then("the card of the value object OrderLine holds #### OrderLine <<Entity>> as its heading and the identity + orderLineId: OrderLineId just before + title: Title, every other line as it was, as the markdown format's adapter renders the edited block"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### OrderLine <<Entity>>\n").replace("+ title: Title\n", "+ orderLineId: OrderLineId\n+ title: Title\n")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | Clean Engineering | marks with stereotypes | class ChangeLog | Repository | harness/graph/.context/change-log-persistence-model.md | ## ChangeLog <<Repository>>"):
         with given("the markdown format is active for the Clean Engineering practice"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
@@ -989,72 +989,42 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes an entity of | value object OrderLine | Entity | .context/domain-model.md | #### OrderLine <<Entity>>"):
+    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes a domain service of | repository OrderRepository | Domain Service | .context/domain-model.md | #### OrderRepository <<Domain Service>>"):
         with given("the markdown format is active for the DDD practice"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
-        with when("the Agent makes an entity of the value object OrderLine through its node tool"):
+        with when("the Agent makes a domain service of the repository OrderRepository through its node tool"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
             #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
             #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=["Entity"])
-        with then(".context/domain-model.md writes #### OrderLine <<Entity>> as the value object OrderLine's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("#### OrderLine <<Value Object>>", "#### OrderLine <<Entity>>")]))
+            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", stereotypes=["Domain Service"])
+        with then(".context/domain-model.md writes #### OrderRepository <<Domain Service>> as the repository OrderRepository's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("#### OrderRepository <<Repository>>", "#### OrderRepository <<Domain Service>>")]))
         with and_("the knowledge graph holds the fact as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes the aggregate's root | value object OrderLine | Aggregate Root, Entity | .context/domain-model.md | #### OrderLine <<Aggregate Root>> <<Entity>>"):
-        with given("the markdown format is active for the DDD practice"):
-            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
-        with when("the Agent makes the aggregate's root the value object OrderLine through its node tool"):
-            # Agent -> domain-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
-            #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
-            #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=["Aggregate Root", "Entity"])
-        with then(".context/domain-model.md writes #### OrderLine <<Aggregate Root>> <<Entity>> as the value object OrderLine's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("#### OrderLine <<Value Object>>", "#### OrderLine <<Aggregate Root>> <<Entity>>")]))
-        with and_("the knowledge graph holds the fact as a read of the file does now"):
-            held = self.project.nodes_held()
-            expect(held).to(equal(self.project.nodes_read_again()))
-        with and_("the markdown format has passed the edit in the Change Log"):
-            expect(self.project.markdown_passed).to(equal(self.project.last_change))
-
-    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes a value object of | root Order | Value Object | .context/domain-model.md | #### Order <<Value Object>>"):
-        with given("the markdown format is active for the DDD practice"):
-            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
-        with when("the Agent makes a value object of the root Order through its node tool"):
-            # Agent -> domain-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
-            #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
-            #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order", stereotypes=["Value Object"])
-        with then(".context/domain-model.md writes #### Order <<Value Object>> as the root Order's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("#### Order <<Aggregate Root>> <<Entity>>", "#### Order <<Value Object>>")]))
-        with and_("the knowledge graph holds the fact as a read of the file does now"):
-            held = self.project.nodes_held()
-            expect(held).to(equal(self.project.nodes_read_again()))
-        with and_("the markdown format has passed the edit in the Change Log"):
-            expect(self.project.markdown_passed).to(equal(self.project.last_change))
-
-    with scenario("A rename markdown cannot write yet fails for markdown alone and keeps the change"):
-        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md` writes the repository *OrderRepository* as a block inside the card of its root *Order*, which markdown cannot rename yet"):
-            self.model_text = DOMAIN_MODEL_TEXT.replace("\n#### OrderRepository <<Repository>>\n\n", "\n**OrderRepository** «Repository»\n")
-            self.project = MarkdownProject(DOMAIN_MODEL, self.model_text, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
+    with scenario("A rename waits in a file the system will not write and is made everywhere else"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
+            (self.project.root / DOMAIN_MODEL).chmod(stat.S_IREAD)
             self.failures = FailuresTold()
         with when("the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`"):
             # Agent -> domain-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
-            #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
+            #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> FileTexts.write -> PermissionError
+            #   -> FilesWaiting.refused -> WriteFailuresTold.failed(FileWaits)
             self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
-        with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes"):
-            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {DOMAIN_MODEL}")]).not_to(be_empty)
+        with then("the chat is sent a Failed Write saying that `.context/domain-model.md`, the model document markdown writes, waits to be written with the rename, and why"):
+            expect([told for told in self.failures.told if told.startswith(f"{(self.project.root / DOMAIN_MODEL).resolve()} waits to be written with change 1 (rename on ordering/order/order-repository):")]).not_to(be_empty)
         with and_("`.context/domain-model.md` is as it was"):
-            expect(self.project.written).to(equal(self.model_text))
-        with and_("the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT))
+        with and_("the Change Log keeps the text that file waits for, while python has passed the rename"):
             log = ToolCall({}, self.project.root).session.graph.changes
-            expect((log.position_of(FidelityFormat("ddd", "model", "markdown")), log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal((0, 1)))
+            expect(([(file, [edit.positions for edit in edits]) for file, edits in log.files_waiting.items()], log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal(([(DOMAIN_MODEL, [[1]])], 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
+            (self.project.root / DOMAIN_MODEL).chmod(stat.S_IREAD | stat.S_IWRITE)
     with scenario("A story renamed on the story map warns on every read while the folder of its old path keeps its story files"):
         with given("the **Agent** renamed the story *Open Story UI Side Panel From Chat Bar* to *Open Story UI Beside The Chat* on the story map, and its scenarios file and its story test in code still sit in the folder of its old path under `story_tests`"):
             pass

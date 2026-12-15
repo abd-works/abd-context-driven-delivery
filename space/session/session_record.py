@@ -23,6 +23,10 @@ _SHOWN_CHARACTERS = 40
 _RETIRED_KEYS = ("outputs", "repo_path")
 _PRACTICES = "practices"
 _FIDELITIES = "fidelities"
+# The folder a practice and the folders a fidelity wrote under, which older files kept and a session no longer chooses:
+# the repository's .context/config.json names where each practice writes.
+_ROOT = "root"
+_ROOTS = "roots"
 # The format a Claude Whiteboard board and a Claude Design canvas are both drawn in, and the formats and the group an
 # older file chose them by (CDR 0006).
 _CLAUDE_ARTIFACT = "claude_artifact"
@@ -35,6 +39,7 @@ _DESIGN_CANVAS_FIDELITIES = frozenset({("ux", "mockup")})
 _DIAGRAM_GROUP = "diagram"
 _GUIDANCE = "guidance"
 _TEST_TIERS = "test_tiers"
+_FILTER = "filter"
 # The tiers a module's tests can use: unit for every module, server for one that publishes operations through a server,
 # web for one that shows a page.
 TEST_TIERS = ("unit", "server", "web")
@@ -90,21 +95,13 @@ class FidelityFields:
         self._raw["formats"] = list(chosen)
 
     @property
-    def roots(self) -> list[str]:
-        return list(self._raw.get("roots", []))
-
-    @roots.setter
-    def roots(self, folders: list[str]) -> None:
-        self._raw["roots"] = list(folders)
-
-    @property
     def file_names(self) -> dict[str, str]:
         return dict(self._raw.get("file_names", {}))
 
 
 class PracticeFields:
-    """What session.json keeps for one practice: whether the session works on it, the root a person chose for it, and
-    what it keeps for each of its fidelities."""
+    """What session.json keeps for one practice: whether the session works on it, and what it keeps for each of its
+    fidelities."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -116,17 +113,6 @@ class PracticeFields:
     @enabled.setter
     def enabled(self, is_enabled: bool) -> None:
         self._raw["enabled"] = is_enabled
-
-    @property
-    def root(self) -> str:
-        return str(self._raw.get("root", "") or "")
-
-    @root.setter
-    def root(self, folder: str) -> None:
-        if folder:
-            self._raw["root"] = folder
-        else:
-            self._raw.pop("root", None)
 
     def fidelity(self, name: str) -> FidelityFields:
         """What the practice keeps for its fidelity called name, kept from now on once it is changed."""
@@ -170,11 +156,11 @@ class SelectionFields:
 
 class SessionFields:
     """What one session.json holds, each field typed: the session's name, title, scope, workpath, tags, overlays, parent
-    and whether it was pulled out of it, the branch, worktree and chat its checkout recorded, its guidance selection, and
-    what it keeps for each practice. A file in an older shape is upgraded as it is read; what other owners keep there,
+    and whether it was pulled out of it, the branch, worktree and chat its checkout recorded, its guidance selection, its
+    filter, and what it keeps for each practice. A file in an older shape is upgraded as it is read; what other owners keep there,
     such as the board's stage, is kept as it is and changed only through their own part (``SessionRecord.extra``)."""
 
-    KEYS = frozenset({"name", "title", "scope", "workpath", "tags", "overlays", "parent", "pulled_out", "branch", "worktree", "chat", "guidance", _PRACTICES, _TEST_TIERS})
+    KEYS = frozenset({"name", "title", "scope", "workpath", "tags", "overlays", "parent", "pulled_out", "branch", "worktree", "chat", "guidance", _PRACTICES, _TEST_TIERS, _FILTER})
 
     name = _Field("name", "")
     title = _Field("title", "")
@@ -187,6 +173,8 @@ class SessionFields:
     branch = _BranchField("branch", "")
     worktree = _Field("worktree", "")
     chat = _Field("chat", "")
+    # The three areas the session narrows its graph to, each the node paths it holds by practice (*SessionFilter*).
+    filter = _Field[dict](_FILTER, {})
 
     def __init__(self, raw: dict) -> None:
         # What upgrading an older file left out, each said as the session log says it; none for a file in today's shape.
@@ -230,8 +218,9 @@ class SessionFields:
         written = {key: value for key, value in self.raw.items() if key not in _RETIRED_KEYS}
         if not written.get("guidance"):
             written.pop("guidance", None)
-        if _TEST_TIERS in written and not written[_TEST_TIERS]:
-            written.pop(_TEST_TIERS)
+        for key in (_TEST_TIERS, _FILTER):
+            if key in written and not written[key]:
+                written.pop(key)
         practices = {key: _kept(practice) for key, practice in dict(written.get(_PRACTICES) or {}).items()}
         practices = {key: practice for key, practice in practices.items() if practice}
         if practices:
@@ -249,8 +238,8 @@ def _kept(practice: dict) -> dict:
 
 
 def _upgraded(raw: dict, left_out: list[str]) -> dict:
-    """raw in today's shape: a practice's chosen root and each fidelity's roots and file names, kept apart under
-    ``outputs`` by older files, and its formats, kept under the practice's ``formats``, are merged into one entry per
+    """raw in today's shape: each fidelity's file names, kept apart under ``outputs`` by older files, with the roots
+    older files kept left out, and its formats, kept under the practice's ``formats``, are merged into one entry per
     fidelity under the practice; the whiteboard, the design canvas and the canvas group a fidelity chose are its Claude
     artifact (CDR 0006), but a whiteboard chosen where the Claude artifact is the design canvas is left out, said in
     left_out. A file already in today's shape is answered as it is."""
@@ -262,6 +251,8 @@ def _upgraded(raw: dict, left_out: list[str]) -> dict:
         _claude_artifacts_chosen(key, practice, left_out)
     for key, chosen in outputs.items():
         _merge_outputs(practices.setdefault(key, {}), dict(chosen))
+    for practice in practices.values():
+        _roots_left_out(practice)
     if practices:
         held[_PRACTICES] = practices
     held.pop("repo_path", None)
@@ -307,24 +298,27 @@ def _claude_artifacts_chosen(key: str, practice: dict, left_out: list[str]) -> N
 
 
 def _merge_outputs(practice: dict, chosen: dict) -> None:
-    """Move the practice's root and each fidelity's roots and file names an older file kept under ``outputs`` onto
-    the practice and its fidelities."""
+    """Move each fidelity's file names an older file kept under ``outputs`` onto the practice's fidelities; the roots
+    it kept there are left out, since the repository's ``.context/config.json`` names where each practice writes."""
     for name, value in chosen.items():
-        if name == "root":
-            practice.setdefault("root", value)
-        else:
+        if name != _ROOT:
             _merge_fidelity_output(_fidelity_of(practice, name), dict(value))
 
 
 def _merge_fidelity_output(fidelity: dict, output: dict) -> None:
-    """One fidelity's output as an older file kept it: a single ``root``, a list of ``roots``, and file names by part."""
+    """One fidelity's file names by part, as an older file kept them beside its ``root`` or ``roots``."""
     for part, kept in output.items():
-        if part == "root":
-            fidelity["roots"] = [kept]
-        elif part == "roots":
-            fidelity["roots"] = list(kept)
-        else:
+        if part not in (_ROOT, _ROOTS):
             fidelity.setdefault("file_names", {})[part] = kept
+
+
+def _roots_left_out(practice: dict) -> None:
+    """Take out the root an older file kept for the practice and the roots it kept for each fidelity: the repository's
+    ``.context/config.json`` names where each practice writes, and a session chooses none."""
+    practice.pop(_ROOT, None)
+    for fidelity in dict(practice.get(_FIDELITIES) or {}).values():
+        if isinstance(fidelity, dict):
+            fidelity.pop(_ROOTS, None)
 
 
 def _fidelity_of(practice: dict, name: str) -> dict:

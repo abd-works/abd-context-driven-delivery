@@ -126,6 +126,12 @@ with description("the ids a render gives a drawing's cells"):
                     before = _keyed(_DRAWING.replace('"m--line"', '"m--line-old"'), unsaid).renamed("m/order", "m/purchase")
                     expect(DrawnIds(Format("drawio")).unpaired(before, _keyed(gone, _SAID_RENAMED))).to(equal(["m--line-old"]))
 
+            # Card 5db4edae90fe: a region moved to another screen left the lines its controls had drawn in the first.
+            with context("whose render before drew more cells for a node than the render after"):
+                with it("should name each cell the render after no longer draws to be taken off the drawing"):
+                    fewer = _RENAMED.replace('  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n', "")
+                    expect(DrawnIds(Format("drawio")).unpaired(_keyed(_DRAWING, _SAID).renamed("m/order", "m/purchase"), _keyed(fewer, _SAID_RENAMED))).to(equal(["m--line"]))
+
             with it("should give the drawing's cells their new ids, with every cell and arrow that names one, the rest as it was"):
                 keys = {"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}
                 expect(DrawnIds(Format("drawio")).rekeyed(_DRAWING, keys)).to(equal(_DRAWING.replace("m--order", "m--purchase")))

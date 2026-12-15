@@ -81,3 +81,17 @@ with story("Accept All Reviews"):
             expect(steps_of(self.queue, WRITE_THE_SCENARIOS)[2]["state"]).to(equal("in_progress"))
         with and_("only MERGE_TO_MAIN still waits on the person"):
             expect(_waiting_items(self.queue)).to(equal([self.merge]))
+
+    with scenario("Accept all names each review it leaves, and why"):
+        with given("Sparky's card ++Run the unit tier++ was marked done while its step ++Run it++ and its review ++[human review] Look at the report++ were not"):
+            self.queue = seed_queue(RUN_THE_UNIT_TIER)
+            self.unit_tier = id_of(self.queue, RUN_THE_UNIT_TIER)
+            self.queue.item(self.unit_tier).assign(SPARKY)
+            self.queue.item(self.unit_tier).set_steps(steps((RUN_IT, "pending"), (LOOK_AT_THE_REPORT, "pending")))
+            self.queue.item(self.unit_tier).done()
+        with when("the person presses Accept all on the Outstanding decisions heading"):
+            self.accepted = self.queue.accept_reviews()
+        with then("++Look at the report++ is not accepted, and the band names it as left, because its card is marked done with step 1 before it not done"):
+            expect(self.accepted["accepted"]).to(equal(0))
+            expect(steps_of(self.queue, RUN_THE_UNIT_TIER)[1]["state"]).to(equal("pending"))
+            expect([(left["item"], left["step"], left["why"]) for left in self.accepted["left"]]).to(equal([(self.unit_tier, 2, "its card is marked done, with step 1 before it not done")]))

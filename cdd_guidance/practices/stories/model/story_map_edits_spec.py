@@ -17,11 +17,13 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import be_false, contain, equal, expect, have_key, have_length, match, raise_error
+from expects import be_false, be_true, contain, equal, expect, have_key, have_keys, have_length, match, raise_error
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph_build import GraphBuild
 from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -40,12 +42,18 @@ from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
+from cdd_guidance.practices.stories.model.name_facts import NameFacts  # noqa: E402
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noqa: E402
 from cdd_guidance.practices.stories.model.term_links import TermLinks  # noqa: E402
+from cdd_guidance.practices.stories.model.story_tree import StepId  # noqa: E402
+from harness.graph.rule_fixture import RuleFixture  # noqa: E402
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap  # noqa: E402
+from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap  # noqa: E402
+from harness.whiteboard import UnreadableBoard  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -94,12 +102,34 @@ SHARED_STORY_OWN_FILE = (
     + "### Examples\n\n" + _EDITOR_TABLE.replace("### ", "#### ") + _PANEL_TABLE.replace("### ", "#### ") + _BACKGROUND
     + "#### Scenario: Press opens the editor\n\n*When* the Person presses the [story ui panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/story-ui-panel) in the [wide panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/wide-panel)\n*Then* the ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n"
 )
+# Another scenarios file in the same sub-epic's folder, holding its heading alone, that a story's scenarios move into
+# (card df1025fcc70a).
+JOINED_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open_side_panels_story.test.md"
+_JOINED_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n"
+# What a person wrote in that shared file that no story of it links: a note on the sub-epic, a term and an examples
+# table; and a Background below its stories, which none of them starts from (card b49f00b5b0f2).
+_NOTE_LEFT = "> Evidence for this sub-epic: the Chat Bar's own notes.\n"
+_TERM_LEFT = "- ++dock++ — where a side panel sits.\n"
+_TABLE_LEFT = "### docks\n\n| dock | side |\n| --- | --- |\n| left dock | left |\n\n"
+_BACKGROUND_LEFT = "## Background: Docked\n\n*Given* the chat is docked\n"
+_SCENARIOS_WITH_TEXT_LEFT = SHARED_SCENARIOS.replace("### Domain terms", _NOTE_LEFT + "\n### Domain terms").replace(_KANBAN_TERM, _KANBAN_TERM + _TERM_LEFT, 1).replace(_BACKGROUND, _TABLE_LEFT + _BACKGROUND)
+
+
+def _loading_shared(stem: str) -> str:
+    """A story test that loads the shared stories of stem, and quotes the chat bar's sub-epic in a step."""
+    return f'from space.kanban.story_test import load_shared\n\nSHARED = load_shared(__file__, "{stem}")\nSTEP = "integrate-practice-content-editor-apps-in-chat-bar"\n'
+
+
 # The chat bar's story test in Python shared by the same two stories, each written as its own block (card c2d6d17c39bf).
 SHARED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.py"
 _SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\nfrom story_test import scenario, story, when\n\n"
 _STORY_UI_BLOCK = '# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the story ui panel"):\n            pass\n'
 _KANBAN_BLOCK = '# Story: Open Kanban Side Panel From Chat Bar\nwith story("Open Kanban Side Panel From Chat Bar"):\n    with scenario("Press opens the board"):\n        with when("the Person presses the wide panel"):\n            pass\n'
 SHARED_STORY_TEST = _SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK + "\n" + _KANBAN_BLOCK
+# The line a story test writes naming the scenarios file it is named for, and that story test once the file's last story
+# moved into the other scenarios file of the sub-epic, named for it (card df1025fcc70a).
+_SCENARIOS_NAMED = f'"""Scenarios: {Path(SCENARIO_FILE).name}."""\n'
+JOINED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open_side_panels_story.test.py"
 # The same two stories' story test in a brace language, its step library imported by a path relative to it.
 def _brace_story_test(library: str) -> tuple[str, str, str]:
     """The head, the Story UI story's block and the Kanban story's block of the shared story test importing library."""
@@ -122,6 +152,9 @@ with story("Open Story UI Side Panel From Chat Bar"):
 # The board's story test in TypeScript, a Playwright spec of the sub-epic's story, importing the shared story test steps.
 BOARD_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open-story-ui-side-panel-from-chat-bar.story.ui.spec.ts"
 BOARD_STORY_TEST = 'import { story } from "../../../story-test";\n\nstory("Open Story UI Side Panel From Chat Bar", () => {});\n'
+# A screenshot a walk of the story keeps beside its story tests, a file no format or language of Stories reads.
+WALK_SCREENSHOT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/walks/press/1-given-chat-bar.png"
+WALK_SCREENSHOT = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR walk screenshot"
 HEADED_STORY_TEST = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n'
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
@@ -149,6 +182,12 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 | not running | not running |
 | running | running :8778 |
 """
+# The same outline with its Examples heading as high as its own, as 37 of this repository's scenarios files write it,
+# each example named by its place in the table.
+LEVEL_EXAMPLES = NAMED_EXAMPLES.replace("##### Examples", "#### Examples").replace(
+    "| example | status row reads |\n| --- | --- |\n| not installed | not installed |\n| not running | not running |\n| running | running :8778 |\n",
+    "| status row reads | shown |\n| --- | --- |\n| not installed | install button |\n| not running | start button |\n| running :8778 | the editor |\n",
+)
 # A scenario that holds only a Given and the But that continues it, as chat fix's red icon scenario did.
 GIVEN_BUT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/given_but_story.test.md"
 GIVEN_BUT = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
@@ -405,6 +444,18 @@ def _sliced_project() -> StoryMapProject:
     return project
 
 
+def _project_with_board(board: str) -> StoryMapProject:
+    """A project holding the checkout-flow story map, its whiteboard chosen and holding the text board."""
+    project = StoryMapProject.fresh()
+    project.choose("claude_artifact", True)
+    project.write(".context/story-map.whiteboard", board)
+    graph = ToolCall({}, project.root).session.graph
+    graph.render_stamps.stamp(project.root / ".context/story-map.whiteboard", board)
+    for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
+        graph.changes.passed(chosen, graph.changes.last_position)
+    return project
+
+
 def _snapshot_project() -> StoryMapProject:
     """A project holding the snapshot of this repository's story map and its thin slice; written and sliced keep the
     two files as they were copied."""
@@ -433,10 +484,11 @@ def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
     return project, project.text(SCENARIO_FILE), shown, project.story_at(shown, "Refactor Story UI App To Web Domain Access")
 
 
-def _named_examples_project() -> tuple[StoryMapProject, dict]:
-    """A project holding a scenario file whose examples are named: the project and its scenario as shown."""
+def _named_examples_project(text: str = NAMED_EXAMPLES) -> tuple[StoryMapProject, dict]:
+    """A project holding a scenario file whose examples are named, written as text: the project and its scenario as
+    shown."""
     project = StoryMapProject.fresh()
-    project.write(NAMED_EXAMPLES_FILE, NAMED_EXAMPLES)
+    project.write(NAMED_EXAMPLES_FILE, text)
     shown = project.call("story-map.show", file=NAMED_EXAMPLES_FILE)
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
 
@@ -455,10 +507,10 @@ class ReadBesideAnEdit:
         build, changing = self._graph.build, self._graph.reads.changing
         read_again, waited_for = build._read_again, changing._waited_for_holder
 
-        def held_once_dropped(files, changed):
+        def held_once_dropped(files, changed, *rest):
             self._came.set()
             self._let_go.wait(10)
-            return read_again(files, changed)
+            return read_again(files, changed, *rest)
 
         def waiting():
             (self._came if threading.current_thread() is self._reading else self._asked).set()
@@ -527,6 +579,19 @@ def _built_again(project: StoryMapProject) -> None:
     ToolCall({}, project.root).session.graph.reads.load(True, False)
 
 
+def _name_facts(project: StoryMapProject) -> dict[tuple[str, str], dict]:
+    """The facts the story map's rules read of each epic and story of the project's session graph, by its type and name."""
+    stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return {(node.type, node.name): {fact: node.data.get(fact) for fact in NameFacts("", "").facts} for kind in ("Epic", "SubEpic", "Story") for node in stories.nodes(kind)}
+
+
+def _headings_and_counts(project: StoryMapProject) -> dict[tuple[str, str], tuple]:
+    """The files each epic, story and scenario of the project's session graph is headed in, and how many children it
+    counts, by its type and name."""
+    stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return {(node.type, node.name): (node.data.get("headed_in"), node.data.get("child_count")) for kind in ("Epic", "SubEpic", "Story", "Scenario") for node in stories.nodes(kind)}
+
+
 def _saved(project: StoryMapProject) -> None:
     """Have the session's knowledge graph saved, which cuts its change log back to what every format and the saved graph
     hold."""
@@ -552,7 +617,90 @@ PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
 """
 # Scout-8 (ab8e96e3bb77): the small orders map kept from the tester's snapshot, with its thin slice and the scenarios
 # file of its Take Orders sub-epic beside it.
-ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
+# Two stories of one sub-epic, whose scenarios file gives the second a scenario the first's is renamed to the name of.
+SHELF_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
+SHELF_SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
+SHELF_SCENARIOS = (
+    "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Kept\n\n*Given* a book on its shelf\n"
+    "*When* the Customer places an order for the book\n*Then* the order holds one line\n\n"
+    "## Story: Cancel Order\n\n#### Scenario: On its shelf\n\n*Given* a book on its shelf\n"
+    "*When* the Customer cancels the order for the book\n*Then* the book is back on sale\n"
+)
+# The same two stories, each specified by an outline with its own Examples table, each naming a row one book.
+SHELF_OUTLINES = (
+    "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario Outline: Kept\n\n*Given* <count> books on their shelf\n"
+    "*When* the Customer places an order for them\n*Then* the order holds <count> lines\n\n#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 1 |\n\n"
+    "## Story: Cancel Order\n\n#### Scenario Outline: On its shelf\n\n*Given* <count> books on their shelf\n"
+    "*When* the Customer cancels the order for them\n*Then* the books are back on sale\n\n#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
+)
+# The same two stories, the first given a scenario called as the second story's is once its story names it too.
+SHELF_THREE_SCENARIOS = SHELF_SCENARIOS.replace("## Story: Cancel Order", "#### Scenario: Cancel Order/On its shelf\n\n*When* a book is put back\n*Then* it is on its shelf\n\n## Story: Cancel Order")
+# The same two outlines, the rows of the first naming files in backticks, under a header that is a link.
+SHELF_NAMING_FILES = SHELF_OUTLINES.replace("| scenario | count |\n| --- | --- |\n| one book | 1 |\n", (
+    "| scenario | [cart](#cart) | named | said |\n| --- | --- | --- | --- |\n"
+    "| one book | [its cart](#cart) | `.context/a.md` | the `@x` |\n| *two books* | empty | shelf.md | `gone` |\n"
+), 1)
+# The same two stories, the first keeping an Examples table its scenarios share, each with a story test in Python of
+# its own, the first carrying the table's rows on its examples line (card d929f8c5fa3a).
+SHELF_EXAMPLES_TABLE = "### Examples\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
+SHELF_EXAMPLES = SHELF_SCENARIOS.replace("## Story: Place Order\n\n", "## Story: Place Order\n\n" + SHELF_EXAMPLES_TABLE, 1)
+PLACE_ORDER_TEST_FILE = "story_tests/sell-books/take-orders/place-order/place_order_story.test.py"
+PLACE_ORDER_TEST = (
+    'from story_test import given, scenario, story\n\n# Story: Place Order\n'
+    '# background-examples: {"Tiny Tales": {"book": "Tiny Tales", "price": "5"}}\n'
+    'with story("Place Order"):\n    with scenario("Kept"):\n        with given("a book on its shelf"):\n            pass\n'
+)
+CANCEL_ORDER_TEST_FILE = "story_tests/sell-books/take-orders/cancel-order/cancel_order_story.test.py"
+CANCEL_ORDER_TEST = (
+    'from story_test import given, scenario, story\n\n# Story: Cancel Order\n'
+    'with story("Cancel Order"):\n    with scenario("On its shelf"):\n        with given("a book on its shelf"):\n            pass\n'
+)
+
+
+def _shelf_examples_project() -> "StoryMapProject":
+    """The shelf's two stories, the first keeping an Examples table, each with its story test in Python."""
+    project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+    project.write(SHELF_SCENARIOS_FILE, SHELF_EXAMPLES)
+    project.write(PLACE_ORDER_TEST_FILE, PLACE_ORDER_TEST)
+    project.write(CANCEL_ORDER_TEST_FILE, CANCEL_ORDER_TEST)
+    return project
+
+
+# The first story keeping two Examples tables, each under a heading of its group (card bcc401f28ddf).
+SHELF_TWO_TABLES = SHELF_SCENARIOS.replace("## Story: Place Order\n\n", (
+    "## Story: Place Order\n\n### Examples\n\n#### priced books\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
+    "#### gift books\n\n| book | wrap |\n| --- | --- |\n| Grand Atlas | gold |\n\n"
+), 1)
+
+
+def _shelf_project_without_story_tests(scenarios: str) -> "StoryMapProject":
+    """The shelf's two stories, their scenarios file saying scenarios, and no story test."""
+    project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+    project.write(SHELF_SCENARIOS_FILE, scenarios)
+    return project
+
+
+def _fresh_examples(project: "StoryMapProject", file: str) -> dict[str, dict]:
+    """The cells of each example a fresh read of the project's story map and file gives, by its name."""
+    fixture = RuleFixture(Stories, {"story-map.md": project.text(MAP_FILE), file: project.text(file)})
+    return {node.name: node.cells() for node in fixture.practice.reading.in_graph.nodes() if node.node_id.startswith(f"stories:Example:{file}:")}
+
+
+def _story_test_examples(project: "StoryMapProject", file: str) -> dict[str, dict]:
+    """The cells of each example the story test at file carries for its stories, as a fresh read of it gives them."""
+    model = Stories().formats.parse(Format("python"), {file: project.text(file)})
+    epics, examples = list(model.epics), {}
+    while epics:
+        epic = epics.pop()
+        epics.extend(epic.epics)
+        for story in epic.stories:
+            examples.update({name: example.cells() for background in story.backgrounds for name, example in background.examples.items()})
+    return examples
+
+
+ORDERS_MAP ='# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
 ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
 ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
 ORDERS_SCENARIOS = '# Sub-epic: Take Orders\n\nNotes paragraph a person wrote.\n\n## Story: Submit Order 1\n\n#### Scenario: A customer submits an order\n\n*Given* a cart with two items  \n*When* the customer submits it  \n*Then* an order is placed\n\n#### Scenario: An empty cart is refused\n\n*Given* an empty cart  \n*When* the customer submits it  \n*Then* the order is refused\n\n## Story: Withdraw Order\n\n#### Scenario: A placed order is withdrawn\n\n*Given* a placed order  \n*When* the customer withdraws it  \n*Then* the order is cancelled\n'
@@ -575,6 +723,51 @@ def _changed_lines(before: str, after: str) -> int:
 def _lines_starting(text: str, start: str) -> int:
     """How many lines of text start with start."""
     return sum(1 for line in text.splitlines() if line.startswith(start))
+
+
+def _scenario_and_step_ids(in_graph, file: str) -> list[tuple[str, str]]:
+    """The path and graph id of each scenario, background, step and example in_graph holds whose id names file, in path
+    order."""
+    named = []
+    for node in in_graph.nodes():
+        step = StepId.parse(node.node_id)
+        if node.node_id.startswith(tuple(f"stories:{kind}:{file}:" for kind in ("Scenario", "Background", "Example"))) or (step is not None and step.file == file):
+            named.append((node.path, node.node_id))
+    return sorted(named)
+
+
+def _held_ids(project: "StoryMapProject", file: str) -> list[tuple[str, str]]:
+    """The scenarios and steps of file as the project's session graph holds them after its edits."""
+    return _scenario_and_step_ids(ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph, file)
+
+
+def _fresh_ids(project: "StoryMapProject", file: str) -> list[tuple[str, str]]:
+    """The scenarios and steps of file as a fresh read of the project's story map and file gives them."""
+    fixture = RuleFixture(Stories, {"story-map.md": project.text(MAP_FILE), file: project.text(file)})
+    return _scenario_and_step_ids(fixture.practice.reading.in_graph, file)
+
+
+def _ids_once_renamed(scenarios: str, path: str, *edits: str) -> tuple[list, list]:
+    """The ids of the shelf's scenarios file, saying scenarios, as the session's graph holds them and as a fresh read
+    gives them, once each of edits is made of the node at path and it is renamed."""
+    project = _shelf_project_without_story_tests(scenarios)
+    for tool in edits:
+        project.call(tool, file=SHELF_SCENARIOS_FILE, read_path=path)
+    is_story = path.endswith("place-order")
+    project.call("story.rename" if is_story else "scenario.rename", file=MAP_FILE if is_story else SHELF_SCENARIOS_FILE, read_path=path, name="Set aside")
+    return _held_ids(project, SHELF_SCENARIOS_FILE), _fresh_ids(project, SHELF_SCENARIOS_FILE)
+
+
+def _example_rows(project: "StoryMapProject", file: str) -> list[tuple[str, str, str]]:
+    """The path, the last cell and the line of file of each example the project's session graph holds in it."""
+    lines = project.text(file).splitlines()
+    in_graph = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return sorted((node.path, list(node.get_fact("row").values())[-1], lines[node.source.start_line - 1]) for node in in_graph.nodes("Example") if node.source.file == file)
+
+
+def _lines_after(text: str, line: str) -> list[str]:
+    """The lines of text after line."""
+    return text.split(f"{line}\n", 1)[1].splitlines()
 
 
 def _orders_project() -> StoryMapProject:
@@ -645,25 +838,6 @@ def _files_held_under(project: "StoryMapProject", folder: str) -> list[str]:
     return sorted({node.source.file for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes() if node.source is not None and (node.source.file or "").startswith(folder)})
 
 
-class _files_opened:
-    """Each file read as text while it holds, by its path."""
-
-    def __enter__(self) -> list[str]:
-        opened: list[str] = []
-        read_text = Path.read_text
-
-        def recorded(path, *arguments, **keywords):
-            opened.append(Path(path).as_posix())
-            return read_text(path, *arguments, **keywords)
-
-        self._patch = patch.object(Path, "read_text", recorded)
-        self._patch.start()
-        return opened
-
-    def __exit__(self, *_) -> None:
-        self._patch.stop()
-
-
 class _steps_linked:
     """Each step the links from Stories to the code and to the model documents link while it holds, by its id."""
 
@@ -722,7 +896,14 @@ def _again(failure: Exception | None) -> None:
 # Each context makes its project and runs its tool calls once, in before.all; its examples read what came of them.
 with description("a story map edited through its tools") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.read_only = ReadOnlyProject()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     # (S) Deploy Story UI App With Board State: the editor follows the session open in the project.
     with context("opened on the session open in the project"):
@@ -782,7 +963,13 @@ with description("a story map edited through its tools") as self:
                 self.project.call_from_chat("story.remove", **self.project.named("Trace Story Through Artifacts"))
                 self.project.call_from_chat("story-map.open_in_session")
                 self.project.map.write_text(before_edit, encoding="utf-8")
+                # A view asked for while another thread changes the graph answers the map as last shown, and the Story
+                # UI's next ask, two seconds later, shows the edit: ask again as it does.
+                deadline = time.monotonic() + 5
                 self.again = self.project.call_from_chat("story-map.open_in_session")
+                while "Trace Story Through Artifacts" not in self.project.story_names(self.again) and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                    self.again = self.project.call_from_chat("story-map.open_in_session")
 
             with it("should show the map as the file holds it now"):
                 expect(self.project.story_names(self.again)).to(contain("Trace Story Through Artifacts"))
@@ -834,7 +1021,7 @@ with description("a story map edited through its tools") as self:
             self.story_before = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
             self.facts_before = {key: self.story_before.get_fact(key) for key in ("scenario_count", "notes", "headed_in")}
             self.below_before = _held_below(self.stories, self.story_before)
-            with _files_opened() as self.opened, _steps_linked() as self.linked:
+            with files_read() as self.opened, _steps_linked() as self.linked:
                 self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(heading, heading + "\nOpened from the chat bar's panel button.\n", 1))
             self.story = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
 
@@ -842,7 +1029,7 @@ with description("a story map edited through its tools") as self:
             expect(self.story.get_fact("description_text")).to(contain("Opened from the chat bar's panel button."))
 
         with it("should read no story file but the map again"):
-            expect([Path(file).name for file in self.opened if "story_tests" in file]).to(equal([]))
+            expect([file.name for file in self.opened if "story_tests" in file.as_posix()]).to(equal([]))
 
         with it("should keep the story's scenarios and their steps under it"):
             expect(_held_below(self.stories, self.story)).to(equal(self.below_before))
@@ -1039,9 +1226,10 @@ with description("a story map edited through its tools") as self:
             # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
             # never had to write: it starts in step with the log.
             graph = ToolCall({}, self.project.root).session.graph
-            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
-            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
-            graph.render_stamps.taken_as_they_are()
+            # The boards a context before drew, emptied just now, are stamped as a render stamps what it saves, so the
+            # graph draws on them rather than refuse them (CDR 0006).
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                graph.render_stamps.stamp(self.project.root / drawing, '{"elements": {}}')
             for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
@@ -1068,9 +1256,10 @@ with description("a story map edited through its tools") as self:
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             graph = ToolCall({}, self.project.root).session.graph
-            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
-            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
-            graph.render_stamps.taken_as_they_are()
+            # The boards a context before drew, emptied just now, are stamped as a render stamps what it saves, so the
+            # graph draws on them rather than refuse them (CDR 0006).
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                graph.render_stamps.stamp(self.project.root / drawing, '{"elements": {}}')
             for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
@@ -1087,6 +1276,31 @@ with description("a story map edited through its tools") as self:
 
         with it("should leave no card of the story on the story map's board"):
             expect([element for element in self.map_board["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
+
+    # Issue #226: the whiteboard failed an epic's rename below the top epic, "claude_artifact cannot write one Epic's own
+    # lines yet": an epic below the top is drawn on the board as its own cell, which the rename writes its new name on.
+    with context("whose epic below the top is renamed, with the whiteboard chosen and the map drawn"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.choose("claude_artifact", True)
+            self.project.write(".context/story-map.whiteboard", '{"elements": {}}')
+            graph = ToolCall({}, self.project.root).session.graph
+            graph.render_stamps.stamp(self.project.root / ".context/story-map.whiteboard", '{"elements": {}}')
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
+                graph.changes.passed(chosen, graph.changes.last_position)
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.project.call_from_chat("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
+            self.changes = ToolCall({}, self.project.root).session.graph.changes
+            self.board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should fail on the whiteboard for nothing"):
+            expect(self.changes.failure_of("claude_artifact")).to(equal(""))
+
+        with it("should write the epic's new name on its cell"):
+            expect([element for element in self.board["elements"].values() if element.get("text", "") == "Integrate Editor Apps In Chat Bar"]).not_to(equal([]))
+
+        with it("should leave no cell of the epic's old name"):
+            expect([element for element in self.board["elements"].values() if "Integrate Practice Content Editor Apps" in element.get("text", "")]).to(equal([]))
 
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
@@ -1253,6 +1467,19 @@ with description("a story map edited through its tools") as self:
 
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
+
+            # GitHub #225: a robot renamed a story by a path it assumed, and was told only that the map holds no such
+            # story, so it had to read the graph to find the path it meant.
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
+
+        with context("that renames a story under a sub-epic the map does not hold"):
+            with before.all:
+                project = self.read_only.project
+                self.renaming = _failure(lambda: project.call("story.rename", file=MAP_FILE, read_path="move-work-forward-from-chat-bar/nosuch/nostory", name="Anything"))
+
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
 
         # Files are read and written through Windows' long path form, so a story test path of any length is kept.
         with context("that adds a story whose story test path passes 260 characters with the checkout's folder"):
@@ -1778,6 +2005,24 @@ with description("a story map edited through its tools") as self:
             with it("should take only that example's row out of the file"):
                 expect(_changed(NAMED_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | not running |"], [])))
 
+        # Card af5f9589588c: 37 scenarios files write "#### Examples" under "#### Scenario Outline"; the row was looked for
+        # only up to that heading, so none was found and example.remove wrote nothing.
+        with context("with an example removed under an Examples heading as high as its outline's"):
+            with before.all:
+                self.project, scenario = _named_examples_project(LEVEL_EXAMPLES)
+                self.project.call("example.remove", **_subject(scenario["examples"][1]))
+
+            with it("should take only that example's row out of the file"):
+                expect(_changed(LEVEL_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | start button |"], [])))
+
+        with context("with an example's field edited under an Examples heading as high as its outline's"):
+            with before.all:
+                self.project, scenario = _named_examples_project(LEVEL_EXAMPLES)
+                self.project.call("example.edit_field", **_subject(scenario["examples"][1]), field="shown", text="restart button")
+
+            with it("should change only that cell of its row"):
+                expect(_changed(LEVEL_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | start button |"], ["| not running | restart button |"])))
+
     # (S) Refactor Story UI App To Web Domain Access: acceptance-test files are linked, not edited.
     with context("whose story has an acceptance-test file in the session"):
         with before.all:
@@ -1979,6 +2224,21 @@ with description("a story map edited through its tools") as self:
 
         with it("should leave the scenarios file's other lines as they were"):
             expect(_changed_lines(self.scenarios, self.project.text(SCENARIO_FILE))).to(equal(1))
+
+    # Card 13ae4a805e89: a story linked on the map to its heading in its scenarios file kept the link's anchor on the old
+    # heading once renamed, so the link led to no heading.
+    with context("whose story is renamed on the map, the map linking it to its heading in its scenarios file"):
+        with before.all:
+            linked = HAND_WRITTEN_MAP.replace("### (S) Person --> Trace Story Through Artifacts", f"### (S) Person --> [Trace Story Through Artifacts](../{SCENARIO_FILE}#story-trace-story-through-artifacts)")
+            self.project = StoryMapProject.fresh(linked)
+            self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+
+        with it("should rename the story's heading in its scenarios file"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts")).to(equal(1))
+
+        with it("should link the story on the map to its renamed heading"):
+            expect(self.project.text(MAP_FILE)).to(contain(f"[Follow Story Through Artifacts](../{SCENARIO_FILE}#story-follow-story-through-artifacts)"))
 
     with context("whose story is renamed on the map, then its scenarios file shown"):
         with before.all:
@@ -2618,6 +2878,155 @@ with description("a story map edited through its tools") as self:
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
 
+        with context("with a story's scenarios moved to another scenarios file of its sub-epic, out of the file it shares with the sub-epic's other story (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.story = f"{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar"
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in markdown for nothing"):
+                expect(self.changes.failure_of("markdown")).to(equal(""))
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should write its section after what the other file holds, with the term, the table and the Background it uses"):
+                expect(self.project.text(JOINED_SCENARIOS_FILE)).to(equal(_JOINED_HEAD + "\n" + SHARED_STORY_OWN_FILE.replace("deploy-story-ui-app/", f"{CHAT_BAR_FOLDER}/")))
+
+            with it("should leave in the file it shared only the other story and what it uses"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(SHARED_SCENARIOS_LEFT))
+
+            with it("should hold its scenario in the knowledge graph at its path, read from the other file"):
+                expect(_scenario_files(self.project, f"{self.story}/press-opens-the-editor")).to(equal([JOINED_SCENARIOS_FILE]))
+
+            with it("should hold nothing of the story read from the file it shared"):
+                expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file == SCENARIO_FILE and node.path.startswith(self.story)]).to(equal([]))
+
+            with it("should hold the other story's scenario at its line in the file it shared"):
+                held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
+                expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        with context("with the last story's scenarios moved out of the scenarios file it shared, into another scenarios file of its sub-epic, beside a story test named for the file it leaves (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.write(SHARED_STORY_TEST_FILE, _SCENARIOS_NAMED + SHARED_STORY_TEST)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in markdown for nothing"):
+                expect(self.changes.failure_of("markdown")).to(equal(""))
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should take away the scenarios file it left, which heads no story now"):
+                expect((self.project.root / SCENARIO_FILE).exists()).to(be_false)
+
+            with it("should give the story test named for that file the other file's name, naming the other file in it"):
+                expect(self.project.text(JOINED_STORY_TEST_FILE)).to(equal(_SCENARIOS_NAMED.replace(Path(SCENARIO_FILE).name, Path(JOINED_SCENARIOS_FILE).name) + SHARED_STORY_TEST))
+
+            with it("should leave no story test under the old name"):
+                expect((self.project.root / SHARED_STORY_TEST_FILE).exists()).to(be_false)
+
+            with it("should hold nothing in the knowledge graph read from the file taken away or the story test's old name"):
+                expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file in (SCENARIO_FILE, SHARED_STORY_TEST_FILE)]).to(equal([]))
+
+            with it("should hold each scenario written in the story test under its new name"):
+                places = [node.places.get("python") for scenario in ("open-story-ui-side-panel-from-chat-bar/press-opens-the-editor", "open-kanban-side-panel-from-chat-bar/press-opens-the-board") for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/{scenario}")]
+                expect([place.file for place in places if place is not None]).to(equal([JOINED_STORY_TEST_FILE, JOINED_STORY_TEST_FILE]))
+
+            with it("should head the sub-epic in no file taken away"):
+                headed = [file for node in self.stories.nodes_at_path(CHAT_BAR_FOLDER) for file, _line in node.get_fact("headed_in") or []]
+                expect(headed).not_to(contain(SCENARIO_FILE))
+
+        with context("with the last story moved out of a scenarios file that still writes a note, a term and an examples table no story links (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SCENARIOS_WITH_TEXT_LEFT)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                with _no_file_read_again():
+                    self.answer = self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+
+            with it("should write each above the other file's stories"):
+                above = self.project.text(JOINED_SCENARIOS_FILE).partition("## Story:")[0]
+                expect(above).to(equal(_JOINED_HEAD + "\n" + _NOTE_LEFT + "\n## Domain terms\n\n" + _TERM_LEFT + "\n## Examples\n\n" + _TABLE_LEFT))
+
+            with it("should take away the scenarios file it left"):
+                expect((self.project.root / SCENARIO_FILE).exists()).to(be_false)
+
+            with it("should hold each scenario at its line in the other file"):
+                lines = self.project.text(JOINED_SCENARIOS_FILE).splitlines()
+                held = [node.source.start_line for node in self.stories.nodes("Scenario") if node.source is not None and node.source.file == JOINED_SCENARIOS_FILE]
+                expect(sorted(held)).to(equal([at for at, line in enumerate(lines, 1) if line.startswith("#### Scenario:")]))
+
+            with it("should say in its answer that nothing is left"):
+                expect(self.answer["text_left"]).to(equal(""))
+
+        with context("with the last story moved out of a scenarios file that still writes a Background its stories never started from (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION + "\n" + _BACKGROUND_LEFT)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.write(SHARED_STORY_TEST_FILE, SHARED_STORY_TEST)
+                self.answer = self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+
+            with it("should keep the scenarios file it left, with the Background"):
+                expect(self.project.text(SCENARIO_FILE)).to(contain(_BACKGROUND_LEFT))
+
+            with it("should name in its answer the file kept and the Background left in it"):
+                expect(self.answer["text_left"]).to(contain(SCENARIO_FILE, 'Background: Docked: "*Given* the chat is docked"'))
+
+            with it("should leave the story test named for that file its name"):
+                expect((self.project.root / SHARED_STORY_TEST_FILE).exists()).to(be_true)
+
+        with context("with the last story moved out of a scenarios file whose name a story test quotes where it loads its shared stories and in a step (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.folder, self.old, self.new = self.project.root / "story_tests" / CHAT_BAR_FOLDER, "integrate-practice-content-editor-apps-in-chat-bar", "open-side-panels"
+                self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/{self.old}.story.shared.py", "shared_stories = None\n")
+                self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/{self.old}.story.domain.spec.py", _loading_shared(self.old))
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+
+            with it("should name the other file where it loads its shared stories, and leave the step's words"):
+                expect((self.folder / f"{self.new}.story.domain.spec.py").read_text(encoding="utf-8")).to(equal(_loading_shared(self.new)))
+
+        with context("with the last story moved to its own folder out of a scenarios file that still writes a term no story links (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + _TERM_LEFT + "\n" + _KANBAN_SECTION)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=f"story_tests/{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/open_kanban_side_panel_from_chat_bar_story.test.md")
+
+            with it("should keep the scenarios file of the sub-epic, with the term"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(_SHARED_HEAD + _TERM_LEFT))
+
+        with context("with a story's scenarios moved to a scenarios file of another sub-epic (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.elsewhere = "story_tests/move-work-forward-from-chat-bar/open-apps-in-chat-bar/open_apps_in_chat_bar_story.test.md"
+                self.project.write(self.elsewhere, "# Sub-epic: Open Apps In Chat Bar\n")
+                self.moving = lambda: self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=self.elsewhere)
+
+            with it("should be refused, naming the sub-epic's folder"):
+                expect(self.moving).to(raise_error(StoryMapEditRefused, contain(f"story_tests/{CHAT_BAR_FOLDER}")))
+
+            with it("should leave the file it shares as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(SHARED_SCENARIOS))
+
         # A read of a node at no line reads nothing; only an edit of it is refused.
         with context("with a story moved out of the story test in Python it shares with a story the graph also holds at no line of it"):
             with before.all:
@@ -2794,6 +3203,31 @@ with description("a story map edited through its tools") as self:
             with it("should leave nothing in the folder its old path names"):
                 expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
 
+        # Card 9dd645c9121d: the move took each story file of every language Stories reads, so the screenshots a walk of
+        # the story keeps beside them stayed in the folder its old path names.
+        with context("with a sub-epic whose story files a move left in the folder its old path names, a walk's screenshot among them, brought to its path"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.left = lambda file: file.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).parent.mkdir(parents=True, exist_ok=True)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).write_bytes(WALK_SCREENSHOT)
+                with _files_read_again() as self.read_again:
+                    self.answer = self.project.call_from_chat("epic.move_story_tests", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), old_path="left-behind/integrate-practice-content-editor-apps-in-chat-bar")
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should move the walk's screenshot to the folder its path names, byte for byte"):
+                expect((self.project.root / WALK_SCREENSHOT_FILE).read_bytes()).to(equal(WALK_SCREENSHOT))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
+
+            with it("should read the screenshot again at neither place"):
+                expect([place for pair in self.read_again for place in pair if place.endswith(".png")]).to(equal([]))
+
         # Card eadf8b9128b7: a story map links each story to the file that writes its scenarios, so a move of that file
         # leaves the link on the old folder unless the move rewrites it.
         with context("with a sub-epic whose story files a move left in the folder its old path names, the story map linking a story to its scenarios file there, brought to its path"):
@@ -2839,6 +3273,39 @@ with description("a story map edited through its tools") as self:
 
             with it("should link the story on the story map to its scenarios file in the folder its path names"):
                 expect(self.project.map.read_text(encoding="utf-8")).to(contain(f"[Open Story UI Side Panel From Chat Bar](../{SCENARIO_FILE}#story-open-story-ui-side-panel-from-chat-bar)"))
+
+        # Card 13ae4a805e89: this repository's top epic Move Work Forward On Board was renamed on the map by hand, its
+        # story files left in move-work-forward-on-session-board, so the graph read their stories under an epic the map
+        # does not hold, and scenario.remove found none of them at the map's path. The move brings the whole epic's folder,
+        # its sub-epics' folders inside it, to the path the map gives it.
+        with context("with a top epic whose story files sit in the folder another name of it names, a sub-epic of a sub-epic among them, brought to its path"):
+            with before.all:
+                old, new = "story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md", "story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md"
+                self.moved = new
+                board_map = f"# (E) Move Work Forward On Board\n## (E) Steer Ticket Sessions\n### (E) [Open Ticket Sessions](../{old})\n#### (S) Person --> [Open Ticket Session](../{old}#story-open-ticket-session)\n"
+                self.project = StoryMapProject.fresh(board_map)
+                self.project.write(old, "# Sub-epic: Open Ticket Sessions\n\n## Story: Open Ticket Session\n\n#### Scenario: Open a new ticket\n\n*When* the Person opens a new ticket\n\n#### Scenario: Keep the ticket button off with no chat\n\n*When* the Person opens the board with no chat\n")
+                self.answer = self.project.call_from_chat("epic.move_story_tests", **self.project.named("Move Work Forward On Board"), old_path="move-work-forward-on-session-board")
+                self.removed = _failure(lambda: self.project.call_from_chat("scenario.remove", **self.project.named("Keep the ticket button off with no chat", new)))
+                self.map_path = _part_named(self.project.call("story-map.show", file=new), "Open a new ticket")["read_path"]
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should move the sub-epic's scenarios file into the folder the map's path names"):
+                expect((self.project.root / self.moved).exists()).to(equal(True))
+
+            with it("should leave nothing in the folder the other name names"):
+                expect((self.project.root / "story_tests" / "move-work-forward-on-session-board").exists()).to(be_false)
+
+            with it("should link the sub-epic and its story on the map to the moved scenarios file"):
+                expect(self.project.map.read_text(encoding="utf-8")).not_to(contain("move-work-forward-on-session-board"))
+
+            with it("should hold the scenarios at the map's path"):
+                expect(self.map_path).to(equal("move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open-ticket-session/open-a-new-ticket"))
+
+            with it("should let scenario.remove take a scenario out of the moved file"):
+                expect((self.removed, "Keep the ticket button off" in self.project.text(self.moved))).to(equal((None, False)))
 
         # Card d5c47813ab39: story.new_scenario on the story map failed on 2026-12-12 for Switch Format On And Synch It,
         # whose scenarios sit in its own folder's file headed by the story alone. The cause was a put-off read after a
@@ -3321,6 +3788,63 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect(([line for line in removed if line][:1], added)).to(equal((["#### Scenario: A file of another practice has no story-map editor tile"], [])))
 
+        with context("with the last story moved out of the scenarios file that heads its sub-epic into one that headed no story yet (card 74c5be121f19)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                for story in ("Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar"):
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named(story), into=JOINED_SCENARIOS_FILE)
+                self.held = _headings_and_counts(self.project)
+                _built_again(self.project)
+                self.read = _headings_and_counts(self.project)
+                self.renamed = StoryMapProject.fresh()
+                self.renamed.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION)
+                self.renamed.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.renamed.call_from_chat("story.move_scenarios_to", **self.renamed.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.renamed.call_from_chat("epic.rename", **self.renamed.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps")
+
+            with it("should head the sub-epic in the other file, as a fresh read of it does"):
+                expect(self.held["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]).to(equal(self.read["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]))
+
+            with it("should count each story's scenarios as a fresh read of it does"):
+                expect(self.held).to(equal(self.read))
+
+            with it("should write a new name given the sub-epic straight after in the other file's heading"):
+                expect([line for path in self.renamed.root.glob("story_tests/**/open_side_panels_story.test.md") for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("# ")]).to(equal(["# Sub-epic: Open Editor Apps"]))
+
+        with context("with a second scenario added to a story, and a step to its first (card 74c5be121f19)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                self.project.call_from_chat("story.new_scenario", **story, name="Press it twice")
+                self.project.call_from_chat("scenario.new_step", file=SCENARIO_FILE, read_path=f"{story['read_path']}/press-opens-the-editor", step_type="then", text="the board stays open")
+                self.held = _headings_and_counts(self.project)
+                _built_again(self.project)
+
+            with it("should count the story's scenarios, and each scenario's steps, as a fresh read does"):
+                expect(self.held).to(equal(_headings_and_counts(self.project)))
+
+        with context("with a story renamed, or the stories beside it removed (card 74c5be121f19)"):
+            with before.all:
+                self.held, self.read = [], []
+                for name in ("Handle Artifacts", "Open Kanban Side Panel From Chat Bars"):
+                    project = StoryMapProject.fresh()
+                    project.call_from_chat("story.rename", **project.named("Trace Story Through Artifacts"), name=name)
+                    self.held.append(_name_facts(project))
+                    _built_again(project)
+                    self.read.append(_name_facts(project))
+                self.left = StoryMapProject.fresh()
+                for name in ("Trace Story Through Artifacts", "Open Kanban Side Panel From Chat Bar"):
+                    self.left.call_from_chat("story.remove", **self.left.named(name))
+
+            with it("should hold what the story map's rules read of the new name, and of the names beside it, as a fresh read does"):
+                expect(self.held).to(equal(self.read))
+
+            with it("should hold the sub-epic left with one story as holding too few"):
+                expect(_name_facts(self.left)["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]).to(have_keys(child_count=1, child_band="error"))
+
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:
@@ -3372,6 +3896,212 @@ with description("a story map edited through its tools") as self:
         with it("should refuse the new story, saying another story on the map has that name"):
             expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
 
+    # Card d18279df00df: a scenario's id named its file and its own name only, so the second story's scenario of one name
+    # was the first story's node, and a rename to the name of another story's scenario was refused.
+    with context("holding two stories whose scenarios file gives each a scenario of one name"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_SCENARIOS)
+            self.project.call("step.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order/on-its-shelf/step-3", name="the book is on sale again")
+            self.stepped = self.project.text(SHELF_SCENARIOS_FILE)
+            self.renaming = _failure(lambda: self.project.call("scenario.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order/kept", name="On its shelf"))
+
+        with it("should rename a step of the second story's scenario in that scenario alone"):
+            expect(self.stepped).to(equal(SHELF_SCENARIOS.replace("the book is back on sale", "the book is on sale again")))
+
+        with it("should rename a scenario of the first story to the name of the second story's scenario"):
+            _again(self.renaming)
+            expect(_lines_starting(self.project.text(SHELF_SCENARIOS_FILE), "#### Scenario: On its shelf")).to(equal(2))
+
+    with context("holding two stories whose scenarios file gives each an outline, one renamed to the other's name"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_OUTLINES)
+            self.project.call("scenario.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order/kept", name="On its shelf")
+            self.ids = (_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))
+
+        with it("should give each outline, its steps and its own examples the id a fresh read gives"):
+            expect(self.ids[0]).to(equal(self.ids[1]))
+
+    # Card 260305b8af37: a rename called only the renamed scenario by a new id, and its steps kept the old one, so the
+    # graph's ids differed from a fresh read's until the file was read again, and a UX map's step links lost their joins.
+    with context("holding two stories whose scenarios file gives each a scenario of one name, a scenario renamed into that name and out of it"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_SCENARIOS)
+            self.ids = []
+            for tool, read_path, name in (
+                ("scenario.rename", "sell-books/take-orders/place-order/kept", "On its shelf"),
+                ("scenario.rename", "sell-books/take-orders/place-order/on-its-shelf", "Kept again"),
+                ("scenario.rename", "sell-books/take-orders/place-order/kept-again", "On its shelf"),
+                ("story.rename", "sell-books/take-orders/cancel-order", "Withdraw Order"),
+            ):
+                self.project.call(tool, file=MAP_FILE if tool == "story.rename" else SHELF_SCENARIOS_FILE, read_path=read_path, name=name)
+                self.ids.append((_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once a scenario is renamed into the other story's scenario's name"):
+            expect(self.ids[0][0]).to(equal(self.ids[0][1]))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once that scenario is renamed out of it again"):
+            expect(self.ids[1][0]).to(equal(self.ids[1][1]))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once a story holding one of the two is renamed"):
+            expect(self.ids[3][0]).to(equal(self.ids[3][1]))
+
+    # Card d929f8c5fa3a: no node tool added an example to a story's own Examples table, which its scenarios share, so
+    # the scenarios file and the story test's examples line could only be written by hand.
+    with context("holding a story whose scenarios file keeps an Examples table and whose story test carries its examples, given an example"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            started = time.monotonic()
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Grand Atlas", "price": "20"}))
+            self.took = time.monotonic() - started
+
+        with it("should take the example within a second"):
+            _again(self.adding)
+            expect(self.took < 1.0).to(equal(True))
+
+        with it("should write only the example's row, after the last row of the story's table"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("| Tiny Tales | 5 |\n", "| Tiny Tales | 5 |\n| Grand Atlas | 20 |\n", 1)))
+
+        with it("should write the example on the line its story test carries the story's examples on"):
+            expect(self.project.text(PLACE_ORDER_TEST_FILE)).to(equal(PLACE_ORDER_TEST.replace('"price": "5"}}', '"price": "5"}, "Grand Atlas": {"book": "Grand Atlas", "price": "20"}}', 1)))
+
+        with it("should fail in Python for nothing"):
+            expect(ToolCall({}, self.project.root).session.graph.changes.failure_of("python")).to(equal(""))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+    with context("holding a story with no Examples table and a story test, given its first example in a table of its own"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            started = time.monotonic()
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order", cells={"book": "Night Trains", "reason": "changed mind"}, table="cancelled books"))
+            self.took = time.monotonic() - started
+
+        with it("should take the example within a second"):
+            _again(self.adding)
+            expect(self.took < 1.0).to(equal(True))
+
+        with it("should write an Examples heading under the story, the table's group heading, its columns and its row, before its first scenario"):
+            table = "### Examples\n\n#### cancelled books\n\n| book | reason |\n| --- | --- |\n| Night Trains | changed mind |\n\n"
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("## Story: Cancel Order\n\n", "## Story: Cancel Order\n\n" + table, 1)))
+
+        with it("should write the example on a line of its own above the story's block in its story test"):
+            line = '# background-examples: {"Night Trains": {"book": "Night Trains", "reason": "changed mind", "group": "cancelled books"}}\n'
+            expect(self.project.text(CANCEL_ORDER_TEST_FILE)).to(equal(CANCEL_ORDER_TEST.replace('with story("Cancel Order")', line + 'with story("Cancel Order")', 1)))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+        with it("should read back from its story test the example a fresh read of its scenarios file gives, its group with it"):
+            expect(_story_test_examples(self.project, CANCEL_ORDER_TEST_FILE)).to(equal({"Night Trains": _fresh_examples(self.project, SHELF_SCENARIOS_FILE)["Night Trains"]}))
+
+    with context("holding a story whose scenarios file keeps an Examples table, given examples its table cannot take"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            story = {"file": SHELF_SCENARIOS_FILE, "read_path": "sell-books/take-orders/place-order"}
+            self.unknown = _failure(lambda: self.project.call("story.new_example", **story, cells={"book": "Grand Atlas", "weight": "2 kg"}))
+            self.taken = _failure(lambda: self.project.call("story.new_example", **story, cells={"book": "Tiny Tales", "price": "7"}))
+
+        with it("should refuse a column the table does not have, naming its columns"):
+            expect(lambda: _again(self.unknown)).to(raise_error(StoryMapEditRefused, contain("no column weight; its columns are book, price")))
+
+        with it("should refuse a name another of its rows has"):
+            expect(lambda: _again(self.taken)).to(raise_error(StoryMapEditRefused, contain("already has an example called Tiny Tales")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES))
+
+    # Card bcc401f28ddf, the review of card d929f8c5fa3a: a pipe in a cell was written as a slash, and the cases below
+    # had no example.
+    with context("holding a story whose scenarios file keeps an Examples table, given an example a cell of which holds a pipe"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Tiny | Atlas", "price": "20"}))
+
+        with it("should write the pipe escaped, as a markdown table cell writes one"):
+            _again(self.adding)
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("| Tiny Tales | 5 |\n", "| Tiny Tales | 5 |\n| Tiny \\| Atlas | 20 |\n", 1)))
+
+        with it("should read the cell back from the scenarios file as it was typed"):
+            expect(_fresh_examples(self.project, SHELF_SCENARIOS_FILE)).to(have_key("Tiny | Atlas", {"book": "Tiny | Atlas", "price": "20"}))
+
+        with it("should write the cell as it was typed on the line its story test carries the story's examples on"):
+            expect(self.project.text(PLACE_ORDER_TEST_FILE)).to(contain('"Tiny | Atlas": {"book": "Tiny | Atlas", "price": "20"}'))
+
+    with context("holding a story whose scenarios file keeps two Examples tables, given an example naming neither"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_TWO_TABLES)
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Night Trains"}))
+
+        with it("should refuse the example, naming each table"):
+            expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("name one of priced books, gift books")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_TWO_TABLES))
+
+    with context("holding a story whose Examples heading holds a table, given an example of a group it has no table of"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_EXAMPLES)
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Grand Atlas", "wrap": "gold"}, table="gift books"))
+
+        with it("should write the group's heading, its columns and its row after the story's table, under its Examples heading"):
+            _again(self.adding)
+            table = "| Tiny Tales | 5 |\n\n#### gift books\n\n| book | wrap |\n| --- | --- |\n| Grand Atlas | gold |\n"
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("| Tiny Tales | 5 |\n", table, 1)))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+    with context("holding a story whose Examples table has no example or name column, given examples its first column does not name"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_EXAMPLES)
+            story = {"file": SHELF_SCENARIOS_FILE, "read_path": "sell-books/take-orders/place-order"}
+            self.unnamed = _failure(lambda: self.project.call("story.new_example", **story, cells={"price": "7"}))
+            self.named_otherwise = _failure(lambda: self.project.call("story.new_example", **story, cells={"book": "Grand Atlas", "price": "7"}, name="atlas"))
+
+        with it("should refuse an example whose first column is empty, asking for its name"):
+            expect(lambda: _again(self.unnamed)).to(raise_error(StoryMapEditRefused, contain("named in its book column: give the example a name")))
+
+        with it("should refuse a name its first column says otherwise"):
+            expect(lambda: _again(self.named_otherwise)).to(raise_error(StoryMapEditRefused, contain("its book column names each example and says Grand Atlas, not atlas")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES))
+
+    with context("holding a story whose outline keeps an Examples table of its own, given an example the story's scenarios share"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_OUTLINES)
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Grand Atlas"}))
+
+        with it("should write the story's own Examples heading and table before its outline"):
+            _again(self.adding)
+            table = "## Story: Place Order\n\n### Examples\n\n| book |\n| --- |\n| Grand Atlas |\n\n"
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_OUTLINES.replace("## Story: Place Order\n\n", table, 1)))
+
+        with it("should leave the outline's Examples table as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(contain("#### Examples\n\n| scenario | count |\n| --- | --- |\n| one book | 1 |\n"))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+    with context("holding a story with no story test, given an example"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_EXAMPLES)
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Grand Atlas", "price": "20"}))
+
+        with it("should write the example's row in its scenarios file"):
+            _again(self.adding)
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("| Tiny Tales | 5 |\n", "| Tiny Tales | 5 |\n| Grand Atlas | 20 |\n", 1)))
+
+        with it("should write no story test"):
+            expect(sorted(str(path.relative_to(self.project.root)) for path in (self.project.root / "story_tests").rglob("*.py"))).to(equal([]))
+
+        with it("should fail in Python for nothing"):
+            expect(ToolCall({}, self.project.root).session.graph.changes.failure_of("python")).to(equal(""))
+
     # Card 53fd2e4e3b1a: the map an edit saved is kept for the next call by the session's graph, in a table of weak
     # keys (*MapsKeptAfterEdits*), and a kept map that held the graph would keep a graph whose story map was edited
     # once the session let go of it. The let-go closes the practices' nodes and readings (card e7b35642083b), so the
@@ -3389,3 +4119,163 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep none of the graph, so a collection frees it"):
             expect(self.let_go()).to(equal(None))
+
+    # Card 74c5be121f19 (was 2944b1d6112c): an example a story shares was called by its file and its name alone, so the second
+    # story's took the node of the first, its row and its story test with it.
+    with context("holding two stories of one scenarios file, the second given an example named as one of the first is"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order", cells={"book": "Tiny Tales", "reason": "torn"})
+            self.examples = _example_rows(self.project, SHELF_SCENARIOS_FILE)
+            self.ids = [(_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))]
+            self.tests = (self.project.text(PLACE_ORDER_TEST_FILE), self.project.text(CANCEL_ORDER_TEST_FILE))
+            self.project.call("story.rename", file=MAP_FILE, read_path="sell-books/take-orders/cancel-order", name="Withdraw Order")
+            self.ids.append((_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+        with it("should hold an example under each story, with its own row on its own line"):
+            expect(self.examples).to(equal([
+                ("sell-books/take-orders/cancel-order/tiny-tales", "torn", "| Tiny Tales | torn |"),
+                ("sell-books/take-orders/place-order/tiny-tales", "5", "| Tiny Tales | 5 |"),
+            ]))
+
+        with it("should give each example the id a fresh read gives"):
+            expect(self.ids[0][0]).to(equal(self.ids[0][1]))
+
+        with it("should give each example the id a fresh read gives once one of the two stories is renamed"):
+            expect(self.ids[1][0]).to(equal(self.ids[1][1]))
+
+        with it("should write the example in the story test of the second story alone"):
+            line = '# background-examples: {"Tiny Tales": {"book": "Tiny Tales", "reason": "torn"}}\n'
+            expect(self.tests).to(equal((PLACE_ORDER_TEST, CANCEL_ORDER_TEST.replace('with story("Cancel Order")', line + 'with story("Cancel Order")', 1))))
+
+    # Card 74c5be121f19: the graph placed every row on the first line of the file that named one alike, so an edit of the
+    # second outline's row wrote over the first's.
+    with context("holding two stories whose outlines each have a row of one name, the row of the second edited"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_OUTLINES)
+            self.project.call("example.edit_field", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order/on-its-shelf/one-book", field="count", text="4")
+
+        with it("should change that row and no other line"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_OUTLINES.replace("| one book | 3 |", "| one book | 4 |")))
+
+        with it("should hold each row as a fresh read gives it"):
+            expect(_example_rows(self.project, SHELF_SCENARIOS_FILE)).to(equal([
+                ("sell-books/take-orders/cancel-order/on-its-shelf/one-book", "4", "| one book | 4 |"),
+                ("sell-books/take-orders/place-order/kept/one-book", "1", "| one book | 1 |"),
+            ]))
+
+    # Card 74c5be121f19 (was c303ed9298bd): the renamed nodes were let go of and held again without asking whether another
+    # node holds their new id, and the second held pushed the first out of the graph.
+    with context("holding a scenario renamed to a name that gives two nodes of its file one id"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_THREE_SCENARIOS)
+            kept = {"file": SHELF_SCENARIOS_FILE, "read_path": "sell-books/take-orders/place-order/kept"}
+            self.refusals = [_failure(lambda name=name: self.project.call("scenario.rename", **kept, name=name)) for name in ("Cancel Order/On its shelf", "On its shelf")]
+            self.ids = (_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))
+
+        with it("should refuse the rename to the name of another scenario of its story"):
+            expect(lambda: _again(self.refusals[0])).to(raise_error(StoryMapEditRefused))
+
+        with it("should refuse the rename that gives another scenario the id a third one holds"):
+            expect(lambda: _again(self.refusals[1])).to(raise_error(StoryMapEditRefused))
+
+        with it("should leave the scenarios file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_THREE_SCENARIOS))
+
+        with it("should hold every scenario and step a fresh read gives"):
+            expect(self.ids[0]).to(equal(self.ids[1]))
+
+    # Card 74c5be121f19 (was 8e4cc202707f): each kind of node whose id names a scenario or a story, beside a fresh read. A
+    # story's own background, a row whose name holds a colon and the rows of a scenario made an outline kept another id.
+    with context("holding a scenarios file each kind of whose nodes is named by a scenario or story renamed"):
+        with before.all:
+            kept, place_order = "sell-books/take-orders/place-order/kept", "sell-books/take-orders/place-order"
+            given = "*Given* a quiet morning  \n  *And* an open till\n\n"
+            # Far enough above the first story's heading that the file's title names the story it stands under.
+            alone = "#### Scenario: Alone\n\n" + "*When* a book is sold\n*Then* it is gone\n\n" * 7
+            naming_no_row = SHELF_OUTLINES.replace("| scenario | count |\n| --- | --- |\n| one book | ", "| count |\n| --- |\n| ")
+            self.ids = {of: _ids_once_renamed(scenarios, path, *edits) for of, (scenarios, path, *edits) in {
+                "own background": (SHELF_SCENARIOS.replace("#### Scenario: Kept\n\n", f"#### Scenario: Kept\n\n##### Background\n\n{given}"), kept),
+                "shared background": (SHELF_SCENARIOS.replace("## Story: Place Order\n\n", f"## Story: Place Order\n\n### Background\n\n{given}"), place_order),
+                "rows by place": (naming_no_row, kept),
+                "row with a colon": (SHELF_OUTLINES.replace("one book", "at 9:30"), kept),
+                "shared examples": (SHELF_EXAMPLES, place_order),
+                "no story": (SHELF_SCENARIOS.replace("## Story: Place Order", f"{alone}## Story: Place Order"), "sub-epic-take-orders/alone"),
+                "made an outline": (SHELF_OUTLINES.replace("Scenario Outline", "Scenario"), kept, "scenario.make_outline"),
+            }.items()}
+
+        with it("should give a scenario with a background of its own the ids a fresh read gives"):
+            held, fresh = self.ids["own background"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a story whose scenarios share a background the ids a fresh read gives"):
+            held, fresh = self.ids["shared background"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the rows of an outline that names none of them the ids a fresh read gives"):
+            held, fresh = self.ids["rows by place"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a row whose name holds a colon the id a fresh read gives"):
+            held, fresh = self.ids["row with a colon"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the examples a story shares the ids a fresh read gives"):
+            held, fresh = self.ids["shared examples"]
+            expect(held).to(equal(fresh))
+
+        with it("should give a scenario under no story the ids a fresh read gives"):
+            held, fresh = self.ids["no story"]
+            expect(held).to(equal(fresh))
+
+        with it("should give the rows of a scenario made an outline the ids a fresh read gives"):
+            held, fresh = self.ids["made an outline"]
+            expect(held).to(equal(fresh))
+
+    # Card 74c5be121f19 (was 18f0eefae679): an edit of one cell wrote the whole row as the graph holds it, whose words say no
+    # backticks and no links, and a cell under a header that is a link was written nowhere.
+    with context("holding an outline whose rows write names in backticks and links, its cells edited one by one"):
+        with before.all:
+            self.project = _shelf_project_without_story_tests(SHELF_NAMING_FILES)
+            self.rows = []
+            for row, field, text in (("one-book", "said", "kept"), ("two-books", "named", "`shelf.md`"), ("two-books", "cart", "full")):
+                self.project.call("example.edit_field", file=SHELF_SCENARIOS_FILE, read_path=f"sell-books/take-orders/place-order/kept/{row}", field=field, text=text)
+                self.rows.append(_lines_after(self.project.text(SHELF_SCENARIOS_FILE), "| --- | --- | --- | --- |")[:2])
+
+        with it("should keep every other cell of the row as it was written"):
+            expect(self.rows[0][0]).to(equal("| one book | [its cart](#cart) | `.context/a.md` | kept |"))
+
+        with it("should keep the backticks a cell is given"):
+            expect(self.rows[1][1]).to(equal("| *two books* | empty | `shelf.md` | `gone` |"))
+
+        with it("should write a cell whose column header is a link"):
+            expect(self.rows[2][1]).to(equal("| *two books* | full | `shelf.md` | `gone` |"))
+
+    with context("whose whiteboard holds no epic, only a person's note, with a story's actor changed"):
+        with before.all:
+            self.note = {"type": "note", "text": "Ask Ann", "x": 5, "y": 6, "w": 70, "h": 80}
+            self.project = _project_with_board(json.dumps({"order": ["note"], "elements": {"note": self.note}}))
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should draw the whole map on the board"):
+            read = WhiteboardStoryMap().parse(json.dumps(self.board))
+            written = MarkdownStoryMap().parse(self.project.text(".context/story-map.md"))
+            expect([story.name for story in read.descendants.stories()]).to(equal([story.name for story in written.descendants.stories()]))
+
+        with it("should keep the person's note where it stood"):
+            expect(self.board["elements"].get("note")).to(equal(self.note))
+
+    with context("whose whiteboard is a file no board can be read from, with a story's actor changed"):
+        with before.all:
+            self.project, self.said = _project_with_board('{"elements": {'), ""
+            try:
+                self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            except UnreadableBoard as unreadable:
+                self.said = str(unreadable)
+
+        with it("should say the board cannot be read"):
+            expect(self.said).to(contain("Not a whiteboard file"))
+
+        with it("should write nothing in the file"):
+            expect(self.project.text(".context/story-map.whiteboard")).to(equal('{"elements": {'))

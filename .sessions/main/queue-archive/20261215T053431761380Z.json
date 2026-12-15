@@ -1,0 +1,26 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:31.761380+00:00",
+  "prompts": [
+    {
+      "id": "b5bb205ea342",
+      "text": "Review fix for card 628b5964ad27 (7be7493b3). write_held clears held.before (file_texts.py:137), and the new call at graph_reads.py:1595 can run in the middle of a batch, so a batch that fails after a check may roll back with less to restore. Failing example first: a batch that fails after a joined check, then rolls back, and the file holds its text from before the batch. Fix write_held if the rollback loses the text. Run graph_reads_spec only.",
+      "steps": [
+        {
+          "text": "Failing example: rollback after write_held",
+          "state": "pending"
+        },
+        {
+          "text": "Fix write_held so the rollback keeps the text",
+          "state": "pending"
+        },
+        {
+          "text": "Run graph_reads_spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "A batch rolled back after its held edit was written"
+    }
+  ]
+}

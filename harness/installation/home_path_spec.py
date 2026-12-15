@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.home_path import HomePath
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -12,7 +12,13 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("a path an installed file names") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.home = Path(SPEC_FOLDERS.made(prefix="home-path-")) / "thoma"
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that lies under the person's home folder"):
         with before.each:

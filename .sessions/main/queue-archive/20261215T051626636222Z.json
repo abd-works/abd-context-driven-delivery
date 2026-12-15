@@ -1,0 +1,40 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:26.636222+00:00",
+  "prompts": [
+    {
+      "id": "8b800c87c21c",
+      "text": "the cdd server's memory for each repository it has open is at 500.3 MB; its limit is 500 MB. It passed this limit once since the cdd server started. The graphs it holds open: C:\\dev\\abd-context-driven-delivery: main (2,682 nodes). Server process 45152. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/repository-memory, for dataset one-repository-of-250-mb. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): count what the server process above holds, by kind of object. Never raise the limit.",
+      "steps": [
+        {
+          "text": "Count what the server holds by kind of object, from a profile. Done 19:15, pid 45152, read from outside without stopping it: 494 MB committed, of which about 110 MB empty space between objects; about 95 MB the server with no graph; about 90 MB every session's log parsed and kept by PARSED_LOGS (73,000 LogLine, 70,000 entry dicts, 31 MB as dicts alone; 46,000 lines of the 23 logs on disk measured at 57 MB); graph and reads: 14,500 Node, 42,000 Edge, 21,500 NodeTree, against the 2,682 nodes the watch counts, holder not yet found; about 50,000 Python syntax tree nodes kept by Clean Engineering's code reading. Sent to the lead before any fix.",
+          "state": "done"
+        },
+        {
+          "text": "The board keeps only what it shows of each ticket's log. Done in e79e8862c and f03f238ee. KeptLines keeps every line but tool calls and failures (98% of lines, none naming a fidelity), counts all lines and keeps the last line's time, which a ticket's last activity reads. SessionLog.latest reads the board's lines. SessionLog.entries parses the whole log for the tool that asks and keeps nothing. Lines are parsed one at a time, so a passed-over line is freed at once. Measured on the logs on disk: 57 MB before, 4.0 MB now (56,198 lines, 415 kept). Specs pass: session_log_spec, kanban_spec, session_spec, session_board_tiers_spec, backlog_folder_spec, ticket_checkout_spec, and the display-ticket-card and display-backlog-items story tests. Server figure to read after the next restart.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Find what holds the Node objects beyond the 2,682 the watch counts: graphs made beside the session's, such as a file view's alone graph, are the likely holders",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in the cdd server's memory for each repository it has open: find the cause"
+    }
+  ]
+}

@@ -3,12 +3,12 @@ relative script imports reach."""
 
 from __future__ import annotations
 
-import json
 import posixpath
 import re
-from functools import lru_cache
 from pathlib import Path
 from typing import List, NamedTuple
+
+from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
 
 _SCRIPT_IMPORT = re.compile(r"""(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
 # An import or re-export TypeScript erases: `import type { A } from './x'`, or a braced list whose every name is
@@ -24,9 +24,11 @@ _PY_COMMENT = re.compile(r"#[^\n]*")
 _JS_FROM = re.compile(r"""\b(import|export)\s+((?:(?!\b(?:import|export)\b)[^;'"])*?)\s*\bfrom\s*['"]([^'"]+)['"]""")
 _JS_CLAUSE = re.compile(r"(?:type\s+)?(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\}|\*(?:\s+as\s+([\w$]+))?)?")
 _ALIAS = re.compile(r"\s+as\s+")
-# A comment on a line of its own in a tsconfig.json, which JSON does not allow and TypeScript does.
-_JSON_COMMENT = re.compile(r"(?m)^\s*//[^\n]*$")
 _NAME = re.compile(r"[\w$]+")
+# A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
+# `import "./setup"`, `require('../steps')`, `import("./lazy")`.
+RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
+SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 # What every name a star import brings in is recorded as.
 STAR = "*"
 # The path alias a script imports the generated language adapters by. Each adapter module mirrors the Python module it is
@@ -35,14 +37,38 @@ STAR = "*"
 LANGUAGE_ADAPTER_ALIAS = "@cdd/"
 _ADAPTER_DATA_SUFFIX = "Data"
 # The file an import names, after the path its import reads as: a Python module or package, or a script file.
-_IMPORTED_FILE_ENDINGS = (".py", "/__init__.py", "", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx", "/index.js")
+_IMPORTED_FILE_ENDINGS = (".py", "/__init__.py", "", *SCRIPT_SUFFIXES, "/index.ts", "/index.tsx", "/index.js", "/index.jsx")
+# The ending of the script a script's source is compiled to, which an import may name in place of the source's own.
+_COMPILED = re.compile(r"\.[mc]?jsx?$")
+
+
+def files_importing(suffix: str) -> tuple[str, ...]:
+    """The endings of the files that may import from a file ending in suffix: every script's for a script, whatever its
+    own ending, so a view in `.tsx` is found to import a class of a `.ts` file; its own for any other language's."""
+    return SCRIPT_SUFFIXES if suffix in SCRIPT_SUFFIXES else (suffix,)
 
 
 def imported_files(target: str) -> List[str]:
     """The files an import of target may name, from the source root: a Python module or package, or a script file;
     TypeScript names the compiled `./x.js` for its source `x.ts`."""
-    bases = [target, target.removesuffix(".js")] if target.endswith(".js") else [target]
+    bases = dict.fromkeys((target, _COMPILED.sub("", target)))
     return [f"{base}{ending}" for base in bases for ending in _IMPORTED_FILE_ENDINGS]
+
+
+def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:
+    """text, TypeScript or JavaScript in old_folder, as written in new_folder, both folders by their paths from one
+    above them: each module it imports by a relative path imported from new_folder as it was from old_folder, a module
+    under old_base, a folder a move takes to new_base, imported at its new place."""
+
+    def imported_from_there(found: re.Match) -> str:
+        reached = posixpath.normpath(posixpath.join(old_folder, found.group("target")))
+        if reached == old_base or reached.startswith(f"{old_base}/"):
+            reached = new_base + reached[len(old_base):]
+        moved = posixpath.relpath(reached, new_folder)
+        moved = moved if moved.startswith(".") else f"./{moved}"
+        return f"{found.group('lead')}{found.group('quote')}{moved}{found.group('quote')}"
+
+    return RELATIVE_IMPORT.sub(imported_from_there, text)
 
 
 class ClassReference(NamedTuple):
@@ -81,9 +107,34 @@ class ScriptImports:
     def class_references(self, file: Path, root: Path) -> List[ClassReference]:
         """Each class name the file at file imports or re-exports, or reaches as `module.Class` through a module it
         imports, with the module it names it from, in order, each once."""
+        return list(dict.fromkeys(self._read_in(file, root).references()))
+
+    def modules_named(self, file: Path, root: Path) -> dict[str, str]:
+        """Each module the file at file imports whole, by the name its code reaches it through, as a path from the source
+        root: `{"g": "harness/graph/graph"}` for `import harness.graph.graph as g` and for `import * as g from
+        './harness/graph/graph'`; by its dotted name, `harness.graph.graph`, when the import gives it no other. A name
+        a `from` import brings that may be a module of its package is among them."""
+        read = self._read_in(file, root)
+        read.references()
+        return read.modules
+
+    def _read_in(self, file: Path, root: Path) -> "PythonImports | ScriptImportClauses":
         package = file.parent.relative_to(root).as_posix()
-        found = PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
-        return list(dict.fromkeys(found.references()))
+        return PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
+
+    def renamed_on_import(self, file: Path, root: Path) -> dict[str, ClassReference]:
+        """The import of each name the file at file imports, by the name it has here, in a file that gives one another
+        name: `{"Work": ClassReference("work/job", "Job")}` for `from work.job import Job as Work` and `import { Job as
+        Work } from '../work/job'`; none in a file that renames none."""
+        if " as " not in self._text:
+            return {}
+        module_path = self._read_in(file, root).module_path
+        if file.suffix == ".py":
+            clauses = [(module_path(module), _PY_COMMENT.sub("", names)) for module, names in _PY_FROM_IMPORT.findall(self._text)]
+        else:
+            clauses = [(module_path(module), clause.partition("{")[2].partition("}")[0]) for _keyword, clause, module in _JS_FROM.findall(self._text) if "{" in clause]
+        items = [(module, _ALIAS.split(item.strip(" \t\n()\\").removeprefix("type "))) for module, names in clauses for item in names.split(",")]
+        return {parts[-1].strip(): ClassReference(module, parts[0].strip()) for module, parts in items if parts[0].strip()}
 
     def lines_importing(self, name: str, file: Path) -> List[int]:
         """The lines, counted from 1, on which an import statement of the file at file names the class name it brings
@@ -121,6 +172,11 @@ class QualifiedNames:
         self._text = text
         self._modules: dict[str, str] = {}
 
+    @property
+    def modules(self) -> dict[str, str]:
+        """The module each local is bound to."""
+        return dict(self._modules)
+
     def bind(self, local: str, module: str) -> None:
         """The file reaches module through local, such as `g` for `import harness.graph.graph as g`."""
         self._modules[local] = module
@@ -151,10 +207,15 @@ class PythonImports:
     def references(self) -> List[ClassReference]:
         found: List[ClassReference] = []
         for module, names in _PY_FROM_IMPORT.findall(self._text):
-            found.extend(self._from_import(self._module_path(module), names))
+            found.extend(self._from_import(self.module_path(module), names))
         for listed in _PY_IMPORT.findall(self._text):
             self._bind_imports(listed)
         return found + self._qualified.references()
+
+    @property
+    def modules(self) -> dict[str, str]:
+        """Each module its references read, by the name the file reaches it through."""
+        return self._qualified.modules
 
     def _from_import(self, module: str, names: str) -> List[ClassReference]:
         """The names one `from module import names` brings in. A lower-case name may be a module of its package, which
@@ -174,7 +235,7 @@ class PythonImports:
             parts = _ALIAS.split(item.strip())
             self._qualified.bind(parts[-1].strip(), parts[0].strip().replace(".", "/"))
 
-    def _module_path(self, module: str) -> str:
+    def module_path(self, module: str) -> str:
         """The path from the source root a `from` import's module names: `a/b` for `a.b`, and a relative one against the
         file's package."""
         level = len(module) - len(module.lstrip("."))
@@ -200,8 +261,13 @@ class ScriptImportClauses:
         for keyword, clause, specifier in _JS_FROM.findall(self._text):
             shape = _JS_CLAUSE.fullmatch(clause.strip())
             if shape is not None:
-                found.extend(self._clause(keyword, shape, self._module(specifier)))
+                found.extend(self._clause(keyword, shape, self.module_path(specifier)))
         return found + self._qualified.references()
+
+    @property
+    def modules(self) -> dict[str, str]:
+        """Each module its references read, by the name the file reaches it through."""
+        return self._qualified.modules
 
     def _clause(self, keyword: str, shape: re.Match, module: str) -> List[ClassReference]:
         default, braced, namespace = shape.groups()
@@ -213,44 +279,9 @@ class ScriptImportClauses:
             names.append(STAR)
         return [ClassReference(module, name) for name in names if name == STAR or _NAME.fullmatch(name or "")]
 
-    def _module(self, specifier: str) -> str:
-        aliased = next((alias for alias in self._aliases if specifier.startswith(alias)), None)
-        if aliased is not None:
-            return posixpath.normpath(self._aliases[aliased] + specifier[len(aliased):])
+    def module_path(self, specifier: str) -> str:
+        """The path from the source root a relative specifier, or one an alias maps, names; any other as it is."""
         if not specifier.startswith("."):
-            return specifier
+            meant = aliased(specifier, self._aliases)
+            return posixpath.normpath(meant) if meant is not None else specifier
         return posixpath.normpath(posixpath.join(self._package, specifier))
-
-
-def path_aliases(file: Path, root: Path) -> dict[str, str]:
-    """The path aliases the tsconfig.json nearest a script file names, `test-utils/*` for `./test-utils/*`, each as
-    the prefix an import writes and the folder it means, from the source root: a script imports its test support and
-    its own source by them as it does by a relative path. An alias of a folder outside the source root, and the
-    language adapters' alias, keep their spelling, and so does every import of a file under no tsconfig."""
-    folder = file.parent
-    while folder == root or root in folder.parents:
-        tsconfig = folder / "tsconfig.json"
-        if tsconfig.is_file():
-            status = tsconfig.stat()
-            return dict(_aliases_named_in(str(tsconfig), str(root), (status.st_mtime_ns, status.st_size)))
-        folder = folder.parent
-    return {}
-
-
-@lru_cache(maxsize=None)
-def _aliases_named_in(tsconfig: str, root: str, _stamp: "tuple[int, int]") -> "tuple[tuple[str, str], ...]":
-    """The folder aliases a tsconfig's `compilerOptions.paths` names inside root, longest first, read once for each
-    modification time and size of the file, so a tsconfig changed since is read again."""
-    try:
-        options = json.loads(_JSON_COMMENT.sub("", Path(tsconfig).read_text(encoding="utf-8"))).get("compilerOptions") or {}
-    except (OSError, UnicodeDecodeError, ValueError, AttributeError):
-        return ()
-    base = (Path(tsconfig).parent / str(options.get("baseUrl") or ".")).resolve()
-    found: dict[str, str] = {}
-    for alias, targets in (options.get("paths") or {}).items():
-        if not alias.endswith("/*") or alias.startswith(LANGUAGE_ADAPTER_ALIAS) or not targets or not str(targets[0]).endswith("/*"):
-            continue
-        target = (base / str(targets[0])[:-2]).resolve()
-        if target.is_relative_to(Path(root).resolve()):
-            found[alias[:-1]] = target.relative_to(Path(root).resolve()).as_posix() + "/"
-    return tuple(sorted(found.items(), key=lambda pair: -len(pair[0])))

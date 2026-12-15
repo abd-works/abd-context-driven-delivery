@@ -136,6 +136,10 @@ with description("the nearest story map of a folder"):
             found = StoryMapFiles(self.root / "checkout" / "work").nearest()
             expect(_named(self.root, [found])).to(equal(["checkout/.context/story-map.md"]))
 
+    with context("that is not there yet, as a ticket's worktree before it is opened"):
+        with it("should find none"):
+            expect(StoryMapFiles(self.root / "gift-cards", top=self.root / "gift-cards").nearest()).to(equal(None))
+
 
 with description("the story files of a project's .context"):
     with before.each:

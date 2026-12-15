@@ -35,6 +35,7 @@ def _saved_by_hand(path: Path, text: str) -> None:
 # stamped and let go; the graph keeps no text and no render of it, only its stamp.
 with description("a drawing the graph drew from its model") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
         self.file.write_text("# Model\n", encoding="utf-8")
@@ -42,6 +43,11 @@ with description("a drawing the graph drew from its model") as self:
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
         self.stamps = RenderStamps(clock=lambda: 2**62)
         DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep the stamp of what it wrote"):
         expect(self.stamps.changed_by_hand(self.drawing)).to(equal(False))
@@ -79,9 +85,9 @@ with description("a drawing the graph drew from its model") as self:
             DrawnAgain(self.stamps, self.drawing, _DRAWIO).before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(self.formats.drawn_onto[-1]).to(equal(self.edited))
 
-        with context("then taken as it is by a synch"):
+        with context("then rendered again, as the Render action stamps it"):
             with before.each:
-                self.stamps.taken_as_they_are()
+                self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
                 DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
 
             with it("should draw the model over it"):
@@ -90,6 +96,7 @@ with description("a drawing the graph drew from its model") as self:
 
 with description("a drawing whose formats say the parts it draws") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
         self.file.write_text("# Model\n", encoding="utf-8")
@@ -98,6 +105,11 @@ with description("a drawing whose formats say the parts it draws") as self:
         self.graph = GraphOfModel(DrawnModel(*self.nodes))
         self.again = DrawnAgain(RenderStamps(), self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("drawn again once the graph holds another node"):
         with it("should draw that node"):
@@ -139,6 +151,7 @@ with description("a drawing whose formats say the parts it draws") as self:
 
 with description("a drawing drawn again from the model the graph holds") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
@@ -148,10 +161,15 @@ with description("a drawing drawn again from the model the graph holds") as self
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
         self.again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-        # A person's note beside the cells a render draws, which no node draws, taken as it is by a synch.
+        # A person's note beside the cells a render draws, which no node draws, on a drawing rendered since.
         text = self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>')
         self.drawing.write_text(text, encoding="utf-8")
-        self.stamps.taken_as_they_are()
+        self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("before an edit of the node at m/order"):
         with it("should keep the drawing and the file it is beside, each from the project's folder"):
@@ -290,6 +308,7 @@ with description("a drawing drawn again from the model the graph holds") as self
 # holds, so a rename or a removal drawn onto the drawing as it is kept the old one beside the new.
 with description("a drawing of a practice whose render onto a drawing keeps each cell only the drawing holds") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
@@ -298,6 +317,11 @@ with description("a drawing of a practice whose render onto a drawing keeps each
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
         self.again = DrawnAgain(RenderStamps(), self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that renames the node at m/order to m/purchase"):
         with before.each:
@@ -334,10 +358,16 @@ with description("a drawing of a practice whose render onto a drawing keeps each
 # it is: each drawing comes out as a render of the whole model onto it writes it.
 with description("a drawing of a practice that says the parts its drawings show") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     def drawn_after(self, formats: DrawingFormats, after: DrawnModel, now: str, moved: bool = False) -> str:
         """The drawing formats leave once the node at m/order is renamed to now in the model after, drawn before with a
@@ -349,14 +379,14 @@ with description("a drawing of a practice that says the parts its drawings show"
         again.drawn_from_graph(formats, graph, [self.file])
         note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
         self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note), encoding="utf-8")
-        stamps.taken_as_they_are()
+        stamps.stamp(self.drawing, stamps.as_it_is(self.drawing))
         # Drawn again over the note, so the drawing is as a render writes it.
         again.drawn_from_graph(formats, graph, [self.file])
         kept = again.before(formats, graph, self.file, self.root, "m/order")
         counted = formats.nodes_drawn
         if moved:
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('x="440"', 'x="700"'), encoding="utf-8")
-            stamps.taken_as_they_are()
+            stamps.stamp(self.drawing, stamps.as_it_is(self.drawing))
         graph.model = after
         again.renamed(formats, graph, [self.file], kept, now)
         # How many nodes the renders of the rename drew, once the drawing was found as it stood before it.
@@ -424,7 +454,6 @@ class _EditsOfADrawing:
     def renamed(self, was: str, now: str, *nodes: tuple[str, str]) -> None:
         """Rename the node at was to now, the graph then holding nodes, and leave its drawing to be drawn after."""
         with self._holding():
-            self.writes.write_waiting_before_an_edit()
             before = self._again().before(self.formats, self.graph, self.file, self.root, was)
             self._logged(was, "rename", {"name": dict(nodes)[now]})
             self.graph.model = DrawnModel(*nodes)
@@ -461,7 +490,7 @@ class _EditsOfADrawing:
         stamp = os.stat(self.drawing).st_mtime_ns
         self.drawing.write_text(text[:geometry] + str(x) + text[end:], encoding="utf-8")
         os.utime(self.drawing, ns=(stamp, stamp))
-        self.stamps.taken_as_they_are()
+        self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
         self._again().drawn_from_graph(self.formats, self.graph, [self.file])
 
     def x_of(self, cell: str) -> str:
@@ -474,7 +503,6 @@ class _EditsOfADrawing:
         """Remove the node at path, the graph then holding nodes, and leave its drawing to be drawn after: its own cells
         taken off, or the cells that draw it drawn again when it has none (*PersistentNode* ``write_in``)."""
         with self._holding():
-            self.writes.write_waiting_before_an_edit()
             before = self._again().before_removal(self.formats, self.graph, self.file, self.root, path)
             self._logged(path, "remove", {})
             self.graph.model = DrawnModel(*nodes)
@@ -492,7 +520,7 @@ class _EditsOfADrawing:
             with self._holding():
                 draw()
 
-        self.writes.add(lambda: None, drawn)
+        self.writes.add(drawn)
 
     def _again(self) -> DrawnAgain:
         return DrawnAgain(self.stamps, self.drawing, _DRAWIO)
@@ -519,6 +547,7 @@ class _EditsOfADrawing:
 # edit before it (card 31d9b81ec20e).
 with description("a drawing edited again while the drawing of an earlier edit still renders after its answer") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.edits = _EditsOfADrawing(Path(SPEC_FOLDERS.made()), ("m/order", "Order"), ("m/line", "Line"))
         self.edits.formats.hold()
         self.edits.renamed("m/order", "m/purchase", ("m/purchase", "Purchase"), ("m/line", "Line"))
@@ -526,6 +555,9 @@ with description("a drawing edited again while the drawing of an earlier edit st
 
     with after.each:
         self.edits.formats.let_render()
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that renames the node the earlier edit renamed"):
         with before.each:
@@ -560,9 +592,15 @@ with description("a drawing edited again while the drawing of an earlier edit st
 # as two edits left it.
 with description("a drawing whose rename is drawn once the next edit is taken") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.edits = _EditsOfADrawing(Path(SPEC_FOLDERS.made()), ("m/order", "Order"), ("m/line", "Line"))
         self.edits.moved("n--order", 700)
         self.edits.moved("n--line", 900)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that renames the node the rename renamed"):
         with before.each:

@@ -15,6 +15,7 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarnin
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_metric import NodeMetric
+from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
 from harness.installation.data_class import data_field
 from harness.markdown.markdown import link_words
@@ -144,7 +145,7 @@ class RuleOnNode:
     @property
     @data_field
     def status(self) -> str:
-        """``violating``, ``candidate``, ``prompt`` or ``passing`` on this node, as the rule's GraphRule says."""
+        """``violating``, ``candidate``, ``prompt``, ``unchecked`` or ``passing`` on this node, as the rule's GraphRule says."""
         return self._rule.status
 
     @property
@@ -374,9 +375,13 @@ class ExplorerLevel:
         return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=True, warnings=FidelitiesDisagree(node).warnings)
 
     def label_at(self, node: Node, via: Node | None = None) -> str:
-        """The label node's entry reads at via, or at its home parent; its own name at the top of its tree."""
+        """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
+        of the files the filter reaches are not checked when it asks for broken rules (*UncheckedFiles*)."""
         place = via if via is not None else node.parent
-        return PlaceLabels(place).of(node) if place is not None else node.name
+        if place is not None:
+            return PlaceLabels(place).of(node)
+        unchecked = UncheckedFiles(self._wanted).counted(node.practice)
+        return f"{node.name} ({unchecked})" if unchecked else node.name
 
     def _closed(self, placed: _Placed, labels: _LevelLabels) -> ExplorerEntry:
         node = placed.node
@@ -515,11 +520,13 @@ class Overlay:
 
 
 class FilteredNode(NodeAnswer):
-    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, and its
-    rules."""
+    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
+    and its metrics, the figures measured of it among them."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule]) -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "") -> None:
         super().__init__(node)
+        self._unchecked = unchecked
+        self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
 
@@ -530,6 +537,13 @@ class FilteredNode(NodeAnswer):
 
     @property
     @data_field
+    def unchecked(self) -> str:
+        """On a practice's root, answered when broken rules are asked for: the files of the practice no check has run
+        the rules on (*UncheckedFiles*), where a broken rule is not shown. Empty on any other node."""
+        return self._unchecked
+
+    @property
+    @data_field
     def children(self) -> list[str]:
         return [child.node_id for child in self._node.children]
 
@@ -537,6 +551,12 @@ class FilteredNode(NodeAnswer):
     @data_field
     def rules(self) -> list[GraphRule]:
         return list(self._rules)
+
+    @property
+    @data_field
+    def metrics(self) -> list[NodeMetric]:
+        """Its node's metrics, each with its value and its limit, as its entry in the explorer tree sends them."""
+        return list(self._metrics)
 
 
 # The suffixes of a markdown file, whose lines opening with # are headings; in code they are comments.

@@ -13,6 +13,7 @@ import json
 import re
 import textwrap
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from cdd_guidance.practices.source_code import CodeLanguage, WrittenBlock, WrittenKey
@@ -56,6 +57,9 @@ class StoryFilePlace:
     stories: List[Story]
     epic_folder: str
     examples_folder: str
+    story_order: str = ""
+    """Where the first story comes on the story map, where epic is read from a scenarios file, which holds that story
+    alone and so says nothing of its place (*StoryTree* ``order_of``); empty where epic is the map's own."""
 
     @property
     def folder(self) -> str:
@@ -66,7 +70,7 @@ class StoryFilePlace:
     def orders(self) -> str:
         """Where the file comes among the story files of the map: its epic's order, then its first story's place
         among the epic's stories, so the files are read back in the map's order whatever their names."""
-        return f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
+        return self.story_order or f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
 
 
 def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], key: WrittenKey) -> Optional[WrittenBlock]:
@@ -76,7 +80,7 @@ def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], k
 
 def actor_lines(story: Story, prefix: str) -> List[str]:
     """The line of the story's comment that names the actor it points from; none when it names no actor."""
-    actor = (story.actors[0] if story.actors else "").strip()
+    actor = story.actor
     return [f"{prefix}Actor: {actor}"] if actor else []
 
 
@@ -171,6 +175,10 @@ class StoryWriting:
 
     def __init__(self, language: Optional[CodeLanguage]) -> None:
         self.language = language
+
+    def import_library_of(self, project: Path, folder: str) -> None:
+        """Have a story file written in folder, named from project's root, import the story-test helpers that project
+        keeps; a language whose story files import them by name alone has nothing to find."""
 
     heading_template: List[str] = []
     """The lines that open a new story file, from its epic's `name` and the file's `orders`."""

@@ -20,11 +20,13 @@ This chat's prompt queue: work the person queued for you, in order.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
 - {give each task its direction}
 - Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
+- {size each card}
 - Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.
 - Keep the order done, then being worked, then not started.
 - {plan on the queue}
 - {test only what changed}
 - {hand off past half}
+- {write for the person}
 - Queue new work in one call each: queue.new_item with its text, title and steps for one card, bot.new with a robot's name, theme and all its cards, each with its title and steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
 ## Queue, rules given
@@ -45,13 +47,36 @@ No steps yet: {cards}. Give each its major steps, five at most, with item.set_st
 
 For every task you plan, decide which CDD guidance its work uses, and give the step that direction as its own fields, never as words in its text: {"text": "Scenarios of the pause button", "state": "pending", "direction": {"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}}, with item.set_steps, item.add_step or the steps of queue.new_item and bot.new. The practices are CDD's (Stories, DDD, UX, Clean Engineering, BDD), each fidelity one of those practices has, each format one its fidelities write, and each action one CDD runs (generate, validate, render, iterate, satisfy, document, repair); the queue refuses any other, naming what CDD has. The format follows the stage: drawio for discovery work a person will look at, markdown for other discovery work and for specification, the code's language for implementation. A task that reads, runs specs, commits or waits on the person ([human review]) uses no guidance and gets none. The band draws each step's CDD marks from its direction, so the person sees at a glance which practice, fidelity, format and action every step of the plan uses, and a step given none shows none.
 
+## Write for the person
+
+Write every review summary, decision and question that goes to the person so they understand it without opening the code, in this order:
+1. First, the verdict or the question, in one sentence: is the work safe to keep, or what needs deciding.
+2. Then each problem on a line of its own, saying what could go wrong, and for whom, in plain words.
+3. Then the choices, the one you recommend first, each with why in a few words.
+4. Last, after "References:", the file names, class names, commit ids and line numbers, for whoever opens the code.
+Such as: "Safe: the cleanup only removes folders each test made itself. Three small risks, being fixed on the Graph robot's next card: (1) a folder made by a shared helper during a test would be removed with it; (2) in two test files a failed setup shows a cleanup error instead of the real one. References: d45a6d8e9; spec_folders.py." Write it in plain English, using none of the words the writing guidelines ban: a commit id, class name or file and line ahead of the verdict makes the person read the code to learn what is at stake.
+
+## Size each card
+
+Size each card so it is about an hour of work that ends in one piece of feedback the person gives: one thing to look at, then accept or send back. When a practice is in use, as it almost always is, cut cards along what that practice shows the person for review: one fidelity's output for one part of the map (the scenarios of one story, the model of one aggregate, the screens of one sub-epic), its validate result, or its drawing. Work of days becomes several cards, each with its own review; work of minutes folds into the card beside it. For example, scenarios for a whole sub-epic, a day's work, become one card for each of its stories' scenarios, each validated and reviewed on its own, and a one-word change to a guide goes on the card that already changes that guide. A robot's card gives its goal, what done looks like and its code area; any steps on it are a draft the robot rewrites once it has read the code. Cards this size let the person steer after every hour instead of reading a day's work at once.
+
 ## Plan on the queue
+
+When this chat has the queue-planning tools, loaded or still to be loaded with ToolSearch, start every new goal, and every goal you plan again, by suggesting a strategy with queue-planning.suggest_strategy. A goal is any new work the person asks for, from one small story or fix to a whole product, whether you or bots will do it. Change no file for it, the story map included, before you have told them the strategy, so they can steer it while nothing is done yet:
+
+1. Read the goal, the nearest .context and the code it touches, then call queue-planning.strategies and pick the one that fits. Join two only when the work needs both.
+2. Tell the person in five lines: the strategy by its name in that list, why, and the increment of the story map it delivers, by name; who does the work, either "I work it myself" or each bot by name with what it owns; the cards in order; where they check; what context is missing and how you will get it. Name the runner-up when it was close.
+3. A goal of one small card goes straight onto the queue after that. A goal of several cards waits for their yes, and their choice wins over yours.
+4. On their yes, call queue-planning.apply_strategy with the strategy, the goal and the increment, and follow it to set up the cards and the robots.
+5. Later, when a card meets one of the strategy's "Change strategy when" lines, say so and suggest the next one from queue-planning.next_strategies. Never change it quietly, since the person agreed to the first one.
+
+Suggest nothing for talk, or for a message that belongs to a goal already on the queue. When this chat has no queue-planning tools at all, plan as below without them, and never stop for want of them.
 
 A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps.
 
 ## Test only what changed
 
-After each change, run only the unit specs of what it changed, never a whole tier. A robot runs no heavy or e2e spec; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has that robot fix what they find, so a break is found before later work sits on it. The lead runs the whole unit, heavy and e2e tiers only once every robot is done, or when the person asks from the band's full-run button, for all the changes together.
+After each change, run only the unit specs of what it changed, never a whole tier. A robot runs no heavy or e2e spec; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. When a robot reports a card done, the lead adds the heavy and e2e specs its report names to that robot's list and runs none of them. When a robot has finished all its cards, the lead asks the person whether to run that robot's list now, naming the specs and about how long they take, and on their yes runs those specs alone: the ones of the code that robot changed, and no others. A break goes back to that robot. Cards you work yourself follow the same rule: ask once your last card is done. Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way. The whole unit tier runs once, when every robot is done. The whole heavy and e2e tiers run only when the person asks, such as from the band's full-run button.
 
 ## Check robot alive
 
@@ -67,6 +92,7 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 
 ## Robot grouping rules
 
+- Follow the Bots part of the strategy the person agreed, when there is one: how many robots, what each owns, and what must be proven before more start. Where it asks for more robots than these rules allow, these rules win.
 - {restart once per robot}
 - Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other's uncommitted changes and repeat each other's investigation.
 - Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.
@@ -87,7 +113,7 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 The person sent this message in this chat, chat "{chat}"; it is on no card of the queue. Decide what it is before any other work:
 1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.
 2. Work for a goal on the queue{goal being worked}: file it there with item.add_interruption, as a short clean step with a title, a short statement of what it asks in plain words.
-3. New work no goal covers: queue it with queue.new_item as a card of its own, with title, a short statement of the goal in plain words written as a title, never the message's first sentence, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
+3. New work no goal covers, however small: tell the person its strategy first, before you change any file, as the planning rules below say. Then queue it with queue.new_item as a card of its own, with title, a short statement of the goal in plain words written as a title, never the message's first sentence, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
 
 {plan on the queue}
 
@@ -98,7 +124,7 @@ Then call queue.show and check that what you placed stands once, where you meant
 
 ## Message sent in the chat, rules given
 
-The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
+The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work, however small, has its strategy told to the person before any file changes, then is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
 {goals}
 
 ## Goal being worked
@@ -109,13 +135,15 @@ The person sent this message in chat "{chat}"; it is on no card of the queue. Pl
 
 Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with item.add_interruption; or give it to a robot as a new item: bot.new with the robot's name and the item, its text and steps, in one call, so it stands in that robot's queue alone. Take it off this goal when it goes elsewhere, then call queue.show and check each card stands once, in the robot's queue you meant.
 
-Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.
+Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards. {size each card}
 
 Examine every robot card's plan before it is handed out, and give each step of practice work its CDD direction: the practices, fidelities, formats and actions it uses, as the step's direction fields, chosen from the robots' official CDD tool list, robot-cdd-tools.md beside the robot brief. {give each task its direction} A step whose card or plan already has a direction keeps it. Name on the card's first step the pattern overlays that fit the architecture of the code it changes, such as cdd_claude_mod for the queue's band. A robot left to choose its own tools does the same work a different way on every card, and the person cannot check it against one list.
 
 {robot grouping rules}
 
 In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.
+
+{write for the person}
 
 {check robot alive}
 
@@ -154,7 +182,9 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - Read each card's plan to choose its agent. A strategic card goes to the strategic-robot agent, on the strongest model: code and practice work that designs something new, crosses more than one practice, or changes the shared graph, line or render code that every practice goes through, where a fix in the wrong place breaks other practices. A tactical card goes to the tactical-robot agent, on a cheaper one: research, review, a mechanical change, or a small fix that stays in one file or one practice's own code, names its failing case (a failing example or the steps that reproduce it), and needs no new design; it hands back any step that needs a CDD practice tool. When a card is unclear, it is strategic: a cheap model is more likely to patch the symptom where it shows than fix the cause where it is.
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
+- Before you hand a card out, check its size, and split or join cards that are not: {size each card}
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
+- When a robot passes on a question or a decision for the person, put it to them in this form, whatever form the robot wrote it in. {write for the person}
 - When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
 - {check robot alive}
 
@@ -197,6 +227,15 @@ Your context window is {percent}% full, past half, so do not take the next card.
 - If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="{chat}", item="{card}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
 - Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
 
+## Check on a stalled robot
+
+{robot}'s sub-agent {agent} has worked {minutes} minutes on card [{card}] without changing its steps: none marked done, edited or added. A card is about an hour of work, so the robot has drifted from its plan or is stuck, and the band no longer shows the person what it does.
+
+Ask {robot} with SendMessage to {agent} where it stands, and tell it to:
+- write what it has found so far into the step it is on with item-step.edit(chat="{chat}", item="{card}", step=N, text=...);
+- re-plan card [{card}] with item.set_steps(chat="{chat}", item="{card}", steps=...) when its steps no longer match the work it is doing, and split the card with bot.new when the work has grown well past an hour;
+- stop and report anything it is waiting on that may never answer, such as a command or a tool call that hangs.
+
 ## Robots gone after a restart
 
 This chat started again, and a restart ends every sub-agent the chat started: these robots can no longer be reached, so do not wait on them or say they are still working.
@@ -211,7 +250,9 @@ Tell the person which robots are gone. For each card, read the uncommitted chang
 
 ## No answer to a decision
 
-No answer came within a minute. Put prompt [{card}] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue.
+No answer came within a minute. Put prompt [{card}] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and the choices, your recommendation first. Then take the next prompt on the queue.
+
+{write for the person}
 
 ## Answer a decision
 
@@ -236,6 +277,10 @@ The person answered the decision waiting on {robot}'s card [{card}]{step} in the
 ## Answer approved
 
 The answer is kept on the step with today's date, and the step is ticked.
+
+## Answer made a choice
+
+They made this choice of those the question lists: {choice} The choice is kept on the step with today's date, the step is ticked, and no card was opened. When the choice asks for work, put that work on a card before you start it, so it is not lost.
 
 ## Answer sent back
 
@@ -263,4 +308,6 @@ You are given a JSON array of prompts a person queued for a coding agent. Group 
 
 ## Review a robot's card
 
-{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the summary in one line>"), which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.
+{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found, written in the form below. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the verdict, in one line>"), its words in the form below, rewritten by you when the reviewer's are not, which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it; small problems go together on one card. {size each card}
+
+{write for the person}

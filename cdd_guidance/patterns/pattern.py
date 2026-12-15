@@ -4,6 +4,7 @@ practices."""
 from __future__ import annotations
 
 from functools import cached_property
+from pathlib import Path
 
 from harness.annotations.class_folder import class_folder
 from harness.graph.pattern_overlays import GraphOverlay
@@ -23,6 +24,15 @@ class Pattern(PracticeGuidance):
         super().__init_subclass__(**kwargs)
         if "pattern" not in cls.__dict__:
             cls.pattern = class_folder(cls).name
+
+    @property
+    def worked_practice_keys(self) -> tuple[str, ...]:
+        """The practices it is laid over: each folder under its ``practices/``, where its graph overlay keeps the rules
+        it adds to that practice."""
+        practices = Path(self.module_dir) / "practices"
+        if not practices.is_dir():
+            return ()
+        return tuple(sorted(child.name for child in practices.iterdir() if child.is_dir() and not child.name.startswith((".", "_"))))
 
     @cached_property
     def graph_overlay(self) -> GraphOverlay:

@@ -19,19 +19,21 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
-from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
+from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, may_hold_scenarios, path_from, source_at
+from cdd_guidance.practices.stories.model.estimate_line import estimate_line
+from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 from cdd_guidance.practices.stories.model.markdown.read_lines import ExampleLine, HeadingLine, HeldLines, KeptLine, ReadLine, ReadScenarioDocument, written_lines
@@ -125,6 +127,9 @@ class MarkdownScenario(Scenario):
         lines = [self.heading(_TEMPLATE_SCENARIO_MARKS), "", *step_block_lines(steps)]
         if self.examples:
             lines.extend(["", *example_table_lines(self.examples, _TEMPLATE_SCENARIO_MARKS)])
+        if self.note:
+            steps_end = 2 + len(step_block_lines(steps))
+            lines[steps_end:steps_end] = ["", *(f"> {line}".rstrip() for line in self.note.splitlines())]
         return lines if lines[-1] == "" else lines + [""]
 
     def document_text(self) -> str:
@@ -204,9 +209,9 @@ class MarkdownScenario(Scenario):
         else:
             ending = _ending_of(lines[0].text) if lines else "\n"
             headers = list(cells)
-            read = ExampleRowLine(f"| {' | '.join(str(cells[header]).replace('|', '/') for header in headers)} |{ending}", headers)
+            read = ExampleRowLine(f"{table_line(cells[header] for header in headers)}{ending}", headers)
             marks = lines[0].text.split(" ", 1)[0] + "#" if lines else _TEMPLATE_SCENARIO_MARKS
-            put = [KeptLine(ending), KeptLine(f"{marks} Examples{ending}"), KeptLine(ending), KeptLine(f"| {' | '.join(headers)} |{ending}"), KeptLine(f"| {' | '.join('---' for _ in headers)} |{ending}")]
+            put = [KeptLine(ending), KeptLine(f"{marks} Examples{ending}"), KeptLine(ending), KeptLine(f"{table_line(headers)}{ending}"), KeptLine(f"{table_line('---' for _ in headers)}{ending}")]
             at = next((place + 1 for place in range(len(lines) - 1, -1, -1) if not (isinstance(lines[place], KeptLine) and not lines[place].text.strip())), len(lines))
         example = MarkdownExample(name, dict(cells), read)
         example.sequential_order = len(self.examples) + 1
@@ -257,11 +262,9 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
     for group, headers, entries in _example_tables(examples):
         if group:
             lines.extend([f"#### {group}", ""])
-        lines.append("| " + " | ".join(headers) + " |")
-        lines.append("| " + " | ".join("---" for _ in headers) + " |")
-        for cells in entries:
-            values = [str(cells.get(header, "")).replace("|", "/") for header in headers]
-            lines.append("| " + " | ".join(values) + " |")
+        lines.append(table_line(headers))
+        lines.append(table_line("---" for _ in headers))
+        lines.extend(table_line(cells.get(header, "") for header in headers) for cells in entries)
         lines.append("")
     return lines
 
@@ -321,13 +324,21 @@ class OutlinedNode:
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "edit_description":
-            read.description_text = arguments["description"].strip()
+            read.description_text = self._described(read, arguments["description"])
         elif operation == "change_actor":
-            read.actors = [arguments["actor"].strip()] if arguments["actor"].strip() else []
+            read.actors = actors_in(arguments["actor"])
         elif operation == "change_kind" and isinstance(read, Story):
             read.story_type = StoryType(arguments["kind"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+    def _described(self, read: "StoryNode", description: str) -> str:
+        """What read says under its heading once description is written in: in a scenarios file, the notes with the
+        description in place of what they say before their first heading, every section headed below it kept
+        (*DescribedNotes*); on a story map, description alone."""
+        if read.span_heading is None:
+            return description.strip()
+        return DescribedNotes("\n".join(read.span_under)).described(description)
 
 
 class MarkdownStory(OutlinedNode, Story):
@@ -399,7 +410,7 @@ class MarkdownStory(OutlinedNode, Story):
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This story as an outline heading at level, linked to its own file when links name one, with its
         backgrounds and scenarios one heading level below."""
-        actor = f"{strip_backticks(self.actors[0])} " if self.actors else ""
+        actor = f"{strip_backticks(self.actor)} " if self.actors else ""
         heading = f"{'#' * min(level, _DEEPEST_HEADING)} {self.story_type.outline_mark} {actor}--> {self.label(links)}"
         lines = _outlined(self, heading)
         if not self.scenarios and not self.backgrounds:
@@ -474,7 +485,8 @@ class MarkdownStory(OutlinedNode, Story):
         if not self.backgrounds:
             self.backgrounds = list(carried)
         else:
-            self.backgrounds[0].steps = list(carried[0].steps)
+            named, held = carried[0], self.backgrounds[0]
+            held.name, held.source, held.steps = named.name, named.source, list(named.steps)
 
     def _take_background_examples(self, scenario: Scenario) -> bool:
         took = False
@@ -515,8 +527,8 @@ class MarkdownEpic(OutlinedNode, Epic):
         description, its estimate (after its stories for a sub-epic) unless its lines as read hold it where the person
         wrote it, its stories, then its sub-epics one level deeper."""
         lines = _outlined(self, f"{'#' * min(level, _DEEPEST_HEADING)} (E) {strip_backticks(self.name)}")
-        held = self.outline is not None and self.outline.estimate_under
-        estimate = [f"* {self.estimate}"] if self.estimate and not held else []
+        held = self.outline is not None and self.outline.estimate_at is not None
+        estimate = [estimate_line(self.estimate)] if self.estimate and not held else []
         stories = [line for story in self.stories for line in story.outline_lines(level + 1, links)]
         lines.extend([*estimate, *stories] if level == 1 else [*stories, *estimate])
         lines.extend(line for child in self.epics for line in child.outline_lines(level + 1, links))
@@ -563,7 +575,7 @@ class MarkdownStoryMap(StoryMap):
         story map, the increments of the thin slice beside it: the map an edit writes back to path. A scenarios file
         keeps its own lines and no increments."""
         path = Path(path).resolve()
-        story_map = self._parsed_file(long_path(path).read_text(encoding="utf-8"), path_from(Path(project).resolve(), path))
+        story_map = self._parsed_file(text_at(path), path_from(Path(project).resolve(), path))
         if story_map.scenario_document is None:
             story_map.slicing = ThinSlice.from_folder(path.parent, story_map, project)
         return story_map
@@ -577,22 +589,21 @@ class MarkdownStoryMap(StoryMap):
 
     def with_scenarios_of(self, path: "Path", project: "Path", files: List["Path"]) -> "MarkdownStoryMap":
         """The story map in the markdown file at path, each story given the scenarios only those of files its
-        scenarios are written in give it (``read_file`` reads every scenarios file beside it), and a story the map does
-        not hold kept as one only they specify: what a refresh that reads some stories' files again takes those
+        scenarios are written in give it (``read_file`` reads every scenarios file beside it), each epic the headings
+        they are written under, and a story the map does not hold kept as one only they specify: what a refresh that reads some stories' files again takes those
         stories' places and scenarios from, every other story keeping the parts the graph holds (*StoriesReadAgain*).
         Reading all 160 scenarios files of this repository took 3 s of a story test refreshed by hand (card
         2f5349326f11)."""
         story_map = self.opened_from(path, project)
         base = Path(project).resolve()
-        folders = StoryMapFiles(Path(path).resolve().parent).story_folders()
-        written = [Path(file).resolve() for file in files if may_hold_scenarios(Path(file))]
+        written = StoryMapFiles(Path(path).resolve().parent).scenario_files_among(Path(file).resolve() for file in files)
         sections = [
             section
             for file in written
-            if any(folder in file.parents for folder in folders)
-            for section in ScenarioFileReading(long_path(file).read_text(encoding="utf-8"), path_from(base, file), MarkdownScenario).read()
+            for section in ScenarioFileReading(text_at(file), path_from(base, file), MarkdownScenario).read()
         ]
         story_map._give_scenarios(sections)
+        story_map._keep_tree_headings(sections)
         return story_map
 
     def read_folder(self, folder: "Path", project: "Path", on_file: OnFile = None) -> Optional["MarkdownStoryMap"]:
@@ -614,7 +625,7 @@ class MarkdownStoryMap(StoryMap):
             rel = path_from(base, md_path)
             if on_file is not None:
                 on_file(rel)
-            self._take_map(self._parsed_file(long_path(md_path).read_text(encoding="utf-8"), rel), rel)
+            self._take_map(self._parsed_file(text_at(md_path), rel), rel)
         if not self.epics:
             return
         workspace = root.parent if long_path(root).is_file() else root
@@ -862,8 +873,7 @@ class MarkdownStoryMap(StoryMap):
         story = MarkdownStory(section.name, len(holder.stories) + 1, StoryType.USER)
         read_at(story, file, section.line)
         section.give_notes(story)
-        if section.background.steps or section.background.examples:
-            story.backgrounds = [section.background]
+        story.backgrounds = section.backgrounds_written
         for scenario in section.scenarios:
             story.scenarios.append(scenario)
         if section.heading_line is not None:

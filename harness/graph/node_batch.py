@@ -10,8 +10,8 @@ from harness.markdown.format import Format
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.file_texts import FileChangedOutside
+from harness.graph.files_of_edit import edit_whole
 from harness.graph.write_failures import FailedWrite, HandEdit
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -28,12 +28,14 @@ class NoServerToAnswer(LookupError):
 class EditAnswered:
     """What one edit of a batch did: the tool it called, and the change-log position its change was kept at, or the
     failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
-    a node tool answers its whole model, which fifty edits would send fifty times."""
+    a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
+    its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None) -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None) -> None:
         self._tool = tool
         self._position = position
         self._failure = failure
+        self._told = told or {}
         self.answered = answer
         """What the edit's tool answered; none for an edit that failed."""
         self.edited = edited
@@ -44,7 +46,10 @@ class EditAnswered:
         """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
         its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
         node."""
-        return EditAnswered(self._tool, self._position, self.answered if self.edited is None else self.edited, self._failure, self.edited)
+        from harness.graph.persistent_node import PersistentNode
+
+        edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
+        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told)
 
     @property
     @data_field
@@ -64,6 +69,13 @@ class EditAnswered:
         """The failure that stopped the batch at this edit, named by its kind and what it said; blank for one that
         succeeded."""
         return self._failure
+
+    @property
+    @data_field
+    def told(self) -> dict[str, list[str]]:
+        """What the node the edit changed tells that the edit left for the caller to look at, by the name of its field,
+        such as a member rename's `calls_left_alone`; empty for most edits."""
+        return dict(self._told)
 
 
 class BatchAnswered:
@@ -113,9 +125,9 @@ class BatchAnswered:
     @property
     @data_field
     def files_waiting(self) -> list[str]:
-        """Each file the batch did not write because it was changed by hand while the batch held its writes: the hand
-        edit is kept and told to the chat, and the batch's edits of it wait in the change log until graph.synch reads
-        it again and writes them on top."""
+        """Each file the batch did not write, because another program holds it open (*FilesWaiting*), or because it was
+        changed by hand while the batch held its writes: the hand edit is kept, and the chat told. The batch's edits of
+        it wait in the change log until they can be written."""
         return list(self._waiting)
 
     @property
@@ -151,16 +163,15 @@ class NodeBatch:
         self._call = call
 
     def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
-        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The writes an
-        earlier edit left waiting after its answer (*WritesAfterAnswer*) are made first, before the batch holds its own,
-        so the batch names only the files its own edits wrote, never another edit's, such as a drawing of another
-        practice (GitHub #193). Its drawings are not waited for: they are drawn apart, each while holding the turn the
-        batch holds until its writes are in their files, so none is written inside the batch."""
+        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The
+        drawings an earlier edit left to be drawn after its answer (*WritesAfterAnswer*) are not waited for: they are
+        drawn apart, each while holding the turn the batch holds until its writes are in their files, so none is written
+        inside the batch, which names only the files its own edits wrote (GitHub #193). The batch is one edit in the
+        change log (``edit_whole``), so a server killed in the middle of it leaves none of its edits made."""
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
-        with self._graph.reads.unchanging(self._practices_edited(edits)):
-            WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
+        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph):
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
                 with self._graph.file_texts.held(taken.wrote) as writes:
@@ -171,7 +182,9 @@ class NodeBatch:
                 for path, failure in writes.failed.items():
                     self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
-        return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused] + list(writes.failed)), *kept)
+        waiting = [path for path in writes.written if self._graph.files_waiting.is_waiting(path)]
+        written = [path for path in writes.written if path not in waiting]
+        return BatchAnswered(answered, self._named(written), self._named([*(refused.path for refused in writes.refused), *writes.failed, *waiting]), *kept)
 
     def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:
         """The key of the practice whose nodes each edit changes, read from the node class its tool is published on
@@ -231,7 +244,7 @@ class NodeBatch:
         that format took, so graph.synch passes it rather than writing it twice in the files that did take it."""
         log = self._graph.changes
         for written in self._graph.fidelity_formats_declaring(self._named([path])[0], format):
-            passes.put_back(written, missed[0] - 1)
+            log.left_waiting(written, missed)
             for position in range(missed[0] + 1, last + 1):
                 if position not in missed:
                     log.took(written, position)
@@ -245,6 +258,7 @@ class NodeBatch:
         """The edit tool names made with arguments, answered as the tool answers it, or the failure it raised named."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall, ToolRequest
+        from harness.graph.persistent_node import PersistentNode
 
         host = self._call.request.mcp_host
         # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
@@ -256,7 +270,10 @@ class NodeBatch:
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
-        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=self._call.edited)
+        edited = self._call.edited
+        # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
+        told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told)
 
 
 class _WritesTaken:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.slice_links import STEP_PATH_FACT, LinkForm, SliceLinks, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, SHOWS_STEPS, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
 
@@ -51,15 +51,10 @@ class ShownSteps:
         except StoryLinkWithoutTarget:
             return ""
 
-    def pairs(self, written: str) -> bool:
-        """Whether an interaction of node, or of a control under it, carries out the step written leads to."""
-        step = self.step_at(written)
-        return step is not None and self._is_paired(step)
-
     @property
     def unpaired(self) -> list[str]:
         """Each step node shows that no interaction of it carries out, which a map written in any other format loses."""
-        return [StoryLink.from_shown("Step", step).written for step in self._steps if not self._is_paired(step)]
+        return [StoryLink.from_shown("Step", step).written for step in self._steps if not self.pairs(step)]
 
     def set_to(self, links: list[str]) -> None:
         """Show the steps links name, and no other: each edge and each stale link whose step links leaves out taken off,
@@ -99,7 +94,8 @@ class ShownSteps:
         except (StoryLinkWithoutTarget, StepPlaceOutOfRange):
             return None
 
-    def _is_paired(self, step: "Node") -> bool:
+    def pairs(self, step: "Node") -> bool:
+        """Whether an interaction of node, or of a control under it, carries step out."""
         edges = self.node.practice.reading.in_graph.edge_index
         for edge in self.graph.edges.from_parent(PAIRED_ON, step):
             holder = edges.direct_parent(edge.child)
@@ -109,7 +105,3 @@ class ShownSteps:
                 return True
         return False
 
-
-def names_step(node: "Node", written: str) -> bool:
-    """Whether written names a step: a markdown link to the path of one the graph holds, or the id of one."""
-    return StepId.parse(written) is not None or ShownSteps(node).step_at(written) is not None

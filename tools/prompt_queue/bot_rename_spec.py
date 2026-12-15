@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import equal, expect, raise_error
 
 from harness.installation.json_file import JsonFile
@@ -10,9 +10,13 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with describe("a robot renamed from the queue band"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.queue = Queue("chat-1", Path(SPEC_FOLDERS.made()) / "prompt-queue.json")
         self.queue.new_bot("Gears", "The band's view", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Run the unit tier", "title": "Run the unit tier"}])
         self.queue.new_bot("Sparky", "", [{"text": "Write the brief", "title": "Write the brief"}])
+
+    with after.each:
+        self.made.remove()
 
     with it("gives every card of the robot the new name"):
         self.queue.bot("gears").rename("Cogs")
