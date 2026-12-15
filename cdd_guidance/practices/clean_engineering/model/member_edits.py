@@ -125,7 +125,7 @@ class MemberEdits:
         if logged and self._class.span_holds_edit(members.read, operation, arguments):
             return True
         if operation == "new_member":
-            written = members.added(self._class.member_of(arguments["declaration"]))
+            written = members.added(self._class.member_of(arguments["declaration"]), MemberDeclaration.read(arguments["declaration"]).kind)
         elif operation == "remove_member":
             written = self._taken_off(members, arguments)
         elif operation == "rename_member":

@@ -76,11 +76,26 @@ def _operation_in(line: str) -> Optional[Operation]:
     return operation
 
 
+# The kinds of member a declaration names in braces, such as `{static} create(): Cart` or `count: int {property}`:
+# answered by the class, handed the class, shown as a property, setting one, or none of them.
+MEMBER_KINDS = ("static", "classmethod", "property", "setter", "instance")
+_KIND = re.compile(rf"\{{({'|'.join(MEMBER_KINDS)})\}}\s*")
+
+
+def kind_apart(declaration: str) -> tuple[str, str]:
+    """The kind declaration names in braces, wherever it writes it, and the declaration without it; no kind when it
+    names none."""
+    kinds = _KIND.findall(declaration)
+    return (kinds[0] if kinds else ""), _KIND.sub("", declaration).strip()
+
+
 def member_declared(declaration: str) -> "Property | Operation":
     """The member declaration writes as a member line of a class card, such as `position: int` or `- _write(change:
     NodeChange): None`, `+ ` before it unless it marks its access: an operation when its name is followed by its
-    parameters, else a property. A declaration that writes no member is refused (*NoMemberWritten*)."""
-    written = declaration.strip()
+    parameters, else a property. A kind it names in braces (``MEMBER_KINDS``) is the member's: `{property}` makes it a
+    property, whether or not it writes brackets, and `{static}` or `{classmethod}` an operation the class answers. A
+    declaration that writes no member, or one of a kind it cannot be, is refused (*NoMemberWritten*)."""
+    kind, written = kind_apart(declaration)
     private = written.startswith("private ")
     if private:
         written = written[len("private "):].strip()
@@ -88,15 +103,34 @@ def member_declared(declaration: str) -> "Property | Operation":
     member = _operation_in(line) if _OPERATION_LINE.match(line) else _property_in(line)
     if member is None:
         raise NoMemberWritten(declaration)
+    why = _not_of_kind(member, kind)
+    if why:
+        raise NoMemberWritten(declaration, why)
+    if kind == "property" and isinstance(member, Operation):
+        member = Property(member.name, type_hint=member.return_type)
+    member.is_static = kind in ("static", "classmethod")
     member.is_private = private or line.startswith("- ")
     return member
 
 
-class NoMemberWritten(ValueError):
-    """A declaration handed to a class's new member writes no member line a card reads, so nothing is put in."""
+def _not_of_kind(member: "Property | Operation", kind: str) -> str:
+    """Why member cannot be of kind; nothing when it can."""
+    if kind == "setter":
+        return "a setter is written by hand, beside the property it sets: add the property first, with {property}"
+    if kind == "classmethod" and isinstance(member, Property):
+        return "a class method is an operation, so write its parameters in brackets, as in `{classmethod} empty(): Cart`"
+    if kind == "property" and isinstance(member, Operation) and member.parameters:
+        return "a property takes no parameters, so write it as `name: type {property}`"
+    return ""
 
-    def __init__(self, declaration: str) -> None:
-        super().__init__(f"{declaration!r} declares no property or operation a class card reads, such as `position: int` or `append(change: NodeChange): NodeChange`")
+
+class NoMemberWritten(ValueError):
+    """A declaration handed to a class's new member writes no member line a card reads, or a member of a kind it cannot
+    be (why), so nothing is put in."""
+
+    def __init__(self, declaration: str, why: str = "") -> None:
+        said = why or "such as `position: int` or `append(change: NodeChange): NodeChange`"
+        super().__init__(f"{declaration!r} declares no property or operation a class card reads{':' if why else ','} {said}")
         self.declaration = declaration
 
 

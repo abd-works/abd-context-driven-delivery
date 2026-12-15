@@ -214,32 +214,38 @@ class MemberLines:
         after = [ordered[at + 1] for at, each in enumerate(ordered[:-1]) if each is members_called(self.read, name)[-1]]
         return after[:1] == members_called(self.read, other)[:1]
 
-    def added(self, member: "Operation | Property") -> List[str]:
-        """The class's lines with member, a new one, as its language renders it, put in among them (``put_in``); as they
-        are when the class holds a member of its name, or its constructor assigns a field of that name. A property goes
-        in as the class writes its properties: a getter whose body is still to write in a class that writes them so."""
+    def added(self, member: "Operation | Property", kind: str = "") -> List[str]:
+        """The class's lines with member, a new one of kind, one of ``MEMBER_KINDS`` or none, as its language renders it,
+        put in among them (``put_in``); as they are when the class holds a member of its name, or its constructor
+        assigns a field of that name. A property of no kind goes in as the class writes its properties: a getter whose
+        body is still to write in a class that writes them so."""
         if self.holds(member.name) or self.assigns(member.name):
             return self.lines
+        if not kind and isinstance(member, Property) and self.read.writes_properties_as_getters():
+            kind = "property"
         alone = self._again(self.lines).read
         alone.properties, alone.operations = [], []
-        alone.member_put_on(self._written_as(alone, member))
+        alone.member_put_on(self._of_no_kind(alone, member, kind))
         rendered = self._again(alone.span_render(alone))
-        return self.put_in(rendered.block(member.name), members_called(rendered.read, member.name)[0])
+        if kind:
+            written = rendered.member(member.name)
+            parameters = self._as_they_are(written) if isinstance(written, Operation) else ()
+            rendered = self._again(rendered.redeclared(member.name, MemberDeclaration(member.name, isinstance(written, Operation), parameters=parameters, kind=kind)))
+        return self.put_in(rendered.block(member.name), rendered.member(member.name))
 
-    def _written_as(self, alone: "CodeClass", member: "Operation | Property") -> "Operation | Property":
-        """member as a member of alone's language, the class read again without its members."""
+    @staticmethod
+    def _of_no_kind(alone: "CodeClass", member: "Operation | Property", kind: str) -> "Operation | Property":
+        """member as a member of alone's language, the class read again without its members, before its declaration says
+        its kind: the operation a getter is, for a property."""
+        if isinstance(member, Property) and kind != "property":
+            return alone.load_property(member)
         if isinstance(member, Operation):
-            return alone.load_operation(member)
-        if self.read.writes_properties_as_getters():
-            return self._getter(alone, member)
-        return alone.load_property(member)
-
-    def _getter(self, alone: "CodeClass", member: Property) -> Operation:
-        """The getter of alone's language that shows member, with no body yet."""
+            plain = alone.load_operation(member)
+            plain.is_static = False
+            return plain
         returned, _default = default_apart(member.type_hint)
         getter = alone.operation_type(member.name, return_type=returned)
-        getter.is_property = True
-        getter.description = member.description
+        getter.description, getter.is_private = member.description, member.is_private
         return getter
 
     def put_in(self, block: List[str], member: "Operation | Property") -> List[str]:

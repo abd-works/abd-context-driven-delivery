@@ -225,7 +225,8 @@ class OoadClass(OoadNode):
     @persisted
     def new_member(self, declaration: str) -> OoadClass:
         """Add a property or an operation declaration writes, such as `position: int` or `append(change: NodeChange):
-        NodeChange`, to this class's card in its markdown file: the card rendered again with the member by the
+        NodeChange`, to this class's card in its markdown file, of the kind it names in braces, `{property}` for one
+        code shows by a getter, `{classmethod}` or `{static}`: the card rendered again with the member by the
         markdown format's adapter over its own lines, every other line as it was, and the knowledge graph taking the
         member as the card now reads (``PersistentNode.rendered``, ``span_taken``); answer the class. The code that
         declares the class declares the member too, its declaration rendered again by its language's adapter

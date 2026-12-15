@@ -78,7 +78,26 @@ PARTS = (
     Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<"}),
 )
 
-FACTS = (*MEMBERS, *PARTS)
+# Members added, each of a kind its declaration names in braces before its name or after its type.
+ADDED = (
+    Fact("a property shown by a getter", _DESK, "new_member", {"declaration": "first_line(): Line {property}"},
+         {DESK_CARD: "+ first_line: Line\n", DESK: '    @property\n    def first_line(self) -> Line:\n        raise NotImplementedError\n'}),
+    Fact("a property shown by a getter, written without brackets", _DESK, "new_member", {"declaration": "{property} last_line: Line"},
+         {DESK_CARD: "+ last_line: Line\n", DESK: '    @property\n    def last_line(self) -> Line:\n        raise NotImplementedError\n'}),
+    Fact("an operation its class is handed", _DESK, "new_member", {"declaration": "opened(lines: list[Line]): Desk {classmethod}"},
+         {DESK_CARD: "+ {static} opened(lines: list[Line]): Desk\n", DESK: '    @classmethod\n    def opened(cls, lines: list[Line]) -> Desk:\n        raise NotImplementedError\n'}),
+    Fact("an operation its class answers", _DESK, "new_member", {"declaration": "{static} empty(): Desk"},
+         {DESK_CARD: "+ {static} empty(): Desk\n", DESK: '    @staticmethod\n    def empty() -> Desk:\n        raise NotImplementedError\n'}),
+    Fact("a private operation", _DESK, "new_member", {"declaration": "- tidy(): None"}, {DESK: "    def _tidy(self) -> None:\n        raise NotImplementedError\n"}),
+    Fact("the operation just added declared again", _DESK, "edit_member", {"member": f"{_DESK}/opened", "declaration": "opened(count: int): Desk"},
+         {DESK_CARD: "+ {static} opened(count: int): Desk\n", DESK: "    def opened(cls, count: int)"}),
+    Fact("a TypeScript property shown by a getter", _DRAWER, "new_member", {"declaration": "isOpen: boolean {property}"},
+         {TILL_CARD: "+ isOpen: boolean\n", TILL: "  get isOpen(): boolean {\n"}),
+    Fact("a TypeScript operation its class answers", _DRAWER, "new_member", {"declaration": "{static} empty(): Drawer"},
+         {TILL_CARD: "+ {static} empty(): Drawer\n", TILL: "  static empty(): Drawer {\n"}),
+)
+
+FACTS = (*MEMBERS, *PARTS, *ADDED)
 
 with description("the facts of a class's card and its code"):
     with context("each edited by its tool, named by the class's card"):
@@ -108,9 +127,12 @@ with description("an edit of a member a class cannot take"):
             "a member declared under another's name": refusal_of("edit_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", declaration="reopen(): None"),
             "a property moved before an operation": refusal_of("move_member_before", _LEDGER, LEDGER, member=f"{_LEDGER}/total", other=f"{_LEDGER}/close"),
             "a member handed to no class": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", to="shop/nothing"),
+            "a setter added": refusal_of("new_member", _DESK, DESK, declaration="{setter} taken(amount: int): None"),
+            "a field added as a class method": refusal_of("new_member", _DESK, DESK_CARD, declaration="opened: int {classmethod}"),
+            "a property added with parameters": refusal_of("new_member", _DESK, DESK, declaration="first(at: int): Line {property}"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
     with it("should be refused by name, with every file as it was"):
-        redeclared, moved = ("MemberNotRedeclarable", True), ("MemberNotMovable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, moved]))
+        redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, unwritten, unwritten, unwritten, moved]))

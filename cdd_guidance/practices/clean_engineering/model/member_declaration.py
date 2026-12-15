@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten, member_declared
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten, kind_apart, member_declared
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from cdd_guidance.practices.source_code import split_top_level
@@ -15,10 +15,6 @@ from cdd_guidance.practices.source_code import split_top_level
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.operation import Operation
 
-# The kinds of member a declaration names in braces before the member's name, such as `+ {static} create(): Cart`:
-# answered by the class, handed the class, shown as a property, setting one, or none of them.
-KINDS = ("static", "classmethod", "property", "setter", "instance")
-_KIND = re.compile(rf"\{{({'|'.join(KINDS)})\}}\s*")
 _ACCESS = re.compile(r"^\s*(?:([+\-#~])|(private)\b)\s*")
 
 
@@ -58,7 +54,7 @@ class MemberDeclaration:
     parameters: tuple[DeclaredParameter, ...] = ()
     # `+`, `-`, or nothing when the declaration marks no access.
     access: str = ""
-    # One of ``KINDS``, or nothing when the declaration names none.
+    # One of ``MEMBER_KINDS``, or nothing when the declaration names none.
     kind: str = ""
     default: Optional[str] = None
     description: Optional[str] = None
@@ -68,13 +64,12 @@ class MemberDeclaration:
     @classmethod
     def read(cls, written: str, description: str = "") -> "MemberDeclaration":
         """The declaration written; refused when it writes no member (*NoMemberWritten*)."""
-        kinds = _KIND.findall(written)
-        marked = _KIND.sub("", written).strip()
+        kind, marked = kind_apart(written)
         found = _ACCESS.match(marked)
         line = marked[found.end():] if found else marked
         member = member_declared(f"+ {line}")
         private = found is not None and found.group(1) != "+"
-        said = {"access": ("-" if private else "+") if found else "", "kind": kinds[0] if kinds else "", "description": description or None, "line": line}
+        said = {"access": ("-" if private else "+") if found else "", "kind": kind, "description": description or None, "line": line}
         if isinstance(member, Property):
             signature, default = default_apart(line)
             return cls(member.name, False, signature.partition(":")[2].strip(), default=default, **said)
