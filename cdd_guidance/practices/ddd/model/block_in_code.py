@@ -1,6 +1,6 @@
-"""The class a building block a tool adds to an aggregate is declared as in the code that declares the aggregate's other
-classes, so the domain model never holds a block its code lacks: the tactics fidelity's format is the code (card
-8cfd345b1482)."""
+"""The class a building block a tool adds to an aggregate, or moves to it, is declared as in the code that declares the
+aggregate's other classes, so the domain model never holds a block its code lacks: the tactics fidelity's format is the
+code (cards 8cfd345b1482, aca5a0f9c732)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import joined_module_path
+from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
+from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MODULE_LINE
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
@@ -56,3 +58,40 @@ class BlockInCode:
         model = adapter()
         module = model.load_module(Module(joined_module_path(place), 1))
         return model.render_class(card.write_into(module, place), [], model)
+
+
+class BlockClassMove:
+    """*BlockClassMove* is a building block's class moved with its card to the code that declares the classes of another
+    aggregate, since a read joins a block to its aggregate by the folder of its code: the class as it stands, its
+    `Module:` line naming the aggregate it joins, and each import of it written again (*ClassMove*). declared is the
+    class the code declares the block as; code the file it goes to."""
+
+    def __init__(self, declared: Node, code: str) -> None:
+        self._declared = OoadClass.from_graph_node(declared, declared.practice)
+        self._move = ClassMove(self._declared, code)
+
+    def checked(self) -> BlockClassMove:
+        """This move, once nothing refuses the class's before a line is written (*ClassNotMovable*)."""
+        self._move.checked()
+        return self
+
+    def made(self, left: list[str], joined: list[str]) -> None:
+        """Write the move, the labels of the aggregate the block left and of the one it joined, each outermost first,
+        naming the place its doc comment says it is kept in; the knowledge graph then holds each code file as it
+        reads now."""
+        self._module_line_written(left, joined)
+        self._move.made()
+
+    def _module_line_written(self, left: list[str], joined: list[str]) -> None:
+        """Write joined in place of left on the line of the class's doc comment that names its modules, when it has
+        one."""
+        place = self._declared._graph_node.source
+        path = Path(self._declared._graph_node.practice.reading.in_graph.source_root) / place.file
+        texts = self._declared.persisted_on.file_texts
+        lines = list(texts.of(path))
+        named, names = (f"{MODULE_LINE} {joined_module_path(each)}" for each in (left, joined))
+        at = next((at for at in range(place.start_line - 1, place.end_line) if named in lines[at]), None)
+        if at is None:
+            return
+        lines[at] = lines[at].replace(named, names)
+        texts.write(path, lines)

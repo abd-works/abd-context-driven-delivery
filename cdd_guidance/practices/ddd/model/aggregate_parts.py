@@ -13,10 +13,8 @@ if TYPE_CHECKING:
 _ROOT, _REPOSITORY = "EntityRoot", "Repository"
 # The blocks code declares as classes of their own in their aggregate's folder, which no tool writes in code yet.
 _CODED_KINDS = (_ROOT, "Entity", "ValueObject")
-# The card of the Class tools robot that writes a new class in a module's folder, and the one that moves a class to a
-# file of another folder: until each is done, code refuses what it would write.
+# The card of the Class tools robot that writes a new class in a module's folder: until it is done, code refuses one.
 NEW_CLASS_IN_CODE = "Class tools card 5f6847ca70a3"
-CLASS_MOVED_IN_CODE = "Class tools card fd950eebb615"
 
 
 class AggregateRuleBroken(ValueError):
@@ -69,9 +67,9 @@ class AggregateParts:
         return next((edge.child.source.file for part in self._parts for edge in index.leaving(part) if edge.kind == "isA" and edge.child.source is not None), "")
 
     def let_in_code(self, edit: str, kind: str | None) -> None:
-        """Refuse edit when it would bring an entity or a value object into parts whose classes code declares, as a new
-        card or one moved from another aggregate, since no tool writes its class there yet (*ClassNotYetCoded*). A block
-        already in the parts that changes its kind keeps the class it has."""
+        """Refuse edit when it would bring an entity or a value object no code declares into parts whose classes code
+        declares, as a new card or one moved from another aggregate, since no tool writes its class there yet
+        (*ClassNotYetCoded*). A block already in the parts that changes its kind keeps the class it has."""
         if kind in _CODED_KINDS and (code := self.code_file):
             raise ClassNotYetCoded(edit, code, self.aggregate.path)
 
@@ -91,3 +89,11 @@ class AggregateParts:
         others = [each.path for each in self._parts if each is not block and each.type != "DomainEvent"]
         if block.type == _ROOT and others and [each for each in self._parts if each.type == _ROOT] == [block]:
             raise AggregateRuleBroken(edit, f"{block.path} is the only root of {self.aggregate.path}, which still holds {', '.join(others)}; aggregate.change_root makes another entity the root, else remove those first")
+
+    def file_for_class(self, edit: str, declared_in: str) -> str:
+        """The code file the class of a block moved to these parts goes to, declared in declared_in until now: the file
+        that declares their classes. Parts no code declares have no such file, and a read would put the block back in
+        the aggregate whose folder its class stayed in, so edit is refused."""
+        if not self.code_file:
+            raise AggregateRuleBroken(edit, f"{declared_in} declares it, and no code declares a class of {self.aggregate.path}, so its class would have no file to go to; declare the root of {self.aggregate.path} in code first")
+        return self.code_file

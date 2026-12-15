@@ -10,7 +10,7 @@ from expects import be_below, be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, CODE, DOCUMENT, ORDER_PY, DomainOnGraph
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, CODE, DOCUMENT, ORDER_PY, DomainOnGraph, DomainOpenedByNames
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.nodes import Aggregate
 from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
@@ -174,11 +174,38 @@ with description("the entities and value objects of an aggregate") as self:
         with it("should refuse an entity added beside a block, naming the card that writes a new class in code"):
             expect(self.beside_root).to(contain(CODE, "Class tools card 5f6847ca70a3"))
 
-        with it("should refuse to move a block code declares, naming the card that moves a class to another file"):
-            expect(self.moved).to(contain(CODE, "Class tools card fd950eebb615"))
+        with it("should refuse to move a block code declares to an aggregate no code declares, its class having no file to go to"):
+            expect(self.moved).to(contain(CODE, "no code declares a class of ordering/basket"))
 
         with it("should write nothing of what it refused"):
             expect(self.beside).to(equal(BOOKSHOP))
 
         with it("should take a new value object in an aggregate no code declares"):
             expect(self.shop.text).to(contain("#### Voucher <<Value Object>>\n"))
+
+    with context("with a value object code declares, named by its card, moved to another aggregate code declares"):
+        with before.all:
+            self.shop = DomainOnGraph(code=ORDER_PY, basket_code=BASKET_PY)
+            line = DomainClass.from_graph_node(self.shop.node("ordering/order/order-line"), self.shop.practice, DOCUMENT)
+            line.move_under("ordering/basket", "ordering/basket/basket")
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should move its class and its card to the other aggregate"):
+            basket = (self.shop.root / BASKET_CODE).read_text(encoding="utf-8")
+            expect(["class OrderLine" in self.shop.code, "class OrderLine:\n    \"\"\"Module: Ordering | custom · Basket\"\"\"\n" in basket, "before an order.\n\n#### OrderLine <<Value Object>>\n" in self.shop.text]).to(equal([False, True, True]))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.shop.held).to(equal(self.shop.read_afresh))
+
+    with context("with a value object code declares moved, in a graph that has not read the other aggregate's code yet"):
+        with before.all:
+            self.shop = DomainOpenedByNames(code=ORDER_PY, basket_code=BASKET_PY)
+            self.shop.edited("ordering/order/order-line", "move_under", "ordering/basket")
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read that code and move its class there"):
+            expect(["class OrderLine" in self.shop.code, "class OrderLine" in (self.shop.root / BASKET_CODE).read_text(encoding="utf-8")]).to(equal([False, True]))

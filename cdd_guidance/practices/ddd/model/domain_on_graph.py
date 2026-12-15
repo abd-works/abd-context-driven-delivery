@@ -15,6 +15,7 @@ from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, Co
 
 DOCUMENT = ".context/domain-model.md"
 CODE = "ordering/order/order.py"
+BASKET_CODE = "ordering/basket/basket.py"
 # The file of each bounded context, which marks the folder its code is in and links the aggregates it holds.
 _LINK = "../../.context/domain-model.md"
 _CONTEXT_FILES = {
@@ -150,6 +151,23 @@ class OrderLine:
 
     title: Title
 '''
+# The code that declares Basket, in the folder that makes it an aggregate, so a block can move from one aggregate's code to
+# another's.
+BASKET_PY = '''from __future__ import annotations
+
+# === Ordering | custom · Basket ===
+
+
+@aggregate_root
+@entity
+class Basket:
+    """Module: Ordering | custom · Basket"""
+
+    basketId: BasketId
+
+    def empty(self) -> None:
+        raise NotImplementedError
+'''
 # The formats a session that writes both files chooses for each DDD fidelity: the domain model document for the model,
 # and the code for tactics, as the tactics fidelity writes the blocks code declares.
 BOTH_FILES = {"model": ["markdown"], "tactics": ["python"]}
@@ -157,11 +175,11 @@ _KINDS: dict[str, type] = {"BoundedContext": BoundedContext, "Aggregate": Aggreg
 
 
 class DomainOnGraph(FileOnGraph):
-    """The bookshop's domain model read into a graph of its own, with the code beside it when it is given, written in the
+    """The bookshop's domain model read into a graph of its own, with the code of Order, and Basket's, beside it when given, written in the
     formats chosen for each fidelity, as a session chooses them, when they are given (``BOTH_FILES``)."""
 
-    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None) -> None:
-        self._code = code
+    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None, basket_code: str = "") -> None:
+        self._code = {file: written for file, written in {CODE: code, BASKET_CODE: basket_code}.items() if written}
         self._formats = formats
         super().__init__("ddd", DOCUMENT, text)
 
@@ -177,13 +195,17 @@ class DomainOnGraph(FileOnGraph):
             return super()._read()
         from harness.graph.graph import Graph
 
-        if not (self.root / CODE).is_file():
-            for name, text in {CODE: self._code, **_CONTEXT_FILES}.items():
+        self._files_written()
+        graph = Graph()
+        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, *self._code, *_CONTEXT_FILES])
+        return graph.practices.named("ddd")
+
+    def _files_written(self) -> None:
+        """Write the code and each bounded context's file beside the domain model, once."""
+        if not any((self.root / name).is_file() for name in _CONTEXT_FILES):
+            for name, text in {**self._code, **_CONTEXT_FILES}.items():
                 (self.root / name).parent.mkdir(parents=True)
                 (self.root / name).write_text(text, encoding="utf-8", newline="\n")
-        graph = Graph()
-        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, CODE, *_CONTEXT_FILES])
-        return graph.practices.named("ddd")
 
     @property
     def code(self) -> str:
@@ -200,6 +222,23 @@ class DomainOnGraph(FileOnGraph):
     def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> None:
         getattr(self.tools_of(path), tool)(*arguments, **named)
 
+
+class DomainOpenedByNames(DomainOnGraph):
+    """The bookshop with its code in a graph opened by names, as a session opens it: each code file is read once a tool
+    names a node it holds, so an edit meets an aggregate whose code the graph has not read yet."""
+
+    def _read_files(self) -> Any:
+        from harness.graph.graph import Graph
+        from harness.guidance.guidance import PRACTICE_CATALOGUE
+
+        self._files_written()
+        graph = Graph(PRACTICE_CATALOGUE.create_all())
+        graph.reads.open_names(self.root)
+        return graph.practices.named("ddd")
+
+    def tools_of(self, path: str) -> Any:
+        self.practice.reading.graph.reads.open_path("ddd", path)
+        return super().tools_of(path)
 
 
 class AggregateViewDrawn:
@@ -219,10 +258,10 @@ class AggregateViewDrawn:
 
 class EditedShop:
     """The bookshop once one tool edited the node at path, with how long the edit took and its aggregate view drawn
-    again from the model the graph then holds; with Order's code and the formats chosen, when given."""
+    again from the model the graph then holds; with Order's code, Basket's and the formats chosen, when given."""
 
-    def __init__(self, path: str, tool: str, *arguments: Any, code: str = "", formats: dict[str, list[str]] | None = None) -> None:
-        self.shop = DomainOnGraph(code=code, formats=formats)
+    def __init__(self, path: str, tool: str, *arguments: Any, code: str = "", formats: dict[str, list[str]] | None = None, basket_code: str = "") -> None:
+        self.shop = DomainOnGraph(code=code, formats=formats, basket_code=basket_code)
         started = time.perf_counter()
         self.shop.edited(path, tool, *arguments)
         self.took = time.perf_counter() - started

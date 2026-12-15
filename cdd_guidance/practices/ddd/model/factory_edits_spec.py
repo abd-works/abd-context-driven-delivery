@@ -7,7 +7,7 @@ already declares it (``aggregate-view-only``)."""
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOTH_FILES, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -22,6 +22,10 @@ class OrderFactory:
     def create(self, title: Title) -> Order:
         raise NotImplementedError
 '''
+# Basket's code once OrderFactory joined it: after its own class, the root it creates imported from Order's code.
+_BASKET_PY_WITH_FACTORY = (BASKET_PY + _ORDER_PY_WITH_FACTORY.removeprefix(ORDER_PY).replace("custom · Order", "custom · Basket")).replace(
+    "annotations\n", "annotations\n\nfrom ordering.order.order import Order\n", 1
+)
 # The class aggregate.new_factory declares for GiftFactory after the classes of the code of Order, as tactics writes it.
 _GIFT_FACTORY_PY = '''
 
@@ -230,3 +234,39 @@ with description("the factories of an aggregate") as self:
 
             with it("should answer within the target of one node edit"):
                 expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a factory its code declares moved under another aggregate code declares"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/order-factory", "move_under", "ordering/basket", code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES, basket_code=BASKET_PY)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should take its class out of the code of the aggregate it left, its decorator with it"):
+                expect(self.edited.shop.code).to(equal(ORDER_PY))
+
+            with it("should declare its class in the code of the aggregate it joined, naming that aggregate and importing the root it creates"):
+                expect((self.edited.shop.root / BASKET_CODE).read_text(encoding="utf-8")).to(equal(_BASKET_PY_WITH_FACTORY))
+
+            with it("should write its card in the aggregate it joined"):
+                expect(self.edited.shop.text.partition("### Basket\n")[2].partition("## Catalogue")[0]).to(contain("#### OrderFactory <<Factory>>\n"))
+
+            with it("should leave the knowledge graph holding what a read of every file gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a factory its code declares moved under an aggregate no code declares"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)
+                self.refusal = refusal_of(self.shop, "ordering/order/order-factory", "move_under", "ordering/basket")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should refuse it, its class having no file to go to"):
+                expect(self.refusal).to(contain(CODE, "no code declares a class of ordering/basket"))
+
+            with it("should leave its card and its class as they were"):
+                expect((self.shop.text, self.shop.code)).to(equal((BOOKSHOP, _ORDER_PY_WITH_FACTORY)))

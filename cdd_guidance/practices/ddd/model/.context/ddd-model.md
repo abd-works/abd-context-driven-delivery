@@ -277,6 +277,8 @@ their order, a repository drawn inside its root's card, and the invariants it li
 	// the card a class read from code or a class drawing is, holding its own members and intent, without its constructor
 + written_everywhere(change: NodeChange): None
 + references_renamed(format: str, old: str, new: str): None
++ parent_at(path: str): PersistentNode
++ {static} replayed_at(change: NodeChange, call: ToolCall): PersistentNode
 
 ## Entity : DomainClass
 
@@ -342,6 +344,15 @@ A new building block of an aggregate as the code that declares the aggregate's c
 ------
 ----
 + declared(card: DomainClass, place: list[str]): None
+
+## BlockClassMove
+
+A building block's class moved with its card to the code that declares the classes of another aggregate (`block_in_code.py`): its class and decorators as they stand, the `Module:` line of its doc comment naming the aggregate it joins, and each import of it written again (*ClassMove*). A read joins a block to its aggregate by the folder of its code, so a card moved without its class would be read back under the aggregate it left; a move to an aggregate no code declares is refused before a line is written.
+
+------
+----
++ checked(): BlockClassMove
++ made(left: list[str], joined: list[str]): None
 
 ## MarkdownBoundedContextMap : BoundedContextMap
 

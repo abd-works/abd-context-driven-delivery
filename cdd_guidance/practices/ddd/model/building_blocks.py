@@ -20,7 +20,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
-from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
 from harness.markdown.format import Format
 from harness.markdown.markdown import heading_anchor
 from harness.mcp.mcp_annotations import mcp
@@ -32,7 +32,8 @@ from cdd_guidance.practices.clean_engineering.model import marks_in
 from cdd_guidance.practices.clean_engineering.model.class_parts import PART_EDITS
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
-from cdd_guidance.practices.ddd.model.aggregate_parts import CLASS_MOVED_IN_CODE, AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
@@ -43,6 +44,7 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
     from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContextMap
+    from harness.agent_tools.tool_call import ToolCall
     from harness.graph.change_log import NodeChange
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
@@ -53,6 +55,11 @@ if TYPE_CHECKING:
 # The facts of a building block its declaration in code writes too, which the class Clean Engineering read there holds.
 # The order a card writes the stereotypes it knows, before any other.
 _ORDER = ("Aggregate Root", "Entity", "Value Object", "Repository")
+
+
+def _is_code(file: str) -> bool:
+    """Whether file, named from the practice's root, holds code rather than a document or a drawing."""
+    return Format.from_extension(PurePath(file).suffix).is_code
 
 
 def plain_name(text: str) -> str:
@@ -129,17 +136,20 @@ class DomainNode(PersistentNode):
         return self
 
     def part_at(self, path: str) -> PersistentNode:
-        """The node at path written in this node's file (``PersistentNode.part_at``), else the node at path that this
-        node's file, a document that describes the domain, heads (``DddReading.document_place``), such as a bounded
-        context read from its own file that an aggregate of the domain model is moved under."""
+        """The node at path written in this node's file (``PersistentNode.part_at``), else the node at path that the
+        document describing this node heads (``DddReading.document_place``), such as a bounded context read from its own
+        file that an aggregate of the domain model is moved under, or the aggregate a block named by its code is moved
+        to."""
         try:
             return super().part_at(path)
         except NodeNotReplayable:
             reading = self._graph_node.practice.reading
-            found = next((each for each in reading.in_graph.nodes_at_path(path) if (place := reading.document_place(each)) is not None and place.file == self.change_file), None)
+            own = reading.document_place(self._graph_node)
+            document = own.file if own is not None else self.change_file
+            found = next((each for each in reading.in_graph.nodes_at_path(path) if (place := reading.document_place(each)) is not None and place.file == document), None)
             if found is None:
                 raise
-            return found if isinstance(found, PersistentNode) else type(self).from_graph_node(found, self._graph_node.practice, self.change_file)
+            return found if isinstance(found, PersistentNode) else type(self).from_graph_node(found, self._graph_node.practice, document)
 
     def move_checked(self, parent: PersistentNode, before: str = "") -> NodeMove:
         """This node's move under parent, just before the child at the path before, refused when the graph cannot hold
@@ -449,32 +459,59 @@ class DomainClass(DomainNode, OoadClass):
 
     def moved_under(self, parent: PersistentNode, before: str = "") -> "DomainClass":
         """Move this block's card under parent, another aggregate of its document or its own, the base class's
-        ``move_under`` tool. A move that takes an aggregate's only root from its parts, or puts a second root or
-        repository in parent, is refused before any line is written (*AggregateRuleBroken*)."""
-        move = NodeMove(self, parent, before).checked()
+        ``move_under`` tool, whether the document or the code that declares it names it; the class code declares it as
+        goes with it to the code that declares parent's classes (*BlockClassMove*). A move that takes an aggregate's
+        only root from its parts, puts a second root or repository in parent, or leaves its class no file to go to, is
+        refused before any line is written (*AggregateRuleBroken*, *ClassNotMovable*)."""
+        node = self._graph_node
+        place = node.practice.reading.document_place
+        card_place = place(node)
+        named_by_card = DomainClass.from_graph_node(node, node.practice, card_place.file) if card_place is not None else self
+        move = named_by_card.move_checked(parent, before)
         if move.changes_nothing:
             return self
-        node = self._graph_node
-        parts = AggregateParts.holding(node)
-        if parts is not None and parts.aggregate is not move.parent:
-            edit = f"moving {node.path} to {move.parent.path}"
-            parts.let_go(edit, node)
-            AggregateParts(move.parent).let_in(edit, node.type)
-            if self._declared_class is not None:
-                raise AggregateRuleBroken(edit, f"{self._declared_class.source.file} declares it, in the folder that makes it part of {parts.aggregate.path}, and a class is not moved to a file of another aggregate's folder in code yet; {CLASS_MOVED_IN_CODE} moves it there")
-            AggregateParts(move.parent).let_in_code(edit, node.type)
-        place = node.practice.reading.document_place
+        class_move = self._class_move_let(move)
+        left, joined = [], []
 
         def edited(sections: "DescribedSections", line: int) -> None:
             card = sections.card(line)
-            sections.holder_of(card).classes.remove(card)
+            holder, taker = sections.holder_of(card), sections.aggregate(place(move.parent).line)
             beside = sections.card(place(move.sibling).line) if move.sibling is not None and move.sibling.type in BUILDING_BLOCK_KINDS else None
-            sections.aggregate(place(move.parent).line).put_card(card, beside)
+            left.extend(holder.place_labels)
+            joined.extend(taker.place_labels)
+            holder.classes.remove(card)
+            taker.put_card(card, beside)
 
         def taken() -> None:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
 
-        return self.document_edited("move_under", edited, taken)
+        self.document_edited("move_under", edited, taken)
+        if class_move is not None:
+            class_move.made(left, joined)
+            self._added = self._block_read_again(f"{move.parent.path}/{node.local_name}", card_place.file)
+        return self
+
+    def _class_move_let(self, move: NodeMove) -> "BlockClassMove | None":
+        """The move of the class code declares this block as to the code of the aggregate move takes the block to, once
+        both aggregates let the block move (*AggregateParts*); none for a block no code declares, or one that stays in
+        its aggregate."""
+        node, declared = self._graph_node, self._declared_class
+        parts, joined = AggregateParts.holding(node), AggregateParts(move.parent)
+        if parts is None or parts.aggregate is move.parent:
+            return None
+        edit = f"moving {node.path} to {move.parent.path}"
+        parts.let_go(edit, node)
+        joined.let_in(edit, node.type)
+        if declared is None:
+            joined.let_in_code(edit, node.type)
+            return None
+        return BlockClassMove(declared, joined.file_for_class(edit, declared.source.file)).checked()
+
+    def _block_read_again(self, path: str, document: str) -> "Node":
+        """The block at path, once the graph read document, which writes its card, again beside its class in the code
+        the class went to, so the two are joined as a read of both files joins them."""
+        self.persisted_on.reads.refresh([str(self._source_root / document)], apart=False, checks=False)
+        return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a building block: its identity and its links are rendered in each format, in code
@@ -889,6 +926,29 @@ class DomainClass(DomainNode, OoadClass):
             prop.arrow.derive()
         module.classes.append(written)
         return written
+
+    @classmethod
+    def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
+        """The block at the change's path in its file, as a class is found (``OoadClass.replayed_at``); for a change
+        named by the code its class has since left with it for another aggregate's (*BlockClassMove*), the block at that
+        path, the one the move gave it (``Graph.node_changed_by``), in the code that declares it now, so the formats
+        written after the move's answer, and a replay, find it."""
+        try:
+            return super().replayed_at(change, call)
+        except PersistentNodeNotFound:
+            if not _is_code(change.file):
+                raise
+            in_graph = call.session.session_graph.graph.practices.of(cls.practice_class).reading.in_graph
+            moved = next((each for each in in_graph.nodes_at_path(change.node_path) if each.type in BUILDING_BLOCK_KINDS and each.source is not None and _is_code(each.source.file)), None)
+            if moved is None:
+                raise
+            return cls._standing_on_held(moved, moved.source.file)
+
+    def parent_at(self, path: str) -> PersistentNode:
+        """The aggregate at path this block is moved under, its code read first: a graph opened by names holds an
+        aggregate no tool named yet without its code (``GraphReads.open_path``), and the block's class goes there."""
+        self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
+        return super().parent_at(path)
 
 
 def identities_of(block: str, properties: "list[tuple[str, str]]") -> list[str]:

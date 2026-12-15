@@ -8,9 +8,11 @@ from mamba import context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a graph applies as overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ddd.model.domain_on_graph import _CONTEXT_FILES, BOOKSHOP, CODE, DOCUMENT, ORDER_PY
+from cdd_guidance.practices.ddd.model.domain_on_graph import _CONTEXT_FILES, BASKET_CODE, BASKET_PY, BOOKSHOP, CODE, DOCUMENT, ORDER_PY
 from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.graph import Graph
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.mcp.mcp_server import ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
@@ -26,7 +28,7 @@ _AGGREGATE_FOLDER = "ordering/order"
 
 
 class _Bookshop:
-    """A throwaway project of the bookshop's domain model and the code of its orders, its formats markdown and python."""
+    """A throwaway project of the bookshop's domain model and the code of its orders and baskets, its formats markdown and python."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
@@ -34,7 +36,7 @@ class _Bookshop:
         session = self.root / ".sessions" / "bookshop"
         session.mkdir(parents=True)
         (session / "session.json").write_text(json.dumps({"name": "bookshop"}), encoding="utf-8")
-        for path, written in {DOCUMENT: BOOKSHOP, CODE: ORDER_PY, **_CONTEXT_FILES}.items():
+        for path, written in {DOCUMENT: BOOKSHOP, CODE: ORDER_PY, BASKET_CODE: BASKET_PY, **_CONTEXT_FILES}.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(written, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
@@ -49,15 +51,33 @@ class _Bookshop:
         self.server.answer(tool, called)
         return self
 
+    def edited_for_a_chat(self, tool: str, file: str, path: str, **arguments: object) -> "_Bookshop":
+        """This bookshop once tool edited the block at path for a chat: the edit answered, then each other format
+        written on the block as the graph holds it by then."""
+        called = ToolCall({"file": file, "read_path": path, **arguments}, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(called):
+            self.server.answer(tool, called)
+        WRITES_AFTER_ANSWER.of(self._graph.changes).write_waiting()
+        return self
+
+    @property
+    def _graph(self) -> Graph:
+        return ToolCall({}, self.root).session.graph
+
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
 
     def drift(self) -> list:
         """What the graph holds after the edit that a read of the files does not give, and the other way round."""
         held = self._nodes()
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE)], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE, BASKET_CODE)], apart=False, checks=False)
         read = self._nodes()
         return [each for each in (*held, *read) if each not in held or each not in read]
+
+    @property
+    def failed_writes(self) -> list:
+        """What each format could not write of the edits made."""
+        return [failure for format in self._graph.active_formats if (failure := self._graph.changes.failure_of(format))]
 
     def _nodes(self) -> list:
         nodes = ToolCall({}, self.root).session.graph.practices.opened["ddd"].reading.in_graph
@@ -119,6 +139,13 @@ with description("a building block code declares and the domain model draws"):
                 expect(shop.text(CODE)).to(contain("@aggregate_root\n@entity\nclass OrderLine:"))
                 expect(shop.text(CODE)).not_to(contain("@aggregate_root\n@entity\nclass Order:"))
                 expect(shop.drift()).to(be_empty)
+
+        with it("should move to another aggregate with its class, every format written"):
+            for file in (CODE, DOCUMENT):
+                shop = _Bookshop().edited_for_a_chat("domain-class.move_under", file, _LINE, parent="ordering/basket")
+                expect(("class OrderLine" in shop.text(CODE), "class OrderLine" in shop.text(BASKET_CODE))).to(equal((False, True)))
+                expect(shop.drift()).to(be_empty)
+                expect(shop.failed_writes).to(be_empty)
 
     with context("with a member added on its card"):
         with it("should declare the member in its code"):
