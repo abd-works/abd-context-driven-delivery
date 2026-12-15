@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 from harness.graph.file_lines import text_at
 from harness.graph.node_lines import NodeLines
@@ -35,7 +35,27 @@ _BULLET = re.compile(r"^\s*[-*]\s+(.+)$")
 _NAMED_WITH_NOTE = re.compile(r"^(\*{1,2}|_)(?P<name>.+?)\1(?=\s|$)")
 _STORIES_LABEL = "**Stories in this increment:**"
 _RETIRES_LABEL = "**Stories this increment retires:**"
+# A heading as high as an increment's or higher, which ends the increment above it when it heads none itself.
+_SECTION_HEADING = re.compile(r"^#{1,3}\s+\S")
+_FENCE = "```"
 _NEW_THIN_SLICE = ["# Thin slicing", "", "## Increments", ""]
+
+
+def increment_headings(lines: Sequence[str]) -> List[Optional["re.Match"]]:
+    """The heading of the increment each of lines, those of a thin slice, is written under, its own heading line among
+    them; none for a line of no increment. An increment ends at the next heading as high as its own or higher, so a
+    section a person wrote after it, such as `## What is next`, is the thin slice's own, and no edit of the increment
+    touches it. A `#` in a fenced block heads nothing."""
+    under: List[Optional["re.Match"]] = []
+    heading, fenced = None, False
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith(_FENCE):
+            fenced = not fenced
+        elif not fenced and _SECTION_HEADING.match(line):
+            heading = _INCREMENT_H3.match(line)
+        under.append(heading)
+    return under
 
 
 class IncrementLines:
@@ -124,12 +144,14 @@ class MarkdownIncrement(Increment):
 
 class ThinSlice:
     """The thin slice file one markdown story map keeps its increments in, with the lines it was read with: those above
-    its first increment, the number its first increment carries, and its text then."""
+    its first increment, the sections a person wrote after each increment as read, the number its first increment
+    carries, and its text then."""
 
     def __init__(self, path: Path, reading: "_ThinSliceReading", text: str) -> None:
         """The thin slice at path as reading read text, the file then; text is empty for a thin slice not written yet."""
         self.path = path
         self.above = reading.above
+        self.after = reading.after
         self.first_number = reading.first_number
         self.text_as_read = text
 
@@ -147,13 +169,28 @@ class ThinSlice:
 
     def text(self, increments: List[MarkdownIncrement]) -> str:
         """The thin slice delivering increments: its lines above them, then each increment in order, one added since
-        apart from the one before it."""
+        apart from the one before it. The sections after an increment as read stay where they stood, after as many
+        increments as read, an increment added since written above them."""
         body: List[str] = []
+        after = list(self.after)
+        held: List[str] = []
         for index, increment in enumerate(increments):
+            if increment.lines is not None:
+                body.extend(held)
+                held = after.pop(0) if after else []
             if increment.lines is None and body[-1:] not in ([], [""]):
                 body.append("")
             body.extend(increment.thin_slice_lines(self.first_number + index))
+        for section in (held, *after):
+            body.extend([""] if section and body[-1:] not in ([], [""]) else [])
+            body.extend(section)
         return "\n".join([*self.above, *body]).rstrip("\n") + "\n"
+
+
+def headings_at(lines: Sequence[str]) -> List[int]:
+    """The place of each increment's heading among lines, those of a thin slice, counted from 0."""
+    under = increment_headings(lines)
+    return [at for at, heading in enumerate(under) if heading is not None and (at == 0 or under[at - 1] is not heading)]
 
 
 class _IncrementPlace:
@@ -187,7 +224,7 @@ class NumberedIncrements:
         self._lines = text.splitlines(keepends=True)
 
     def numbered(self) -> str:
-        headed = [at for at, line in enumerate(self._lines) if _INCREMENT_H3.match(line.strip())]
+        headed = headings_at(self._lines)
         if not headed:
             return "".join(self._lines)
         numbers = sorted(int(_INCREMENT_H3.match(self._lines[at].strip()).group(1)) for at in headed)
@@ -312,12 +349,12 @@ class DeliveredLines:
     def _read(self) -> List[_IncrementPlace]:
         places: List[_IncrementPlace] = []
         in_stories = False
+        headed, under = headings_at(self._lines), increment_headings(self._lines)
         for at, raw in enumerate(self._lines):
-            heading = _INCREMENT_H3.match(raw.strip())
-            if heading is not None:
-                places.append(_IncrementPlace(strip_markup(heading.group(2))))
+            if at in headed:
+                places.append(_IncrementPlace(strip_markup(under[at].group(2))))
                 in_stories = False
-            elif places:
+            elif under[at] is not None:
                 in_stories = self._read_line(raw, at, places[-1], in_stories)
         return places
 
@@ -357,6 +394,8 @@ class _ThinSliceReading:
         self.story_map = story_map
         self.file = file
         self.above: List[str] = []
+        # For each increment read, the sections written after it, up to the next increment.
+        self.after: List[List[str]] = []
         self.first_number = 1
         self.increments: List[MarkdownIncrement] = []
         self.in_stories = False
@@ -365,12 +404,14 @@ class _ThinSliceReading:
         self._stories_by_name: Optional[Dict[str, "Story"]] = None
 
     def read(self, lines: List[str]) -> List[MarkdownIncrement]:
-        for number, raw in enumerate(lines, start=1):
-            heading = _INCREMENT_H3.match(raw.strip())
-            if heading is not None:
-                self._open(raw, heading, number)
-            elif self.increments:
+        headed, under = headings_at(lines), increment_headings(lines)
+        for at, raw in enumerate(lines):
+            if at in headed:
+                self._open(raw, under[at], at + 1)
+            elif under[at] is not None:
                 self._read_line(raw, self.increments[-1])
+            elif self.increments:
+                self.after[-1].append(raw)
             else:
                 self.above.append(raw)
         self._close()
@@ -386,6 +427,7 @@ class _ThinSliceReading:
         increment.source = source_at(self.file, number)
         increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments))
         self.increments.append(increment)
+        self.after.append([])
         self.in_stories = False
         self.in_retires = False
 

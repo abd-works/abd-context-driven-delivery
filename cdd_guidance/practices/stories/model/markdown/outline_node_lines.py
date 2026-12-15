@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Optional
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines, without_blank_end
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
-from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN
+from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN, opens_section_beside
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ends_story_notes
@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 
 class OutlineNodeLines(HeadingNodeLines):
     """*OutlineNodeLines* are the lines an outline story map writes one epic or story on: its heading, and the lines
-    under it up to the next epic or story heading, or to the first of the document's own sections after the map, as
-    the outline's read takes them (*OutlineMapReading*). The lines under the heading hold its description, and an
+    under it up to the next epic or story heading, to the first of the document's own sections after the map, or to a
+    section a person wrote beside it (``opens_section_beside``), as the outline's read takes them (*OutlineMapReading*). The lines under the heading hold its description, and an
     epic's estimate, which a description edit keeps."""
 
     def heads_next(self, line: str) -> bool:
@@ -38,6 +38,19 @@ class OutlineNodeLines(HeadingNodeLines):
 
     def ends_outline(self, line: str) -> bool:
         return bool(_DOCUMENT_SECTION.match(line))
+
+    @property
+    def _span(self) -> tuple[int, int]:
+        return self._up_to_section_beside(*super()._span)
+
+    @property
+    def _span_with_under(self) -> tuple[int, int]:
+        return self._up_to_section_beside(*super()._span_with_under)
+
+    def _up_to_section_beside(self, start: int, end: int) -> tuple[int, int]:
+        """The lines from start to end, up to a section a person wrote beside the epic or story."""
+        lines = self._stripped
+        return start, next((at for at in range(start, end) if opens_section_beside(lines[at], lines[start - 1])), end)
 
     def heading_held_in(self, description: str) -> Optional[str]:
         """The first line of description an outline story map would read as more than a description: a heading of any

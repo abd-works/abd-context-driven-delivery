@@ -41,6 +41,20 @@ _OUTLINE_INDENT = 4
 # levels that heads no epic or story, such as a discovery document's `## Scope boundary`.
 _DOCUMENT_SECTION = re.compile(r"^(?:-{3,}|#{1,2}\s+(?!\(E\)|\(S[:)]).+)\s*$")
 
+_HEADING = re.compile(r"^(?P<marks>#{1,6})\s+\S")
+# The level of an epic or story written as an indented line, below every marked heading.
+_BELOW_MARKS = 7
+
+
+def opens_section_beside(line: str, heading: str) -> bool:
+    """Whether line heads a section a person wrote beside the epic or story heading heads, not under it: a heading of no
+    epic or story, as high as that one or higher, which ends its lines."""
+    found = _HEADING.match(line)
+    if found is None or _OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line):
+        return False
+    own = _HEADING.match(heading)
+    return len(found.group("marks")) <= (len(own.group("marks")) if own else _BELOW_MARKS)
+
 
 def is_outline(lines: List[str]) -> bool:
     """Whether the lines are a story map in the outline notation."""
@@ -257,8 +271,13 @@ class OutlineLines:
 
     def read_from(self, node: "StoryNode") -> None:
         """Give node the description its lines hold, an epic's estimate line aside, and keep that description as read."""
-        self.description = "\n".join(line for line in self.lines if not _OUTLINE_ESTIMATE_PATTERN.match(line)).strip()
+        self.description = "\n".join(line for line in self._own if not _OUTLINE_ESTIMATE_PATTERN.match(line)).strip()
         node.description_text = self.description
+
+    @property
+    def _own(self) -> List[str]:
+        """Its lines up to a section a person wrote beside it (``opens_section_beside``)."""
+        return self.lines[:next((at for at, line in enumerate(self.lines) if self.heading and opens_section_beside(line, self.heading)), len(self.lines))]
 
     def written(self, node: "StoryNode", heading: Optional[str]) -> List[str]:
         """The heading, as read while it says what heading says, the links it was written with aside; then the lines
@@ -272,11 +291,13 @@ class OutlineLines:
 
     def _under(self, node: "StoryNode") -> List[str]:
         """The lines under its heading: as read while node's description is unchanged; else its epic's estimate when it
-        was read here, then node's description (``described``), ending as its lines ended (``ending_as_read``)."""
+        was read here, then node's description (``described``), ending as its lines ended (``ending_as_read``), and the
+        sections beside it as read."""
         if node.description_text == self.description:
             return self.lines
         estimate = ["", f"* {node.estimate}"] if self.estimate_under and node.estimate else []
-        return ending_as_read([*estimate, *described(node.description_text)], self.lines)
+        own = self._own
+        return [*ending_as_read([*estimate, *described(node.description_text)], own), *self.lines[len(own):]]
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
