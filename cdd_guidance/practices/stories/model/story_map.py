@@ -1657,7 +1657,7 @@ class Step(CodeHeld):
     }
     editable_links = {"names": WrittenLinks("names", "linked_terms")}
     tool_details = {
-        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already; they are underlined and linked to the class's heading in its model document.",
+        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document.",
     }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
