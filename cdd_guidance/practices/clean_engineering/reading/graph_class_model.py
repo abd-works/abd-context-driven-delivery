@@ -9,12 +9,17 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+<<<<<<< HEAD
 from harness.graph.file_lines import text_at
+=======
+from harness.annotations.name import Name
+>>>>>>> 0f77dee21 (wip)
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
+from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code.code_body import CODE_LANGUAGES, CodeBody, CodeLanguage
@@ -79,12 +84,30 @@ class GraphClassModel:
         return drawn
 
     def _document_drawn(self, file: str, document: CleanEngineeringModel) -> CleanEngineeringModel:
-        """A copy of the model the reading holds for the document at file, each class at the place its node keeps of
-        its card there; a class no node is written at stays without a place."""
+        """A copy of the model the reading holds for the document at file, each class at the heading of its card there; a
+        class no node is written at, nor joined to its card, stays without a place."""
         drawn = document.clone()
+        joined = self._joined_to(file)
         for oclass in self._classes_of(drawn):
-            self._placed(oclass, self._node_at(file, oclass.line))
+            node = self._node_at(file, oclass.line) or self._joined_at(joined, oclass.name)
+            oclass.node_place = self._headings.at(self._root / file, oclass.line) if node is not None else None
+            oclass.node_path = node.path if node is not None else ""
         return drawn
+
+    def _joined_to(self, file: str) -> list[Node]:
+        """Each class node the read joined a card of the document at file to (``CARD_READ_FACT``). A class two documents
+        describe keeps its place in one alone, the nearest its code, so a drawing of the other finds its node here, not
+        by the line."""
+        return [node for node in self._reading.in_graph.nodes(_CLASS) if file in (node.data.get(CARD_READ_FACT) or {})]
+
+    def _joined_at(self, joined: list[Node], card: str) -> Node | None:
+        """The one of joined, the nodes of a document's cards, at the path of the card called card, as the read joined
+        them: every one is of the folder the document describes, so the last part of the path tells them apart, and the
+        name as it is written tells apart two whose paths agree."""
+        found = [node for node in joined if Name(node.name).kebab == Name(card).kebab]
+        if len(found) > 1:
+            found = [node for node in found if node.name == card]
+        return found[0] if len(found) == 1 else None
 
     def _code_drawn(self, files: list[str]) -> CleanEngineeringModel | None:
         """The classes the code files declare, each in the module of the folder that holds it; none when the graph holds

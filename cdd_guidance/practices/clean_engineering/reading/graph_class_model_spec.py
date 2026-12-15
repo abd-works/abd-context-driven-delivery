@@ -126,6 +126,21 @@ with description("a class diagram drawn from the knowledge graph") as self:
         with it("should link a class card to the heading of the model document that describes it"):
             expect(self.links["Order"]).to(equal(".context/shop-model.md#order-aggregate-root"))
 
+    with context("of a model document whose class another document, read first, describes too"):
+        with before.all:
+            self.fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE, "shop/.context/a-model.md": _SHOP_MODEL, "shop/.context/b-model.md": _SHOP_MODEL})
+            self.reading = self.fixture.practice.reading
+
+        with it("should link the class's card in each document to its heading there"):
+            for document in ("a-model.md", "b-model.md"):
+                drawn = GraphClassModel(self.reading).drawn([self.fixture.root / "shop/.context" / document])
+                links = _linked_by_name(DrawIOCleanEngineeringModel().render(drawn, Written(folder=self.fixture.root / "shop/.context")))
+                expect(links["Order"]).to(equal(f"{document}#order-aggregate-root"))
+
+        with it("should say of the class in each the path of its one node"):
+            paths = {GraphClassModel(self.reading).drawn([self.fixture.root / "shop/.context" / document]).every_class()[0].node_path for document in ("a-model.md", "b-model.md")}
+            expect(paths).to(equal({next(node.path for node in self.reading.in_graph.nodes("OoadClass") if node.name == "Order")}))
+
     with context("of code no model document describes"):
         with before.all:
             self.fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE})
