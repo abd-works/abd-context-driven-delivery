@@ -25,7 +25,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
-from harness.graph.node_links import LinkText, WrittenLinks
+from harness.graph.node_links import LinkText, RelationNotEditable, WrittenLinks
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -49,13 +49,14 @@ from .step_changes_waiting import StepChangesWaiting
 from .story_copies import StoryCopies
 from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, columns_named, scenario_path_of
+from .written_in_every import written_in_every
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
 from .givens_not_run import GivensNotRun
 from .scenario_code_taken import ScenarioCodeTaken
-from .story_calls import says_no_code
+from .story_calls import lines_with_code
 from .story_test_left import StoryTestLeft
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
@@ -92,6 +93,9 @@ _RUN = "run"
 # What each row of an outline whose columns an edit changes was called by before it, as a story test calls the scenario
 # that runs the row alone, kept under this and the row's name.
 _RUN_OF = "run of "
+# What each step or example that links an example being renamed says before it, as a story test says it, kept under this
+# and its path.
+_LINKING = "linking "
 # The edits of the columns of an examples table.
 _COLUMN_EDITS = ("new_column", "rename_column", "move_column", "remove_column")
 # What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
@@ -524,19 +528,27 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it."""
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Another is
+        refused (*RelationNotEditable*), as each edit of a link is, saying what writes it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, "", target)
         return self.now()
 
     def unlinked(self, relation: str, target: str) -> "StoryNode":
         """Take the link of relation to target off this node; answer it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, target, "")
         return self.now()
 
     def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
         """Link this node by relation to new in the place of old; answer it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, old, new)
         return self.now()
+
+    def _refuse_relation(self, relation: str) -> None:
+        if relation not in self.editable_links:
+            raise RelationNotEditable(self, relation)
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
@@ -793,10 +805,13 @@ class StoryNode(PersistentNode, ABC):
         return self._parts_edited_in_code(format, file, taken[0], "parts_taken", {"first": taken[0], "last": taken[1]})
 
     def step_gone_from_code(self, format: str, file: str, place: str) -> bool:
-        """Whether file, a story test of format, writes its block with no step at place (``step_taken_out_in_code``), so
-        a removal of the step has nothing left to take out there, as once a person took it out by hand. A block file
-        writes no step of, or no block at all, says nothing of the step."""
-        chains = self.step_chains_written_in_code(format, file)
+        """Whether file, a story test of format, writes its block without the step that stood at place, which its
+        scenarios file holds no more (``step_taken_out_in_code``), so a removal of the step has nothing left to take out
+        there, as once a person took it out by hand: the block writes the steps the scenarios file does now, or none at
+        place. A block file writes no step of, or no block at all, says nothing of the step."""
+        chains = self.steps_written_in_code(format, file)
+        if chains and [[chain[0][1], len(chain)] for chain in chains] == [[step.phase, 1 + len(step.ands)] for step in self.steps]:
+            return True
         first, _, chained = place.partition("/")
         at, under = _place_named(first), _place_named(chained) if chained else 0
         return bool(chains) and (at > len(chains) or under >= len(chains[at - 1]))
@@ -830,7 +845,9 @@ class StoryNode(PersistentNode, ABC):
         """The first line in file, a story test of format, of each step its block there writes, with its phase, given,
         when or then, in order, each followed by those of each step chained onto it: each part of its block read as a
         step by the format's kind of step (``span_read``), a continuation, And or But, put in the chain of the step it
-        continues. None when file writes no block of it, or holds it at no line (``span_lines_read``)."""
+        continues. None when file writes no block of it, or holds it at no line (``span_lines_read``), or writes a step
+        of it elsewhere than among those parts, such as under a helper of a person's: a step is found by its place
+        among them, so each place would then be another step's."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
             return []
@@ -841,13 +858,15 @@ class StoryNode(PersistentNode, ABC):
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []
-        return self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
+        chains = self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
+        among = {line for chain in chains for line, _ in chain}
+        return chains if all(block.line in among for block in self.story_map.opened.step_blocks_under(self.read_path, format) if block.file == file) else []
 
     def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[Tuple[int, str]]]:
         """The first line, from top, and the phase of each part of span its format reads as a step of step_kind, a
         continuation put in the chain of the step before it."""
         chains: List[List[Tuple[int, str]]] = []
-        for start, end in span.parts:
+        for start, end in span.placed:
             step = step_kind.named("").span_read(span.lines[start:end + 1], adapter)
             if step is not None and step.continuation and chains:
                 chains[-1].append((top + start, step.phase))
@@ -1054,6 +1073,13 @@ class Example(StoryNode):
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
+    editable_links = {"demonstrates": WrittenLinks("demonstrates", "heading_links", "demonstratedThrough"), "refersTo": WrittenLinks("refersTo", "example_links")}
+    tool_details = {
+        "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
+                "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
+                "heading says. refersTo leads to the example one of its cells names: the words of the link, else that example's name, are "
+                "underlined and linked where a cell says them first.",
+    }
     on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
@@ -1173,7 +1199,7 @@ class Example(StoryNode):
         it. Save its story map and return it. A column its row does not have is refused with StoryMapEditRefused."""
         if field not in self.row:
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} has no {field} column")
-        if self._names_it(field):
+        if self._is_named_by(field):
             return self.rename(text)
         if not isinstance(self.value, dict):
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} keeps its fields in a {type(self.value).__name__}, not a table row")
@@ -1185,9 +1211,19 @@ class Example(StoryNode):
     @agent_tool
     @persisted
     def rename(self, name: str) -> "StoryMap":
-        """Rename this example, and the cell of its row that names it; save its story map and return it. A row its table
-        names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
-        StoryMapEditRefused."""
+        """Rename this example, and the cell of its row that names it; save its story map and return it. Each link to it,
+        in a step or in a cell of another example, leads to its new path, and says its new name where it said the old
+        one. A row its table names by its place, as `example-1`, has no cell to write the name in, so its rename is
+        refused with StoryMapEditRefused, as the name of another example of its story or outline is."""
+        called, name = self.name, name.strip()
+        if not name:
+            raise StoryMapEditRefused(self, "rename", "an example is called by a name")
+        if any(other is not self and other.name == name for other in self.scope.examples.values()):
+            raise StoryMapEditRefused(self, "rename", f"{self.scope.name} already has an example called {name}")
+        followed = self.story_map.opened.links_followed()
+        if self._is_shared:
+            self.scope.examples.rename(self, name)
+            return followed.saved_with(lambda: self.story_map.opened.save_section(self.scope, lambda lines: lines.example_called(called, name)))
         column = self._column_naming_it() if isinstance(self.value, dict) else self.naming_columns[0]
         code = self._code_left_saying(column)
         if isinstance(self.value, str):
@@ -1195,7 +1231,24 @@ class Example(StoryNode):
         if isinstance(self.value, dict):
             self.value[column] = name
         self.scope.examples.rename(self, name)
-        return self._saved_with_code_left(column, code)
+        return followed.saved_with(lambda: self._saved_with_code_left(column, code))
+
+    @property
+    def _is_shared(self) -> bool:
+        """Whether it is a row of its story's own Examples table, which the story's scenarios share."""
+        return isinstance(self.scope, Story)
+
+    def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
+        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
+        if relation == "demonstrates":
+            led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
+            opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
+            return
+        named = opened.example_at(into.path) if put_in else None
+        if put_in and (named is None or into.path == self.read_path):
+            raise StoryMapEditRefused(self, "link", f"{into.path} is this example itself" if named is not None else f"no example is at {into.path}")
+        words = into.words or (named.name if named is not None and not taken_out else "")
+        opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
     @mcp
     @agent_tool
@@ -1259,8 +1312,18 @@ class Example(StoryNode):
             raise StoryMapEditRefused(self, "rename", f"{self.name} is named by its place in its table, which has no column holding its name")
         return column
 
-    def _names_it(self, field: str) -> bool:
-        """Whether its row names it by field: `example` always does, `name` while it says its name."""
+    def change(self, operation: str, arguments: Dict[str, str]) -> NodeChange:
+        """The change operation makes on it; saying another name in the cell that names it is its rename, so the log has
+        its path follow."""
+        if operation == "edit_field" and self._is_named_by(arguments["field"]):
+            return super().change("rename", {"name": arguments["text"]})
+        return super().change(operation, arguments)
+
+    def _is_named_by(self, field: str) -> bool:
+        """Whether the cell of field names it: `example` always does, `name` while it says its name, and the first
+        column of a table its story's scenarios share."""
+        if self._is_shared:
+            return field == self.story_map.opened.naming_column(self.scope, self.name)
         return field == "example" or (field in self.naming_columns and self.row.get(field) == self.name)
 
     def leave(self) -> None:
@@ -1276,8 +1339,14 @@ class Example(StoryNode):
 
     def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
         """What a story test calls the scenario that runs this row of an outline alone before the edit changes its cells
-        or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example."""
-        return {_RUN: OutlineRuns.called(self)} if self.outline_row and self.scope.is_outline else {}
+        or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example. For a rename,
+        also what it calls the scenario of each other row a cell of which links this one, and the words of each step
+        that does, by the path of each, since they say its new name after it."""
+        run = {_RUN: OutlineRuns.called(self)} if self.outline_row and self.scope.is_outline else {}
+        if operation != "rename":
+            return run
+        linking = self.story_map.opened.parts_linking(self.read_path)
+        return {**run, **{f"{_LINKING}{part.read_path}": part.words_in_code if isinstance(part, Step) else OutlineRuns.called(part) for part in linking}}
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the examples of the scenario that holds this example over the comment lines its block carries them on
@@ -1285,8 +1354,34 @@ class Example(StoryNode):
         whether every block carries them so; and, where a story test writes each row of an outline as a scenario of its
         own, call this row's by its cells now, its steps saying them too (``cell_written``), or take it out
         (*OutlineRuns*). A scenario no story test writes has
-        nothing to write; an example a story or an epic shares is not written yet, and fails loudly."""
+        nothing to write. One a story's scenarios share is written on the line the story's block carries them on
+        (``Story.examples_written_in_code``); one an epic shares is not written yet, and fails loudly. A rename is also
+        written where a step or a cell of another example links it (``_linking_written``)."""
+        written = self._own_written(format, change)
+        return (change.operation != "rename" or self._linking_written(format, change)) and written
+
+    def _linking_written(self, format: str, change: NodeChange) -> bool:
+        """Say its new name in the story tests of format, in each step whose words link it and in each other example a
+        cell of which does, as an edit of that step or that cell is written there; whether each was written."""
+        written = True
+        for part in self.story_map.opened.parts_linking(self.read_path):
+            before = change.named_before.get(f"{_LINKING}{part.read_path}")
+            if before is None:
+                continue
+            if isinstance(part, Step):
+                said = replace(change, node_path=part.read_path, arguments={"name": part.written_text}, named_before={f"{_GIVEN_KEPT} 1": before})
+                written = part.code_edit_written(format, said) and written
+                continue
+            for column in (each for each, cell in part.row.items() if self.name in str(cell)):
+                said = replace(change, node_path=part.read_path, operation="edit_field", arguments={"field": column}, named_before={_RUN: before} if part.outline_row and part.scope.is_outline else {})
+                written = part.code_edit_written(format, said) and written
+        return written
+
+    def _own_written(self, format: str, change: NodeChange) -> bool:
+        """Write its row as it stands after change in each story test of format, as ``code_edit_written`` says."""
         scope = self.scope
+        if isinstance(scope, Story):
+            return scope.examples_written_in_code(format)
         if not isinstance(scope, Scenario):
             return False
         written = scope.examples_written_in_code(format)
@@ -1672,9 +1767,14 @@ class Step(CodeHeld):
         return taken.told_by(super().remove())
 
     def _code_written_with_it(self) -> List[Tuple[str, List[Tuple[int, str]]]]:
-        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
-        story test: what a removal takes with it."""
-        return _code_written_in([block for parts in self._code_blocks_of([self]).values() for held in parts for block in held])
+        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, in each
+        scenario one writes for a row of its outline's Examples table among them, under the story test: what a removal
+        takes with it."""
+        held = [block for parts in self._code_blocks_of([self]).values() for blocks in parts for block in blocks]
+        outline = self._held_in
+        if isinstance(outline, Scenario) and outline.is_outline:
+            held += [block for format in self.formats_active if Format(format).is_code for block in outline.runs_in(format).blocks_of(outline, self)]
+        return _code_written_in(held)
 
     @mcp
     @agent_tool
@@ -1706,12 +1806,14 @@ class Step(CodeHeld):
         return (self.keyword, self.text, self.body.text)
 
     def read_code(self, block: "StoryBlock") -> None:
-        """The body of the step block found where this step sits in its file, when that block is this step's call, and
-        the realization its comments open with, as a story file writes it, so a scenarios file written from the step
-        holds it again. The body keeps those comments, so code written from the step writes the realization once. A
-        step whose text differs keeps neither."""
+        """The body of the step block found where this step sits in its file, when that block is this step's call, the
+        lines it is written on, from the one its call opens on, wherever the call says the step's words, in the file its
+        story names, and the realization its comments open with, as a story file writes it, so a scenarios file written
+        from the step holds it again. The body keeps those comments, so code written from the step writes the
+        realization once. A step whose text differs keeps none of them."""
         if self.text != block.name:
             return
+        self.source = source_at("", block.opening_line + 1, block.line_span[1] + 1)
         self.body = block.body
         realization = block.realization()
         if realization:
@@ -1768,10 +1870,15 @@ class Step(CodeHeld):
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each story test of format that writes it (``_edit_put_in_code``), and, for a step of
         an outline, in the scenario a story test writes for each row of its Examples table (*OutlineRuns*
-        ``step_edited``); whether it was written in each."""
-        written = self._edit_put_in_code(format, change)
+        ``step_edited``); whether it was written in each. A removal or a move, which a second write would make on the
+        step that now stands there, is written in all of them or in none (*WrittenInEvery*)."""
         outline = next((each for each in self.scenarios_edited() if isinstance(each, Scenario) and each.is_outline), None)
-        return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
+
+        def write() -> bool:
+            written = self._edit_put_in_code(format, change)
+            return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
+
+        return written_in_every(self.persisted_on, write) if change.operation in ("remove", "move_before") else write()
 
     @property
     def _not_written(self) -> Dict[str, str]:
@@ -1846,7 +1953,7 @@ class Step(CodeHeld):
         written = True
         for file in dict.fromkeys(block.file for block in blocks):
             lines = sorted({block.line for block in blocks if block.file == file})
-            written = self.parent.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
+            written = self._held_in.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
         return written
 
     @classmethod
@@ -1860,9 +1967,13 @@ class Step(CodeHeld):
             return super().removal_replayed_in(graph, change, format, call)
         if Background.holds_given_of(graph, change, call):
             return Background.given_replayed_out(graph, change, format, call)
-        written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
         outline = Scenario.load(change.file, scenario_path_of(change.node_path), call=call)
-        return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
+
+        def write() -> bool:
+            written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
+            return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
+
+        return written_in_every(graph, write)
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
@@ -2220,7 +2331,7 @@ def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tup
     numbers there."""
     written: Dict[str, Dict[int, str]] = {}
     for block in blocks:
-        written.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
+        written.setdefault(block.file, {}).update({block.line + at: block.text[at] for at in lines_with_code(block.text)})
     return [(file, sorted(lines.items())) for file, lines in written.items()]
 
 
@@ -3136,6 +3247,9 @@ class Story(Grounded):
         self.headings = Headings()
         self._backgrounds = ModelChildren(self, "background")
         self._scenarios = ModelChildren(self, "scenarios")
+        # The examples its scenarios share, the rows of its own Examples tables, as the knowledge graph holds them
+        # (*GraphStoryMap*); none on a story read from its file, whose shared Background holds them (``example_rows``).
+        self.examples = Examples(self)
         # The story tests in code that write its scenarios, as paths from the project: the knowledge graph places them
         # (*GraphStoryMap*); none on a story read from its file.
         self.story_test_files: List[str] = []
@@ -3164,6 +3278,11 @@ class Story(Grounded):
     @backgrounds.setter
     def backgrounds(self, backgrounds: List["Background"]) -> None:
         self._backgrounds.refill(backgrounds)
+
+    @property
+    def example_rows(self) -> List["Example"]:
+        """The examples its scenarios share, in the order its file writes them."""
+        return list(self.examples.values()) or [example for background in self.backgrounds_recorded()[0] for example in background.examples.values()]
 
     @property
     @data_field
@@ -4122,7 +4241,7 @@ class StoryMap(StoryNode, FormatAdapter):
             found.append(part)
             held = [*part.parts, *part.examples.values()] if isinstance(part, Epic) else list(part.parts)
             if isinstance(part, Story):
-                held = [*part.backgrounds, *held]
+                held = [*part.examples.values(), *part.backgrounds, *held]
             if isinstance(part, Scenario):
                 held = [*part.backgrounds, *held]
             if isinstance(part, Background):

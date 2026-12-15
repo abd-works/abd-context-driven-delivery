@@ -4,6 +4,9 @@ every bracket pair. Every reader of brace-language code asks it, and the rule me
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+
+from cdd_guidance.practices.source_code.script_prose import ScriptProse
 
 _QUOTED = re.compile(r"""(?s)"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
 
@@ -13,6 +16,13 @@ class BracketStructure:
 
     def __init__(self, text: str) -> None:
         self._text = text
+
+    @classmethod
+    @lru_cache(maxsize=32)
+    def of_script(cls, text: str) -> BracketStructure:
+        """The brackets of the code text, a script's, writes: one in a comment, a string, a regular expression or a
+        template string is none (*ScriptProse*). Kept, since a reader finds each call of a file in the file's one text."""
+        return cls(ScriptProse(text).blanked)
 
     def closing_bracket(self, open_at: int, opener: str = "{", closer: str = "}") -> int | None:
         """The index of the bracket that closes the one at open_at; None when the text never closes it. It goes from

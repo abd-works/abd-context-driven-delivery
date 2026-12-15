@@ -183,7 +183,8 @@ class StorySyntax:
         return match.group("name") if match else None
 
     def _balanced(self, text: str, open_at: int) -> str:
-        close = BracketStructure(text).closing_bracket(open_at)
+        """What the bracket at open_at holds, one in a text or a comment closing none."""
+        close = BracketStructure.of_script(text).closing_bracket(open_at)
         return text[open_at + 1 : close] if close is not None else text[open_at + 1 :]
 
     def _outside_scenarios(self, body: str) -> str:

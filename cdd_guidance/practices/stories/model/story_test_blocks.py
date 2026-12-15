@@ -177,7 +177,7 @@ class StoryTestBlock(NodeLines):
         start = self.line
         lines = self._stripped
         depth = depth_of(lines[start - 1])
-        end = decorated_through(lines, start)
+        end = opened_through(lines, start, self._writing.language.line_comment)
         for number, line, goes_on in self._lines_below(end):
             if not goes_on and depth_of(line) <= depth:
                 break
@@ -223,7 +223,7 @@ class BraceBlock(StoryTestBlock):
     JavaScript: a call whose callback holds its lines, such as `scenario("Add one book", ({ when }) => {`, down to the
     line that closes it, `});`, and the calls chained onto it (`}).and("...", () => {`). A step chained onto another
     is its chained call alone, from the line that opens it, and the closing line above when the call opens a line of
-    its own, down to the line that closes its callback."""
+    its own, down to the line that closes its callback, or the call when a formatter wrapped it."""
 
     @property
     def _span(self) -> tuple[int, int]:
@@ -243,11 +243,11 @@ class BraceBlock(StoryTestBlock):
 
     def _chained_span(self, start: int, lines: list[str]) -> tuple[int, int]:
         """A chained call's lines: from the line that opens it, or the closing line above when it opens a line of its
-        own, down to the line at its depth that closes its callback."""
+        own, down to the line at its depth that closes its callback, or a call wrapped over lines."""
         depth, end = depth_of(lines[start - 1]), start
         for number, line, goes_on in self._lines_below(start):
             end = number
-            if not goes_on and depth_of(line) <= depth and line.strip().startswith("}"):
+            if not goes_on and depth_of(line) <= depth and line.strip().startswith(("}", ")")):
                 break
         above = next((number for number in range(start - 1, 0, -1) if lines[number - 1].strip()), start)
         return (above if lines[start - 1].strip().startswith(".") else start), end
@@ -271,8 +271,11 @@ class BraceBlockWithComments(BraceBlock):
         return above, end
 
 
-# A line that opens a step chained onto the one before it: `.and(`, `.but(`, or the closing `})` of the step before.
-_CHAINED_CALL = re.compile(r"^(?:\}\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
+# A line that opens a step chained onto the one before it: `.and(`, `.but(`, or the closing `})` of the step before, `)`
+# where a formatter wrapped that one.
+_CHAINED_CALL = re.compile(r"^(?:\}?\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
+# The line that opens the callback of a call in a brace language.
+_CALLBACK_OPENS = re.compile(r"=>\s*\{\s*$")
 # What the next thing on a line is that may open a text of several lines, its mark named: a comment and a text closed on
 # the line open none, whatever marks they hold.
 _CLOSED_TEXTS = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
@@ -284,14 +287,28 @@ _LONG_TEXT_OPENS = {
 _CLOSING = ("}", ")", ".")
 
 
-def decorated_through(lines: list[str], start: int) -> int:
-    """The line the function decorated at line start is defined on, such as the `def _(s):` under a shared story file's
-    `@shared_stories.scenario(...)`, its decorators and its `def` all at one depth; start itself for a line that opens a
-    block of its own, such as `with scenario(...):`."""
+def opened_through(lines: list[str], start: int, comment_mark: str) -> int:
+    """The last line that opens the block line start begins: start itself for `with scenario(...):`, the line that closes
+    the call or opens its callback where a formatter wrapped it, and the `def _(s):` under a shared story file's
+    `@shared_stories.scenario(...)`, its decorators and its `def` all at one depth."""
     number = start
     while number < len(lines) and lines[number - 1].strip().startswith("@"):
-        number += 1
-    return number if number > start else start
+        number = call_through(lines, number, comment_mark) + 1
+    return call_through(lines, number, comment_mark)
+
+
+def call_through(lines: list[str], start: int, comment_mark: str) -> int:
+    """The line the call that opens on line start is closed on, or its callback opened on in a brace language; start
+    for one never closed."""
+    no_code, depth = _LONG_TEXT_OPENS["#" if comment_mark == "#" else "//"], 0
+    for number in range(start, len(lines) + 1):
+        code = no_code.sub("", lines[number - 1])
+        # What closes the call before it, as where a step is chained onto one, opens none of this one.
+        code = code.lstrip(" \t}])") if number == start else code
+        depth += code.count("(") - code.count(")")
+        if depth <= 0 or (comment_mark != "#" and _CALLBACK_OPENS.search(code)):
+            return number
+    return start
 
 
 def inside_long_texts(lines: Iterable[str], comment_mark: str) -> Iterator[bool]:

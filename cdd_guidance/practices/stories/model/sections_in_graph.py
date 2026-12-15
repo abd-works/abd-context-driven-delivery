@@ -15,10 +15,6 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Story
 
-# The relations a step and an example write as links, each with the one the node it leads to records it by.
-_TERM_RELATIONS = {"names": "namedBy"}
-_EXAMPLE_RELATIONS = {"demonstrates": "demonstratedThrough", "refersTo": ""}
-
 
 class SectionsInGraph(StoryMovedInGraph):
     """*SectionsInGraph* is the *StoryMovedInGraph* that also takes an edit of a section: what a story or a scenario says
@@ -155,21 +151,6 @@ class SectionsInGraph(StoryMovedInGraph):
         if example.recorded_name != node.name and not self._names.taken(node, example.recorded_name):
             self._names.call(node, example.recorded_name)
         self._row_given(node, example)
-        # An example read from its table in this process works its links out from the row it was read from.
-        if hasattr(node, "read_row"):
-            node.read, node.read_row = example.read, dict(example.read_row)
-            return
-        for fact in ("heading_links", "example_links"):
-            self._fact_or_none(node, fact, getattr(example, fact))
-
-    def _links_read_again(self, nodes: list[Node], practice: PracticeGuidance) -> None:
-        """Lead each of nodes, steps and examples whose lines the edit wrote, to the classes and examples they now
-        link."""
-        for node in nodes:
-            for relation, back in (_EXAMPLE_RELATIONS if node.type == "Example" else _TERM_RELATIONS).items():
-                self.links_given(node, relation, [], back)
-        if nodes:
-            practice.reading.linked_again(nodes)
 
     def related_stories(self, increment: Node, relation: str, paths: list[str]) -> bool:
         """Lead increment by relation to the stories at paths, in their order, and to no other; whether the graph held
@@ -186,13 +167,3 @@ class SectionsInGraph(StoryMovedInGraph):
         stories = {id(node) for node in (self._nodes.node_at_path(path) for path in paths) if node is not None}
         self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.parent is not increment and id(edge.child) in stories)
         return self.related_stories(increment, "stories", paths)
-
-    def _fact_or_none(self, node: Node, fact: str, value) -> None:
-        """Give node value as fact, and no such fact when value is empty, as a read records it."""
-        if value:
-            self.fact_given(node, fact, value)
-        elif fact in node.graph_facts:
-            self.fact_given(node, fact, value)
-        else:
-            node.data.pop(fact, None)
-            node.forget_rules()

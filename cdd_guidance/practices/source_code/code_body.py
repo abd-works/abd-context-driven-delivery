@@ -290,7 +290,7 @@ class BraceCall:
     skipped, so a brace or an arrow inside the name is not taken for the callback's."""
 
     def __init__(self, text: str, start: int, name: str) -> None:
-        source = BracketStructure(text)
+        source = BracketStructure.of_script(text)
         # The text of the file the call was read from, which its body is part of.
         self.text = text
         self.start = start

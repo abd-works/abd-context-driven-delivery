@@ -247,7 +247,7 @@ EDIT_TARGET_SECONDS = 5
 
 # What the cases edit, as the knowledge graph holds it.
 FACTS = ("estimate", "notes", "front_matter", "term_targets", "actors", "story_type", "note", "is_outline", "keyword", "written_text", "actor", "linked_terms", "row", "headed_in")
-RELATIONS = ("background", "given", "steps", "ands", "examples", "names", "stories", "retires")
+RELATIONS = ("background", "given", "steps", "ands", "examples", "names", "stories", "retires", "demonstrates", "demonstratedThrough", "refersTo", "observes", "invokes")
 
 
 class Shop:

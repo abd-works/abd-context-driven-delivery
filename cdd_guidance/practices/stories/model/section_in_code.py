@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.comment_background import CommentBackground
 from cdd_guidance.practices.stories.model.givens_in_code import Edits, GivenInCode, GivensInCode, SaidGiven
-from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, says_no_code, story_calls
+from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, lines_with_code, story_calls
 from cdd_guidance.practices.stories.model.story_test_blocks import inside_long_texts
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, story_description, story_notes_lines
@@ -142,7 +142,8 @@ class SectionInCode:
             return []
         stripped = ([line.strip() for line in before], [line.strip() for line in left])
         taken = [at for tag, start, end, _, _ in SequenceMatcher(None, *stripped, autojunk=False).get_opcodes() if tag != "equal" for at in range(start, end)]
-        return [(at, before[at]) for at in taken if not says_no_code(before[at])]
+        written = set(lines_with_code(before))
+        return [(at, before[at]) for at in taken if at in written]
 
     def _given_taken(self, name: str, given: SaidGiven, chained: List[str], kept: List[str]) -> List[str]:
         """given, of the background called name, which still says kept, taken out with chained, what is chained onto it

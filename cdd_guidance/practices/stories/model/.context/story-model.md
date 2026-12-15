@@ -418,6 +418,12 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// table_cells, each cell as text; the graph keeps it as the example's `row` fact
 ----
 + cells(): dict
++ edit_field(field: str, text: str): StoryMap
+	// of a row of an outline's or a story's table alike; saying another name in the cell that names it is its rename
++ rename(name: str): StoryMap
+	// each link to it, in a step or in a cell of another example, leads to its new path and says its new name, in the scenarios files and in the story tests
++ link(relation: str, target: str), relink(relation: str, old: str, new: str), unlink(relation: str, target: str): Example
+	// demonstrates: the class its table holds the examples of, linked by the heading of the table's group, else its first column's header; refersTo: the example one of its cells names. retrievedUsing is read from the example's code, and no tool writes it
 + clone(): Example
 
 ## Examples : dict

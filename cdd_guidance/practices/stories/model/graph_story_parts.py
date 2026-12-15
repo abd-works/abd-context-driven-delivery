@@ -70,6 +70,11 @@ class GraphStoryParts:
                 scenario.examples[edge.child.name] = self._example(edge.child)
         return scenario
 
+    def shared_examples(self, node: Node) -> List[Example]:
+        """The examples the scenarios of the story node is share: the rows of the story's own Examples tables."""
+        index = self.tree.stories.graph.edges
+        return [self._example(edge.child) for edge in index.from_parent("examples", node) if index.direct_parent(edge.child) is node]
+
     def backgrounds(self, node: Node) -> List[Background]:
         """The backgrounds the story or scenario node is starts from, in their order."""
         return [self.background(edge.child) for edge in self.tree.stories.graph.edges.from_parent("background", node)]

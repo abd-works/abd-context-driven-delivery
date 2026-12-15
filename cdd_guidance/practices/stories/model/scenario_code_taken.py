@@ -6,11 +6,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, NamedTuple
 
-from cdd_guidance.practices.stories.model.story_calls import says_no_code
+from cdd_guidance.practices.stories.model.story_calls import lines_with_code
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap
-    from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 
 class LineTaken(NamedTuple):
@@ -45,21 +44,13 @@ class ScenarioCodeTaken:
         return [(file, sorted(lines.items())) for file, lines in taken.items()]
 
     def _written_at(self, path: str, format: str) -> list[LineTaken]:
-        in_steps = {(block.file, block.line + at) for block in self._step_blocks(path, format) for at in range(len(block.text))}
+        in_steps = {(block.file, block.line + at) for block in self._opened.step_blocks_under(path, format) for at in range(len(block.text))}
         return [
-            LineTaken(block.file, block.line + at, line, (block.file, block.line + at) in in_steps)
+            LineTaken(block.file, block.line + at, block.text[at], (block.file, block.line + at) in in_steps)
             for block in self._opened.story_test_blocks(path, format)
-            for at, line in enumerate(block.text)
-            if at > _opening_through(block.text) and not says_no_code(line)
+            for at in lines_with_code(block.text)
+            if at > _opening_through(block.text)
         ]
-
-    def _step_blocks(self, path: str, format: str) -> list[StoryTestBlock]:
-        """The block of each step the story tests of format write under the scenario at path, and of each chained onto one."""
-        blocks, place = [], 1
-        while self._opened.holds_at(step := f"{path}/step-{place}"):
-            blocks += [*self._opened.story_test_blocks(step, format), *self._step_blocks(step, format)]
-            place += 1
-        return blocks
 
 
 def _opening_through(block: list[str]) -> int:
