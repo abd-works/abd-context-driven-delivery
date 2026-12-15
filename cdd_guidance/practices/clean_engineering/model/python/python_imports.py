@@ -43,7 +43,27 @@ class PythonImports:
     def has(self, name: str) -> bool:
         """Whether name can be read in the file without an import: a builtin, or a name the file imports, declares or
         assigns at its top level."""
-        return hasattr(builtins, name) or name in self._names()
+        return self.is_builtin(name) or name in self._names()
+
+    @staticmethod
+    def is_builtin(name: str) -> bool:
+        return hasattr(builtins, name)
+
+    @property
+    def names_for_types(self) -> set[str]:
+        """The names the file imports under ``if TYPE_CHECKING:``, for its type annotations alone."""
+        checked = [each for statement in self._tree.body if _is_checking_types(statement) for each in ast.walk(statement)]
+        return {_bound(alias) for each in checked if isinstance(each, (ast.Import, ast.ImportFrom)) for alias in each.names}
+
+    def names_above(self, declared: str) -> set[str]:
+        """The names the file gives at its top level above the class declared, which are there as the class is read;
+        every one for a class that is not at its top level."""
+        names: set[str] = set()
+        for statement in self._tree.body:
+            if isinstance(statement, ast.ClassDef) and statement.name == declared:
+                return names
+            names |= self._given_by(statement)
+        return names
 
     def with_import(self, module: str, name: str) -> list[str]:
         """The file's lines with `from module import name` put in where its imports end; as they are when the file has
@@ -70,7 +90,7 @@ class PythonImports:
     def _with_type_line(self, line: str) -> list[str]:
         statement = ast.parse(line).body[0]
         checked = [each for each in self._tree.body if _is_checking_types(each)]
-        named = self._names() | {_bound(alias) for each in checked for inner in ast.walk(each) if isinstance(inner, (ast.Import, ast.ImportFrom)) for alias in inner.names}
+        named = self._names() | self.names_for_types
         if all(_bound(alias) in named for alias in statement.names):
             return list(self._lines)
         if checked:
@@ -126,7 +146,7 @@ class PythonImports:
         imports, as its import names it, relative ones from the module they name, and a name the file declares or
         assigns itself, from declared_in, the module of this file; `from __future__ import annotations` first, when the
         file has it; and those it imports under ``if TYPE_CHECKING:`` apart. A builtin and apart_from itself need none."""
-        read = _names_read(ast.parse("\n".join(block))) - {apart_from}
+        read = names_read(ast.parse("\n".join(block))) - {apart_from}
         found = [f"from {_FUTURE} import annotations"] if self.has_future_annotations else []
         typed: list[str] = []
         for statement in self._tree.body:
@@ -171,7 +191,7 @@ class PythonImports:
 
     def reads(self, name: str) -> bool:
         """Whether a statement of the file other than its imports reads name."""
-        return any(name in _names_read(statement) for statement in self._tree.body if not isinstance(statement, (ast.Import, ast.ImportFrom)))
+        return any(name in names_read(statement) for statement in self._tree.body if not isinstance(statement, (ast.Import, ast.ImportFrom)))
 
     def needs_as_it_loads(self, name: str) -> bool:
         """Whether the file reads name while it is imported, as a class's base, a decorator, a default value or a
@@ -200,11 +220,15 @@ class PythonImports:
     def _names(self) -> set[str]:
         names: set[str] = set()
         for statement in self._tree.body:
-            if isinstance(statement, (ast.Import, ast.ImportFrom)):
-                names.update(_bound(alias) for alias in statement.names)
-            else:
-                names.update(_declared(statement))
+            names |= self._given_by(statement)
         return names
+
+    @staticmethod
+    def _given_by(statement: ast.stmt) -> set[str]:
+        """The names a top-level statement gives the file."""
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            return {_bound(alias) for alias in statement.names}
+        return _declared(statement)
 
     def _last_import(self) -> ast.Import | ast.ImportFrom | None:
         """The last import of the file's opening imports, those before its first other statement, but for
@@ -235,6 +259,11 @@ class PythonImports:
 def _is_type_checking(test: ast.expr) -> bool:
     """Whether test is `TYPE_CHECKING` or `typing.TYPE_CHECKING`, which is true for a type checker alone."""
     return (test.id if isinstance(test, ast.Name) else getattr(test, "attr", "")) == "TYPE_CHECKING"
+
+
+def names_bound(statement: ast.Import | ast.ImportFrom) -> list[str]:
+    """Each name an import statement gives the file it is in."""
+    return [_bound(alias) for alias in statement.names]
 
 
 def _is_checking_types(statement: ast.stmt) -> bool:
@@ -287,7 +316,7 @@ def _declared(statement: ast.stmt) -> set[str]:
     return set()
 
 
-def _names_read(tree: ast.AST) -> set[str]:
+def names_read(tree: ast.AST) -> set[str]:
     """Each name tree reads: the names of its expressions, and those its type annotations write as text, such as
     `"Ledger"` or `list["Line"]`, which Python reads only once the annotation is."""
     read = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}

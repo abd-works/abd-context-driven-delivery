@@ -19,12 +19,12 @@ _CLASS_TYPE = "OoadClass"
 
 
 class BaseNotImportable(LookupError):
-    """A base was given that the class's code cannot import: the graph reads a class of its name from more than one file
-    of the project, or the file that declares it loads the class's own; nothing is written. It names the base and each
-    file, so the caller can name another base or move one of the classes."""
+    """A base, or a member of a type, was given that the class's code cannot import: the graph reads a class of its name
+    from more than one file of the project, or the file that gives it loads the class's own; nothing is written. It names
+    the base and each file, so the caller can name another base or move one of the classes."""
 
-    def __init__(self, oclass: "OoadClass", base: str, files: list[str], why: str) -> None:
-        super().__init__(f"{oclass.name} cannot be given the base {base}: {why}")
+    def __init__(self, oclass: "OoadClass", base: str, files: list[str], why: str, given: str = "base") -> None:
+        super().__init__(f"{oclass.name} cannot be given the {given} {base}: {why}")
         self.base = base
         self.files = files
 
@@ -67,16 +67,18 @@ class BaseImports:
 
     def written(self, modules: dict[str, str]) -> bool:
         """Write the import of each name of modules the code does not have yet, after its imports, every other line as
-        it was, the graph's nodes of the file moved with it (*NodeLines* ``rewrite_file``); whether it was written."""
-        if not modules:
-            return True
-        held = self._held()
-        lines = self._written.imports_put_in(held, modules, self._file)
-        if lines != held:
+        it was; whether it was written."""
+        if modules:
+            self._rewritten(self._written.imports_put_in(self._held(), modules, self._file))
+        return True
+
+    def _rewritten(self, lines: list[str]) -> None:
+        """Write lines as the whole code, the graph's nodes of the file moved with it (*NodeLines* ``rewrite_file``);
+        nothing when they are its lines already."""
+        if lines != self._held():
             texts = self._class.persisted_on.file_texts
             ending = texts.new_line(self._path)
             NodeLines(self._class._graph_node, texts, Location(self._file, 1, 1)).rewrite_file("".join(f"{line}{ending}" for line in lines))
-        return True
 
     def _held(self) -> list[str]:
         """The code's lines as the graph keeps its text, without their line endings."""

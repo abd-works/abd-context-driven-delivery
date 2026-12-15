@@ -2,10 +2,13 @@
 Python and TypeScript: an edit named by a class's card, or by the code that declares it, is written in both, every other
 line as a person wrote it, and leaves the knowledge graph holding what a read of the files then gives."""
 
+import importlib
+import sys
+
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FILES, FactsEdited, refusal_of, refused_with
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
@@ -81,13 +84,13 @@ PARTS = (
 # Members added, each of a kind its declaration names in braces before its name or after its type.
 ADDED = (
     Fact("a property shown by a getter", _DESK, "new_member", {"declaration": "first_line(): Line {property}"},
-         {DESK_CARD: "+ first_line: Line\n", DESK: '    @property\n    def first_line(self) -> Line:\n        raise NotImplementedError\n'}),
+         {DESK_CARD: "+ first_line: Line\n", DESK: '    @property\n    def first_line(self) -> "Line":\n        raise NotImplementedError\n'}),
     Fact("a property shown by a getter, written without brackets", _DESK, "new_member", {"declaration": "{property} last_line: Line"},
-         {DESK_CARD: "+ last_line: Line\n", DESK: '    @property\n    def last_line(self) -> Line:\n        raise NotImplementedError\n'}),
+         {DESK_CARD: "+ last_line: Line\n", DESK: '    @property\n    def last_line(self) -> "Line":\n        raise NotImplementedError\n'}),
     Fact("an operation its class is handed", _DESK, "new_member", {"declaration": "opened(lines: list[Line]): Desk {classmethod}"},
-         {DESK_CARD: "+ {static} opened(lines: list[Line]): Desk\n", DESK: '    @classmethod\n    def opened(cls, lines: list[Line]) -> Desk:\n        raise NotImplementedError\n'}),
+         {DESK_CARD: "+ {static} opened(lines: list[Line]): Desk\n", DESK: '    @classmethod\n    def opened(cls, lines: "list[Line]") -> "Desk":\n        raise NotImplementedError\n'}),
     Fact("an operation its class answers", _DESK, "new_member", {"declaration": "{static} empty(): Desk"},
-         {DESK_CARD: "+ {static} empty(): Desk\n", DESK: '    @staticmethod\n    def empty() -> Desk:\n        raise NotImplementedError\n'}),
+         {DESK_CARD: "+ {static} empty(): Desk\n", DESK: '    @staticmethod\n    def empty() -> "Desk":\n        raise NotImplementedError\n'}),
     Fact("a private operation", _DESK, "new_member", {"declaration": "- tidy(): None"}, {DESK: "    def _tidy(self) -> None:\n        raise NotImplementedError\n"}),
     Fact("the operation just added declared again", _DESK, "edit_member", {"member": f"{_DESK}/opened", "declaration": "opened(count: int): Desk"},
          {DESK_CARD: "+ {static} opened(count: int): Desk\n", DESK: "    def opened(cls, count: int)"}),
@@ -165,6 +168,87 @@ with description("a member added to a class"):
         with it("should be refused, naming the line that declares it, with every file as it was"):
             line = FILES[DESK].splitlines().index("    async def take(self, amount: int, *, loud: bool = False) -> None:") + 1
             expect((str(self.refused), self.is_as_it_was)).to(equal((f"Desk already holds take, at {DESK}:{line}, so nothing was written: declare it again with edit_member", True)))
+
+# A class whose file imports nothing, the classes its members are typed with in files of their own, one of them in a file
+# that loads the class's own first, and one that two files declare.
+_CLERK, _CLERK_FILE = "desk/clerk", "desk/clerk.py"
+_TYPED = {
+    _CLERK_FILE: '"""Who hands lines over."""\n\n\nclass Clerk:\n    """Hands lines over."""\n\n    def open(self) -> None:\n        pass\n\n\nclass Badge:\n    pass\n',
+    "shop/price.py": "from pathlib import Path\n\n\nclass Price:\n    def kept_in(self, folder: Path) -> None:\n        pass\n",
+    "shop/order.py": "from desk.clerk import Clerk\n\n_LIMIT = 3\n\n\nclass Order(Clerk):\n    def is_full(self) -> bool:\n        return _LIMIT > 2\n",
+    "shop/till.py": "import json as written\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.price import Price\n\nCOUNT = 2\n\n\nclass Till:\n    def counted(self, price: \"Price\") -> str:\n        return written.dumps(COUNT)\n",
+    "shop/stamp.py": "class Stamp:\n    pass\n",
+    "till/stamp.py": "class Stamp:\n    pass\n",
+}
+_TYPED_BY = {"desk": _CLERK_FILE, "shop": "shop/till.py"}
+TYPED = (
+    Fact("an operation typed with a class of another file", _CLERK, "new_member", {"declaration": "priced(price: Price): list[Price]"},
+         {_CLERK_FILE: "from shop.price import Price\n\n\nclass Clerk:"}),
+    Fact("a parameter typed with a name the project imports elsewhere", _CLERK, "new_parameter", {"member": f"{_CLERK}/open", "declaration": "folder: Path"},
+         {_CLERK_FILE: "from pathlib import Path\n"}),
+    Fact("an operation answering a name of typing", _CLERK, "new_member", {"declaration": "kept(): Optional[Price]"}, {_CLERK_FILE: "from typing import Optional\n"}),
+    Fact("an operation typed with a class whose file loads this one first", _CLERK, "new_member", {"declaration": "taken(order: Order): None"},
+         {_CLERK_FILE: "if TYPE_CHECKING:\n    from shop.order import Order\n"}),
+    Fact("an operation moved from another file, with what it names there", "shop/till", "move_member_to", {"member": "shop/till/counted", "to": _CLERK},
+         {_CLERK_FILE: "import json as written\n", "shop/till.py": "class Till:\n    pass\n"}, {"shop/till.py": "counted"}),
+    Fact("an operation typed with its own class and one declared below it", _CLERK, "new_member", {"declaration": "relieved(by: Clerk, badge: Badge): Clerk"},
+         {_CLERK_FILE: '    def relieved(self, by: "Clerk", badge: "Badge") -> "Clerk":\n'}),
+)
+
+
+def _loaded(facts: tuple[Fact, ...], run: str) -> tuple[str, object]:
+    """What stopped the class's file, or the one that loads it, from loading first once facts are made, or nothing; and
+    what run, a call on the class, then answers."""
+    shop = ShopOnGraph(_TYPED)
+    for fact in facts:
+        shop.edited(fact.kind, fact.path, _TYPED_BY[fact.path.split("/")[0]], fact.tool, fact.arguments)
+    path, loaded = list(sys.path), set(sys.modules)
+    sys.path.insert(0, str(shop.root))
+    try:
+        for module in ("shop.order", "desk.clerk"):
+            for name in set(sys.modules) - loaded:
+                del sys.modules[name]
+            clerk = importlib.import_module(module)
+        return "", eval(run, vars(clerk))
+    except Exception as failed:  # noqa: BLE001 - whatever stopped a file from loading is what the example reads
+        return f"{type(failed).__name__}: {failed}", None
+    finally:
+        sys.path[:] = path
+        for name in set(sys.modules) - loaded:
+            del sys.modules[name]
+        shop.removed()
+
+
+with description("a member whose types its class's file does not have"):
+    with context("declared by the class's tools, one after another"):
+        with before.all:
+            self.edited = FactsEdited(TYPED, _TYPED_BY, _TYPED)
+            self.loaded = _loaded(TYPED, "Clerk().counted(None)")
+
+        with it("should have each imported, or written as text when the file cannot import it as it loads"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+        with it("should leave a file that loads, before the one that imports it or after, and runs the member moved to it"):
+            expect(self.loaded).to(equal(("", "2")))
+
+    with context("that two other files declare"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("new_member", _CLERK, _CLERK_FILE, _TYPED, declaration="stamped(): Stamp")
+
+        with it("should be refused, naming both, with every file as it was"):
+            expect((str(self.refused), self.is_as_it_was)).to(equal((
+                "Clerk cannot be given the type Stamp: the project declares a class of that name in each of shop/stamp.py, till/stamp.py, so no one import names it; import the one it means first", True)))
+
+    with context("that runs a name of the file it leaves, which loads the one it goes to"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("move_member_to", "shop/order", "shop/order.py", _TYPED, member="shop/order/is-full", to=_CLERK)
+
+        with it("should be refused, naming the files on the way round, with every file as it was"):
+            expect((str(self.refused), self.is_as_it_was)).to(equal((
+                "Clerk cannot be given the name _LIMIT: shop/order.py, which gives it, loads desk/clerk.py (shop/order.py, desk/clerk.py), so neither file would load once desk/clerk.py imports it", True)))
 
 with description("an edit of a member a class cannot take"):
     with before.all:

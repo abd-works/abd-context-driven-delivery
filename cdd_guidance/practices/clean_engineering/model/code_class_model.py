@@ -38,6 +38,7 @@ from harness.guidance.practice_formats import Written
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
     from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
+    from cdd_guidance.practices.clean_engineering.model.python.python_types import PythonTypes
     from harness.graph.file_texts import FileTexts
 
 
@@ -422,9 +423,15 @@ class CodeClass(OoadClass):
         writes imports; as they are in a language whose code writes no import yet."""
         return list(lines)
 
+    def types_of(self, before: list[str], after: list[str], held: list[str], file: str) -> PythonTypes | None:
+        """The types of the class's members an edit wrote, before and after being the class's lines and held those of
+        file, where they are before it (*TypeImports*); none in a language whose code writes no import yet."""
+        return None
+
     def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads | None:
         """The files of the project at root a file of its language loads as it is imported, which an import put in must
-        not bring back to the file it is put in, those of written as the lines given say; none in a language whose code writes no import yet."""
+        not bring back to the file it is put in, those of written as the lines given say; none in a
+        language whose code writes no import yet."""
         return None
 
     def import_module_of(self, file: str) -> str:

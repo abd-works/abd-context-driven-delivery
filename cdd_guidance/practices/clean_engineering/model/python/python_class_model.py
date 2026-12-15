@@ -37,6 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, module_of
 from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
+from cdd_guidance.practices.clean_engineering.model.python.python_types import PythonTypes
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
@@ -246,6 +247,10 @@ class PythonClass(CodeClass):
         for name, module in modules.items():
             lines = PythonImports(lines, file).with_import(module, name)
         return list(lines)
+
+    def types_of(self, before: list[str], after: list[str], held: list[str], file: str) -> PythonTypes:
+        """The type annotations of the class's members an edit wrote."""
+        return PythonTypes(before, after, held, file)
 
     def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads:
         """The files of the project at root a Python file loads as it is imported, those of written as their lines say."""

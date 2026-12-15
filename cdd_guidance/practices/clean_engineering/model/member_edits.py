@@ -12,7 +12,9 @@ from cdd_guidance.practices.clean_engineering.model.member_head import MemberNot
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
+from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from harness.annotations.name import Name
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.markdown.format import Format
@@ -159,7 +161,15 @@ class MemberEdits:
             written = members.redeclared(self._held_as(members, arguments, declared.name), declared)
         else:
             return self._moved_before_in_code(format, place, members, lines, arguments)
-        return lines.rendered_over(lines.text, written)
+        return self._types_written(format, place, lines, written, logged)
+
+    def _types_written(self, format: str, place: Optional["Location"], lines: Any, written: List[str], logged: bool, given: ReadImports = ReadImports([], [])) -> bool:
+        """Write written, the class's lines as an edit of its members leaves them, over lines, with the import of each
+        type a member names that the file does not have, and of given, those a member moved here needs (*TypeImports*);
+        whether they were written."""
+        imports = TypeImports(self._class, format, place)
+        told, needed = imports.told(list(lines.text), written, logged, given)
+        return lines.rendered_over(lines.text, told) and imports.put_in(needed)
 
     def _taken_off(self, members: MemberLines, arguments: dict[str, Any]) -> List[str]:
         """The class's lines without the member the edit names: a member its code declares, else a field only its
@@ -223,7 +233,9 @@ class MemberEdits:
         if logged and not held[1].holds(named) and taking[1].holds(named):
             return True
         name = self._held_as(held[1], arguments)
-        if not taking[0].rendered_over(taking[0].text, taking[1].put_in(held[1].block(name), held[1].member(name))):
+        block = held[1].block(name)
+        given = TypeImports(self._class, format, place).read_by(block, TypeImports(target, format, target._own_place))
+        if not target.member_edits._types_written(format, target._own_place, taking[0], taking[1].put_in(block, held[1].member(name)), logged, given):
             return False
         lines, members = self._lines_in(format, self._place_again(format, place), "move_member_to")
         return lines.rendered_over(lines.text, members.taken_out(name))
