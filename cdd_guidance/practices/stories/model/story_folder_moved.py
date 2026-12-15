@@ -7,38 +7,17 @@ module it imports by a relative path."""
 from __future__ import annotations
 
 import os
-import posixpath
 import re
 import stat
 from pathlib import Path
 
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from harness.graph.file_lines import long_path
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 from harness.process.file_swap import take_away
 
 
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
-# A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
-# `import "./setup"`, `require('../steps')`, `import("./lazy")`.
-RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
-SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-
-
-def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:
-    """text, TypeScript or JavaScript in old_folder, as written in new_folder, both from story_tests: each module it
-    imports by a relative path imported from new_folder as it was from old_folder, a module under old_base, a folder a
-    move takes to new_base, imported at its new place."""
-
-    def imported_from_there(found: re.Match) -> str:
-        reached = posixpath.normpath(posixpath.join(old_folder, found.group("target")))
-        if reached == old_base or reached.startswith(f"{old_base}/"):
-            reached = new_base + reached[len(old_base):]
-        moved = posixpath.relpath(reached, new_folder)
-        moved = moved if moved.startswith(".") else f"./{moved}"
-        return f"{found.group('lead')}{found.group('quote')}{moved}{found.group('quote')}"
-
-    return RELATIVE_IMPORT.sub(imported_from_there, text)
-
 
 def links_to_moved_files(text: str, folder: Path, old_folder: Path, new_folder: Path) -> tuple[str, dict[str, str]]:
     """text, markdown written in folder, such as the story map beside story_tests, with each relative link to a file

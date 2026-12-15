@@ -19,7 +19,7 @@ from cdd_guidance.practices.source_code.code_body import (
     WrittenBlock,
     WrittenKey,
 )
-from cdd_guidance.practices.source_code.script_imports import STAR, ClassReference, ScriptImports, imported_files
+from cdd_guidance.practices.source_code.script_imports import SCRIPT_SUFFIXES, STAR, ClassReference, ScriptImports, imported_files, relative_imports_moved
 from cdd_guidance.practices.source_code.source_text import MeasuredBody, SourceText, SpanCollaborators, SpanFailures
 from cdd_guidance.practices.source_code.statement_translation import BodyTranslation, TranslatedBody
 from cdd_guidance.practices.source_code.test_files import HoldsProjectTestCode, ProjectTestCode, TestFileName
@@ -42,6 +42,7 @@ __all__ = [
     "MeasuredBody",
     "PYTHON",
     "ProjectTestCode",
+    "SCRIPT_SUFFIXES",
     "STAR",
     "ScriptImports",
     "SourceText",
@@ -55,5 +56,6 @@ __all__ = [
     "imported_files",
     "parse_arrow_line",
     "quotes_filled",
+    "relative_imports_moved",
     "split_top_level",
 ]

@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.bdd.model.spec_source import is_bdd_realization
+from cdd_guidance.practices.source_code import relative_imports_moved
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph
-from cdd_guidance.practices.stories.model.story_folder_moved import relative_imports_moved
 from harness.graph.file_lines import long_path
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
