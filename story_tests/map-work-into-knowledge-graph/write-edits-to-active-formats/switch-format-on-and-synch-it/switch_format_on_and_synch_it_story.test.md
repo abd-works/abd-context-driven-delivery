@@ -4,7 +4,7 @@
 
 - ++[Graph](../../../../harness/graph/.context/change-log-persistence-model.md#graph)++ — the session's knowledge graph, which loads from its saved graph, answers its active formats, and synchs them
 - ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
-- ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ — a change someone made to a format's file outside the tools, found when the kept text of the file no longer matches it
+- ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ — a change someone made to a format's file outside the tools, found when the kept text of the file no longer matches it
 
 ### Evidence
 
@@ -58,7 +58,7 @@ graph.active_formats = ["markdown", "drawio"]
 #### Scenario: An edit made after a hand edit keeps both and leaves the badge green
 
 *Given* the markdown format is active and caught up  
-  *And* someone added the line *a note the person wrote by hand* to `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++
+  *And* someone added the line *a note the person wrote by hand* to `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
 
 ```realization
 // someone added a line to the story map by hand
@@ -77,12 +77,12 @@ epic.persist(change)
 *Then* `.context/story-map.md` holds the story *Retire Old Boards*  
   *And* `.context/story-map.md` still holds *a note the person wrote by hand*  
   *And* the markdown badge is green and shows no count  
-  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++
+  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
 
 #### Scenario: An edit that conflicts with a hand edit waits and turns the badge red
 
 *Given* the markdown format is active and caught up  
-  *And* someone renamed *Register Agent Operations* to *Register Agent Operations By Hand* in `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++
+  *And* someone renamed *Register Agent Operations* to *Register Agent Operations By Hand* in `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
 
 ```realization
 // someone renamed the story on the story map by hand
@@ -99,13 +99,13 @@ story.persist(change)
 
 *Then* the markdown badge is red and shows *1*, its tooltip saying the file was changed by hand  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename  
-  *And* `.context/story-map.md` is left as the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ wrote it  
-  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++  
+  *And* `.context/story-map.md` is left as the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ wrote it  
+  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
   *And* the status says the edit waits in the change log and to click its format's badge to write it, never that it is saved
 
 #### Scenario: Synching from a red badge while the conflict is still there keeps it red and says how to clear it
 
-*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ that renamed the story *Register Agent Operations By Hand*  
+*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ that renamed the story *Register Agent Operations By Hand*  
 *When* the **Person** clicks the markdown badge
 
 ```realization
@@ -119,7 +119,7 @@ graph.synch()
 
 #### Scenario: Synching from a red badge writes the edit once the conflict is gone
 
-*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++  
+*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
   *And* someone put the name *Register Agent Operations* back in `.context/story-map.md` by hand and added the line *a second note the person wrote by hand*  
 *When* the **Person** clicks the markdown badge
 

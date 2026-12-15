@@ -456,7 +456,7 @@ with description("a call a chat asked for, watched while it runs") as self:
         self.watch.tell_with(self.told.append)
         self.watch.hold_to([
             Target(self.watch.thread_held(_chat_call()).node_path, SPEED, 10, "one-chat-call"),
-            Target(self.watch.answered(_chat_call()).node_path, SPEED, 30, "one-chat-call"),
+            Target(self.watch.answered(_chat_call()).node_path, SPEED, 10, "one-chat-call"),
         ])
         self.work = HeldWork()
         self.calls = _ToolCalls(self.work, self.watch)
@@ -488,16 +488,18 @@ with description("a call a chat asked for, watched while it runs") as self:
     with after.each:
         self.counted.stop()
 
-    with it("should keep the seconds it ran Python on its thread once they reach the limit, and tell nobody of them"):
+    with it("should keep the seconds it ran Python on its thread once they reach the limit, and tell only of the time it took"):
         with patch.object(watch_module, "logger"):
             self.watched(_chat_call(), lambda: self.runs_python(11))
-        expect([[(each.action, each.figure) for each in self.watch.breaks], self.told]).to(equal([[("validate.validate running Python on a cdd server thread", 11)], []]))
+        kept = sorted((each.action, each.figure) for each in self.watch.breaks)
+        expect(kept).to(equal([("validate.validate", 11), ("validate.validate running Python on a cdd server thread", 11)]))
+        expect([each.action for each in self.told]).to(equal(["validate.validate"]))
 
     # Defect #125: a call whose thread only waits holds no interpreter. The person, 2026-12-15: its chat stands still
-    # all the same, so it is told once it has waited 30 seconds, as waiting and not as running Python.
+    # all the same, so it is told once it has waited 10 seconds, as waiting and not as running Python.
     with it("should be told once when its thread only waits, however long"):
         self.watched(_chat_call(), lambda: self.clock.pass_seconds(600))
-        expect([(each.action, each.figure, each.is_running) for each in self.told]).to(equal([("validate.validate", 30, True)]))
+        expect([(each.action, each.figure, each.is_running) for each in self.told]).to(equal([("validate.validate", 10, True)]))
 
     with it("should be watched no more once it is over"):
         self.watched(_chat_call(), lambda: None)

@@ -65,10 +65,12 @@ class WatchedWork:
 @dataclass(frozen=True)
 class FoundCause:
     """What made an action slow or a memory large, found as it passed its limit: the cause, named the same way each
-    time, and what the caller saw that tells more, such as where its thread stood."""
+    time, what the caller saw that tells more, such as where its thread stood, and the seconds of it that are no news,
+    such as a first read that comes once: the action is told so many seconds later."""
 
     cause: str
     detail: str = ""
+    seconds_no_news: float = 0.0
 
 
 class Watched:
@@ -86,6 +88,8 @@ class Watched:
         self.action = work.action
         self.asked_by = work.asked_by
         self.detail = ""
+        # The seconds of it, as last found, that are no news: it is told so much later.
+        self.seconds_no_news = 0.0
         self._found = found
         self.is_counted = False
         self.is_told = False
@@ -107,13 +111,13 @@ class Watched:
         except Exception:  # what a finder from outside raises must not end the watch
             logger.exception("could not find what made %s pass its limit", self.area)
             return
-        self.cause, self.detail = found.cause, found.detail
+        self.cause, self.detail, self.seconds_no_news = found.cause, found.detail, found.seconds_no_news
 
 
 class KeptBreaks:
     """The breaks not yet fixed, one for each area, cause and measure type. A break is told once its figure reaches
-    told_from, the figure a target's breaks are told from, its limit unless a caller says more; and again only at twice
-    the figure told, against its limit. Every other one adds to its count and its worst figure."""
+    told_from, the figure a target's breaks are told from, its limit unless a caller says more, with the seconds of it
+    that are no news (*FoundCause*); and again only at twice the figure told, against its limit. Every other one adds to its count and its worst figure."""
 
     def __init__(self) -> None:
         self.told_from: Callable[[Target], float] = lambda target: target.limit
@@ -143,7 +147,7 @@ class KeptBreaks:
         """The figure at which watched, already counted, is told; none when it is not told however far it goes."""
         if watched.is_told and watched.is_told_only_once:
             return None
-        told_from, told_at = self.told_from(watched.target), self._told_at.get(watched.key)
+        told_from, told_at = self._told_from(watched), self._told_at.get(watched.key)
         if math.isinf(told_from):
             return None
         return told_from if told_at is None else max(told_from, told_at * _MUCH_WORSE * watched.target.limit)
@@ -158,8 +162,11 @@ class KeptBreaks:
             del self._kept[key]
             self._told_at.pop(key, None)
 
+    def _told_from(self, watched: Watched) -> float:
+        return self.told_from(watched.target) + watched.seconds_no_news
+
     def _is_to_be_told(self, watched: Watched, figure: float) -> bool:
-        if not reaches(figure, self.told_from(watched.target)):
+        if not reaches(figure, self._told_from(watched)):
             return False
         key, times_the_limit = watched.key, figure / watched.target.limit
         told_at = self._told_at.get(key)

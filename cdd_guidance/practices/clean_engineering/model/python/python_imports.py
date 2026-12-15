@@ -321,10 +321,16 @@ def _declared(statement: ast.stmt) -> set[str]:
 
 
 def names_read(tree: ast.AST) -> set[str]:
-    """Each name tree reads: the names of its expressions, and those its type annotations write as text, such as
-    `"Ledger"` or `list["Line"]`, which Python reads only once the annotation is."""
-    read = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    """Each name tree reads: the names of its expressions, and those its type annotations write (*names_annotating*)."""
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | names_annotating(tree)
+
+
+def names_annotating(tree: ast.AST) -> set[str]:
+    """Each name tree's type annotations write, as names or as text, such as `"Ledger"` or `list["Line"]`, which Python
+    reads only once the annotation is."""
+    read: set[str] = set()
     for annotation in annotations_of(tree):
+        read |= {node.id for node in ast.walk(annotation) if isinstance(node, ast.Name)}
         for text in (node.value for node in ast.walk(annotation) if isinstance(node, ast.Constant) and isinstance(node.value, str)):
             try:
                 read |= {node.id for node in ast.walk(ast.parse(text, mode="eval")) if isinstance(node, ast.Name)}

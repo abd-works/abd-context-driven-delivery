@@ -59,7 +59,7 @@ from written_targets import WrittenTargets  # noqa: E402
 # The story whose scenarios write the targets held here, and those targets.
 _STORY = "map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log"
 _TARGETS = WrittenTargets(f"story_tests/{_STORY}/keep_node_edit_in_change_log_story.test.md")
-_SINGLE_EDIT = f"{_STORY}/a-single-node-edit-answers-the-person-before-the-formats-files-are-written"
+_SINGLE_EDIT = f"{_STORY}/a-single-node-edit-answers-the-person-before-its-drawings-are-drawn"
 _SESSION = "size"
 _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.

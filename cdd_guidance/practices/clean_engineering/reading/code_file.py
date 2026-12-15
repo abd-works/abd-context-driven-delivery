@@ -33,10 +33,10 @@ from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ON_PLAIN_VALUES,
     OTHERWISE,
     OUTSIDE_CAUSES,
-    UNRESOLVED_CALLS_FACTS,
     ReceiverCauses,
     UnjoinedCalls,
     given_by,
+    unread_by,
 )
 from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
 
@@ -279,18 +279,20 @@ class ReadOn(NamedTuple):
 
 class SpanReach:
     """What one span of code reaches: each member it calls or reads on a receiver whose class the code says, in the
-    order its code names them; each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by cause,
-    how many of its calls name an operation some class of the code declares on a receiver whose class the read cannot
-    tell, which are joined to nothing, so a rule can tell a call the read cannot see from one the code does not make.
+    order its code names them; each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by the
+    name called and the cause, how many of its calls are made on a receiver whose class the read cannot tell, which are
+    joined to nothing, so a rule can tell a call the read cannot see from one the code does not make.
     It keeps where its code names each member it reaches, so an edge to the member keeps the lines that call it
     (``named_on``)."""
 
     def __init__(self, code: str = "") -> None:
         self.members: list["Node"] = []
         self.classes: list[tuple["Node", str]] = []
-        self.unresolved_calls: dict[str, int] = {cause: 0 for cause in UNRESOLVED_CALLS_FACTS}
+        self.unjoined_calls: dict[str, dict[str, int]] = {}
         # Each member the span's code looked up on a class, as the class, the name, and the member found, if any.
         self.looked_up: list[tuple["Node", str, "Node | None"]] = []
+        # Each member the span's code names on an object of a class no file read so far declares, as `Class.name`.
+        self.looked_up_unread: set[str] = set()
         # What each member the span's code names after a dot is read on, by where it names it.
         self.read_on: dict[int, ReadOn] = {}
         self._code = code
@@ -321,9 +323,10 @@ class SpanReach:
         class declares, or one it found but does not call or read, as an operation handed on uncalled or a class's own
         `__iter__` a loop runs. A member the span reaches is joined by an edge, which tells a refresh the span reaches
         it; a lookup that reached none of reached is kept so, since a class declaring that member later changes what
-        the span reaches with no edge to say so (``RelinkedFiles``)."""
+        the span reaches with no edge to say so (``RelinkedFiles``); and so is one named on an object of a class no file
+        read so far declares."""
         joined = {id(member) for member in reached}
-        return sorted({f"{holder.name}.{name}" for holder, name, member in self.looked_up if member is None or id(member) not in joined})
+        return sorted(self.looked_up_unread | {f"{holder.name}.{name}" for holder, name, member in self.looked_up if member is None or id(member) not in joined})
 
     def class_named_on(self, reached: "Node", first_line: int) -> EdgeFacts:
         """The fact of the lines the code names the class reached on, numbered from first_line; none when its name is
@@ -608,6 +611,29 @@ class CodeFile:
         declared = re.compile(rf"\bclass\s+{re.escape(name)}\b")
         unread = (path for path in self.imported_files_of(name) if not self._index.has_imports(path))
         return any(declared.search(self._index.answers.text_of(path) or "") for path in unread)
+
+    def may_mean_one_of(self, name: str, files: set[str]) -> bool:
+        """Whether name, written in this file, may mean a class or a function one of files declares (``_in_reach``): one
+        of them is beside this file, is imported here, or is a file an import here leads to that passes name on in turn."""
+        if any(self._beside(file) for file in files):
+            return True
+        imported = self.imported_files_of() | self._files_of_members()
+        return not imported.isdisjoint(files) or self._passes_on_from(imported, name, files, frozenset({self.relative}))
+
+    def _passes_on_from(self, imported: set[str], name: str, files: set[str], seen: frozenset) -> bool:
+        """Whether one of the files imported passes name on from one of files, followed as ``_passed_on`` follows it."""
+        for path in imported - seen:
+            if self._index.follows_imports_of(path):
+                passing = self._index.file(path)
+                onward = passing.imported_files_of(name) | passing.imported_files_of(STAR)
+                if not onward.isdisjoint(files) or passing._passes_on_from(onward, name, files, seen | {path}):
+                    return True
+        return False
+
+    def _files_of_members(self) -> set[str]:
+        """The files of each module an import of this file may name as a member of its package, `garage/polish.py` for
+        `from garage import polish` (``function_of_module``)."""
+        return {path for reference in self._imports for path in self._files_of(ClassReference(f"{reference.source}/{reference.name}", reference.name))}
 
     def imported_files_of(self, name: str | None = None) -> set[str]:
         """The files this file's imports name, those naming name alone when given, in this file's own language; an
@@ -1636,6 +1662,8 @@ class _ChainWalk:
         value = self._value
         calls = self._at + 1 < len(self._steps) and self._steps[self._at + 1].kind == "call"
         if value is None:
+            if self._found is not None and step.kind == "member":
+                self._found.looked_up_unread.update(f"{name}.{step.text}" for name in unread_by(self._cause))
             self._count_unjoined(step, calls)
             return False
         if self._took_part(value, step, calls):
@@ -1672,7 +1700,7 @@ class _ChainWalk:
     def _count_unjoined(self, step: _Step, calls: bool) -> None:
         """Count a call on a receiver the read could not type as one it cannot join."""
         if self._found is not None and step.kind == "member" and calls:
-            self._unjoined.count(self._found.unresolved_calls, step.text, self._cause)
+            self._unjoined.count(self._found.unjoined_calls, step.text, self._cause)
 
     def _took_part(self, value: Typed, step: _Step, calls: bool) -> bool:
         """Go on with a part of value, when step takes one: an item value takes, a mapping's looked up by its key, a

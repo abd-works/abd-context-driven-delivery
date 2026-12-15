@@ -6,7 +6,7 @@ Each line is one combination of what is acted on, the operation, the way in and 
 
 | Combination | Identity | Dataset | Target | Latest figure | Status |
 |---|---|---|---|---|---|
-| Rename one node of each practice, from a chat or the Story editor, every format active | `map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3` | `cdd-stories-every-practice` | at most 1 s | none | unmeasured |
+| Rename one node of each practice, from a chat or the Story editor, every format active | `map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-its-drawings-are-drawn/step-3` | `cdd-stories-every-practice` | at most 1 s | none | unmeasured |
 | Change 5 steps in one batch | `map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3` | `cdd-stories-250-node-scenarios-file` | at most 1 s | none | unmeasured |
 | Change 20 steps in one batch | `map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-20-node-edits-is-answered-with-its-files-written/step-3` | `cdd-stories-250-node-scenarios-file` | at most 3 s | none | unmeasured |
 | Change 50 steps in one batch | `map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-50-node-edits-is-answered-with-its-files-written/step-3` | `cdd-stories-250-node-scenarios-file` | at most 5 s | none | unmeasured |

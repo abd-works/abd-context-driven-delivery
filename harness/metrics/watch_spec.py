@@ -274,3 +274,12 @@ with description("a watch over a bookshop whose search may take 2 seconds and wh
             self.watch.action(WatchedWork(SEARCH, CATALOGUE, "catalogue search"), found=lambda seconds: FoundCause("the index is read whole", f"seen at {seconds:g} s"))
             self.clock.pass_seconds(45)
             expect([(each.figure, each.is_running, each.cause, each.detail) for each in self.told]).to(equal([(30.0, True, "the index is read whole", "seen at 30 s")]))
+
+        with it("should tell one whose seconds were partly no news so much later, and not one that ends before"):
+            with patch.object(watch_module, "logger"):
+                for seconds in (45, 60):
+                    action = self.watch.action(WatchedWork(SEARCH, CATALOGUE, "catalogue search"), found=lambda _: FoundCause("the index is read once", seconds_no_news=20))
+                    self.clock.pass_seconds(seconds)
+                    action.end()
+                    self.clock.pass_seconds(0)
+            expect([each.figure for each in self.told]).to(equal([50.0]))

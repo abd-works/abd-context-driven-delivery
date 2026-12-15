@@ -25,7 +25,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     REACHED_FACT,
     THROUGH_FACT,
 )
-from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNJOINED_CALLS_FACT, UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 
@@ -229,7 +229,7 @@ class CallLinks:
         in_graph = self._reading.in_graph
         relinked = self._reading.relinked_files
         classes = [node for node in in_graph.nodes("OoadClass") if relinked.links_calls_of(node)]
-        unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
+        unjoined: dict[int, dict[str, Counter]] = {id(node): {} for node in classes}
         members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
         callers = [member for member in members if relinked.links_calls_of(member)]
         called_before = self._forget_calls_of(callers) if relinked.is_partial else None
@@ -244,16 +244,39 @@ class CallLinks:
             owner = self._index.class_declaring(caller)
             if owner is not None:
                 self._depend(owner, caller, reach)
-                unjoined.setdefault(id(owner), Counter()).update(reach.unresolved_calls)
+                kept = unjoined.setdefault(id(owner), {})
+                for name, counted in reach.unjoined_calls.items():
+                    kept.setdefault(name, Counter()).update(counted)
         self._link_model_calls()
         for node in classes:
-            counted = unjoined.get(id(node), Counter())
-            for cause, fact in UNRESOLVED_CALLS_FACTS.items():
-                node.set_fact(fact, counted[cause])
+            node.set_fact(UNJOINED_CALLS_FACT, {name: dict(counted) for name, counted in sorted(unjoined[id(node)].items())})
+        self._count_unjoined(classes)
         if called_before is None:
             return None
         read_again = self._reading.calls_before_refresh()
         return [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), read_again.get(caller.node_id, set()))]
+
+    def _count_unjoined(self, linked: "list[Node]") -> None:
+        """Count on each of linked, the classes whose calls the read linked, by cause, the calls it joined to nothing
+        that name an operation some class declares; and again on each other class that calls a name the read made the
+        first class declare, or took from the last (``ChangedDeclarations.declared_first_or_last``), whose calls stay as
+        they were: linking its file again for the count took the whole of opening a folder beside another (card
+        300fb6bcbc31)."""
+        declarations = self._reading.relinked_files.declarations
+        flipped = declarations.declared_first_or_last if declarations is not None else set()
+        counted_again = {id(node): node for node in linked}
+        if flipped:
+            counted_again.update((id(node), node) for node in self._reading.in_graph.nodes("OoadClass") if not flipped.isdisjoint(node.data.get(UNJOINED_CALLS_FACT) or ()))
+        is_declared: dict[str, bool] = {}
+        for node in counted_again.values():
+            counted: Counter = Counter()
+            for name, causes in (node.data.get(UNJOINED_CALLS_FACT) or {}).items():
+                if name not in is_declared:
+                    is_declared[name] = self._index.is_operation_of_a_class(name)
+                if is_declared[name]:
+                    counted.update(causes)
+            for cause, fact in UNRESOLVED_CALLS_FACTS.items():
+                node.set_fact(fact, counted[cause])
 
     def _forget_calls_of(self, callers: list["Node"]) -> dict[int, set[str]]:
         """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a
