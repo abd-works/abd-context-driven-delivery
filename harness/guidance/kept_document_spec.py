@@ -321,3 +321,25 @@ with description("a document rendered onto one that is already there") as self:
 
         with it("should name the cell it left out"):
             expect(self.kept.dropped).to(equal(["cart/actor 'Customer', taken off by the render"]))
+
+    with context("as a whiteboard whose render takes off an element it drew before, beside a person's own element saying the same words"):
+        with before.each:
+            drawn = {"type": "text", "text": "Customer", "x": 7777, "y": 300, "w": 80, "h": 40}
+            self.own = {**drawn, "x": 900, "y": 900}
+            board = _board(20, **{"cart/actor": drawn, "person-customer": self.own})
+            self.kept = KeptDocument(Format("claude_artifact"), layout_kept=True, rewritten=("cart/actor",)).onto(board, _board(20))
+            self.board = json.loads(self.kept.text)
+
+        with it("should leave the element it takes off out, wherever the person moved it"):
+            expect("cart/actor" in self.board["elements"] or "cart/actor" in self.board["order"]).to(equal(False))
+
+        with it("should keep the person's own element where they put it"):
+            expect((self.board["elements"]["person-customer"], self.kept.kept)).to(equal((self.own, ["person-customer 'Customer'"])))
+
+        with it("should name the element it left out"):
+            expect(self.kept.dropped).to(equal(["cart/actor 'Customer', taken off by the render"]))
+
+        with it("should leave it out with the words a person wrote on it, naming those words"):
+            worded = {"type": "text", "text": "Any customer", "x": 7777, "y": 300, "w": 80, "h": 40}
+            kept = KeptDocument(Format("claude_artifact"), rewritten=("cart/actor",)).onto(_board(20, **{"cart/actor": worded}), _board(20))
+            expect((kept.text, kept.dropped)).to(equal((_board(20), ["cart/actor 'Any customer', taken off by the render"])))

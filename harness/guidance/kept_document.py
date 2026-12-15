@@ -22,8 +22,9 @@ that names its cells anew on every render draws the same cards again under other
 back would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under
 another name. A cell with no words on it, such as an arrow, cannot be told apart that way: it is kept when the render
 drew at least half of the file's other cells under the names the file gives them, which is a format that keeps its
-names, and left out otherwise. A draw.io cell the render names by its id as one it takes off (``Rendered.rewritten``),
-such as the actor of a story that has none now, is left out too. Nothing else here asks who made a cell or a line:
+names, and left out otherwise. A cell or element the render names by its id as one it takes off
+(``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person moved it and
+whatever they wrote on it, and named as dropped. Nothing else here asks who made a cell or a line:
 whether a person added it or an earlier render drew it plays no part.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
@@ -67,8 +68,8 @@ class KeptDocument:
         # The file the render is saved onto, which a refusal names.
         self._path = path
         # The lines of the file the render wrote again in other words (``Rendered.rewritten``), such as the heading of a
-        # story renamed in a drawing: a rename is a move, so the old line is not put back. For a draw.io drawing, the id
-        # of each cell the render takes off, such as the actor of a story that has none now.
+        # story renamed in a drawing: a rename is a move, so the old line is not put back. For a drawing or a board, the
+        # id of each cell or element the render takes off, such as the actor of a story that has none now.
         self._rewritten = frozenset(line.strip() for line in rewritten)
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
@@ -118,19 +119,21 @@ class KeptDocument:
         held = dict(before["elements"])
         said = {str(element.get("text") or "") for element in drawn.values()}
         keeps_names = self._are_mostly_drawn(held, drawn)
+        taken_off = [name for name in held if name in self._rewritten and name not in drawn]
         only_in_file = [
             name for name in before.get("order", list(held))
-            if name in held and name not in drawn and self._is_kept(str(held[name].get("text") or ""), said, keeps_names)
+            if name in held and name not in drawn and name not in taken_off and self._is_kept(str(held[name].get("text") or ""), said, keeps_names)
         ]
         moved = [] if self._layout_kept else [name for name in held if name in drawn and any(held[name].get(side) != drawn[name].get(side) for side in _PLACE if side in held[name])]
+        dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]
         if not only_in_file and not moved:
-            return Reshaped(rendered, [], [])
+            return Reshaped(rendered, [], [], dropped=dropped)
         for name in moved:
             drawn[name].update({side: held[name][side] for side in _PLACE if side in held[name]})
         drawn.update({name: held[name] for name in only_in_file})
         after["order"] = [*after.get("order", []), *only_in_file]
         kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
-        return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [])
+        return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
 
     def _placed_new(self, held: dict, drawn: dict) -> list[str]:
         """Each element the render drew whose words no element of the file says, by its id and words: what may have
