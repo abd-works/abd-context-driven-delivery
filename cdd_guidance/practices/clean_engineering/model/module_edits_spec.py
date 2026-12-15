@@ -39,6 +39,15 @@ _IN_SRC = {
     **{f"src/{file}": text.replace("shop/", "src/shop/") for file, text in _SHOP.items() if file.endswith(_CARD)},
     "tests/test_book.py": "from shop.ledger.book import Book\n\n\ndef test_it() -> None:\n    assert Book().page()\n",
 }
+# A package in src whose files import each other by dots alone, so no import says which folder the project reads from.
+_BY_DOTS = {
+    **{file: "" for file in ("src/shop/ledger/__init__.py", "src/shop/till/__init__.py")},
+    **{file: text for file, text in _IN_SRC.items() if file.endswith(_CARD) and "/shop" in file},
+    "src/shop/__init__.py": "from .ledger.book import Book\n",
+    "src/shop/ledger/book.py": "from ..till.drawer import Drawer\n\n\nclass Book:\n    drawer: Drawer\n",
+    "src/shop/till/drawer.py": "class Drawer:\n    cash: int = 0\n",
+    "src/shop/till/report.py": "from ..ledger.book import Book\nfrom .. import ledger\n\n\nclass Report:\n    book: Book\n",
+}
 _SCRIPTS = {
     "tsconfig.json": '{"compilerOptions": {"baseUrl": ".", "paths": {"@/*": ["./app/*"]}}}',
     f"app/shop/{_CARD}": "# app/shop\n\n- **Purpose:** Sell things.\n",
@@ -296,6 +305,35 @@ with description("a module of a project that keeps its code in src"):
         expect(self.moves[False][0].texts).to(equal(self.texts))
 
 
+with description("a module of a package in src whose files import each other by dots alone"):
+    with before.all:
+        self.moves = {is_read: _moved(_BY_DOTS, "src/shop/ledger", "src/shop/till", is_read) for is_read in (True, False)}
+        self.texts = self.moves[True][0].texts
+        self.renamed = _renamed(_BY_DOTS, "src/shop/ledger", "accounts")[0].texts
+        self.emptied = EditedProject(_BY_DOTS, ("python",))
+        self.emptied.call("ooad-class.move_to", file="src/shop/ledger/book.py", read_path="shop/ledger/book", to="src/shop/till/book.py")
+
+    with after.all:
+        projects_closed()
+
+    with it("is imported from its new place by its name in the package, src left out"):
+        expect(self.texts["src/shop/__init__.py"]).to(equal("from shop.till.ledger.book import Book\n"))
+        expect(self.texts["src/shop/till/report.py"]).to(start_with("from shop.till.ledger.book import Book\nfrom shop.till import ledger\n"))
+
+    with it("goes on reading the modules it read, src left out"):
+        expect(self.texts["src/shop/till/ledger/book.py"]).to(start_with("from shop.till.drawer import Drawer\n"))
+
+    with it("is imported so by its new name once it is renamed"):
+        expect(self.renamed["src/shop/__init__.py"]).to(equal("from shop.accounts.book import Book\n"))
+        expect(self.renamed["src/shop/till/report.py"]).to(start_with("from shop.accounts.book import Book\nfrom shop import accounts as ledger\n"))
+
+    with it("has a class of it imported so once that class is moved"):
+        expect(self.emptied.texts["src/shop/__init__.py"]).to(equal("from shop.till.book import Book\n"))
+
+    with it("writes the same files as the first call of a server that read no file"):
+        expect(self.moves[False][0].texts).to(equal(self.texts))
+
+
 with description("a module of scripts"):
     with before.all:
         self.project, self.answer = _moved(_SCRIPTS, "app/shop/ledger", "app/desk", formats=("markdown", "typescript"))
@@ -317,18 +355,19 @@ class _DrawnProject(EditedProject):
     first_formats = ("markdown", *DRAWN_FORMATS)
 
 
-def _drawn_after(drawing: str, tool: str, module: str, **arguments: str) -> dict[str, Box]:
-    """Where drawing, which showed every module, has each module's box once tool is called on module, by its path."""
-    project = _DrawnProject({**_SHOP, **({f"{module}/{_CARD}": f"# {module}\n\n- **Purpose:** Count.\n"} if tool == "module.remove" else {})}, ("markdown", "python", Format.from_extension(drawing[drawing.rindex("."):]).name))
+def _drawn_after(drawing: str, tool: str, module: str, files: dict[str, str] = _SHOP, **arguments: str) -> dict[str, Box]:
+    """Where drawing, which showed every module of files, has each module's box once tool is called on module, by its
+    path, a second box of one path named as drawn again."""
+    project = _DrawnProject({**files, **({f"{module}/{_CARD}": f"# {module}\n\n- **Purpose:** Count.\n"} if tool == "module.remove" else {})}, ("markdown", "python", Format.from_extension(drawing[drawing.rindex("."):]).name))
     project.draw(drawing, *(file for file in project.texts if file.endswith(_CARD)))
-    project.call(tool, file=module, read_path=module, **arguments)
+    project.call(tool, file=module, read_path=_path_of(module), **arguments)
     text = project.root.joinpath(drawing).read_text(encoding="utf-8")
     boxes = BoxesOnDrawing.of(text)
     if drawing.endswith(".drawio"):
-        cells = {each.replace("&gt;", ""): cell for each, cell in re.findall(r'label="[^"]*?(&gt;[\w/]+)&lt;/b&gt;[^"]*"[^>]* id="([^"]+)"', text)}
+        cells = [(each.replace("&gt;", ""), cell) for each, cell in re.findall(r'label="[^"]*?(&gt;[\w/]+)&lt;/b&gt;[^"]*"[^>]* id="([^"]+)"', text)]
     else:
-        cells = {re.findall(r"[\w/]+", element["text"])[0]: cell for cell, element in json.loads(text)["elements"].items() if cell.startswith("module.")}
-    return {path: boxes.box(cell) for path, cell in cells.items()}
+        cells = [(re.findall(r"[\w/]+", element["text"])[0], cell) for cell, element in json.loads(text)["elements"].items() if cell.startswith("module.")]
+    return {f"{path} again" if path in [before for before, _ in cells[:at]] else path: boxes.box(cell) for at, (path, cell) in enumerate(cells)}
 
 
 def _inside(inner: Box, outer: Box) -> bool:
@@ -357,6 +396,42 @@ with description("a modules drawing that shows a module moved"):
 
     with it("stands that module, grown to hold it, clear of the one below"):
         expect([boxes["desk"].overlaps(boxes["shop"]) for boxes in self.drawn.values()]).to(equal([False, False]))
+
+
+# Each module of the shop with a folder of tests that has no card, and the shop with its code in src.
+_WITH_TESTS = {**_SHOP, **{f"{module}/tests/test_it.py": "class TestIt:\n    pass\n" for module in ("shop/ledger", "shop/till", "desk")}}
+_TESTED_IN_SRC = {**_IN_SRC, "src/shop/ledger/tests/test_it.py": "class TestIt:\n    pass\n"}
+
+
+with description("a modules drawing that shows modules with a folder of tests that has no card"):
+    with before.all:
+        self.moved = [set(_drawn_after(drawing, "module.move_under", "shop/till", _WITH_TESTS, parent="desk")) for drawing in _DRAWINGS]
+        self.renamed = [set(_drawn_after(drawing, "module.rename", "shop/till", _WITH_TESTS, name="drawer")) for drawing in _DRAWINGS]
+        self.added = [set(_drawn_after(drawing, "module.new_module", "desk", _WITH_TESTS, name="bell", description="Ring.")) for drawing in _DRAWINGS]
+
+    with after.all:
+        projects_closed()
+
+    with it("goes on showing every other module once one is moved"):
+        expect(self.moved).to(equal([{"desk", "desk/till", "shop", "shop/ledger", "shop/ledger/audit"}] * 2))
+
+    with it("goes on showing every other module once one is renamed"):
+        expect(self.renamed).to(equal([{"desk", "shop", "shop/drawer", "shop/ledger", "shop/ledger/audit"}] * 2))
+
+    with it("shows a module added once, beside each of the others once"):
+        expect(self.added).to(equal([{*_MODULES, "desk/bell"}] * 2))
+
+
+with description("a modules drawing of a project that keeps its code in src"):
+    with before.all:
+        self.drawn = {drawing: _drawn_after(drawing, "module.move_under", "src/shop/ledger", _TESTED_IN_SRC, parent="src/desk") for drawing in _DRAWINGS}
+
+    with after.all:
+        projects_closed()
+
+    with it("shows a module moved at its new path, with the modules in it inside it"):
+        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([{"desk", "src/desk/ledger", "src/desk/ledger/audit", "shop", "src/shop/till"}] * 2))
+        expect([_inside(boxes["src/desk/ledger/audit"], boxes["src/desk/ledger"]) for boxes in self.drawn.values()]).to(equal([True, True]))
 
 
 with description("a modules drawing that shows a module renamed"):

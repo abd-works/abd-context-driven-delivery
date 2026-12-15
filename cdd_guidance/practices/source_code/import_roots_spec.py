@@ -40,6 +40,10 @@ with description("the folder an import is read from"):
         with it("should be src for the modules beside a file"):
             expect(self.roots.own_root_of("src/shop/ledger.py")).to(equal("src/"))
 
+        with it("should be src for a package whose files import each other by dots alone"):
+            by_dots = _roots(self.root, {"lib/src/shop/__init__.py": "from .ledger import Ledger\n", "lib/src/shop/ledger.py": "", "lib/src/shop/till/__init__.py": "from ..ledger import Ledger\n"})
+            expect([by_dots.own_root_of(f"lib/src/shop/{file}") for file in ("ledger.py", "till/__init__.py")]).to(equal(["lib/src/"] * 2))
+
         with it("should name a file by each module that reaches it, its path from the project among them"):
             expect(self.roots.modules_of("src/shop/ledger.py", "tests/test_ledger.py")).to(equal({"src/shop/ledger": "", "shop/ledger": "src/"}))
 

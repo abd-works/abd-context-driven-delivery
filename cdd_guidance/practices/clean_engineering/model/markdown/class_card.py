@@ -320,7 +320,7 @@ class ClassCard:
         if self._writes_constructor:
             lines.append(public_line(_constructor_line(oclass, constructors)))
             for operation in constructors:
-                lines.extend(lines_under(operation.callees, operation.invariant_lines()))
+                lines.extend(self._lines_under(operation))
         lines.append(PROPERTIES)
         properties = oclass.properties if properties is None else properties
         if serves_several_concepts([*properties, *self._operations_of(oclass)]):
