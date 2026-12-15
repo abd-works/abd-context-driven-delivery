@@ -1370,6 +1370,14 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect([filters(), screen.queryByRole('button', { name: /^Expand/ })]).toEqual([[], null]);
   });
 
+  it('should read the trees once the panel says what it narrows the graph to, after the graph has loaded', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={null} />);
+    await waitFor(() => expect(calls.map((call) => call.operation)).toContain('load_practice_roots'));
+    await waitFor(() => expect(screen.queryByText(/Loading the graph/)).toBeNull());
+    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
+  });
+
   it('should narrow the tree to the connectors chosen behind Filters, and keep them when the person comes back to the window', async () => {
     const user = userEvent.setup();
     render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);

@@ -20,6 +20,8 @@ interface ExplorerFilterState {
   shown: MutableRefObject<Record<string, unknown> | null>;
   // The panel's filter as one text.
   panelFilter: MutableRefObject<string>;
+  // Whether a load has read the trees yet, so a filter the panel answers after it is read on its own.
+  hasRead: MutableRefObject<boolean>;
   status: LoadStatus;
 }
 
@@ -48,6 +50,7 @@ export class ExplorerFilter {
   // Reads the trees the filter keeps, again when it changed while they were read, then the connectors they offer, which
   // the trees never wait for.
   async show(): Promise<void> {
+    this.state.hasRead.current = true;
     for (;;) {
       const asked = this.asked;
       const panelFilter = JSON.parse(this.state.panelFilter.current) as PanelFilter;
@@ -64,6 +67,11 @@ export class ExplorerFilter {
 
   private get asked(): string {
     return JSON.stringify([this.state.panelFilter.current, this.state.latestChosen.current]);
+  }
+
+  // Whether the trees were read for a load: until then the load reads them with the newest filter.
+  get hasRead(): boolean {
+    return this.state.hasRead.current;
   }
 
   // Reads the trees again for a change of the filter or of the graph; a failure is shown in the pane.
@@ -95,7 +103,8 @@ export class ExplorerFilter {
 }
 
 // panelFilter is the panel's filter as one text, null until the panel has read it: the trees are read again when it
-// changes, and the load under way reads them with it.
+// changes, the first answer too when a load read them before it came, and a load under way or still to start reads
+// them with it.
 export function useExplorerFilter(status: LoadStatus, panelFilter: string | null): ExplorerFilter {
   const latest = useRef('null');
   const readFor = useRef(panelFilter);
@@ -107,13 +116,13 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     latestChosen: useRef<string[]>([]),
     shown: useRef<Record<string, unknown> | null>(null),
     panelFilter: latest,
+    hasRead: useRef(false),
     status,
   });
   useEffect(() => {
     if (readFor.current === panelFilter) return;
-    const isFirst = readFor.current === null;
     readFor.current = panelFilter;
-    if (!isFirst && !status.loadingNow) void filter.showAgain();
+    if (filter.hasRead && !status.loadingNow) void filter.showAgain();
   }, [panelFilter]);
   return filter;
 }
