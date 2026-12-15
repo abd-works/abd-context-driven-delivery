@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from harness.guidance.declared_outputs import DeclaredFile
 from harness.guidance.guidance import FidelityGuidance
+from space.session.area_files import AreaFiles
 
 if TYPE_CHECKING:
     from space.session.session import Session
@@ -19,13 +20,14 @@ class CheckedFidelity:
     """One fidelity a validate call checks, at the format it checks: read once, so another call changing the
     fidelity's format mid-way never changes which files this call checks. Validate checks one format of each fidelity,
     so the declared files of its other formats are left out of the report: the formats mirror each other, and judging
-    both reports every finding twice. Graph node files are named from the session's root, so every path is kept that
-    way here too."""
+    both reports every finding twice. What the fidelity has written follows the session's areas, unless the call names
+    files or asks for the whole (in_areas). Graph node files are named from the session's root, so every path is kept that way here too."""
 
-    def __init__(self, session: Session, fidelity: FidelityGuidance) -> None:
+    def __init__(self, session: Session, fidelity: FidelityGuidance, in_areas: bool = True) -> None:
         self._session = session
         self._fidelity = fidelity
         self._format = fidelity.format
+        self._in_areas = in_areas
 
     @property
     def fidelity(self) -> FidelityGuidance:
@@ -34,6 +36,17 @@ class CheckedFidelity:
     @property
     def format(self) -> str:
         return self._format
+
+    @cached_property
+    def _areas(self) -> AreaFiles:
+        """The files the session's areas hold, read once a call checks what the fidelity has written; every file when it
+        checks them outside the areas too, or while no area holds anything."""
+        return self._session.filter.area_files if self._in_areas else AreaFiles.whole()
+
+    @property
+    def follows_areas(self) -> bool:
+        """Whether what the call checks of the fidelity's written files is narrowed to the session's areas."""
+        return self._in_areas and bool(self._session.filter.shown_areas)
 
     @cached_property
     def report(self) -> ValidationReport:
@@ -59,12 +72,19 @@ class CheckedFidelity:
         map's stories keep their scenarios in files beside it; a folder inside another listed one is left out, as
         checking the outer one reads it. Before the graph has read anything of the fidelity and while no pattern finds
         a file, as for code declared as a folder per module, the folders its declared paths name are checked, so the
-        graph a validate builds reads what the fidelity wrote."""
+        graph a validate builds reads what the fidelity wrote. Once the session has areas, each folder is narrowed to what
+        of it they hold that is still there."""
+        repo = self._session.repo
+        held = {repo.root / path for folder in self._outermost_folders() for path in self._areas.within(repo.path_from_top(folder))}
+        return sorted(str(path) for path in held if path.exists())
+
+    def _outermost_folders(self) -> list[Path]:
+        """Each folder under the session's roots holding what the fidelity has written, that no other of them holds."""
         written = self._fidelity.session_output.written
         files = [*written.placed(), *written.every_file(self._format)]
         folders = {file.parent for file in files} or self._declared_folders()
         kept = [folder for folder in folders if folder.exists() and self._session.session_files.in_root(folder)]
-        return sorted(str(folder) for folder in kept if not any(other in folder.parents for other in kept))
+        return [folder for folder in kept if not any(other in folder.parents for other in kept)]
 
     def _declared_folders(self) -> set[Path]:
         """The folders holding what the fidelity declares in its checked format, waiting on the graph to read it."""
@@ -78,9 +98,14 @@ class CheckedFidelity:
         return any(path in self.other_format_files for path in named) and not any(path in self.checked_files for path in named)
 
     def judged_files(self, edited: list[str]) -> str:
-        """The checked format and its files: the files the call names (edited) when it names any, else the ones the
-        fidelity writes in that format."""
-        return f"{self._format}: {', '.join(edited or self._output_paths.get(self._format, []))}"
+        """The checked format and its files: the files the call names (edited) when it names any, else those of the
+        session's areas it has written, else, with no areas, the ones the fidelity writes in that format."""
+        return f"{self._format}: {', '.join(edited or self._written_in_format())}"
+
+    def _written_in_format(self) -> list[str]:
+        if not self.follows_areas:
+            return self._output_paths.get(self._format, [])
+        return [self._session.repo.path_from_top(path) for path in self.written_folders]
 
     @property
     def _output_paths(self) -> dict[str, list[str]]:

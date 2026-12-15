@@ -56,6 +56,16 @@ class RootDeleteRefused(PermissionError):
         self.path = path
 
 
+class PathOutsideAreasError(PermissionError):
+    """A delete of a file none of the session's areas holds, or of a folder holding one: the session works on its areas
+    alone, so what lies outside them is another's work. It names the path, and the file in it that is outside them."""
+
+    def __init__(self, path: str, outside: str) -> None:
+        holds = "" if outside == path else f" holds {outside}, which"
+        super().__init__(f"{path}{holds} is in none of the session's areas, so it is not deleted: put it in an area first, with Add to area in the file menu or session.add_to_area")
+        self.path = path
+
+
 class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
@@ -255,7 +265,9 @@ class SessionFiles:
         """Delete the file or folder named, a folder with every file in it, and answer its path from the project. What
         may be deleted lies under the session's roots: a path outside them is refused (*PathOutsideRootsError*), as is a
         root itself (*RootDeleteRefused*), a path not there (*NamedPathNotFoundError*), and, by the file manager, the
-        session's own session.json or a folder holding it, and anything inside a .git folder."""
+        session's own session.json or a folder holding it, and anything inside a .git folder. Once the session has
+        areas, a file none of them holds, or a folder holding one, is refused too (*PathOutsideAreasError*), but for what
+        lies in the session's own folders."""
         target = self._deletable(named)
         FileDeletion(str(named), target, self._session.record).run()
         self._listing.changed()
@@ -275,7 +287,24 @@ class SessionFiles:
         if root is not None:
             held = "" if root == target else self._session.repo.path_from_top(root)
             raise RootDeleteRefused(str(named), held)
+        self._refuse_outside_areas(target)
         return target
+
+    def _refuse_outside_areas(self, target: Path) -> None:
+        outside = self._outside_areas(target)
+        if outside is not None:
+            raise PathOutsideAreasError(self._session.repo.path_from_top(target), outside)
+
+    def _outside_areas(self, target: Path) -> str | None:
+        """The first file at target, a file or a folder, that none of the session's areas holds, from the project's top;
+        none when they hold it whole, or when it lies in one of the session's own folders, which no area needs to hold."""
+        if any(folder.resolve() in (target, *target.parents) for folder in self._own_folders):
+            return None
+        areas, from_top = self._session.filter.area_files, self._session.repo.path_from_top
+        if areas.holds(from_top(target)):
+            return None
+        files = _files_below(target) if target.is_dir() and not is_link(target) else [target]
+        return next((name for name in map(from_top, sorted(files)) if not areas.holds(name)), None)
 
     def existing(self, named: str | Path) -> Path:
         """The path named, read as the session reads every path its agent writes (``SessionPaths.path_named``), once

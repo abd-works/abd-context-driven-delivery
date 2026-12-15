@@ -15,6 +15,9 @@ STORY_MAP_GENERATED = "2026-11-20T01:00:00Z generate /work stories story_map mar
 # Interaction: the files the agent edits, from the project's root.
 STORY_MAP = ".context/story-map.md"
 README = "README.md"
+# Seed: the code file an area of the session holds, and the class it declares.
+CART = "shop/cart.py"
+CART_CLASS = "class Cart:\n    def pay(self) -> bool:\n        return True\n"
 # Interaction: the story map with one sub-epic under its epic, which breaks child-count-fits-layer.
 ONE_SUB_EPIC_MAP = """# Story Map
 

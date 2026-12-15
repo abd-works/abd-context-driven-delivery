@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.installation.data_class import data_fields
+from space.session.area_files import AreaFiles
 from space.session.session_record import SessionFields
 
 if TYPE_CHECKING:
@@ -118,6 +119,17 @@ class GraphNodePaths:
         """The node at each path area holds, by practice, in its order."""
         return [self._node_at(practice, path) for practice, paths in area.items() for path in paths]
 
+    def files_of(self, area: Area) -> AreaFiles:
+        """The files and folders the nodes of area, and every node under one, are written in. A practice the graph does not
+        hold, such as one switched off since, and a path no node is at any more have none."""
+        opened = self._session.graph.practices.opened
+        written = WrittenPlaces()
+        for practice, paths in area.items():
+            for node in (node for path in paths if practice in opened for node in self._nodes_at(practice, path)):
+                written.add(node)
+        from_top = self._session.repo.path_from_top
+        return AreaFiles(map(from_top, written.files), map(from_top, written.folders))
+
     def _node_at(self, practice: str, path: str) -> AreaNode:
         held = self._nodes_at(practice, path) if practice in self._session.graph.practices.opened else []
         return AreaNode(practice, path, held[0].name, held[0].type_label) if held else AreaNode(practice, path, "", "")
@@ -167,6 +179,50 @@ class GraphNodePaths:
     def _place_of(self, node: AreaNode, wanted: str) -> tuple[bool, bool, bool, int, str]:
         name = node.name.casefold()
         return node.path != wanted, name != wanted, not name.startswith(wanted), node.path.count("/"), node.path
+
+
+class WrittenPlaces:
+    """The files and folders nodes are written in, each absolute, gathered one node at a time with everything under it. A
+    node read from a folder as a whole, such as a package, is written in that folder, and in the model documents that
+    describe it. An epic, a sub-epic or a story is written on its map, and its scenarios and tests in the folder named by
+    its path (``story_tests/<epic>/<sub-epic>``), which is taken whole once a file of one of its stories is found there,
+    so a file added later is in it too."""
+
+    def __init__(self) -> None:
+        self.files: set[Path] = set()
+        self.folders: set[Path] = set()
+
+    def add(self, node: Node) -> None:
+        """Gather what node and every node the tree hangs under it are written in."""
+        own = self._files_of(node)
+        pending, seen = [node], set()
+        while pending:
+            each = pending.pop()
+            if id(each) in seen:
+                continue
+            seen.add(id(each))
+            folder = self._folder_of(each)
+            if folder is not None:
+                self.folders.add(folder)
+            files = self._files_of(each)
+            self.files |= files
+            self.folders.update(mirror for file in files - own if (mirror := self._mirror_of(node, file)) is not None)
+            if folder is None:
+                pending.extend(each.practice.reading.in_graph.edge_index.direct_children(each))
+
+    def _files_of(self, node: Node) -> set[Path]:
+        return {*node.written_files, *node.practice.reading.files_behind(node)}
+
+    def _folder_of(self, node: Node) -> Path | None:
+        """The folder node is read from as a whole, such as a package's; none for a node read from a file."""
+        if node.source is None or not node.source.file:
+            return None
+        place = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve()
+        return place if place.is_dir() else None
+
+    def _mirror_of(self, node: Node, file: Path) -> Path | None:
+        """The nearest folder above file named by node's whole path; none when file sits in no such folder."""
+        return next((folder for folder in file.parents if folder.as_posix().endswith(f"/{node.path}")), None)
 
 
 class ReadFromPath:
@@ -310,6 +366,13 @@ class SessionFilter:
             for practice, paths in paths_by_practice.items():
                 shown[practice] = list(dict.fromkeys([*shown.get(practice, []), *paths]))
         return shown
+
+    @property
+    def area_files(self) -> AreaFiles:
+        """The files every area together holds, worked out from the graph on each ask, so ask once for many paths; every
+        file, without asking the graph, while no area holds anything."""
+        shown = self.shown_areas
+        return self._node_paths.files_of(shown) if shown else AreaFiles.whole()
 
     @property
     def nodes(self) -> dict[str, list[AreaNode]]:

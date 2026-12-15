@@ -324,6 +324,7 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 ------
 + SessionFilter(session: Session)
 + nodes: dict[str, list[AreaNode]]
++ area_files: AreaFiles
 ----
 + areas: dict[str, dict[str, list[str]]]
 	// every area, primary area of change first; one nothing was put in holds none
@@ -356,6 +357,27 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 + nodes_of(area: Area): list[AreaNode]
 + matching(text: str): list[AreaNode]
 + read_from(path: Path): list[AreaNode]
++ files_of(area: Area): AreaFiles
+
+## WrittenPlaces
+
+The files and folders nodes are written in, gathered one node at a time with everything under it: a package's folder, a class's code and model documents, a story's map, its scenarios and its tests, and, for an epic or a story, the folder named by its path once a file of one of its stories is found there.
+
+------
++ files: set[Path]
++ folders: set[Path]
+----
++ add(node: Node): None
+
+## AreaFiles
+
+The files and folders a session's three areas hold, each named from the project's top, which the session's file lists name, a delete may take, and a check after an edit and a validate that names no file run on. A folder holds every file under it, one written later among them: a package's, or the folder an epic's or a story's scenarios and tests sit in. While no area holds anything they are every file.
+
+------
+----
++ whole(): AreaFiles
++ holds(path: str): bool
++ within(folder: str): list[str]
 
 ## ReadFromPath
 

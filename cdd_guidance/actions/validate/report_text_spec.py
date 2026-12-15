@@ -35,6 +35,7 @@ class _CheckedGraph:
         self.edited: list[str] = []
         self.files_built_from: list[str] = []
         self.unread: list[str] = []
+        self.outside_areas: list = []
 
     def violations(self) -> list[Violation]:
         return list(self._violations)

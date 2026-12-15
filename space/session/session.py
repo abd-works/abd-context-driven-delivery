@@ -137,7 +137,7 @@ class SessionFileTools:
     @mcp
     @agent_tool
     def delete_file(self, path: str) -> str:
-        """Delete path, a file, or a folder with every file in it, named from the project or absolute, as the Files app's file menu asks once the person confirmed; answer the path deleted, from the project. Only what lies under the session's roots is deleted: a path outside them is refused (PathOutsideRootsError), as is a root itself or a folder holding one (RootDeleteRefused), a path not there (NamedPathNotFoundError), the session's own session.json or a folder holding it (SessionRecordWriteRefused), a path inside a .git folder or a folder holding one (VersionControlPathRefused), and a read-only file or a folder holding one (ReadOnlyDeleteRefused). Every path the delete would remove is checked before anything is deleted; a link is deleted alone, never the folder it points to; and a folder's delete the file system stops part of the way says so (FolderPartlyDeleted). Nothing is kept to undo it. The session's graph then drops what it read from the path, as the check after an edit drops a file deleted by hand."""
+        """Delete path, a file, or a folder with every file in it, named from the project or absolute, as the Files app's file menu asks once the person confirmed; answer the path deleted, from the project. Only what lies under the session's roots is deleted: a path outside them is refused (PathOutsideRootsError), as is a root itself or a folder holding one (RootDeleteRefused), a path not there (NamedPathNotFoundError), the session's own session.json or a folder holding it (SessionRecordWriteRefused), a path inside a .git folder or a folder holding one (VersionControlPathRefused), and a read-only file or a folder holding one (ReadOnlyDeleteRefused), and, once the session has areas, a file none of them holds or a folder holding one (PathOutsideAreasError), but for the session's own folders. Every path the delete would remove is checked before anything is deleted; a link is deleted alone, never the folder it points to; and a folder's delete the file system stops part of the way says so (FolderPartlyDeleted). Nothing is kept to undo it. The session's graph then drops what it read from the path, as the check after an edit drops a file deleted by hand."""
         deleted = self.session_files.delete(path)
         ChangedArtifact(self, path).check()
         return deleted
@@ -146,9 +146,9 @@ class SessionFileTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def check_changed_artifact(self, path: str, call: ToolCall | None = None) -> ChangedArtifact:
-        """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
-        return ChangedArtifact(self, path, call).check()
+    def check_changed_artifact(self, path: str, named_by_person: bool = False, call: ToolCall | None = None) -> ChangedArtifact:
+        """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes. Once the session has areas, a file none of them holds is not checked after an edit; named_by_person says the person chose the path, as the file menu's Validate does, so it is checked wherever it lies."""
+        return ChangedArtifact(self, path, call, named_by_person).check()
 
     @mcp
     @agent_tool

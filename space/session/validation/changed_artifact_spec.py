@@ -2,12 +2,15 @@
 
 import threading
 import time
+from unittest.mock import patch
 
 from expects import be_above, be_below, be_empty, be_true, equal, expect, raise_error
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
+from space.session.area_files import AreaFiles
 from space.session.files.session_files import EmptyPathNamedError
+from space.session.session_filter import SessionFilter
 from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checkout_flow_of, edit, reports_written, seed_checkout_flow
 
 # Seed: the folder the story map sits in, as the Files app's file menu names it.
@@ -212,6 +215,30 @@ with description("ChangedArtifact") as self:
 
         with it("should check it with none"):
             expect(self.checked.checked).to(equal([]))
+
+    # The person (2026-12-14): once a session has areas, the check after an edit follows them; the file menu's Validate
+    # runs on what the person names.
+    with context("that none of the session's areas holds"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            with patch.object(SessionFilter, "area_files", AreaFiles(["shop/cart.py"], [])):
+                self.after_edit = self.session.check_changed_artifact(STORY_MAP)
+                self.reports_after_edit = len(reports_written(self.project))
+                self.by_person = self.session.check_changed_artifact(STORY_MAP, named_by_person=True)
+
+        with after.all:
+            self.project.close()
+
+        with it("should check it with none after an edit, writing no report"):
+            expect((self.after_edit.checked, self.reports_after_edit)).to(equal(([], 0)))
+
+        with it("should still read the edit into the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).not_to(be_empty)
+
+        with it("should check it when the person names it"):
+            expect(self.by_person.checked).to(equal(["stories-story-map"]))
 
     # Defect #113: the check the chat bar runs after each edit built the whole working copy on the cdd server's own
     # thread, holding the interpreter for minutes, so every other chat's call timed out.

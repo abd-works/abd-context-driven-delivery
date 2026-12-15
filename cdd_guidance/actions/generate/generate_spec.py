@@ -46,6 +46,12 @@ def _logged_verbs(project):
     return [line.split(" ")[1] for line in log.read_text(encoding="utf-8").splitlines() if len(line.split(" ")) > 1]
 
 
+def _write_story_map(project):
+    story_map = project / ".context" / "story-map.md"
+    story_map.parent.mkdir(exist_ok=True)
+    story_map.write_text("# (E) Sell Books\n\n## (E) Take Orders\n\n### (S) Customer --> Place Order\n", encoding="utf-8")
+
+
 def _generate_line(project):
     log = project / ".sessions" / "alpha" / "session.log"
     lines = log.read_text(encoding="utf-8").splitlines()
@@ -292,6 +298,39 @@ with description("a generate action on practice guidance") as self:
 
             with it("should say where the listed practice writes"):
                 expect(self.reply).to(contain(f"- stories: {self.project.resolve().as_posix()}/tests"))
+
+            with it("should name no area, since the session has none"):
+                expect(self.reply).not_to(contain("The session's areas"))
+
+        # A session narrowed to its areas lists, checks and validates those files alone, so an agent not told of them
+        # writes a file the session then leaves out.
+        with context("that an agent runs in a session with a story and the code it uses in its areas"):
+            with before.all:
+                self.areas_project = ThrowawayProject()
+                _write_story_map(self.areas_project.root)
+                (self.areas_project.root / "shop").mkdir()
+                (self.areas_project.root / "shop" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+                session = Sessions(self.areas_project.root).current()
+                session.add_to_area("primary_area_of_change", "stories", ["sell-books/take-orders"])
+                session.add_to_area("areas_depended_on", "clean_engineering", ["shop/cart"])
+                server = ProjectToolsets(project=self.areas_project.root)
+                server.start((ToolsetReference.parsed("cdd_guidance.actions.generate.generate:Generate"),))
+                self.areas_reply = server.invoke("generate.generate", {"guidance": "stories-story-map"})
+
+            with after.all:
+                self.areas_project.close()
+
+            with it("should name the primary area of change as where the work is written"):
+                expect(self.areas_reply).to(contain("- Primary area of change, where the work is written: stories `sell-books/take-orders`"))
+
+            with it("should name the area depended on as what the primary area uses"):
+                expect(self.areas_reply).to(contain("- Areas depended on, which the primary area uses: clean_engineering `shop/cart`"))
+
+            with it("should leave out the area that holds nothing"):
+                expect(self.areas_reply).not_to(contain("- Areas impacted"))
+
+            with it("should say to put a node written outside the areas in one"):
+                expect(self.areas_reply).to(contain("put it in one with `session.add_to_area`"))
 
         with context("that a command names the session it is for"):
             with before.each:

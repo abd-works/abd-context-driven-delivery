@@ -89,6 +89,14 @@ class _SessionGraph(Protocol):
         """Read again exactly files, which the call has just written, waiting while another call changes the graph."""
 
 
+class _SessionFilter(Protocol):
+    """The three areas a session works in: what its work changes, what uses that, and what that uses."""
+
+    @property
+    def areas(self) -> Mapping[str, Mapping[str, list[str]]]:
+        """The node paths each area holds, by practice; an area nothing was put in holds none."""
+
+
 class _SessionCheckout(Protocol):
     """The one checkout a session works in."""
 
@@ -100,7 +108,8 @@ class _SessionCheckout(Protocol):
 class WorkedSession(CallSession, Protocol):
     """The session a practice or a guidance action works in: its name and record, the checkout it works in, the folder
     it works in, its paths, which read the document a call names from its project, the files under its root, its log,
-    which notes the rules an edit was checked against, the practices it works on, and its graph."""
+    which notes the rules an edit was checked against, the practices it works on, its graph, and the areas it narrows
+    them to."""
 
     @property
     def name(self) -> str:
@@ -149,6 +158,10 @@ class WorkedSession(CallSession, Protocol):
     @property
     def session_graph(self) -> _SessionGraph:
         """What keeps its knowledge graph, which makes it current before it is read."""
+
+    @property
+    def filter(self) -> _SessionFilter:
+        """The areas it narrows its graph, its files and its checks to."""
 
     def choose_overlays(self, overlays: list[str]) -> None:
         """Overlay the patterns named on its graph from now on."""

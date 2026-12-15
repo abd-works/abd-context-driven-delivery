@@ -51,7 +51,7 @@ class TicketChoices:
     @agent_tool
     @noSessionLog
     def files_under_workpath(self, linked: list[str] | None = None) -> list[FileEntry]:
-        """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and whether it is the session's own work (is_session_work)."""
+        """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and, once the session has areas, only when one of them holds it, and whether it is the session's own work (is_session_work)."""
         files = self.session.session_files
         return files.listed_by(self.session.guidance.listing(linked or []), files.under_root())
 

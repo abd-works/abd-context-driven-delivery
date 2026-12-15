@@ -117,6 +117,15 @@ The person's definition (2026-12-05): All files is every file under the session'
 *When* the Person presses ▤ All session files
 *Then* the file bar lists again only the files the stages, practices and formats selected
 
+#### Scenario: List only the files of the session's areas
+
+*Given* the session's primary area of change holds the sub-epic *Fill Cart*, whose scenarios are in *story_tests/sell-books/fill-cart*  
+*When* the Person presses ▤ All session files  
+*Then* the file bar lists the story map, which names *Fill Cart*, and the files in *story_tests/sell-books/fill-cart*  
+  *But* it lists no file in *story_tests/sell-books/pay*, a sub-epic no area holds  
+*When* the Person presses All files  
+*Then* the file bar lists every file in the session's folders, those in *story_tests/sell-books/pay* among them
+
 ## Story: Resize File Bar
 
 Requested (the person, 2026-11-15): "can allow drag resize for folder pane in file viewer". Only the page shows it, so it has no step in the Python story tiers.

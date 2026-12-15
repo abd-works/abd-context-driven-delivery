@@ -30,8 +30,9 @@ import space.session.validation.validation_report as validation_report_module
 from harness.graph.saved_graph import SavedGraph
 from cdd_guidance.actions.validate.report_files import ReportFiles
 from space.session.files.session_files import EmptyPathNamedError, NamedPathNotFoundError
+from cdd_guidance.actions.validate.checked_graph import NothingInAreas
 from cdd_guidance.actions.validate.validate import UnknownRule, Validate
-from cdd_guidance.actions.validate.validate_examples import ENTITY_ROOT_FILE, SPEC_FILE, STORY_FILE, SampleWorkingCopy, working_in
+from cdd_guidance.actions.validate.validate_examples import ENTITY_ROOT_FILE, OVER_LIMIT, SPEC_FILE, STORY_FILE, OrdersAndReturns, SampleWorkingCopy, working_in
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
@@ -39,8 +40,6 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 
-# Five parameters, over the three limit-operation-parameters allows.
-_OVER_LIMIT = "export class {name} {{\n  place(a: string, b: string, c: string, d: string, e: string): void {{}}\n}}\n"
 # A BDD sketch, which no graph reading reads a node from.
 _BDD_SKETCH = """Fidelity: behavior
 
@@ -56,6 +55,7 @@ it should hold no lines
 """
 # "Boarding Stuff" opens with a gerund, which verb-noun-format rejects. A word missing from the verb list passes, so the fixture needs an opening the rule flags.
 _STORY_MAP = "# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n\n### (S) Person --> Boarding Stuff\n"
+_INVOICE_MODEL = "# Orders\n\n## **Invoice** <<Entity Root>>\nA bill.\n\n### + pay(): void\n"
 # A story map no checked rule fails, whose story Handle Ticket opens with a generic verb: a rule that requires a judge
 # lists it as a candidate.
 _MAP_WITH_A_CANDIDATE = (
@@ -128,6 +128,14 @@ class _StoryMapFolder:
     def close(self) -> None:
         self.project.close()
         shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _refusal_of(call) -> str:
+    try:
+        call()
+    except NothingInAreas as refused:
+        return str(refused)
+    return ""
 
 
 def _expanded_validate(action, arguments):
@@ -296,8 +304,8 @@ with description("a validate action on practice guidance") as self:
             self.made_all = SPEC_FOLDERS.since()
             self.edited_project = ThrowawayProject()
             self.edited = Path(SPEC_FOLDERS.made(prefix="validate-"))
-            _write(self.edited, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
-            _write(self.edited, "src/billing/invoice.ts", _OVER_LIMIT.format(name="Invoice"))
+            _write(self.edited, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
+            _write(self.edited, "src/billing/invoice.ts", OVER_LIMIT.format(name="Invoice"))
             action = Validate(session=working_in(self.edited_project, self.edited, self.edited))
             self.edited_report = action.validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
 
@@ -325,6 +333,70 @@ with description("a validate action on practice guidance") as self:
         with it("should not write the workspace graph"):
             expect((self.edited / ".context" / "graph.json").exists()).to(equal(False))
 
+    # The person (2026-12-14): a validate runs on the files it names, or on the session's areas when it names none.
+    with context("naming no file, in a session whose primary area of change holds one of its two packages"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.copy = OrdersAndReturns()
+            session = self.copy.session
+            session.add_to_area("primary_area_of_change", "clean_engineering", ["orders"])
+            self.of_areas = self.copy.files_over_limit()
+            self.of_areas_on_graph = self.copy.files_over_limit(graph=True)
+            self.of_whole = self.copy.files_over_limit(whole=True)
+            self.of_named = self.copy.files_over_limit(paths=["src/returns/refund.ts"])
+            self.partly_held = self.copy.report("clean-engineering-code", "stories-story-map")
+            self.log = (Path(session.work_folder) / "session.log").read_text(encoding="utf-8")
+            # The story map sits beside a class model, and only the model's class is in an area.
+            self.copy.write(".context/story-map.md", _STORY_MAP)
+            self.copy.write(".context/orders-model.md", _INVOICE_MODEL)
+            session.graph.refresh([".context/story-map.md", ".context/orders-model.md"])
+            session.set_area("primary_area_of_change", "clean_engineering", ["invoice"])
+            self.unread_report = self.copy.report("stories-story-map")
+            # The package an area holds is deleted.
+            session.set_area("primary_area_of_change", "clean_engineering", ["returns"])
+            shutil.rmtree(self.copy.root / "src" / "returns")
+            before_refusal = self.copy.saved_reports
+            self.refused = _refusal_of(self.copy.report), _refusal_of(lambda: self.copy.report(graph=True))
+            self.saved_by_refused = [name for name in self.copy.saved_reports if name not in before_refusal]
+
+        with after.all:
+            self.copy.close()
+            self.made_all.remove()
+
+        with it("should report only the violations in the area's files"):
+            expect(self.of_areas).to(equal(["src/orders/order.ts"]))
+
+        with it("should report only those when it names the session's graph too"):
+            expect(self.of_areas_on_graph).to(equal(["src/orders/order.ts"]))
+
+        with it("should report every package's violations when it asks for the whole"):
+            expect(self.of_whole).to(equal(["src/orders/order.ts", "src/returns/refund.ts"]))
+
+        with it("should report a file it names, though no area holds it"):
+            expect(self.of_named).to(equal(["src/returns/refund.ts"]))
+
+        # The lead (2026-12-15): a validate that checked no file never answers as if the files had passed.
+        with it("should refuse to check once no file of the areas is there, naming the fidelity and what to name instead"):
+            expect(self.refused[0]).to(contain("the session's areas hold no file of clean-engineering-code"))
+            expect(self.refused[0]).to(contain("whole: true"))
+
+        with it("should refuse it when it names the session's graph too"):
+            expect(self.refused[1]).to(equal(self.refused[0]))
+
+        with it("should save no report of the validate it refused"):
+            expect(self.saved_by_refused).to(equal([]))
+
+        with it("should name the area's files the graph read nothing of the fidelity from, and not say the rules passed"):
+            expect(self.unread_report).to(contain("**No graph rule ran on:** `.context/orders-model.md`"))
+            expect(self.unread_report).not_to(contain("All scanned graph rules passed"))
+
+        with it("should name a fidelity the areas hold no file of beside one they do"):
+            expect(self.partly_held).to(contain("**Not checked:** `stories-story-map`"))
+            expect(self.partly_held).to(contain("[src/orders/order.ts]("))
+
+        with it("should log no validate of the fidelity it did not check, which would read as a pass"):
+            expect([line for line in self.log.splitlines() if "Stories" in line and " validate " in line]).to(equal([]))
+
     # Exploratory testing, r3-rivet-02 and r3-widget-08: a file the graph read no node from validated as "All scanned
     # graph rules passed", the same words a file with 26 checked nodes gets.
     with context("with an edited file the graph reads no node from"):
@@ -332,7 +404,7 @@ with description("a validate action on practice guidance") as self:
             self.unread_project = ThrowawayProject()
             self.unread = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.unread, "specs/bookshop-sketch.md", _BDD_SKETCH)
-            _write(self.unread, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
+            _write(self.unread, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
             action = Validate(session=working_in(self.unread_project, self.unread, self.unread))
             self.unread_report = action.validate(guidance=["clean-engineering-code"], paths=["specs/bookshop-sketch.md"])
             action = Validate(session=working_in(self.unread_project, self.unread, self.unread))
@@ -723,7 +795,7 @@ with description("a validate action on practice guidance") as self:
         with before.all:
             self.written_project = ThrowawayProject()
             self.written = Path(SPEC_FOLDERS.made(prefix="validate-"))
-            _write(self.written, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
+            _write(self.written, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
             session = working_in(self.written_project, self.written, self.written)
             self.session_graph_report = Validate(session=session).validate(guidance=["clean-engineering-code"], graph=True)
             self.no_argument_report = Validate(session=session).validate(guidance=["clean-engineering-code"])

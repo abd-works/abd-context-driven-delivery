@@ -4,6 +4,7 @@ import json
 import os
 import stat
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 
@@ -12,10 +13,12 @@ from harness.installation.context_config import ContextConfig
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from space.repo.mock_repo import MockGit
 from space.session import Session, Sessions
+from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
-from space.session.files.session_files import NamedPathNotFoundError, RootDeleteRefused
+from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
+from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -547,6 +550,30 @@ with description("session.delete_file") as self:
 
             with it("should keep the file"):
                 expect(self.kept_outside).to(equal(True))
+
+    # The person (2026-12-14): once a session has areas, what may be deleted follows them.
+    with context("in a session whose areas hold src/cart.py alone"):
+        with before.all:
+            self.deleting = _DeletingProject()
+            (self.deleting.folder / "notes.md").write_text("notes", encoding="utf-8")
+            with patch.object(SessionFilter, "area_files", AreaFiles(["src/cart.py"], [])):
+                self.refused = self.deleting.attempt("src/drafts/one.md")
+                self.refused_folder = self.deleting.attempt("src/drafts")
+                self.of_own = self.deleting.attempt(".sessions/checkout-flow/notes.md")
+                self.of_area = self.deleting.attempt("src/cart.py")
+
+        with it("should refuse a file none of them holds, saying to put it in an area first"):
+            expect(raised(self.refused)).to(raise_error(PathOutsideAreasError, contain("src/drafts/one.md", "put it in an area first")))
+
+        with it("should refuse a folder holding such a file, and keep it whole"):
+            expect(raised(self.refused_folder)).to(raise_error(PathOutsideAreasError))
+            expect((self.deleting.drafts / "one.md").is_file()).to(equal(True))
+
+        with it("should delete a file of the session's own folder"):
+            expect(self.of_own).to(equal(".sessions/checkout-flow/notes.md"))
+
+        with it("should delete the file they hold"):
+            expect(self.of_area).to(equal("src/cart.py"))
 
     # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
     with context("that names a folder holding the folder the repository's config names for a practice"):

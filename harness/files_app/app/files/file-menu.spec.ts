@@ -304,10 +304,10 @@ describe('Add File Or Folder To Area', () => {
 })
 
 describe('Validate File Or Folder From File Menu', () => {
-  it('should ask the session to validate the file or folder', async () => {
+  it('should ask the session to validate the file or folder, as one the person named', async () => {
     const { page, server } = await rightClicked('.context')
     await page.menu.validate()
-    expect(server.posted('/check-changed-artifact').map(post => post.body.path)).toEqual(['.context'])
+    expect(server.posted('/check-changed-artifact').map(post => [post.body.path, post.body.named_by_person])).toEqual([['.context', true]])
   })
 
   it('should say which fidelities checked it', async () => {

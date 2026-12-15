@@ -316,3 +316,11 @@ section: body
 *When* the Agent adds the story Split Order to Place New Order through its node tool  
 *Then* the rules of stories-story-map run on Place New Order and the stories under it  
   *But* no rule of Clean Engineering runs for that edit
+
+#### Scenario: An edit outside the session's areas is not checked
+
+*Given* checkout-flow's areas hold the class Cart, in shop/cart.py, and nothing of its story map  
+*When* the Agent edits .context/story-map.md into the ++one sub-epic map++  
+*Then* no graph rule runs on .context/story-map.md, and no validation report is written  
+*When* the Person chooses Validate on .context/story-map.md in the Files app's file menu  
+*Then* the graph rules run on it, since the Person named it

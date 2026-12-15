@@ -63,12 +63,13 @@ export class FileMenu {
     await this.page.forget(path)
   }
 
-  // The file or folder validated by each fidelity the session shows that declares it, or a file in it.
+  // The file or folder validated by each fidelity the session shows that declares it, or a file in it, whether or not
+  // the session's areas hold it, since the person named it.
   async validate(): Promise<void> {
     const path = this.closed()
     if (!path) return
     try {
-      const answer = await this.page.session.checkChangedArtifact(path)
+      const answer = await this.page.session.checkChangedArtifact(path, true)
       const checked = answer?.checked ?? []
       if (answer?.put_off) this.page.notices.toast(`${path} is validated later: ${answer.put_off}`)
       else this.page.notices.toast(checked.length ? `Validated ${path} with ${checked.join(', ')}` : `No fidelity the session shows declares ${path}`)

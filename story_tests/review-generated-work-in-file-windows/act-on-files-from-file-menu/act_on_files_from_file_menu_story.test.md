@@ -72,6 +72,7 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 | board/vendor, a folder holding a nested repository's .git | VersionControlPathRefused, naming the .git folder it holds |
 | board/ro, a folder holding a read-only file | ReadOnlyDeleteRefused, naming the read-only file |
 | board/missing.md, not there | NamedPathNotFoundError |
+| board/pay.md, while the session has areas and none of them holds it | PathOutsideAreasError, saying to put it in an area first |
 
 ## Story: Add File Or Folder To Area
 

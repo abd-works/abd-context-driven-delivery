@@ -19,6 +19,7 @@ _STORY_MAP = """\
 ### (S) Customer --> Place Order
 """
 _TAKE_ORDERS = "sell-books/take-orders"
+_SCENARIOS = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 # A package of three classes: the checkout uses the cart, and the cart uses the payment.
 _SHOP = {
     "__init__.py": "",
@@ -85,3 +86,39 @@ with description("the areas of a session whose graph holds a story map") as self
     with it("should read plain notes into no node"):
         (self.project.root / "notes.md").write_text("# Notes\n\nBuy milk.\n", encoding="utf-8")
         expect(self.session.file_nodes("notes.md")).to(equal([]))
+
+
+with description("the files of a session's areas, read from its graph") as self:
+    with before.all:
+        self.project = ThrowawayProject()
+        for path, text in {
+            ".context/story-map.md": _STORY_MAP.replace("Customer --> Place Order", f"Customer --> [Place Order](../{_SCENARIOS})"),
+            _SCENARIOS: "# Sub-epic: Take Orders\n\n### Story: Place Order\n\n#### Scenario: Place one order\n\n*Given* a cart\n*When* the Customer pays\n*Then* the order is placed\n",
+            **{f"shop/{name}": text for name, text in _SHOP.items()},
+        }.items():
+            (self.project.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.project.root / path).write_text(text, encoding="utf-8")
+        self.session = Sessions(self.project.root).current()
+        self.session.session_graph.current()
+
+    with before.each:
+        self.session.filter.work_out({"stories": []})
+
+    with after.all:
+        self.session.session_graph.let_go()
+        self.project.close()
+
+    with it("should be every file while no area holds anything"):
+        expect(self.session.filter.area_files.within("")).to(equal([""]))
+
+    with it("should be a sub-epic's map and the folder its stories' scenarios and tests sit in"):
+        self.session.add_to_area("primary_area_of_change", "stories", [_TAKE_ORDERS])
+        expect(self.session.filter.area_files.within("")).to(equal([".context/story-map.md", "story_tests/sell-books/take-orders"]))
+
+    with it("should be a package's whole folder, a file written in it later among them"):
+        self.session.add_to_area("areas_depended_on", "clean_engineering", ["shop"])
+        expect(self.session.filter.area_files.holds("shop/not-written-yet.py")).to(equal(True))
+
+    with it("should be the one file of a class, and not those of the classes beside it"):
+        self.session.add_to_area("primary_area_of_change", "clean_engineering", ["shop/cart"])
+        expect(self.session.filter.area_files.within("shop")).to(equal(["shop/cart.py"]))

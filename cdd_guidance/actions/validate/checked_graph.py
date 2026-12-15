@@ -25,13 +25,21 @@ class NamedToCheck:
     session's saved graph, or the graph files), the call naming them, which says where a graph build runs, none in
     process; whether it asks for the judged pass (judge_all), which lists the candidates of the judged rules that
     run over the whole working copy; and whether it checks the edited files alone (edited_only), as the check after
-    each edit does, refreshing just them in the graph as it stands without reading the whole working copy first."""
+    each edit does, refreshing just them in the graph as it stands without reading the whole working copy first. whole
+    checks everything the listed fidelities have written, though the session has areas."""
 
     paths: list[str] | None = None
     graph: bool | str | list[str] | None = None
     call: ToolCall | None = None
     judge_all: bool = False
     edited_only: bool = False
+    whole: bool = False
+
+    @property
+    def follows_areas(self) -> bool:
+        """Whether what the fidelities have written is narrowed to the session's areas: a call that names a file checks
+        what it names, and one that asks for the whole checks everything."""
+        return not self.paths and not self.whole
 
     @property
     def holds_whole(self) -> bool:
@@ -40,10 +48,24 @@ class NamedToCheck:
         return self.judge_all or not self.edited_only
 
 
+class NothingInAreas(ValueError):
+    """A validate named no file, and the session's areas hold none of the fidelities it lists: it would check nothing
+    and read as if they had passed."""
+
+    def __init__(self, fidelities: list[str]) -> None:
+        self.fidelities = fidelities
+        super().__init__(
+            f"nothing was checked: the session's areas hold no file of {', '.join(fidelities)}. Name the files to check in "
+            "paths, put the nodes written there in an area with session.add_to_area, or pass whole: true to check "
+            "everything written in the repository."
+        )
+
+
 class CheckedGraph:
     """The graph a validate call checks: built from just the files the call names, or from the folders its fidelities
-    have written when it names none, and written beside the call's reports; or the saved graph or node lists the call
-    names. Graph node files are named from the session's root, so every path is kept that way here too.
+    have written when it names none, narrowed to the session's areas once it has any, and written beside the call's
+    reports; or the saved graph or node lists the call names. Graph node files are named from the session's root, so
+    every path is kept that way here too.
 
     It holds each fidelity the call checks (its *CheckedFidelity*), which says the format the call checks and where each
     of its formats is written, and the report files it claims for them, which it saves the call's report into."""
@@ -59,6 +81,9 @@ class CheckedGraph:
         self._named_paths = self._from_session_root(to_check.paths)
         self._edited = self._edited_in_checked_format()
         self._built_from = self._graph_prefixes()
+        self._outside_areas = self._found_outside_areas()
+        # A fidelity nothing is checked of saves no report and records no run, which would read as its files passing.
+        self._checked_fidelities = [each for each in self._checked_fidelities if each.fidelity not in self._outside_areas]
         self._reports = ReportFiles(session, self._checked_fidelities)
         self._checked: SavedGraph | None = None
         try:
@@ -125,13 +150,33 @@ class CheckedGraph:
         what each fidelity named only in formats it does not check has written, as a call listing that fidelity alone
         checks; else the folders holding what each graph-backed fidelity has written, when the call names no graph, or
         names the session's graph and paths that are all in a format it does not check, since the session's graph is
-        still what it asks to check."""
+        still what it asks to check, or names the session's graph alone in a session with areas, since the saved graph
+        is the whole working copy's."""
+        written = self._from_session_root(self._written_by(self._checked_as_written))
+        return [*self._edited, *(folder for folder in written if folder not in self._edited)]
+
+    @property
+    def _checked_as_written(self) -> list[CheckedFidelity]:
+        """The fidelities the call names no file of in the format it checks, so it checks what each has written."""
         if self._edited:
-            named_apart = [checked for checked in self._checked_fidelities if checked.is_named_only_in_other_formats(self._named_paths)]
-            written = self._from_session_root(self._written_by(named_apart))
-            return [*self._edited, *(folder for folder in written if folder not in self._edited)]
-        builds_written = self._named is None or (self._named is True and bool(self._named_paths))
-        return self._from_session_root(self._written_outputs()) if builds_written else []
+            return [checked for checked in self._checked_fidelities if checked.is_named_only_in_other_formats(self._named_paths)]
+        follows_areas = any(checked.follows_areas for checked in self._checked_fidelities)
+        builds_written = self._named is None or (self._named is True and (bool(self._named_paths) or follows_areas))
+        return self._checked_fidelities if builds_written else []
+
+    def _found_outside_areas(self) -> list[FidelityGuidance]:
+        """The fidelities the session's areas hold no file of, when the call checks what is written in them; refused
+        (*NothingInAreas*) when that is every one, since the call would check nothing."""
+        outside = [checked.fidelity for checked in self._checked_as_written if checked.follows_areas and not checked.written_folders]
+        if outside and len(outside) == len(self._checked_fidelities):
+            raise NothingInAreas([fidelity.slug for fidelity in outside])
+        return outside
+
+    @property
+    def outside_areas(self) -> list[FidelityGuidance]:
+        """The fidelities the call lists and checks nothing of, since it names no file and the session's areas hold none
+        of theirs: what it answers says nothing about them."""
+        return list(self._outside_areas)
 
     def violations(self) -> list[Violation]:
         """The listed practices' violations in the graph this call checks that nobody accepted: what the call reports,
@@ -190,14 +235,22 @@ class CheckedGraph:
 
     @property
     def unread(self) -> list[str]:
-        """The paths the call names that gave the graph it built from them no node of a listed practice, such as a
-        sketch or a document no graph reading reads: no graph rule ran on them, so a report with no violation says
-        nothing about them. None for a graph the call did not build from paths it names."""
-        if not self._edited or self._checked is None or self._named not in (None, True):
+        """The paths the call names, or those of the session's areas when it names none, that gave the graph it built
+        from them no node of a listed practice, such as a sketch or a document no graph reading reads: no graph rule ran
+        on them, so a report with no violation says nothing about them. None for a graph the call did not build from
+        either."""
+        if self._checked is None or self._named not in (None, True):
             return []
         keys = [checked.fidelity.practice_guidance.key for checked in self._checked_fidelities]
         practices = [self._checked.practices[key] for key in keys if key in self._checked.practices]
-        return [path for path in self._edited if not any(node.is_in([path]) for practice in practices for node in practice.nodes)]
+        return [path for path in self._asked_for if not any(node.is_in([path]) for practice in practices for node in practice.nodes)]
+
+    @property
+    def _asked_for(self) -> list[str]:
+        """The paths the call names in the checked format, else those of the session's areas it checks instead."""
+        if self._edited:
+            return self._edited
+        return self._built_from if any(checked.follows_areas for checked in self._checked_as_written) else []
 
     def _nodes_written_in_paths(self, keys: list[str]) -> set[str]:
         """The ids of the nodes of the practices keys names that are written in one of the files the graph was built

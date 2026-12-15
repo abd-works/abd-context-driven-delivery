@@ -1,6 +1,6 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="space/session" id="page-space-session">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5800" pageHeight="5318" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="5800" pageHeight="5472" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -40,11 +40,17 @@
         <mxCell id="space-session--sessionfiltertools" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFilterTools&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ areas(): dict[str, dict[str, list[str]]]&lt;br/&gt;+ set_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ work_out_areas(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ add_to_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]&lt;br/&gt;+ matching_nodes(text: str, call: ToolCall | None = None): list[AreaNode]&lt;br/&gt;+ file_nodes(path: str, call: ToolCall | None = None): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
           <mxGeometry x="320" y="4554" width="560" height="174" as="geometry" />
         </mxCell>
-        <mxCell id="space-session--sessionfilter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFilter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ nodes: dict[str, list[AreaNode]]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ of(area: str): dict[str, list[str]]&lt;br/&gt;+ set(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ add(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ work_out(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="940" y="4554" width="520" height="174" as="geometry" />
+        <mxCell id="space-session--sessionfilter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SessionFilter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ nodes: dict[str, list[AreaNode]]&lt;br/&gt;+ area_files: AreaFiles&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ of(area: str): dict[str, list[str]]&lt;br/&gt;+ set(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ add(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ work_out(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="940" y="4554" width="520" height="190" as="geometry" />
         </mxCell>
-        <mxCell id="space-session--graphnodepaths" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphNodePaths&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ missing(practice: str, paths: list[str]): list[str]&lt;br/&gt;+ reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]&lt;br/&gt;+ nodes_of(area: Area): list[AreaNode]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
-          <mxGeometry x="1520" y="4554" width="520" height="126" as="geometry" />
+        <mxCell id="space-session--graphnodepaths" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;GraphNodePaths&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ missing(practice: str, paths: list[str]): list[str]&lt;br/&gt;+ reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]&lt;br/&gt;+ nodes_of(area: Area): list[AreaNode]&lt;br/&gt;+ matching(text: str): list[AreaNode]&lt;br/&gt;+ read_from(path: Path): list[AreaNode]&lt;br/&gt;+ files_of(area: Area): AreaFiles&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="1520" y="4554" width="520" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--writtenplaces" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;WrittenPlaces&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ files: set[Path]&lt;br/&gt;+ folders: set[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ add(node: Node): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="60" y="5178" width="200" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="space-session--areafiles" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AreaFiles&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ whole(): AreaFiles&lt;br/&gt;+ holds(path: str): bool&lt;br/&gt;+ within(folder: str): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
+          <mxGeometry x="320" y="5178" width="200" height="94" as="geometry" />
         </mxCell>
         <mxCell id="space-session--readfrompath" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ReadFromPath&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ highest: list[Node]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ReadFromPath(reading: PracticeReading, path: Path)&lt;br/&gt;+ is_to_read(file: Path): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=space/session;" vertex="1" parent="1">
           <mxGeometry x="60" y="5024" width="320" height="94" as="geometry" />
@@ -340,6 +346,16 @@
             <Array as="points">
               <mxPoint x="2170" y="1900" />
               <mxPoint x="3000" y="1900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="92" value="area_files" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=area_files;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--sessionfilter" target="space-session--areafiles" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="4800" />
+              <mxPoint x="930" y="4800" />
+              <mxPoint x="930" y="4820" />
+              <mxPoint x="420" y="4820" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -843,14 +859,6 @@
               <mxPoint x="3280" y="4130" />
               <mxPoint x="3280" y="4110" />
               <mxPoint x="2920" y="4110" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="92" value="«reads practice guidance of» «reads name of»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="space-session--logline" target="harness-guidance--fidelityguidance" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2190" y="3580" />
-              <mxPoint x="3860" y="3580" />
             </Array>
           </mxGeometry>
         </mxCell>
