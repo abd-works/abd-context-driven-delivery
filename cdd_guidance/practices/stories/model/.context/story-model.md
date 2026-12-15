@@ -640,6 +640,20 @@ A story's or a scenario's Background on the lines of its block in a story test, 
 + code_taken(operation, arguments): list[tuple[int, str]]
 	// the code people wrote that the edit would take out, each line with its place
 
+## BackgroundInCode
+
+The Background of a story or a scenario in every block the story tests of a format write that one in: its own, and, for a Scenario Outline whose rows a story test writes as scenarios of their own (*OutlineRuns*), the scenario of each row, its givens saying the row's cells. An edit of an outline's Background is written in all of those or in none, and waits, told, for the one that cannot take it. A cell edited, or a column renamed, is said anew in each given that names the column.
+
++ BackgroundInCode(owner: Grounded)
+------
+----
++ written(format, operation, arguments): bool
+	// refused when a story test writes a row's scenario under a name no row gives it (*RunOfNoExample*)
++ cell_written(format, run, row, column): bool
++ column_written(format, was, column): bool
++ files: list[str]
++ code_taken(operation, arguments): list[tuple[str, list[tuple[int, str]]]]
+
 ## CodeTaken
 
 What an edit takes out of story tests, read before it is made: each story test with the lines of code it would lose. The answer is asked for it once every story test is written, so a story test the edit could not be written in is never named as having lost code.

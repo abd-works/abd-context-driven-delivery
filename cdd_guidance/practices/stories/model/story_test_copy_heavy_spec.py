@@ -31,5 +31,11 @@ with describe("a project's copy of story_test.py") as self:
     with it("should leave out none when the project changed a newer one, with a module of its own"):
         expect(_left_out(CHANGED_BY_THE_PROJECT + "import own_steps\n", own_steps="")).to(equal([]))
 
+    with it("should leave out what its trial finds, whatever it prints as it loads, in any encoding"):
+        expect(_left_out(OLDER + "import sys\nsys.stdout.buffer.write(b'caf\\xe9 ')\nprint('loading', end='')\n")).to(equal([0]))
+
+    with it("should be told as not tried when it ends its process as it loads"):
+        expect(lambda: _left_out(CHANGED_BY_THE_PROJECT + "print('bye')\nraise SystemExit\n")).to(raise_error(CopyNotTried, contain("bye")))
+
     with it("should be told as not tried when it cannot be loaded"):
         expect(lambda: _left_out(CHANGED_BY_THE_PROJECT + "import nowhere_to_be_found\n")).to(raise_error(CopyNotTried, contain("nowhere_to_be_found")))

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph, Node
 
-    from cdd_guidance.practices.stories.model.story_map import Example, Scenario, Step
+    from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Step
     from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 _PARTED = " | "
@@ -74,10 +74,34 @@ class OutlineRuns:
 
         return {column: plain_words(str(cell)) for column, cell in example.cells().items() if column != "group"}
 
+    @staticmethod
+    def said_by(example: Example, words: str) -> str:
+        """words of a step or a given of example's outline, each column they name said as the row's cell."""
+        return OutlineRuns._filled(words, OutlineRuns._cells_said(example))
+
+    @staticmethod
+    def said_in(run: str, example: Example, words: str) -> str:
+        """words, as ``said_by`` says them, with the cells example had when the scenario that runs it was called run."""
+        cells = run[len(example.scope.name) + len(_PARTED):].split(_PARTED)
+        return OutlineRuns._filled(words, dict(zip(OutlineRuns._cells_said(example), cells)))
+
+    @staticmethod
+    def _filled(words: str, cells: dict[str, str]) -> str:
+        return _COLUMN_NAMED.sub(lambda named: cells.get((named.group(1) or named.group(2) or "").strip(), named.group(0)), words)
+
+    @staticmethod
+    def background_of(example: Example, background: Background) -> Background:
+        """background, of example's outline, as the scenario that runs example starts from it."""
+        said = background.clone()
+        for step in said.steps:
+            for each in (step, *step.ands):
+                each.text = OutlineRuns.said_by(example, each.text)
+        return said
+
     def scenario_of(self, example: Example) -> Scenario:
-        """The scenario that runs example: its outline's steps, each column they name said as the row's cell, at the
-        path its name gives it under the outline's story, and each step at its place there."""
-        cells = self._cells_said(example)
+        """The scenario that runs example: its outline's steps and the givens of its own Background, each column they
+        name said as the row's cell, at the path its name gives it under the outline's story, and each step at its place
+        there."""
         run = example.scope.clone()
         run.name, run.is_outline, run.read_path, run.parent = self.called(example), False, self._path(self.called(example)), example.scope.parent
         run.examples.clear()
@@ -86,16 +110,27 @@ class OutlineRuns:
             for chained, each in enumerate(step.ands, start=1):
                 each.read_path = f"{step.read_path}/step-{chained}"
             for each in (step, *step.ands):
-                each.text = _COLUMN_NAMED.sub(lambda named: cells.get((named.group(1) or named.group(2) or "").strip(), named.group(0)), each.text)
+                each.text = self.said_by(example, each.text)
+        own = example.scope.own_backgrounds()
+        run.backgrounds = [self.background_of(example, each) if each in own else copied for each, copied in zip(example.scope.backgrounds, run.backgrounds)]
         return run
 
     def scenarios_of(self, outline: Scenario) -> list[Scenario]:
-        """The scenario of each row of outline a story test writes so (``scenario_of``). Refused (*RunOfNoExample*)
+        """The scenario of each row of outline a story test writes so (``scenario_of``, ``rows_run``)."""
+        return [self.scenario_of(row) for row in self.rows_run(outline).values()]
+
+    def rows_run(self, outline: Scenario) -> dict[str, Example]:
+        """Each row of outline a story test writes as a scenario, by that scenario's path. Refused (*RunOfNoExample*)
         when a story test writes one no row gives its name."""
         if (stray := self._stray(outline)) is not None:
             raise RunOfNoExample(stray.name, stray.places[self._format].file)
-        rows = self._rows(outline)
-        return [self.scenario_of(rows[path]) for path in dict.fromkeys(node.path for node in self.of(outline.name))]
+        return self.rows_written(outline)
+
+    def rows_written(self, outline: Scenario) -> dict[str, Example]:
+        """Each row of outline a story test writes as a scenario, by that scenario's path, one no row gives its name
+        left out."""
+        written = {node.path for node in self.of(outline.name)}
+        return {path: row for path, row in self._rows(outline).items() if path in written}
 
     def _rows(self, outline: Scenario) -> dict[str, Example]:
         """Each row of outline, by the path of the scenario that runs it."""
@@ -103,8 +138,19 @@ class OutlineRuns:
 
     def _stray(self, outline: Scenario) -> Node | None:
         """The first scenario a story test writes as a row of outline that no row gives its name; none when each is."""
-        rows = self._rows(outline)
-        return next((node for node in self.of(outline.name) if node.path not in rows), None)
+        return self._called_by_none(outline, set(self._rows(outline)))
+
+    def _called_by_none(self, outline: Scenario, known: set[str]) -> Node | None:
+        """The first scenario a story test writes as a row of outline at none of the paths known. The story test that
+        writes one is read again before it is answered, since a person told of it may have given it its name there."""
+        stray = self._first_not_at(outline, known)
+        if stray is None:
+            return None
+        outline.story_map.opened.story_tests_read_again({stray.places[self._format].file})
+        return self._first_not_at(outline, known)
+
+    def _first_not_at(self, outline: Scenario, known: set[str]) -> Node | None:
+        return next((node for node in self.of(outline.name) if node.path not in known), None)
 
     def outline_renamed(self, old: str, new: str) -> None:
         """Call the scenario of each row of the outline called old by its new name, the row's cells as they were."""
@@ -160,7 +206,7 @@ class OutlineRuns:
         renamed, when a story test writes one no row gives its name, before the edit or after it."""
         now = self.called_by_row(outline)
         known = {self._path(called) for called in (*before.values(), *now.values())}
-        stray = next((node for node in self.of(outline.name) if node.path not in known), None)
+        stray = self._called_by_none(outline, known)
         if stray is not None:
             raise RunOfNoExample(stray.name, stray.places[self._format].file)
         left = {before[row]: called for row, called in now.items() if before.get(row, called) != called}
@@ -184,14 +230,18 @@ class OutlineRuns:
 
     def cell_written(self, run: str, example: Example, column: str) -> bool:
         """Write the cell of example under column in the scenario run, which ran example before the edit: its name
-        (``renamed``) and each step that says the cell, the code in each left as it was; whether each was written."""
+        (``renamed``), each step that says the cell and each given of its own Background that does (*BackgroundInCode*
+        ``cell_written``), the code in each left as it was; whether each was written."""
+        # The module of a Background in code imports this one.
+        from cdd_guidance.practices.stories.model.background_in_code import BackgroundInCode
+
         self.renamed(run, self.called(example), example.scope)
         steps, opened = self.steps_saying(example, column), example.story_map.opened
         files = {place.file for step in steps for _, place in opened.code_places_of(step.read_path, self._format)}
         written = all([step.rendered_in_code(step.read_path, self._format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in steps])
         if files:
             opened.story_tests_read_again(files)
-        return written
+        return BackgroundInCode(example.scope).cell_written(self._format, run, example, column) and written
 
     def taken_out(self, run: str, change: NodeChange, outline: Scenario | None = None) -> bool:
         """Take the scenario run out of each story test that writes it, for change, the removal of its row, as a

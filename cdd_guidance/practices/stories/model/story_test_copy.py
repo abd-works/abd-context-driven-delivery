@@ -12,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Iterator
 
+from cdd_guidance.practices.stories.model.story_test_trial import ANSWERED
 from harness.graph.skipped_folders import scanned_files
 from harness.process.process import PythonInterpreter
 
@@ -88,8 +89,13 @@ def _template_text() -> str:
 
 @lru_cache(maxsize=256)
 def _tried(copy: Path, text: str, shape: str, root: Path) -> dict:
-    """What the trial of copy, while it holds text, says of shape."""
-    return json.loads(TRIAL.output(copy, shape, root))
+    """What the trial of copy, while it holds text, says of shape: the last line of what it prints that opens as its
+    answer does. Refused (*CopyNotTried*) when none does, as of a copy that ends its process as it loads."""
+    printed = TRIAL.output(copy, shape, root).splitlines()
+    answer = next((line for line in reversed(printed) if line.startswith(ANSWERED)), None)
+    if answer is None:
+        raise CopyNotTried(f"it ended before the trial could answer, having printed {next((line.strip() for line in reversed(printed) if line.strip()), 'nothing')!r}")
+    return json.loads(answer[len(ANSWERED):])
 
 
 class TrialProcess:
@@ -102,7 +108,7 @@ class TrialProcess:
         path = os.pathsep.join([str(copy.parent), str(root)])
         try:
             tried = subprocess.run(
-                [PythonInterpreter().console, "-c", _TRIAL.read_text(encoding="utf-8"), str(copy)], input=shape, capture_output=True, text=True, encoding="utf-8", timeout=_TRIAL_SECONDS,
+                [PythonInterpreter().console, "-c", _TRIAL.read_text(encoding="utf-8"), str(copy)], input=shape, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_TRIAL_SECONDS,
                 cwd=root, env={**os.environ, "PYTHONPATH": path, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False,
             )
         except subprocess.TimeoutExpired as error:

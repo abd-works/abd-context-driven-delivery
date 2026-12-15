@@ -54,6 +54,7 @@ from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
+from .background_in_code import BackgroundInCode
 from .givens_not_run import GivensNotRun
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import lines_with_code
@@ -1895,7 +1896,7 @@ class Step(CodeHeld):
             background = self._held_in
             if isinstance(background, Background):
                 said = {"name": background.recorded_name, "given": self._said_before(change), "text": self._said_by(change), "others": givens_said(change, _BESIDE_KEPT) or background.words_beside([self])}
-                return background.parent.rendered_in_code(background.parent.read_path, format, "given_said", said)
+                return BackgroundInCode(background.parent).written(format, "given_said", said)
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
         if isinstance(self._held_in, Background) and change.operation == "new_continuation":
             return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), [*givens_said(change), *givens_said(change, _BESIDE_KEPT)], self._said_before(change))
@@ -2282,15 +2283,15 @@ class Grounded(CodeHeld):
 
     def _background_told(self, saved: "StoryMap") -> "StoryMap":
         """saved, the map an edit of this node's background left, its answer naming the story tests that do not run it."""
-        files = [place.file for _, place in self.story_map.opened.code_places_written(self)]
+        files = BackgroundInCode(self).files
         return saved.opened.givens_not_run_told(GivensNotRun(self.persisted_on.file_texts, self._source_root, files)) if files else saved
 
     def background_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the background change added first in this node's block in each story test of format
-        (``rendered_in_code``); whether each took it."""
+        (*BackgroundInCode*); whether each took it."""
         added = type(self).background_class(change.arguments["name"].strip())
         added.give([_given_in(line, self) for line in json.loads(change.arguments.get("givens") or "[]")])
-        return self.rendered_in_code(self.read_path, format, "background_put", {"background": added.said_in_code()})
+        return BackgroundInCode(self).written(format, "background_put", {"background": added.said_in_code()})
 
 
 # What the change log keeps the givens of a background an edit is made on by, ``given 1``, ``given 2``, and those beside
@@ -2441,7 +2442,7 @@ class Background(CodeHeld):
 
     def _code_lost(self, operation: str, arguments: Dict[str, Any]) -> List[Tuple[str, List[Tuple[int, str]]]]:
         """The code people wrote that operation would take out of each story test it is written in, under the story test."""
-        return [(place.file, self.parent.code_taken_from(node, place, operation, arguments)) for node, place in self.story_map.opened.code_places_written(self.parent)]
+        return BackgroundInCode(self.parent).code_taken(operation, arguments)
 
     def place_of(self, given: "Step") -> Tuple[int, int]:
         """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
@@ -2467,7 +2468,7 @@ class Background(CodeHeld):
         if not Format(format).is_code or change.written_at.cards.get(format):
             return super().removal_replayed_in(graph, change, format, call)
         owner = cls._part_since(graph, change, change.node_path.rpartition("/")[0], call)
-        return owner is None or owner.rendered_in_code(owner.read_path, format, "background_taken", _background_said(change))
+        return owner is None or BackgroundInCode(owner).written(format, "background_taken", _background_said(change))
 
     @classmethod
     def holds_given_of(cls, graph: Any, change: NodeChange, call: ToolCall) -> bool:
@@ -2522,13 +2523,13 @@ class Background(CodeHeld):
             onto = SaidGiven(last.words_in_code, (self.steps.index(last) + 1, 0))
         written = type(self)(self.recorded_name)
         written.give([("Given", text)] if keyword == "Given" else [("Given", "what it continues"), (keyword, text)])
-        return self.parent.rendered_in_code(self.parent.read_path, format, "given_put", {"name": self.recorded_name, "background": written.said_in_code(), "onto": onto if keyword != "Given" else None, "others": list(others) or self.words_beside([])})
+        return BackgroundInCode(self.parent).written(format, "given_put", {"name": self.recorded_name, "background": written.said_in_code(), "onto": onto if keyword != "Given" else None, "others": list(others) or self.words_beside([])})
 
     def given_taken_in_code(self, format: str, change: NodeChange, taken: Sequence["Step"] = ()) -> bool:
         """Take the given change removed, with what was chained onto it, out of it in each story test of format that
         writes it, taken those of its givens it still holds that go; whether each did."""
         said = givens_said(change)
-        return self.parent.rendered_in_code(self.parent.read_path, format, "given_taken", self._taking(SaidGiven(said[0] if said else change.node_name, _given_place(change.node_path)), said[1:], self.words_beside(taken)))
+        return BackgroundInCode(self.parent).written(format, "given_taken", self._taking(SaidGiven(said[0] if said else change.node_name, _given_place(change.node_path)), said[1:], self.words_beside(taken)))
 
     def _taking(self, given: SaidGiven, chained: List[str], kept: List[str]) -> Dict[str, Any]:
         return {"name": self.recorded_name, "given": given, "chained": chained, "kept": kept}
@@ -2546,9 +2547,8 @@ class Background(CodeHeld):
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the background's edit in the block of its story or scenario in each story test of format: taken out, or
         called by its new name, or given one more (``rendered_in_code``)."""
-        owner = change.node_path.rpartition("/")[0]
         if change.operation == "remove":
-            return self.parent.rendered_in_code(owner, format, "background_taken", _background_said(change))
+            return BackgroundInCode(self.parent).written(format, "background_taken", _background_said(change))
         if change.operation == "new_given":
             return self.given_written_in_code(format, *_given_in(change.arguments["given"], self, "new_given"), givens_said(change))
         if change.operation == "rename":
@@ -2813,12 +2813,14 @@ class Scenario(Grounded):
 
     def _columns_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write its rows, as an edit of its table's columns leaves them, in each story test of format: on the comment
-        lines that carry them, in each step that names the column a rename gave its name, and in the name of each
-        scenario a row is written as (*OutlineRuns* ``columns_written``); whether each was written."""
+        lines that carry them, in each step and each given of its own Background that names the column a rename gave
+        its name, and in the name of each scenario a row is written as (*OutlineRuns* ``columns_written``); whether each was written."""
         before = {name[len(_RUN_OF):]: called for name, called in change.named_before.items() if name.startswith(_RUN_OF)}
         runs = self.runs_in(format).columns_written(before, self) if self.is_outline else True
         saying = [each for step in self.steps for each in (step, *step.ands) if change.operation == "rename_column" and columns_named(each.text)]
         said = [step.rendered_in_code(step.read_path, format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in saying]
+        if change.operation == "rename_column":
+            said.append(BackgroundInCode(self).column_written(format, change.arguments["column"].strip(), change.arguments["name"].strip()))
         return all([not self._own_rows() or self.examples_written_in_code(format), runs, *said])
 
     def _field_saved(self, field: str, value: Any) -> None:
@@ -2826,7 +2828,10 @@ class Scenario(Grounded):
 
     def own_backgrounds(self) -> List[Background]:
         """The backgrounds it alone starts from: those written under its own heading, where the one its story's scenarios
-        share, which the reader gives each of them, is written above it."""
+        share, which the reader gives each of them, is written above it. On a story map drawn from the graph, where a
+        node's path says what holds it, those whose path is under its own."""
+        if self.read_path:
+            return [each for each in self.backgrounds if each.steps and each.read_path.startswith(f"{self.read_path}/")]
         if self.source is None:
             return []
         return [each for each in self.backgrounds if each.steps and each.source is not None and each.source.file == self.source.file and each.source.start_line > self.source.start_line]

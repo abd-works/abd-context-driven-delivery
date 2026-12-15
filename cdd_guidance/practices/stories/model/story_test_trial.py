@@ -1,6 +1,7 @@
 """StoryTestTrial. The program that tries whether a project's copy of ``story_test.py`` runs the Backgrounds of a story
 test: ``python -c <this text> <copy>``, with the story test's shape on its input, its Backgrounds' givens numbered
-(``given_tried(3)``), prints the number of each given the copy leaves out of what it runs; or, where the copy stops on that shape, the error.
+(``given_tried(3)``), prints the number of each given the copy leaves out of what it runs; or, where the copy stops on that shape, the error
+(``answer_said``).
 
 The copy is a project's own code, which a person may have changed and which may import more of the project, so it is
 loaded in a process of its own and never in the CDD server's. It imports nothing of CDD's, since it runs with only the
@@ -15,6 +16,8 @@ import sys
 
 # The call each given of a Background holds in the shape of a story test, its number in its brackets.
 TRIED = "given_tried"
+# What opens the line the trial answers on, among any the copy prints as it loads.
+ANSWERED = "cdd-story-test-trial: "
 _TRANSFORMER = "TransformToSpecsNodeTransformer"
 
 
@@ -30,6 +33,12 @@ def tried(copy: str, shape: str) -> dict:
         return {"stopped_by": f"{type(error).__name__}: {error}"}
     run = {number for each in ast.walk(made) if isinstance(each, ast.FunctionDef) for number in _tried(each)}
     return {"left_out": [number for number in numbers if number not in run]}
+
+
+def answer_said(answer: dict) -> str:
+    """answer, as ``tried`` gives it, on a line of its own that opens with ``ANSWERED``, since the copy may print as it
+    loads, and may leave its last line open."""
+    return f"\n{ANSWERED}{json.dumps(answer)}\n"
 
 
 def _tried(tree: ast.AST) -> list[int]:
@@ -52,4 +61,4 @@ def _transformer_of(copy: str) -> type:
 
 
 if __name__ == "__main__":
-    print(json.dumps(tried(sys.argv[1], sys.stdin.read())))
+    print(answer_said(tried(sys.argv[1], sys.stdin.read())))

@@ -1122,7 +1122,11 @@ class OpenedStoryMap(OpenedSections):
 
     def code_places_written(self, owner: StoryNode) -> list[tuple[Node, Location]]:
         """Each place a story test writes owner at (``code_places_of``), in each code format an edit is written in now."""
-        return [placed for format in self._code_formats() if format in owner.formats_active for placed in self.code_places_of(owner.read_path, format)]
+        return [placed for format in self.code_formats_written(owner) for placed in self.code_places_of(owner.read_path, format)]
+
+    def code_formats_written(self, owner: StoryNode) -> list[str]:
+        """Each code format an edit of owner is written in now."""
+        return [format for format in self._code_formats() if format in owner.formats_active]
 
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
