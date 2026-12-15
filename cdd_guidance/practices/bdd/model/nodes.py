@@ -351,6 +351,8 @@ class HoldsBlocks:
             "move": lambda: self._move_taken(arguments["path"], arguments["before_path"], moved),
         }
         if operation in _ADDED_KINDS:
+            if Format.from_extension(Path(self.change_file).suffix).is_code:
+                (self if self._graph_node.type == "Spec" else self._spec)._blocks_imported_in(self.change_file)
             self._added_taken(self.lines_read_again(), operation, arguments["name"])
             self._graph_node.practice.reading.block_taken(self.change_file, f"{self._graph_node.path}/{Name(arguments['name']).kebab}")
             return
@@ -412,12 +414,27 @@ class HoldsBlocks:
             return False
         spec = self if self._graph_node.type == "Spec" else self._spec
         if operation in _ADDED_KINDS and own_code:
+            spec._blocks_imported_in(spec.change_file if own else place.file)
             self._read_from_code(spec.change_file if own else place.file, arguments["name"])
             for written in spec._graph_node.places.values():
                 spec.lines_read_again(written)
         else:
             spec.lines_read_again(None if own else spec._other_place_in(format))
         return True
+
+    def _blocks_imported_in(self, file: str) -> None:
+        """Have file, the code this spec was just written in, import every name its blocks open, such as the context a
+        block just added opens, which it may not import yet (*CodeBddModel* ``blocks_imported``): only the import's
+        lines are written, every node below them moved by as many lines as they add."""
+        node = self._graph_node
+        texts = self.persisted_on.file_texts
+        text = "".join(texts.of(Path(node.practice.reading.in_graph.source_root) / file))
+        adapter = node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+        imported = adapter().blocks_imported(text)
+        if imported == text:
+            return
+        place = None if node.source.file == file else next((each for each in node.places.values() if each.file == file), None)
+        NodeLines(node, texts, place).rewrite_file(imported)
 
     def _read_from_code(self, file: str, name: str) -> None:
         """Have the block called name, just added, read from file, the code it is now written in, where it was read from

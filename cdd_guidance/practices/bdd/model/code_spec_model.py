@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import itertools
 import re
 import textwrap
 from typing import Callable, Iterable, List, Optional, Tuple, Union
@@ -19,6 +20,8 @@ from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observa
 from cdd_guidance.practices.bdd.model.spec_source import SIGNATURE
 
 _SPEC = "spec"
+# The module mamba's blocks are imported from.
+_MAMBA = "mamba"
 _MAMBA_BLOCKS = {"description": "description", "describe": "description", "context": "context", "it": "it", "_it": "it"}
 # Playwright names its blocks through `test`: `test.describe(...)`, `test.describe.serial(...)`, and `test(...)`.
 _SCRIPT_BLOCK = re.compile(
@@ -208,6 +211,11 @@ class CodeBddModel(BddModel):
 
     def default_imports(self) -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must spell default_imports")
+
+    def blocks_imported(self, text: str) -> str:
+        """text, a spec in this language, with every name its blocks open imported, so a block a node edit added, such
+        as a context, does not stop the spec loading; text as it is in a language whose blocks need no import."""
+        return text
 
     def top_level_gap(self) -> List[str]:
         return [""]
@@ -433,6 +441,26 @@ class PythonBddModel(CodeBddModel):
 
     def default_imports(self) -> List[str]:
         return ["from mamba import description, context, it", "from expects import expect"]
+
+    def blocks_imported(self, text: str) -> str:
+        """text, a mamba spec, with each mamba name its blocks open that it neither imports nor defines added to its
+        import from mamba: among the names in their order when the import lists them in order, else after them, on a
+        line of its own when the import is written over several lines. A spec that imports nothing from mamba imports
+        the names on a line of its own after its other imports. A spec that does not parse is left as it is, for
+        ``check_readable`` refuses it."""
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return text
+        missing = sorted(_mamba_names_opened(tree) - _names_bound(tree))
+        if not missing:
+            return text
+        lines = text.splitlines(keepends=True)
+        ending = "\r\n" if "\r\n" in text else "\n"
+        imported = next((each for each in tree.body if isinstance(each, ast.ImportFrom) and each.module == _MAMBA and not each.level), None)
+        if imported is None:
+            return "".join(_mamba_import_put(lines, tree, missing, ending))
+        return "".join(_mamba_import_extended(lines, imported, missing, ending))
 
     def top_level_gap(self) -> List[str]:
         return ["", ""]
@@ -664,3 +692,49 @@ class DescribeCalls:
 
 def _escape(name: str) -> str:
     return name.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _mamba_names_opened(tree: ast.Module) -> set:
+    """The mamba names the blocks of tree open, such as context for `with context("..."):`."""
+    calls = (item.context_expr for each in ast.walk(tree) if isinstance(each, ast.With) for item in each.items)
+    return {call.func.id for call in calls if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id in _MAMBA_BLOCKS}
+
+
+def _names_bound(tree: ast.Module) -> set:
+    """The names tree imports anywhere, or defines or assigns at its top."""
+    imported = {alias.asname or alias.name.split(".")[0] for each in ast.walk(tree) if isinstance(each, (ast.Import, ast.ImportFrom)) for alias in each.names}
+    defined = {each.name for each in tree.body if isinstance(each, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    assigned = {target.id for each in tree.body if isinstance(each, ast.Assign) for target in each.targets if isinstance(target, ast.Name)}
+    return imported | defined | assigned
+
+
+def _mamba_import_extended(lines: List[str], imported: ast.ImportFrom, missing: List[str], ending: str) -> List[str]:
+    """lines with imported, a spec's import from mamba, naming missing as well."""
+    held = [alias.name for alias in imported.names]
+    spelled = {alias.name: f"{alias.name} as {alias.asname}" if alias.asname else alias.name for alias in imported.names}
+    names = sorted(held + missing) if held == sorted(held) else held + missing
+    first, last = imported.lineno - 1, imported.end_lineno - 1
+    if lines[first].rstrip().endswith("("):
+        indent = re.match(r"\s*", lines[first + 1]).group(0) if first + 1 < last else "    "
+        written = [lines[first], *(f"{indent}{spelled.get(name, name)},{ending}" for name in names), lines[last]]
+    else:
+        opening, closing = lines[first][:imported.col_offset], lines[last][imported.end_col_offset:]
+        written = [f"{opening}from {_MAMBA} import {', '.join(spelled.get(name, name) for name in names)}{closing}"]
+    return lines[:first] + written + lines[last + 1:]
+
+
+def _mamba_import_put(lines: List[str], tree: ast.Module, missing: List[str], ending: str) -> List[str]:
+    """lines with an import of missing from mamba of its own: after the imports the spec opens with, else after its
+    doc comment, else first."""
+    statement = f"from {_MAMBA} import {', '.join(missing)}{ending}"
+    opening = list(itertools.takewhile(lambda each: isinstance(each, (ast.Import, ast.ImportFrom)) or _is_doc_comment(each), tree.body))
+    imports = [each for each in opening if isinstance(each, (ast.Import, ast.ImportFrom))]
+    if imports:
+        return lines[:imports[-1].end_lineno] + [statement] + lines[imports[-1].end_lineno:]
+    if opening:
+        return lines[:opening[0].end_lineno] + [ending, statement] + lines[opening[0].end_lineno:]
+    return [statement, ending, *lines]
+
+
+def _is_doc_comment(statement: ast.stmt) -> bool:
+    return isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)

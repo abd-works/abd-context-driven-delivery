@@ -162,6 +162,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
             given = MovedInGraph(self.in_graph, file)
             for fact in _FACTS_OF_THE_WHOLE_SPEC:
                 given.fact_given(spec, fact, getattr(read, fact))
+            # An edit may import what the block it added opens (*CodeBddModel* ``blocks_imported``).
+            given.fact_given(spec, "imported_classes", self._imported_classes(Path(self.in_graph.source_root) / file, text))
         self._record_developed_specs()
         clean = self.clean_engineering_reading
         if clean is not None and not is_bdd_realization(Path(file)):
@@ -238,8 +240,12 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         spec = self.spec_as_read(file, text)
         self.specs.hold(relative, spec)
         spec.load_source_facts(text)
-        spec.imported_classes = [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
+        spec.imported_classes = self._imported_classes(file, text)
         self._add_tree(spec, text.splitlines(), relative)
+
+    def _imported_classes(self, file: Path, text: str) -> list[list[str]]:
+        """The module and the name of each class text, the spec at file, imports."""
+        return [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
 
     def files_read_with(self, path: Path) -> list[Path]:
         """The code spec a BDD realization at path names in its spec comment, from the project's top: the two are read

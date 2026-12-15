@@ -69,6 +69,12 @@ _ADDED = {
             CART_REALIZATION: "#### that is full\n\n```\nit should refuse\n```\n",
         },
     ),
+    # The shelf's spec imports no it from mamba, so the it added is imported too, or the spec would not load (card
+    # 1bc590186817: description.new_context wrote a context in a spec that did not import context).
+    "an it in a spec that does not import it": (
+        lambda shop: shop.standing(Context, f"{_SHELF}/that-is-empty").new_observation("should hold no book"),
+        {SHELF_SPEC: 'from mamba import context, description, it\n\n\nwith description("a shelf"):\n    with context("that is empty"):\n        with it("should hold no book"):\n            pass  # BDD: SIGNATURE\n'},
+    ),
     "a describe before another": (
         lambda shop: shop.standing(BddModel, "cart").new_description("a shop", before=_TILL),
         {
