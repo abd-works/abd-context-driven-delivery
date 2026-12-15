@@ -19,6 +19,15 @@ export function nodeFilter(selection: FilterSelection): Record<string, unknown> 
   };
 }
 
+// own, what a person chose in a view, narrowed to what the guidance panel's selection shows (GuidanceSelection.node_filter);
+// null when the two share no node type, so nothing shows.
+export function narrowedTo(shown: Record<string, string[]>, own: Record<string, unknown>): Record<string, unknown> | null {
+  const chosenTypes = (own.types ?? []) as string[];
+  if (!chosenTypes.length || !shown.types) return { ...shown, ...own };
+  const types = chosenTypes.filter((type) => shown.types.includes(type));
+  return types.length ? { ...shown, ...own, types } : null;
+}
+
 // A selection that filters nothing, and the choices offered before Python's Filter answers any.
 export const NO_FILTER: FilterSelection = { practices: [], overlays: [], node_types: [], relationships: [], rules: [], violations: false };
 export const NO_CHOICES: FilterChoicesData = { node_types: [], offered_node_types: [], relationships: [], rules: [] };

@@ -21,12 +21,13 @@ import { api, failures, sync } from './graph/graph-page';
 const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
 
 // The Knowledge Graph pane: the graph of the session open in the page, its filter, the tree, and the chosen node's source.
-// It loads the graph as it is made, and again when the practices the panel has on change. Every failure goes through
+// It loads the graph as it is made, and again when the practices the panel has on change; nodeFilter is what the
+// panel's selection narrows the trees to, read again as it changes. Every failure goes through
 // failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn }: { practicesOn: string | null }) {
+export function KnowledgeGraphPane({ practicesOn, nodeFilter }: { practicesOn: string | null; nodeFilter: string | null }) {
   const status = useLoadStatus();
   useServerProgress(status);
-  const filter = useExplorerFilter(status);
+  const filter = useExplorerFilter(status, nodeFilter);
   const overlays = useOverlays(filter, status);
   const graph = useGraphLoad(filter, overlays, status, practicesOn);
   const pane = useSourcePane();

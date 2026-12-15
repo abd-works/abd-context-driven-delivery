@@ -11,11 +11,11 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useState } = await import('react');
   return {
-    KnowledgeGraphPane: ({ practicesOn }: { practicesOn: string | null }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter }: { practicesOn: string | null; nodeFilter: string | null }) => {
       const [made] = useState(() => (graph.made += 1));
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph">{`${project} with ${practicesOn} made ${made}`}</p>;
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined}>{`${project} with ${practicesOn} made ${made}`}</p>;
     },
   };
 });
@@ -44,6 +44,7 @@ const selection = (version: number, on: string[], selected: string[] = [], stage
   })),
   formats: [],
   fidelities: [],
+  node_filter: { types: ['Epic', 'Story'] },
   commands: {},
 });
 
@@ -56,7 +57,7 @@ const opened = (path: string) => ({ path, text: `# What ${path} says\n`, languag
 class GuidancePageServer {
   sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE) };
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
-  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind) }));
+  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null }[] = [];
   readonly selects: { path: string; isSelected: unknown }[] = [];
@@ -134,6 +135,11 @@ describe('the guidance page opened on the session graph-fixes', () => {
     await openPage();
     await screen.findByTestId('graph');
     expect(panel().compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('should give the Knowledge Graph what the chosen stages and fidelities show', async () => {
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story"]}'));
   });
 
   it('should say it reads the open session until the server answers it', async () => {

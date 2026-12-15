@@ -893,7 +893,7 @@ it('should show the backend traceback instead of loading forever', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   const error = await screen.findByTestId('scan-error');
   expect(error.textContent).toContain('I just encountered an error doing load_practice_roots');
   expect(error.textContent).toContain('Please diagnose and fix');
@@ -924,7 +924,7 @@ it('should list rules as practice, node, then rule', async () => {
 
 it('should force a reload from the top right of the page', async () => {
   const user = userEvent.setup();
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   calls.length = 0;
   await user.click(screen.getByRole('button', { name: 'Force reload' }));
@@ -938,7 +938,7 @@ it('should force a reload from the top right of the page', async () => {
 it('should load the graph once when the pane opens in StrictMode', async () => {
   render(
     <StrictMode>
-      <KnowledgeGraphPane practicesOn={null} />
+      <KnowledgeGraphPane practicesOn={null} nodeFilter={null} />
     </StrictMode>,
   );
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
@@ -946,7 +946,7 @@ it('should load the graph once when the pane opens in StrictMode', async () => {
 });
 
 it('should start with the source pane asking for a node', () => {
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   expect(screen.getByText('Select a node')).toBeTruthy();
 });
 
@@ -1198,7 +1198,7 @@ it('should show each load step while the graph is loading', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   const log = await screen.findByTestId('loading-log');
   expect(log.textContent).toContain('Reading classes');
   await waitFor(() => expect(log.textContent).toContain('Recording stories'));
@@ -1208,7 +1208,7 @@ it('should show each load step while the graph is loading', async () => {
 });
 
 async function openPane(user: UserEvent) {
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
 }
 
@@ -1555,10 +1555,46 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
 
 it('should load the graph again when the practices on in the guidance panel change', async () => {
   const loads = () => calls.filter((call) => call.operation === 'load_practice_roots').length;
-  const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" />);
+  const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
-  rerender(<KnowledgeGraphPane practicesOn="stories,ux" />);
+  rerender(<KnowledgeGraphPane practicesOn="stories,ux" nodeFilter={null} />);
   await waitFor(() => expect(loads()).toBe(2));
+});
+
+describe('the Knowledge Graph narrowed by the guidance panel', () => {
+  const filters = () => calls.filter((call) => call.operation === 'explorer_trees').map((call) => call.body.filter);
+  const MODULES = { types: ['Package', 'Module'] };
+
+  it('should ask for the nodes the panel shows alone, as it opens', async () => {
+    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    expect(filters()).toEqual([MODULES]);
+  });
+
+  it('should read the trees again, and load nothing, when what the panel shows changes', async () => {
+    const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" nodeFilter={JSON.stringify(MODULES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    rerender(<KnowledgeGraphPane practicesOn="stories" nodeFilter={JSON.stringify({ formats: ['markdown'] })} />);
+    await waitFor(() => expect(filters().at(-1)).toEqual({ formats: ['markdown'] }));
+    expect(calls.filter((call) => call.operation === 'load_practice_roots')).toHaveLength(1);
+  });
+
+  it('should open a branch with the filter its tree was read with', async () => {
+    const user = userEvent.setup();
+    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify({ formats: ['python'] })} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'explorer_branch').at(-1)?.body.filter).toEqual({ formats: ['python'] }));
+  });
+
+  it('should show no tree when the node type chosen in the pane is none the panel shows', async () => {
+    const user = userEvent.setup();
+    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await user.selectOptions(screen.getByTestId('filter-node'), ['Operation']);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand clean_engineering' })).toBeNull());
+  });
 });
 
 // The Stories tree with every node at its place in the story map, where its edits find it.
@@ -1695,7 +1731,7 @@ describe('the + on an entry of the tree', () => {
 
 // Opens the pane on its Stories tree alone.
 async function openStories(user: UserEvent) {
-  render(<KnowledgeGraphPane practicesOn={null} />);
+  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand stories' });
   await expand(user, 'stories');
 }

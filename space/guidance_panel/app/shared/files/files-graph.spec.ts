@@ -185,6 +185,7 @@ class FakeFilesServer implements CddApi {
       covered_stages: this.stages,
       practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key), fidelity_outputs: [] })),
       formats: [],
+      node_filter: {},
       fidelities,
       commands: {},
     } as GuidanceSelectionData

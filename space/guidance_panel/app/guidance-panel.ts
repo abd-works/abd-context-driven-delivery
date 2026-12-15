@@ -60,6 +60,11 @@ export class GuidancePanel {
     return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
   }
 
+  // What the selection narrows every view of the graph to, as one text, as practicesOn is; null until it is read.
+  get nodeFilter(): string | null {
+    return this.guidance ? JSON.stringify(this.guidance.node_filter) : null;
+  }
+
   onChanged(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {

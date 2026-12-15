@@ -1,7 +1,7 @@
-import { useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import type { FilterChoicesData } from '@cdd/harness/graph/graph';
-import { NO_CHOICES, NO_FILTER, chosen, nodeFilter, type FilterSelection } from '../../shared/filter/filter-selection';
+import { NO_CHOICES, NO_FILTER, chosen, narrowedTo, nodeFilter, type FilterSelection } from '../../shared/filter/filter-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures, graphs } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
@@ -13,7 +13,9 @@ interface ExplorerFilterState {
   trees: Held<ExplorerTrees>;
   choices: Held<FilterChoicesData>;
   // The filter the trees on the page were read with, which a branch opened later is read with too.
-  shown: MutableRefObject<FilterSelection>;
+  shown: MutableRefObject<Record<string, unknown>>;
+  // What the guidance panel's selection narrows the trees to, as one text.
+  narrowedTo: MutableRefObject<string>;
   status: LoadStatus;
 }
 
@@ -46,14 +48,21 @@ export class ExplorerFilter {
   // The nodes the selection matches, with the way to each, in every practice it names.
   async show(resolved: FilterSelection): Promise<void> {
     this.state.selection[1](resolved);
-    this.state.shown.current = resolved;
-    this.state.trees[1](new ExplorerTrees((await graphs.explorerTrees(nodeFilter(resolved))) ?? []));
+    for (;;) {
+      const shown = this.state.narrowedTo.current;
+      const wanted = narrowedTo(JSON.parse(shown) as Record<string, string[]>, nodeFilter(resolved));
+      const trees = wanted ? ((await graphs.explorerTrees(wanted)) ?? []) : [];
+      // A press in the panel while the trees were read asks for other trees.
+      if (shown !== this.state.narrowedTo.current) continue;
+      this.state.shown.current = wanted ?? {};
+      return this.state.trees[1](new ExplorerTrees(trees));
+    }
   }
 
   // The entries a closed entry left out, read with the filter the trees were read with, put in its place.
   async openBranch(nodeId: string): Promise<void> {
     try {
-      const branch = await graphs.explorerBranch(nodeId, nodeFilter(this.state.shown.current));
+      const branch = await graphs.explorerBranch(nodeId, this.state.shown.current);
       if (branch) this.state.trees[1]((current) => current.withBranch(branch));
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
@@ -78,14 +87,26 @@ export class ExplorerFilter {
   }
 }
 
-export function useExplorerFilter(status: LoadStatus): ExplorerFilter {
-  return new ExplorerFilter({
+// shown is what the guidance panel's selection narrows the graph to, as one text, null until the panel has read it: the
+// trees are read again when it changes, and the load under way reads them with it.
+export function useExplorerFilter(status: LoadStatus, shown: string | null): ExplorerFilter {
+  const narrowing = useRef('{}');
+  narrowing.current = shown ?? '{}';
+  const filter = new ExplorerFilter({
     selection: useState<FilterSelection>(NO_FILTER),
     trees: useState<ExplorerTrees>(ExplorerTrees.NONE),
     choices: useState<FilterChoicesData>(NO_CHOICES),
-    shown: useRef<FilterSelection>(NO_FILTER),
+    shown: useRef<Record<string, unknown>>({}),
+    narrowedTo: narrowing,
     status,
   });
+  const readFor = useRef(narrowing.current);
+  useEffect(() => {
+    if (readFor.current === narrowing.current) return;
+    readFor.current = narrowing.current;
+    if (!status.loadingNow) void filter.apply(filter.selection);
+  }, [shown]);
+  return filter;
 }
 
 function joined(values: string[]): string {

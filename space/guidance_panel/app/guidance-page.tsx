@@ -36,7 +36,7 @@ export function GuidancePage() {
   return (
     <div className="guidance-page">
       <GuidancePanelView panel={panel} />
-      <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+      <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.nodeFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
       <FailureToasts failures={failures} />
     </div>
   );
@@ -44,7 +44,7 @@ export function GuidancePage() {
 
 // The UI of each pane the app has, by the pane's kind, on the session open in the page. A UI is made anew for another
 // session, so nothing of the session before stays in it.
-function paneUis(session: string, practicesOn: string | null, files: FilesPage): Record<string, ReactNode> {
+function paneUis(session: string, practicesOn: string | null, nodeFilter: string | null, files: FilesPage): Record<string, ReactNode> {
   const bounded = (title: string, ui: ReactNode) => (
     <PaneErrorBoundary key={session} title={title} failed={failures.fail}>
       {ui}
@@ -52,7 +52,7 @@ function paneUis(session: string, practicesOn: string | null, files: FilesPage):
   );
   const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
-    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} />),
+    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} nodeFilter={nodeFilter} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
   };
