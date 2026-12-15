@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TER
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
 _TRAY = "desk/tray"
+_LINE = "desk/line"
 _TILL, _DRAWER = "till/till", "till/drawer"
 
 # Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
@@ -75,6 +76,17 @@ PARTS = (
          {DESK_CARD: "+ lines: list[Line]\n\t// a line is handed over once\n", DESK: '    # a line is handed over once\n    lines: list["Line"]\n'}),
     Fact("an invariant reworded", _DESK, "edit_invariant", {"member": f"{_DESK}/lines", "invariant": "a line is handed over once", "text": "a line is handed over whole"},
          {DESK_CARD: "\t// a line is handed over whole\n", DESK: "    # a line is handed over whole\n"}, {DESK_CARD: "over once", DESK: "over once"}),
+    Fact("an invariant of an operation added", _DESK, "new_invariant", {"member": f"{_DESK}/take", "text": "the till is open"},
+         {DESK_CARD: "\t// the amount is never negative\n\t// the till is open\n"}, {DESK: "the till is open"}),
+    Fact("an invariant of an operation reworded", _DESK, "edit_invariant", {"member": f"{_DESK}/take", "invariant": "the amount is never negative", "text": "the amount is over zero"},
+         {DESK_CARD: "\t// the amount is over zero\n\t// the till is open\n", DESK: "        # the amount is over zero\n        assert amount >= 0\n\n        self.taken"}, {DESK_CARD: "never negative", DESK: "never negative"}),
+    Fact("an invariant of an operation taken off", _DESK, "remove_invariant", {"member": f"{_DESK}/take", "invariant": "the amount is over zero"},
+         {DESK_CARD: "+ take(amount: int): None\n\t// the till is open\n", DESK: "loud: bool = False) -> None:\n        assert amount"}, {DESK_CARD: "over zero", DESK: "over zero"}),
+    Fact("an invariant of a property only its card writes", _LINE, "edit_invariant", {"member": f"{_LINE}/price", "invariant": "in pence", "text": "in whole pence"},
+         {DESK_CARD: "\t// in whole pence\n", DESK: "class Line:\n    price: int = 0\n"}),
+    Fact("that invariant taken off", _LINE, "remove_invariant", {"member": f"{_LINE}/price", "invariant": "in whole pence"}, {DESK_CARD: "+ price: int\n----\n"}, {DESK_CARD: "pence"}),
+    Fact("an invariant of a TypeScript operation reworded", _DRAWER, "edit_invariant", {"member": f"{_DRAWER}/open", "invariant": "opened once a sale", "text": "opened for a sale"},
+         {TILL_CARD: "+ open(): void\n\t-> Till.close\n\t// opened for a sale\n", TILL: "  open(): void {\n    // opened for a sale\n    this.notes = 1;\n"}, {TILL: "once a sale"}),
     Fact("the first concepts of a class", _DESK, "new_concept", {"name": "Money", "members": [f"{_DESK}/taken", f"{_DESK}/take"], "rest": "Lines"},
          {DESK_CARD: "// Lines\n+ lines: list[Line]\n\t// a line is handed over whole\n+ count(): int\n\n// Money\n+ taken: int\n+ take(amount: int): None\n", DESK: "    # concept: Money\n    taken: int = 0\n"}),
     Fact("a concept renamed", _DESK, "rename_concept", {"concept": f"{_DESK}/money", "name": "Takings"}, {DESK_CARD: "// Takings\n+ taken", DESK: "# concept: Takings\n"}, {DESK_CARD: "// Money", DESK: "concept: Money"}),
@@ -418,10 +430,13 @@ with description("an edit of a member a class cannot take"):
             "a property added with parameters": refusal_of("new_member", _DESK, DESK, declaration="first(at: int): Line {property}"),
             "a member renamed to another's name": refusal_of("rename_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", name="record"),
             "a member renamed on the card to another's name": refusal_of("rename_member", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", name="total"),
+            "an invariant of an operation the card lists not": refusal_of("new_invariant", _TRAY, DESK, {**FILES, DESK_CARD: FILES[DESK_CARD].replace("+ empty(): None\n", "+ emptied: int\n")}, member=f"{_TRAY}/empty", text="once a day"),
+            "an invariant an operation does not keep": refusal_of("edit_invariant", _DESK, DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
     with it("should be refused by name, with every file as it was"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, moved]))
+        no_rule = ("ClassPartNotEditable", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, moved]))

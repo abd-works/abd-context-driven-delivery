@@ -717,16 +717,17 @@ class OoadClass(OoadNode):
     @persisted
     def new_invariant(self, member: str, text: str) -> OoadClass:
         """Write text as a rule the property or operation at member, its path as the knowledge graph holds it, keeps,
-        after those it has: a `//` line under it on the class's card and a comment in code; answer the class. A rule it
-        keeps already is refused before any line is written (*ClassPartNotEditable*)."""
+        after those it has: a `//` line under it on the class's card, and a comment above a property in code. An
+        operation's code is left as it is, since its body is to keep the rule, not to repeat it; answer the class. A rule
+        it keeps already is refused before any line is written (*ClassPartNotEditable*)."""
         return self._part_rendered("new_invariant", member=member, text=text)
 
     @mcp
     @agent_tool
     @persisted
     def edit_invariant(self, member: str, invariant: str, text: str) -> OoadClass:
-        """Write text in place of invariant, the words of a rule the property or operation at member keeps; answer the
-        class (``new_invariant``)."""
+        """Write text in place of invariant, the words of a rule the property or operation at member keeps, on the
+        class's card and in the code's comment that says it, when one does; answer the class (``new_invariant``)."""
         return self._part_rendered("edit_invariant", member=member, invariant=invariant, text=text)
 
     @mcp
@@ -776,20 +777,23 @@ class OoadClass(OoadNode):
         """Make operation, an edit of what the class says of its members (*ClassParts*), in each format, once the class
         its own file writes takes it."""
         arguments["named_before"] = self.names_before_edit(operation, arguments)
-        self._refused_in_a_body(operation, arguments)
-        read = self.as_written()
-        card = self.on_its_card() if operation in CONCEPT_EDITS and not self.span_is_card and not read.concepts else None
-        ClassParts(card.as_written() if card is not None else read).made(operation, arguments)
+        read, card = self.as_written(), None if self.span_is_card else self.on_its_card()
+        if operation in INVARIANT_EDITS:
+            self._checked_where_kept(operation, arguments, read, card)
+        else:
+            ClassParts(card.as_written() if operation in CONCEPT_EDITS and not read.concepts and card is not None else read).made(operation, arguments)
         return self.rendered(operation, **arguments)
 
-    def _refused_in_a_body(self, operation: str, arguments: dict[str, Any]) -> None:
-        """Refuse an invariant of an operation code declares (*ClassPartNotEditable*): it is a comment among the lines of
-        the operation's body, which no edit of the class writes yet (card d0fcc70b5ec0)."""
-        if operation not in INVARIANT_EDITS:
-            return
-        member = self._member_at(arguments["member"])
-        if member.type == "Operation" and any(Format(format).is_code for format in member.places):
-            raise ClassPartNotEditable(self, operation, f"code declares {member.name}, and its invariants are comments in its body, which no tool writes yet")
+    def _checked_where_kept(self, operation: str, arguments: dict[str, Any], read: OoadClass, card: OoadClass | None) -> None:
+        """Refuse an edit of an invariant that neither read, the class as the file its tools named it by writes it, nor
+        card, its class card when that is another file, writes: code writes a rule as a comment only where somebody
+        wrote it as one (``ClassParts.holds_invariant_edit``), so the one that writes it is the one checked."""
+        places = [ClassParts(each) for each in (read, card.as_written() if card is not None else None) if each is not None]
+        taking = next((each for each in places if not each.holds_invariant_edit(operation, arguments)), None)
+        # A rule the member keeps already, or one it does not keep, is refused by the class that says so.
+        (taking or places[0]).made(operation, arguments)
+        if taking is None:
+            raise ClassPartNotEditable(self, operation, f"no class card lists {arguments['named_before']['member']}, and its code is to keep a rule in its body, not in a comment: add it to the card first")
 
     def on_its_card(self) -> OoadClass | None:
         """This class named by its card; none for a class only code declares."""
@@ -954,6 +958,8 @@ class OoadClass(OoadNode):
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
         class, which name the concept of every member (``new_concept`` with rest), are written there."""
+        if operation in INVARIANT_EDITS:
+            return ClassParts(read).holds_invariant_edit(operation, arguments)
         if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
             return not arguments.get("rest", "").strip()
         if operation == "new_member":

@@ -169,6 +169,9 @@ class MarkdownOoadClass(OoadClass):
         self._divides_no_operations = True
         # Whether its card was read with the ``------`` that opens its members, which a card of none may write.
         self._divides_no_members = False
+        # Whether the notes and calls under a member are written in the order its card wrote them, as an edit of the card
+        # keeps them, rather than notes first.
+        self._keeps_order = False
         # Whether its card is a `**Name** «Repository»` block inside its root's card rather than under its own heading.
         self._in_root = False
         # The level of the heading its card was read under, which a card rendered again keeps.
@@ -179,7 +182,7 @@ class MarkdownOoadClass(OoadClass):
         if self.intent:
             lines.extend([self.intent, ""])
         if self.properties or self.operations or self.dependencies or self._divides_no_members:
-            lines.extend(ClassCard([], writes_constructor=self._writes_constructor, divides_no_operations=self._divides_no_operations).lines_of(self))
+            lines.extend(ClassCard([], writes_constructor=self._writes_constructor, divides_no_operations=self._divides_no_operations, keeps_order=self._keeps_order).lines_of(self))
         lines.append("")
         return "\n".join(lines)
 
@@ -212,6 +215,7 @@ class MarkdownOoadClass(OoadClass):
             return None
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
+        read._keeps_order = True
         read._divides_no_members = any(line.strip() == PROPERTIES for line in lines)
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
         # A card renders a constructor line only when it was written with one, as a card read whole keeps it.

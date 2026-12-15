@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from cdd_guidance.practices.source_code.bracket_structure import BracketStructure, split_top_level
 
@@ -263,12 +263,25 @@ class CodeBody:
         if self.language is None:
             return self
         written = self.language.assignment(name)
+        return self._with_lines(lambda line: line == written, None if renamed is None else self.language.assignment(renamed))
+
+    def with_comment(self, old: str, new: Optional[str]) -> "CodeBody":
+        """This body with the comment line that says old, such as a rule its operation keeps, saying new instead, or
+        taken out when new is none. Itself when no line of it is that comment."""
+        if self.language is None:
+            return self
+        sign = self.language.line_comment
+        return self._with_lines(lambda line: line.startswith(sign) and line[len(sign):].strip() == old, None if new is None else self.language.comment(new))
+
+    def _with_lines(self, is_one: Callable[[str], bool], written: Optional[str]) -> "CodeBody":
+        """This body with each line that is_one, its indentation left out, written as written at the same indentation, or
+        taken out when written is none; itself when it holds no such line."""
         kept = []
         for moves, line in self._lines:
-            if line.strip() != written:
+            if not is_one(line.strip()):
                 kept.append((moves, line))
-            elif renamed is not None:
-                kept.append((moves, line[: len(line) - len(line.lstrip())] + self.language.assignment(renamed)))
+            elif written is not None:
+                kept.append((moves, line[: len(line) - len(line.lstrip())] + written))
         if kept == self._lines:
             return self
         body = CodeBody()

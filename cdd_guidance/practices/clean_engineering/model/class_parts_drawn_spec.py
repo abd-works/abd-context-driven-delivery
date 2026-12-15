@@ -157,3 +157,23 @@ with description("the members drawn of a class whose concepts are edited") as se
 
     with it("should be drawn under no concept once only one is left"):
         expect([_concepts(self.ungrouped.drawing, DrawIOCleanEngineeringModel), _concepts(self.ungrouped.board, WhiteboardCleanEngineeringModel)]).to(equal([[], []]))
+
+
+with description("the rules drawn of a class whose members' invariants are edited") as self:
+    with before.all:
+        self.edited = _Edited(
+            ("edit_invariant", {"member": f"{_ORDER}/pay", "invariant": "the amount is never negative", "text": "the amount is over zero"}),
+            ("new_invariant", {"member": f"{_ORDER}/paid", "text": "in pence"}),
+            ("new_invariant", {"member": f"{_ORDER}/print", "text": "once a day"}),
+            ("remove_invariant", {"member": f"{_ORDER}/print", "invariant": "once a day"}),
+        )
+
+    with after.all:
+        projects_closed()
+
+    with it("should each be drawn on the whiteboard under its member as the class now says it"):
+        order = next(oclass for module in WhiteboardCleanEngineeringModel().parse(self.edited.board).modules for oclass in module.classes if oclass.name == "Order")
+        expect({member.name: member.invariant_lines() for member in [*order.properties, *order.operations] if member.invariant_lines()}).to(equal({"paid": ["in pence"], "pay": ["the amount is over zero"]}))
+
+    with it("should leave the class diagram, which draws no rules, with its arrows as they were"):
+        expect((_arrows(self.edited.drawing), "in pence" in self.edited.drawing)).to(equal((_arrows(_FILES[_DRAWING]), False)))

@@ -127,6 +127,7 @@ Where lines are handed over.
 
 ------
 + price: int
+	// in pence
 ----
 
 ## Runner
@@ -215,6 +216,8 @@ class Tray:
 + notes: number
 ----
 + open(): void
+	-> Till.close
+	// opened once a sale
 """,
     TILL: """/** Takes the money. */
 export class Till {
@@ -245,6 +248,7 @@ export class Drawer {
   notes = 0;
 
   open(): void {
+    // opened once a sale
     this.notes = 1;
   }
 }
