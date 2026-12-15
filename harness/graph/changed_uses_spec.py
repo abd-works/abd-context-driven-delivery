@@ -1,9 +1,10 @@
 """ChangedUses: which of the files changed since a graph read them bear on the files a check names, in both directions."""
 
+import ast
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_empty, contain, equal, expect
+from expects import be_below, be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -18,6 +19,8 @@ FILES = {
     "shop/desk.py": "from shop.till import Till\n\n\nclass Desk:\n    def __init__(self, till: Till) -> None:\n        self.till = till\n\n    def pay(self) -> int:\n        return self.till.due()\n",
     "shop/till.py": "class Till:\n    def due(self) -> int:\n        return 2\n",
     "shop/shelf.py": "class Shelf:\n    def put(self) -> int:\n        return 3\n",
+    # A long file whose every operation asks what its object keeps for something.
+    "shop/scale.py": "class Scale:\n    def __init__(self, till: object, drawer: object) -> None:\n        self._held = till\n        self._beside = drawer\n\n" + "".join(f"    def put_{number}(self) -> int:\n        return self._held.weight_{number}()\n\n" for number in range(40)) + "    def due(self) -> int:\n        return self._beside.due()\n",
     "web/cart.ts": "export class WebCart {\n  total(): number {\n    return 1;\n  }\n}\n",
     "web/page.ts": "export class Page {\n  draw(): number {\n    return 2;\n  }\n}\n",
 }
@@ -113,12 +116,46 @@ with description("the files changed since a graph read them, seen from a file a 
             expect(self.shop.bearing_on("shop/till.py", committed=False, shop__desk_dot_py=desk)).to(equal(["shop/desk.py"]))
 
 
+with description("a long file changed in one operation, seen from a file a check names") as self:
+    with before.all:
+        self.shop = ChangedShop()
+        self.parsed = []
+        parse = ast.parse
+        self.parsing = patch.object(changed_uses.ast, "parse", lambda text: (self.parsed.append(text), parse(text))[1])
+        self.parsing.start()
+
+    with before.each:
+        self.parsed.clear()
+
+    with after.all:
+        self.parsing.stop()
+        self.shop.removed()
+
+    with it("should be read first when the operation asks a member of the class its object keeps in a variable of its own"):
+        changed = FILES["shop/scale.py"].replace("self._held.weight_7()", "self._held.due()")
+        expect(self.shop.bearing_on("shop/till.py", shop__scale_dot_py=changed)).to(equal(["shop/scale.py"]))
+
+    with it("should have only that operation parsed, for parsing whole files took most of a check with 400 changed"):
+        changed = FILES["shop/scale.py"].replace("return self._held.weight_7()", "return self._held.due")
+        self.shop.bearing_on("shop/till.py", shop__scale_dot_py=changed)
+        expect(sum(len(text) for text in self.parsed)).to(be_below(len(FILES["shop/scale.py"]) / 4))
+
+    with it("should not be parsed when no text of it asks for a member of the named file's"):
+        changed = FILES["shop/scale.py"].replace("weight_7", "weigh_7")
+        self.shop.bearing_on("shop/till.py", shop__scale_dot_py=changed)
+        expect([text for text in self.parsed if "weigh" in text]).to(be_empty)
+
+    with it("should be read first when its object keeps another thing now, though the operations that ask it are as they were"):
+        changed = FILES["shop/scale.py"].replace("self._beside = drawer", "self._beside = till")
+        expect(self.shop.bearing_on("shop/till.py", shop__scale_dot_py=changed)).to(equal(["shop/scale.py"]))
+
+
 with description("the members a text asks for") as self:
     with it("should follow a variable of a Python module to what it was given"):
-        expect(UsesInText("held = session.graph\nfor node in held.nodes:\n    node.rules()\n", is_code=True).asked).to(contain(("graph", "nodes"), ("nodes", "rules")))
+        expect(UsesInText("held = session.graph\nfor node in held.nodes:\n    node.rules()\n", suffix=".py").asked_for({"nodes", "rules"})).to(contain(("graph", "nodes"), ("nodes", "rules")))
 
     with it("should read a call of a TypeScript file through its variable"):
-        expect(UsesInText("const held = session.graph;\nheld.nodes();\n", is_code=True).asked).to(contain(("graph", "nodes")))
+        expect(UsesInText("const held = session.graph;\nheld.nodes();\n", suffix=".ts").asked_for({"nodes", "rules"})).to(contain(("graph", "nodes")))
 
     with it("should be none of a document"):
-        expect(UsesInText("The session.graph holds it.", is_code=False).asked).to(be_empty)
+        expect(UsesInText("The session.graph holds it.", suffix=".md").asked_for({"graph"})).to(be_empty)

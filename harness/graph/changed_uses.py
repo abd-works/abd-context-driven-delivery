@@ -10,6 +10,7 @@ import re
 from collections import Counter, defaultdict
 from functools import cached_property
 from pathlib import Path
+from textwrap import dedent
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 from harness.git.git import Git, RepoConnectError
@@ -28,6 +29,18 @@ _TAKES_UP = frozenset({"baseClass", "realizes"})
 # The edge that says an operation takes a parameter, whose name nothing outside the operation uses.
 _TAKES = "hasParameter"
 _WORD = re.compile(r"\w+")
+# A member asked of anything, whatever the language: what ``asked_for`` can find in a text, read without parsing it.
+_AFTER_A_DOT = re.compile(r"\.[\s\\]*(\w+)")
+# How a part of a Python text starts: an operation or a class, with what decorates it, or any other statement at its margin.
+_PART = re.compile(r"^(?:(?:    )?@.*\n)*(?:    )?(?:def|async def|class)\b|^[^\s)\]}@]", re.MULTILINE)
+# An object's own variable given something, as ``self.wanted = wanted``, which every operation of its class may ask.
+_GIVEN_TO_ITS_OWN = re.compile(r"\bself\.(\w+)[ \t]*(?::[^=\n]*)?=[ \t]*(?:[\w.]*\.)?(\w+)")
+_AN_OPERATION = re.compile(r"(?:@.*\n)*(?:def|async def)\b")
+# What stands before a name that code asks something of, from the start of its line, and no word of prose: ``of`` is in nearly
+# every comment, where a word stands before it.
+_BEFORE_A_NAME = re.compile(r"(?:^|[^\w\s]|\b(?:return|yield|from|await|in|of|is|not|and|or|if|elif|else|while|assert|with|raise|del|case|match|new|typeof|void)\b)[ \t]*$")
+# What no name in code is followed by: a quote that closes a text, or a word of prose.
+_AFTER_A_WORD = r"(?!['\"]|[ \t]+(?!(?:if|else|for|and|or|in|is|not|as|async|of|instanceof|satisfies)\b)\w)"
 # In a language Python cannot parse: a member after the name, or the call, it is asked of.
 _MEMBER_OF = re.compile(r"(\w+)(?:\([^()]*\)|\[[^\]]*\])?[!?]?\.(\w+)")
 _ASSIGNED_FROM = re.compile(r"\b(?:const|let|var)\s+(\w+)[^=\n]*=\s*([\w.]*\w)")
@@ -56,9 +69,12 @@ class UsesInText:
     """What one text of a file uses: its words, and for code the members it asks for, each with the name of what it asks,
     followed through the variables of the text that hold it."""
 
-    def __init__(self, text: str, is_code: bool) -> None:
+    def __init__(self, text: str, suffix: str, whole: UsesInText | None = None) -> None:
         self.text = text
-        self._is_code = is_code
+        self._suffix = suffix
+        # The text this one is a part of, itself when it is whole.
+        self._whole = whole or self
+        self._is_code = suffix in _CODE_SUFFIXES
 
     @cached_property
     def lines(self) -> Counter[str]:
@@ -67,6 +83,40 @@ class UsesInText:
     @cached_property
     def words(self) -> set[str]:
         return set(_WORD.findall(self.text))
+
+    @cached_property
+    def words_after_a_dot(self) -> set[str]:
+        """Every member ``asked_for`` can find, told by the text alone: parsing a text to learn that it asks for none of the
+        members a check looks for took most of the time of a check with hundreds of files changed."""
+        return set(_AFTER_A_DOT.findall(self.text)) if self._is_code else set()
+
+    @cached_property
+    def _pieces(self) -> Counter[str]:
+        """Its statements and the operations of its classes, each whole; the whole text in a language Python cannot parse."""
+        starts = [found.start() for found in _PART.finditer(self.text)] if self._suffix == ".py" else []
+        return Counter(self.text[start:end] for start, end in zip([0, *starts], [*starts, len(self.text)]))
+
+    def parts_beside(self, other: UsesInText) -> list[UsesInText]:
+        """Each part of it that other has not."""
+        return [UsesInText(dedent(piece), self._suffix, self) for piece in self._pieces - other._pieces]
+
+    @property
+    def gives_to_others(self) -> bool:
+        """Whether this part gives a name a value that any part of its text may use, so that it tells nothing alone, as
+        one that does not parse does not."""
+        if self._suffix != ".py" or _AN_OPERATION.match(self.text) or not ("=" in self.text or self.words_after_a_dot):
+            return self._suffix == ".py" and bool(self.words_after_a_dot) and self._python is None
+        return self._python is None or self._asked_in_python.gives_a_name
+
+    def names_in_code(self, names: set[str]) -> bool:
+        """Whether one of names stands where code may ask something of it, rather than among the words of a comment."""
+        there = names & self.words if self._is_code else None
+        if not there:
+            return False
+        for found in re.finditer(rf"\b(?:{'|'.join(sorted(there))})\b{_AFTER_A_WORD}", self.text):
+            if _BEFORE_A_NAME.search(self.text[self.text.rfind("\n", 0, found.start()) + 1 : found.start()]):
+                return True
+        return False
 
     @cached_property
     def named_alone(self) -> set[str]:
@@ -81,13 +131,13 @@ class UsesInText:
             return self.words
         known_as = imported | {alias.asname for alias in aliases if alias.asname}
         own = {node.name for node in self._python.body if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_")}
-        return imported | own | {member for holder, member in self.asked if holder in known_as and not member.startswith("_")}
+        return imported | own | {member for holder, member in self.asked_for(self.words_after_a_dot) if holder in known_as and not member.startswith("_")}
 
     @cached_property
     def _python(self) -> ast.Module | None:
         """Its Python code parsed; none of a document, of another language, or of code that does not parse."""
         try:
-            return ast.parse(self.text) if self._is_code else None
+            return ast.parse(self.text) if self._suffix == ".py" else None
         except (SyntaxError, ValueError):
             return None
 
@@ -101,16 +151,30 @@ class UsesInText:
         its class: how another file may use it. None of a text that is not Python."""
         return None if self._python is None else dict(_declared_in(self._python.body, ""))
 
-    @cached_property
-    def asked(self) -> set[Asked]:
-        if not self._is_code:
+    def asked_for(self, members: set[str]) -> set[Asked]:
+        """Each of members it asks for, with every name of what it asks it of. The text is parsed only when it holds one of
+        them after a dot."""
+        there = members & self.words_after_a_dot
+        if not there:
             return set()
         if self._python is not None:
-            return set(_AskedInPython(self._parts))
+            return set(self._asked_in_python.for_members(there))
         held = defaultdict(set)
         for variable, value in _ASSIGNED_FROM.findall(self.text):
             held[variable].add(value.rsplit(".", 1)[-1])
-        return {(holder, member) for asked, member in _MEMBER_OF.findall(self.text) for holder in {asked, *held[asked]}}
+        return {(holder, member) for asked, member in _MEMBER_OF.findall(self.text) if member in there for holder in {asked, *held[asked]}}
+
+    @cached_property
+    def _asked_in_python(self) -> _AskedInPython:
+        return _AskedInPython(self._parts, self._whole.given_to_its_own)
+
+    @cached_property
+    def given_to_its_own(self) -> dict[str, set[str]]:
+        """The last name of each thing an object's own variable is given, by the variable's name."""
+        given: defaultdict[str, set[str]] = defaultdict(set)
+        for variable, value in _GIVEN_TO_ITS_OWN.findall(self.text) if self._suffix == ".py" else ():
+            given[variable].add(value)
+        return given
 
 
 def _declared_in(body: list[ast.stmt], owner: str) -> Iterator[tuple[str, str]]:
@@ -135,26 +199,36 @@ def _declared_in(body: list[ast.stmt], owner: str) -> Iterator[tuple[str, str]]:
 
 
 class _AskedInPython:
-    """Each member a Python module asks for, with every name that may hold what it asks; nodes are the module's, at any
-    depth."""
+    """Each member a Python module, or a part of one, asks for, with every name that may hold what it asks; nodes are the
+    part's, at any depth, and given_to_its_own what the module gives its objects' own variables."""
 
-    def __init__(self, nodes: list[ast.AST]) -> None:
-        self._nodes = nodes
+    def __init__(self, nodes: list[ast.AST], given_to_its_own: dict[str, set[str]]) -> None:
+        self._given_to_its_own = given_to_its_own
+        # What each member is asked of, by the member's name.
+        self._asked_of: defaultdict[str, list[ast.expr]] = defaultdict(list)
         # What each variable was given, by the last name of it: ``graph`` for ``held = session.graph``.
         self._given: defaultdict[str, set[str]] = defaultdict(set)
         self._held: dict[str, set[str]] = {}
-        for node in self._nodes:
+        for node in nodes:
+            if isinstance(node, ast.Attribute):
+                self._asked_of[node.attr].append(node.value)
+                continue
             for target, value in self._assigned_by(node):
                 for variable in ast.walk(target):
-                    if isinstance(variable, ast.Name):
+                    if isinstance(variable, ast.Name) and isinstance(variable.ctx, ast.Store):
                         self._given[variable.id] |= self._last_names(value)
 
-    def __iter__(self) -> Iterator[Asked]:
-        for node in self._nodes:
-            if isinstance(node, ast.Attribute):
-                for name in self._last_names(node.value):
-                    for holder in self._held_by(name):
-                        yield holder, node.attr
+    @property
+    def gives_a_name(self) -> bool:
+        """Whether some variable is given a thing that has a name."""
+        return any(self._given.values())
+
+    def for_members(self, members: set[str]) -> Iterator[Asked]:
+        """Each of members asked for, with each name that may hold what it is asked of."""
+        for member in members & self._asked_of.keys():
+            for name in set().union(*(self._last_names(value) for value in self._asked_of[member])):
+                for holder in self._held_by(name):
+                    yield holder, member
 
     def _held_by(self, name: str) -> set[str]:
         """name, with every name what it holds was given under."""
@@ -165,7 +239,8 @@ class _AskedInPython:
     def _followed(self, name: str) -> set[str]:
         found, left = {name}, [name]
         while left:
-            for given in self._given.get(left.pop(), set()) - found:
+            name = left.pop()
+            for given in (self._given.get(name, set()) | self._given_to_its_own.get(name, set())) - found:
                 found.add(given)
                 left.append(given)
         return found
@@ -230,8 +305,8 @@ class FileInGraph:
         self.path = path
         self._graph = graph
         self._is_code = path.suffix in _CODE_SUFFIXES
-        self.now = UsesInText(_text_now(path), self._is_code)
-        self._before = None if before is None else UsesInText(before, self._is_code)
+        self.now = UsesInText(_text_now(path), path.suffix)
+        self._before = None if before is None else UsesInText(before, path.suffix)
 
     @property
     def is_known_as_read(self) -> bool:
@@ -253,10 +328,25 @@ class FileInGraph:
         """The names of other files' it may use now, and those it could as the graph read it."""
         return self.now.named_alone | (self._before.named_alone if self._before is not None else set())
 
+    def asked_changed(self, members: set[str]) -> set[Asked]:
+        """Those of members it asks for now and did not, or did and does not now: in Python, as the parts that changed ask
+        for them, since parsing the whole of both texts for a line or two took most of the time of a check with hundreds of
+        files changed."""
+        if self._before is None:
+            return self.now.asked_for(members)
+        now, before = self._changed_parts
+        if self.now.given_to_its_own != self._before.given_to_its_own or any(part.gives_to_others for part in (*now, *before)):
+            return self.now.asked_for(members) ^ self._before.asked_for(members)
+        return set().union(*(part.asked_for(members) for part in now)) ^ set().union(*(part.asked_for(members) for part in before))
+
     @cached_property
-    def asked_changed(self) -> set[Asked]:
-        """The members it asks for now and did not, or did and does not now."""
-        return self.now.asked ^ (self._before.asked if self._before is not None else set())
+    def _changed_parts(self) -> tuple[list[UsesInText], list[UsesInText]]:
+        """The parts of the text now that it had not, and those it had and has not now."""
+        return self.now.parts_beside(self._before), self._before.parts_beside(self.now)
+
+    def _names_in_code(self, names: set[str]) -> bool:
+        """Whether code of either text may ask something of one of names."""
+        return self.now.names_in_code(names) or (self._before is not None and self._before.names_in_code(names))
 
     @cached_property
     def alone_declared_now(self) -> set[str]:
@@ -356,9 +446,13 @@ class FileInGraph:
             or bool(self.imports_changed & other.modules)
             or any(phrase in self.changed_text for phrase in other.phrases)
             or other.path.name in self.changed_text
-            or bool(self.now.named_alone & other.alone_declared_now)
-            or (bool(self.changed_words & (other.declared | other.holders)) and bool((self.changed_words | self.now.words) & other.holders) and self._asks(self.asked_changed, other, other.declared))
-            or (bool(self.now.words & other.members_declared_now) and bool(self.now.words & other.holders) and self._asks(self.now.asked, other, other.members_declared_now))
+            or (bool(self.now.words & other.alone_declared_now) and bool(self.now.named_alone & other.alone_declared_now))
+            or (
+                bool(self.changed_words & (other.declared | other.holders))
+                and self._names_in_code(other.holders)
+                and self._asks(self.asked_changed(other.declared), other)
+            )
+            or (bool(other.members_declared_now) and self.now.names_in_code(other.holders) and self._asks(self.now.asked_for(other.members_declared_now), other))
         )
 
     def _names_anew(self, names: set[str]) -> bool:
@@ -366,12 +460,12 @@ class FileInGraph:
         held = self.changed_words & names
         return bool(held) and bool(held & self.names_alone)
 
-    def _asks(self, asked: set[Asked], other: FileInGraph, members: set[str]) -> bool:
-        """Whether one of asked asks an object of other for one of members. A name that holds objects of other classes too,
+    def _asks(self, asked: set[Asked], other: FileInGraph) -> bool:
+        """Whether one of asked, the members of other's it asks for, is asked of an object of other. A name that holds objects of other classes too,
         as ``items`` does, is one of other's where this file names a class of other's or asks an object of its for it."""
-        found = {holder for holder, member in asked if member in members and holder in other.holders}
+        found = {holder for holder, _ in asked if holder in other.holders}
         if not found - other.holders_shared:
-            return bool(found) and (bool(self.names_alone & other.named_alone) or any(holder in found and asker in other.holders - other.holders_shared for asker, holder in self.now.asked))
+            return bool(found) and (bool(self.names_alone & other.named_alone) or any(asker in other.holders - other.holders_shared for asker, _ in self.now.asked_for(found)))
         return True
 
     @staticmethod
