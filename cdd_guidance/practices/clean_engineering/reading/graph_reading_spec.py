@@ -34,12 +34,16 @@ _CART = (
 # A till whose documentation carries an internal-design heading, and the same file at the same size without it.
 _TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n'
 _TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
-# A file that does not parse, and how its folder lists it.
+# A file that does not parse, and the reason its node keeps.
 _BROKEN = "class Broken(:\n    pass\n"
 # A model document of the shop describing a ledger no code declares.
 _SHOP_LEDGER = "# shop\n\n## Ledger <<Entity>>\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n"
-# Card 886337061b2a: each is kept as its path and its reason apart, so a path is never read back out of a sentence.
-_BROKEN_REASON = {"file": "shop/broken.py", "reason": "Python does not parse at line 1: invalid syntax"}
+_BROKEN_REASON = {"shop/broken.py": "Python does not parse at line 1: invalid syntax"}
+
+
+def _not_parsing(practice) -> dict[str, str]:
+    """Each file the practice holds as one that does not parse, with the reason."""
+    return {node.source.file: node.get_fact("does_not_parse") for node in practice.reading.in_graph.nodes("UnreadableSource")}
 
 
 def _till_of(type_name: str) -> str:
@@ -306,8 +310,8 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture.read_only(["shop/cart.py"])
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should keep the file that does not parse on its module, as a load of the whole folder does"):
-            expect([kept["file"] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.py"]))
+        with it("should keep the file that does not parse, as a load of the whole folder does"):
+            expect(list(_not_parsing(self.fixture.practice))).to(equal(["shop/broken.py"]))
 
     with context("with a Python file that starts with a byte-order mark"):
         with before.all:
@@ -337,7 +341,7 @@ with description("Clean Engineering reading code into its graph"):
             expect([node.name for node in self.in_graph.nodes("OoadClass")]).to(equal(["Cart"]))
 
         with it("should not keep the board as a source that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
     with context("with a Clean Engineering modules board beside the code"):
         with before.all:
@@ -358,7 +362,7 @@ with description("Clean Engineering reading code into its graph"):
             expect([node.name for node in self.in_graph.nodes("OoadClass")]).to(equal(["Cart"]))
 
         with it("should not keep the board as a source that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
     with context("with a whiteboard file that is not a saved board"):
         with before.all:
@@ -371,8 +375,8 @@ with description("Clean Engineering reading code into its graph"):
             )
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should keep the file on its module as a source that does not parse"):
-            expect([kept["file"] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.whiteboard"]))
+        with it("should keep the file as a source that does not parse"):
+            expect(list(_not_parsing(self.fixture.practice))).to(equal(["shop/broken.whiteboard"]))
 
     with context("with a class read again by a refresh"):
         with before.all:
@@ -502,11 +506,11 @@ with description("Clean Engineering reading code into its graph"):
         with it("should not parse the sibling again"):
             expect("broken.py" in self.parsed).to(equal(False))
 
-        with it("should keep the sibling on its folder with the reason it does not parse"):
-            expect(self.shop.get_fact("unreadable_sources")).to(equal([_BROKEN_REASON]))
+        with it("should keep the sibling with the reason it does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal(_BROKEN_REASON))
 
-    # Card 29abf656bc6d: a folder lists each file that does not parse as this read decides it, so a file fixed since is
-    # no longer listed, however the refresh reached it.
+    # Card 29abf656bc6d: a file that does not parse is kept as this read decides it, so a file fixed since is no
+    # longer kept, however the refresh reached it.
     with context("with a sibling that did not parse fixed since, and another file of its folder refreshed"):
         with before.all:
             self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
@@ -515,8 +519,8 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should no longer list the sibling as a file that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+        with it("should no longer keep the sibling as a file that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
     with context("with a file that did not parse fixed and refreshed"):
         with before.all:
@@ -525,10 +529,10 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should no longer list the file as one that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+        with it("should no longer keep the file as one that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
-    # Card 73e32fe5b805: a file deleted since is no file a read decides, so its folder drops it because it is gone.
+    # Card 73e32fe5b805: a file deleted since is no file a read decides, so it is dropped because it is gone.
     with context("with a file that did not parse deleted and refreshed"):
         with before.all:
             self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
@@ -536,11 +540,10 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should no longer list the file deleted as one that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+        with it("should no longer keep the file deleted as one that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
-    # Card 7628576f6be6: a graph saved to JSON and read back keeps each file that does not parse as its path and reason
-    # apart, so the source-parses rule reports it from the graph read back as from the graph read.
+    # Card 7628576f6be6: a graph saved to JSON and read back keeps each file that does not parse with its reason, so the source-parses rule reports it from the graph read back as from the graph read.
     with context("with a folder holding a file that does not parse, its graph saved and read back"):
         with before.all:
             from harness.graph.rule_context import RuleCheckContext
@@ -551,12 +554,12 @@ with description("Clean Engineering reading code into its graph"):
             fixture.practice.reading.in_graph.rule_run.check()
             graph = Graph()
             graph.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(fixture.practice.reading.graph).text))
-            restored = graph.practices.named(fixture.practice.key)
-            self.shop = next(node for node in restored.reading.in_graph.nodes("Module") if node.name == "shop")
-            self.reported = SchemaRuleRun(BY_SLUG["source-parses"], RuleCheckContext(restored)).node_hits(self.shop)
+            self.restored = graph.practices.named(fixture.practice.key)
+            broken = self.restored.reading.in_graph.nodes("UnreadableSource")[0]
+            self.reported = SchemaRuleRun(BY_SLUG["source-parses"], RuleCheckContext(self.restored)).node_hits(broken)
 
-        with it("should keep the file on its folder as the same path and reason"):
-            expect(self.shop.get_fact("unreadable_sources")).to(equal([_BROKEN_REASON]))
+        with it("should keep the file with the same reason"):
+            expect(_not_parsing(self.restored)).to(equal(_BROKEN_REASON))
 
         with it("should report the file with its path and reason"):
             expect(self.reported).to(equal([
@@ -1065,7 +1068,7 @@ with description("Clean Engineering reading the classes its model documents desc
             expect([node.source.file for node in _classes(self.fixture)]).to(equal(["shop/ledger.py"]))
 
         with it("should hold no File node of the document, as a read of the document and the code together holds none"):
-            files = [node.source.file for node in self.fixture.practice.reading.in_graph.nodes("File")]
+            files = [node.source.file for node in self.fixture.practice.reading.in_graph.nodes("UnreadableSource")]
             expect(files).not_to(contain("shop/.context/shop-model.md"))
 
     with context("with code that declares a class of the card's name in a folder its own model document describes"):

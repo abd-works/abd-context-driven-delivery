@@ -203,5 +203,9 @@ with description("modules across the graph"):
                 equal(["Source file src/order.py: Python does not parse at line 1: invalid syntax; fix it so its classes can be checked."])
             )
 
+        with it("should report a file that does not parse in no folder"):
+            at_the_top = practice_from_files({"order.py": "class Order(:\n", "src/other.py": "class Other:\n    pass\n"})
+            expect(len(_hits("source-parses", at_the_top))).to(equal(1))
+
         with it("should not report a file that only starts with a byte-order mark"):
             expect(_hits("source-parses", self.byte_order_mark)).to(equal([]))

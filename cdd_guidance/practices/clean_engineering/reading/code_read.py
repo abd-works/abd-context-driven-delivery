@@ -67,10 +67,9 @@ IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
 # source root, with the module that holds the file: the files an edited-file scope leaves out, and the files in no
 # folder, such as a script at the project's root.
 OUTSIDE_FACT = "imported_classes_outside"
-# The files of a folder that do not parse, kept on its node, each as its path from the source root (``UNREADABLE_FILE``)
-# and the reason (``UNREADABLE_REASON``) apart, so the path is never read back out of a sentence.
-UNREADABLE_SOURCES = "unreadable_sources"
-UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
+# The type of the node that stands for a source file that does not parse, and the fact that keeps the reason: such a file
+# has no class of its own, so what a rule finds of it names the file itself.
+UNREADABLE_SOURCE, DOES_NOT_PARSE = "UnreadableSource", "does_not_parse"
 # What each public source file of a folder said of itself when a read last parsed it, kept on the folder's node by the
 # file's name and saved with the graph: the digest of the text parsed, the internal design notes its documentation
 # carries (``internal_notes_in``), and the reason it does not parse, when it does not. A folder's facts count every public
@@ -80,7 +79,7 @@ UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
 # while a read parsed the file, or one of the same size within the time the file system can tell apart, leaves both as
 # they were.
 PUBLIC_SOURCES_READ = "public_sources_read"
-SOURCE_DIGEST, SOURCE_NOTES = "digest", "internal_notes"
+SOURCE_DIGEST, SOURCE_NOTES, UNREADABLE_REASON = "digest", "internal_notes", "reason"
 # How many public source files of a folder no read has taken yet, on a graph opened by names: its count of public files
 # (``public_source_files``) and what they document leave them out until the folder is opened.
 PUBLIC_SOURCES_NOT_READ = "public_sources_not_read"
@@ -114,8 +113,8 @@ class CodeRead:
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
-        # Each file whose parse this read decides, by parsing it or by what was kept for it, so its folder lists it as
-        # not parsing only as this read finds it.
+        # Each file whose parse this read decides, by parsing it or by what was kept for it, so it is kept as one that
+        # does not parse only as this read finds it.
         self._decided: set[Path] = set()
         # The digest of the text each file this read parsed was parsed from, by its resolved path (``PUBLIC_SOURCES_READ``).
         self._parsed_texts: dict[Path, str] = {}
@@ -140,10 +139,8 @@ class CodeRead:
         # The files it links again are known (*RelinkedFiles*).
         self._reading.relinked_files = RelinkedFiles(self._reading, self._reading.relinked_files, classes.added)
         classes.link_types(self._reading.relinked_files)
-        self._folders.forget_unreadable({file.relative_to(self._root).as_posix() for file in self._decided})
-        for file, reason in self._unreadable.items():
-            self._folders.keep_unreadable(file.relative_to(self._root).as_posix(), reason)
         self._folders.link()
+        self._folders.keep_unreadable({file.relative_to(self._root).as_posix(): self._unreadable.get(file) for file in self._decided | set(self._unreadable)})
 
     def _parse(self) -> None:
         for index, file in enumerate(self._files, start=1):
@@ -850,31 +847,29 @@ class CodeFolders:
             self._record_imported_classes(self._nodes[owner], relative, module.imported_classes)
         return self._nodes[owner]
 
-    def forget_unreadable(self, decided: set[str]) -> None:
-        """Drop from every folder each file it lists as not parsing that this read decides again, by its path from the
-        source root, or that is gone: a folder keeps the files of an earlier read, so a file fixed or deleted since would
-        stay listed for good. Each one that still does not parse is listed again (``keep_unreadable``)."""
-        for node in [*folders_of(self._in_graph), *self._nodes.values(), self._in_graph.root]:
-            if not node.has_fact(UNREADABLE_SOURCES):
-                continue
-            listed = node.get_fact(UNREADABLE_SOURCES) or []
-            kept = [entry for entry in listed if not self._decided_or_gone(entry[UNREADABLE_FILE], decided)]
-            if kept != listed:
-                node.set_fact(UNREADABLE_SOURCES, kept)
+    def keep_unreadable(self, decided: "dict[str, str | None]") -> None:
+        """Keep an UnreadableSource node, with the reason, for each file of decided that does not parse, under the module or folder that
+        holds it, or straight under the practice when no folder read does, so validate reports the file instead of skipping
+        it. decided gives each file this read decided the reason, none for one that parses: an earlier read's node goes
+        when its file parses now or is gone, so a file fixed or deleted since is not kept for good."""
+        in_graph = self._in_graph
+        mended = [node for node in in_graph.nodes(UNREADABLE_SOURCE) if self._parses_or_gone(node.source.file, decided)]
+        in_graph.drop(mended)
+        in_graph.edge_index.drop_touching(mended)
+        for relative, reason in decided.items():
+            if reason is not None:
+                unreadable = in_graph.add_file(UNREADABLE_SOURCE, relative, PurePosixPath(relative).name)
+                unreadable.set_fact(DOES_NOT_PARSE, reason)
+                self._graph.edges.link("owns", self._holding(relative), unreadable)
 
-    def _decided_or_gone(self, relative: str, decided: set[str]) -> bool:
-        return relative in decided or not (self._root / relative).is_file()
+    def _parses_or_gone(self, relative: str, decided: "dict[str, str | None]") -> bool:
+        return decided.get(relative, "not decided") is None or not (self._root / relative).is_file()
 
-    def keep_unreadable(self, relative: str, reason: str) -> None:
-        """A file that did not parse, kept on the module that holds it, so validate reports it instead of skipping it.
-        A file in no module is kept on the folder that holds it; only a file in no folder read is kept on the
-        practice's root, which no rule checks."""
-        folder = str(Path(relative).parent).replace("\\", "/")
+    def _holding(self, relative: str) -> "Node":
+        """The module that holds the file at relative, else the nearest folder that does; the practice's root for none."""
+        folder = str(PurePosixPath(relative).parent)
         cards = {path: module for path, module in self._modules.items() if module.type == "Module"}
-        owner = self._nodes.get(self._nearest(folder, cards)) or self._nodes.get(self._nearest(folder, self._modules)) or self._in_graph.root
-        listed = (owner.get_fact(UNREADABLE_SOURCES) or []) if owner.has_fact(UNREADABLE_SOURCES) else []
-        others = [entry for entry in listed if entry[UNREADABLE_FILE] != relative]
-        owner.set_fact(UNREADABLE_SOURCES, [*others, {UNREADABLE_FILE: relative, UNREADABLE_REASON: reason}])
+        return self._nodes.get(self._nearest(folder, cards)) or self._nodes.get(self._nearest(folder, self._modules)) or self._in_graph.root
 
     def link(self) -> None:
         """Each folder is owned by the folder that encloses it, and depends on each folder its files import from."""

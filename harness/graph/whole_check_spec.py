@@ -216,3 +216,35 @@ with description("files refreshed on a graph opened by names") as self:
     with it("should be read by the graph opened by names for the check after an edit, with their rules run"):
         self.shop.names.reads.refreshed(["shop/cart.py"], self.checked, joins=True)
         expect((TOO_MANY_PARAMETERS in broken_in(self.checked), self.shop.names.reads.has_read(self.shop.cart))).to(equal((True, True)))
+
+# The judge of 300fb6bcbc31: a validate of a file that does not parse said no graph rule ran on it, as its finding named
+# the folder that held the file, and a file in no folder was never reported.
+with description("a file that does not parse") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.checked = self.shop.root / "checked.json"
+
+    with after.each:
+        self.shop.removed()
+
+    def parse_failures(self, written: str, edited_only: bool) -> list[str]:
+        (self.shop.root / written).write_text("class Cart(:\n", encoding="utf-8")
+        if not edited_only:
+            self.shop.names.reads.hold_whole()
+        self.shop.names.reads.refreshed([written], self.checked, joins=edited_only)
+        return [violation.location for violation in SavedGraph.from_file(self.checked).violations() if violation.rule == "source-parses"]
+
+    with it("should be reported at its own path when a validate names it"):
+        expect(self.parse_failures("shop/broken.py", False)).to(equal(["shop/broken.py"]))
+
+    with it("should be reported by the check after an edit"):
+        expect(self.parse_failures("shop/broken.py", True)).to(equal(["shop/broken.py"]))
+
+    with it("should be reported though no folder holds it"):
+        expect(self.parse_failures("broken.py", False)).to(equal(["broken.py"]))
+
+    with it("should be reported in the explorer tree, in the folder that holds it"):
+        (self.shop.root / "shop/broken.py").write_text("class Cart(:\n", encoding="utf-8")
+        whole = self.shop.whole()
+        shop = next(node for node in next(iter(whole.practices.opened.values())).reading.in_graph.nodes() if node.name == "shop")
+        expect([child.label for child in whole.explorer_branch(shop.node_id, {"violations": True}).children]).to(contain("broken.py"))
