@@ -120,3 +120,26 @@ with description("a session's file opened in the viewer with its folds, once the
 
     with it("should find them by the file, never reading every node the graph holds"):
         expect(self.every_node_read).to(equal(0))
+
+
+# Card ff6d88a35590: a session's graph opens by names (card baf9af6cecfc), so a file shown with the rules only the whole
+# working copy finds reads that file into the graph itself, or the view finds nothing of it there.
+_CROSS_FILE = "work/code/module_2.py"
+
+with description("a session's file shown with the rules only the whole working copy finds, on a graph opened by names") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _session_of_code_files()
+        self.session.session_graph.current()
+        self.read_before = self.session.graph.reads.has_read(Path(self.session.checkout.root) / _CROSS_FILE)
+        self.session.file(_CROSS_FILE, cross_file=True).reaches
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
+        self.home.close()
+
+    with it("should find the file not read before it is shown"):
+        expect(self.read_before).to(equal(False))
+
+    with it("should read the file into the session's graph"):
+        expect(self.session.graph.reads.has_read(Path(self.session.checkout.root) / _CROSS_FILE)).to(equal(True))

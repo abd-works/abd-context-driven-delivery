@@ -15,6 +15,7 @@ from harness.graph.edge import Edge
 from harness.graph.explorer import GraphLoaded, NodeSource
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph, Node, Source
+from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
@@ -319,6 +320,8 @@ class SessionFile:
         or while the graph holds no practice that reads steps."""
         if not (self._reads_rules or self._cross_file):
             return []
+        if self._cross_file:
+            self._graph_current_with_this_file
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
@@ -333,14 +336,14 @@ class SessionFile:
         file the edge keeps, in line order; none while the viewer asks for no folds and no rules. With rules and no
         cross_file, the file is read on its own, as its rules are, so only what the file itself declares opens and the
         session's whole graph is never read for it; with folds alone, the session's graph reads this one file again;
-        with cross_file, the session's graph is made current first."""
+        with cross_file, the session's graph is made current first, with this file read into it."""
         if not self._reads_graph:
             return []
         last_line = self.text.count("\n") + 1
         if self._reads_rules and not self._cross_file:
             return self._session.session_graph.alone.reached_in(self._alone_folder, self._located, last_line)
         if self._cross_file:
-            self._session.session_graph.current()
+            self._graph_current_with_this_file
         else:
             self._graph_holds_this_file
         practices = self._session.graph.practices.opened.values()
@@ -526,8 +529,16 @@ class SessionFile:
         return graph.refresh([str(self._located)])
 
     @cached_property
+    def _graph_current_with_this_file(self) -> GraphRebuilt | None:
+        """The session's graph made current once for this view of the file, with this file read into it: a session's
+        graph opens by names, epics down to stories and modules, and reads a file only when something opens it
+        (``SessionGraph.current``, card ff6d88a35590)."""
+        return self._session.session_graph.current(files=[self._located])
+
+    @cached_property
     def _whole(self) -> SavedGraph:
         """The session's whole graph, made current first, so this file is in it as it is now."""
+        self._graph_current_with_this_file
         return self._session.session_graph.as_saved()
 
     @cached_property
