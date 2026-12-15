@@ -327,7 +327,7 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 > From `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/restrict_actions_to_active_session_story.test.py`, generated 2026-11-16 from the story test's code.
 
 *Given* Active session only is on  
-  *And* checkout-flow is the active [ticket](../../../.context/kanban-model.md#ticket--card)  
+  *And* checkout-flow is the active [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card)  
 *When* the session board draws billing-report's card and tiles  
 *Then* billing-report's Run next, Run, practice switches, Split, and Handoff are off  
   *And* billing-report's Run next says Activate this session to run its next step  
@@ -338,7 +338,7 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 > From `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/restrict_actions_to_active_session_story.test.py`, generated 2026-11-16 from the story test's code.
 
 *Given* Active session only is on  
-  *And* billing-report is not the active [ticket](../../../.context/kanban-model.md#ticket--card)  
+  *And* billing-report is not the active [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card)  
 *When* the Person opens billing-report's files  
 *Then* the Files app opens on billing-report's files  
 *When* the Person moves billing-report to Specification  

@@ -3,7 +3,7 @@
 ### Domain terms
 
 - ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
-- ++[Node Change](../../../../harness/graph/.context/change-log-persistence-model.md#nodechange-value-object)++ — one edit as the node tool that made it was called: its position in the log, the node path, the operation with its arguments, and where it came from
+- ++[Node Change](../../../../harness/graph/.context/change-log-persistence-model.md#nodechange)++ — one edit as the node tool that made it was called: its position in the log, the node path, the operation with its arguments, and where it came from
 - ++[Graph](../../../../harness/graph/.context/change-log-persistence-model.md#graph)++ — the session's knowledge graph, which loads from its saved graph, answers its active formats, and synchs them
 
 ### Evidence
