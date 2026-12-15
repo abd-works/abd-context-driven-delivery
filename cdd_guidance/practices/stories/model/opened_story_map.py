@@ -1039,6 +1039,10 @@ class OpenedStoryMap(OpenedSections):
         root = Path(self._practice.reading.in_graph.source_root)
         return sorted(root / file for file in found)
 
+    def holds_at(self, path: str) -> bool:
+        """Whether the knowledge graph holds a node at path."""
+        return bool(self._practice.reading.in_graph.nodes_at_path(path))
+
     def story_test_blocks(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each node the knowledge graph holds at path is written as in a story test of format, a code
         format, at each place the graph holds it at there, in a second story test that writes it too among them; none

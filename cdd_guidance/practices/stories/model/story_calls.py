@@ -20,8 +20,14 @@ _NO_CODE = re.compile(
     re.DOTALL,
 )
 _BESIDE_WORDS = re.compile(r"(?:\s|//[^\n]*\n|/\*.*?\*/)*", re.DOTALL)
-# A line of a step that holds no code of its own: its call or its comment, what closes it, or what keeps it valid code.
-_SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_|background)[(.].*|(?:\}?\)?)\.(?:and|but)\(.*|[\]})\s;,:]*|pass|raise NotImplementedError|// TODO: implement step|(?:#|//)\s*background(?:-step)?:.*)$")
+# A line of a step that holds no code of its own: its call, its function's opening or its comment, what closes it, or what
+# keeps it valid code; or a comment a scenario carries its examples on.
+_SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_|background)[(.].*|@\w+\.(?:given|when|then|and_|but_)\(.*|(?:async )?def _\(.*\):|(?:\}?\)?)\.(?:and|but)\(.*|[\]})\s;,:]*|pass|raise NotImplementedError|// TODO: implement step|(?:#|//)\s*(?:background(?:-step)?|examples|outline-examples):.*)$")
+# What a step's call says on its own line once its words are left out, and in it the code the step runs there: what its
+# function answers (``() => world.seed(0)``), the function it names (``, openCart)``) or what follows its colon.
+_RUNS_ON_ITS_LINE = re.compile(r"=>\s*(?!\{?\s*\}?[)\];,\s]*(?://.*)?$)\S|,\s*[A-Za-z_$][\w$.]*\s*\)|\):\s*(?!#|pass\b|raise NotImplementedError)\S")
+_STEP_CALLED = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_)\(|\}?\)?\.(?:and|but)\()")
+_TEXTS = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`")
 _CLOSED_BY = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -65,8 +71,8 @@ def every_call(calls: List[StoryCall]) -> Iterator[StoryCall]:
 
 def says_no_code(line: str) -> bool:
     """Whether line is only a call of a background or of a step, what closes one, or what a new one holds until a person
-    writes its code."""
-    return _SAYS_NO_CODE.match(line) is not None
+    writes its code; a call that runs its code on the same line says some."""
+    return _SAYS_NO_CODE.match(line) is not None and not (_STEP_CALLED.match(line) and _RUNS_ON_ITS_LINE.search(_TEXTS.sub('""', line)))
 
 
 def story_calls(text: str, is_python: bool) -> List[StoryCall]:
