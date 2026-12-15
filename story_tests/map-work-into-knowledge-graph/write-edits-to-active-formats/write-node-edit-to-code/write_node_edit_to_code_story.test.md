@@ -167,9 +167,9 @@ node.persist(change)
 
 | edit | node | named | was | decorators | heading |
 |------|------|-------|-----|------------|---------|
-| makes an entity of | value object *OrderLine* | .context/domain-model.md | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
-| makes a domain service of | repository *OrderRepository* | .context/domain-model.md | `@repository` | the decorator `@domain_service` | `#### OrderRepository <<Domain Service>>` as its heading |
-| makes an entity of | value object *OrderLine* | ordering/order/order.py | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+| makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+| makes a domain service of | repository *OrderRepository* | `.context/domain-model.md` | `@repository` | the decorator `@domain_service` | `#### OrderRepository <<Domain Service>>` as its heading |
+| makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
 
 #### Scenario Outline: A tactical building block code declares is edited by rendering its declaration through the code format's adapter
 
