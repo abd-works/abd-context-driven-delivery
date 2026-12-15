@@ -84,18 +84,16 @@ class NodeLines:
         such as a blank line between two blocks."""
         rendered = RenderedOver(before, self.text)
         moved = rendered.moved(after)
-        if moved is not None:
-            start, end, target = moved
+        in_file = rendered.in_file(moved) if moved is not None else None
+        # What is left to write once the move is, worked out before either is, so a move is never written alone.
+        rest = rendered.once_moved(moved, in_file).changes(after) if moved is not None and in_file is not None else None
+        if in_file is not None and rest is not None:
+            start, end, target = in_file
             first, _ = self._span
             self._move_block(first + start, first + end - 1, first + target, self._file_lines[first + start - 1:first + end - 1])
-            before = rendered.moved_before(moved)
-            if before == after:
+            if not rest:
                 return True
-            # A move keeps the node's count of lines, so its lines are as many as before from its first: a blank line
-            # the stretch passed can end them now, past the last line its span reaches, and is written over too.
-            first, _ = self._span
-            rendered = RenderedOver(before, [line.rstrip("\r\n") for line in self._file_lines[first - 1:first - 1 + len(before)]])
-        changes = rendered.changes(after)
+        changes = rest if rest is not None else rendered.changes(after)
         if changes is None:
             return False
         first, _ = self._span

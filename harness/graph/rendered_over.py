@@ -24,25 +24,55 @@ class RenderedOver:
             elif tag == "delete":
                 self._unwritten.update(range(start, end))
 
+    @property
+    def held(self) -> list[str]:
+        """The node's lines as the file holds them."""
+        return list(self._held)
+
     def moved(self, after: list[str]) -> tuple[int, int, int] | None:
-        """Where after is before with one stretch of its lines moved to another place among them, every line it moves
-        and every line it passes as the file writes it: the first line of the stretch, the line after it and the line
-        it goes before, counted from the node's first line, its blank lines at either end left out, which a render may
-        write apart from the stretch, such as the blank line between two scenarios; none when after is not before so
-        moved (``moved_before``)."""
+        """Where after is before with one stretch of its lines moved to another place among them: the first rendered
+        line of the stretch, the line after it and the line it goes before, its blank lines at either end left out,
+        which a render may write apart from the stretch, such as the blank line between two scenarios; none when after
+        is not before so moved (``moved_before``). ``in_file`` says which lines of the file those are."""
         changed = [opcode for opcode in _opcodes(self._before, after, around=True) if opcode[0] != "equal"]
-        if sorted(opcode[0] for opcode in changed) != ["delete", "insert"] or len(self._held) != len(self._before):
+        if sorted(opcode[0] for opcode in changed) != ["delete", "insert"]:
             return None
         taken = next(opcode for opcode in changed if opcode[0] == "delete")
         put = next(opcode for opcode in changed if opcode[0] == "insert")
         start, end = _without_blank_ends(self._before, taken[1], taken[2])
         if start == end or self._before[start:end] != [line for line in after[slice(*_without_blank_ends(after, put[3], put[4]))]]:
             return None
-        target = put[1]
+        return start, end, put[1]
+
+    def once_moved(self, moved: tuple[int, int, int], in_file: tuple[int, int, int]) -> RenderedOver:
+        """These lines once the move is written: rendered as ``moved_before`` gives them, and held with the file's own
+        lines of the stretch (``in_file``) where they go. A move keeps the node's count of lines, so a blank line the
+        stretch passed can end them, past the last line the node's span reaches, and is written over too."""
+        start, end, target = in_file
+        rest = self._held[:start] + self._held[end:]
+        at = target if target <= start else target - (end - start)
+        return RenderedOver(self.moved_before(moved), rest[:at] + self._held[start:end] + rest[at:])
+
+    def in_file(self, moved: tuple[int, int, int]) -> tuple[int, int, int] | None:
+        """The lines of the file a move of rendered lines (``moved``) moves, and the line of the file they go before,
+        counted from the node's first line: the stretch with every line the person wrote in it, worded as they wrote
+        it, up to where the next rendered line stands, so a move never takes the render's words for theirs; none when
+        the file does not write the line the stretch begins on, the one after it or the one it goes before."""
+        start, end, target = moved
         first, last = min(start, target), max(end, target)
-        if self._held[first:last] != self._before[first:last]:
+        if len(self._held) == len(self._before) and self._held[first:last] == self._before[first:last]:
+            return moved
+        begins, ends, before = self._at.get(start), self._next_held(end), self._at.get(target, self._next_held(target))
+        if begins is None or ends is None or before is None or begins <= before <= ends and before not in (begins, ends):
             return None
-        return start, end, target
+        _, ends = _without_blank_ends(self._held, begins, ends)
+        return begins, ends, before
+
+    def _next_held(self, start: int) -> int | None:
+        """The line of the file that writes the first rendered line from start that is not blank, the end of the file's
+        lines when no such line is rendered; none when the file does not write it."""
+        following = next((index for index in range(start, len(self._before)) if self._before[index].strip()), None)
+        return len(self._held) if following is None else self._at.get(following)
 
     def moved_before(self, moved: tuple[int, int, int]) -> list[str]:
         """before with the stretch moved (``moved``) moved, as the file holds it once that move is written."""
@@ -56,11 +86,12 @@ class RenderedOver:
         in turn leaves the lines of the file a change has not reached in their places: the first line, the line after
         the last, and the lines written there, counted from the node's first line; none when a changed line is written
         nowhere the render places it in the file, so nothing is written. A stretch the edit takes out or writes over may
-        hold lines the file never wrote (``_held_span``)."""
+        hold lines the file never wrote (``_held_span``). A line taken out in one place and put in at another is put in
+        as the person wrote it (``_as_held``)."""
         found = []
         changed = [opcode for opcode in _opcodes(self._before, after) if opcode[0] != "equal"]
         for _tag, start, end, after_start, after_end in reversed(changed):
-            written = after[after_start:after_end]
+            written = self._as_held(after[after_start:after_end], changed)
             if not written and all(index in self._unwritten for index in range(start, end)):
                 continue
             span = self._held_span(start, end)
@@ -70,6 +101,18 @@ class RenderedOver:
                 return None
             found.append((span[0], span[1], written))
         return found
+
+    def _as_held(self, written: list[str], changed: list[tuple[str, int, int, int, int]]) -> list[str]:
+        """written, lines an edit puts in, with each line another change takes out as the render words it worded as the
+        file words it."""
+        worded = list(written)
+        for _tag, start, end, _after_start, _after_end in changed:
+            if all(self._held[self._at[index]] == self._before[index] for index in range(start, end) if index in self._at):
+                continue
+            for block in SequenceMatcher(None, self._before[start:end], written, autojunk=False).get_matching_blocks():
+                for offset in (each for each in range(block.size) if start + block.a + each in self._at):
+                    worded[block.b + offset] = self._held[self._at[start + block.a + offset]]
+        return worded
 
     def _put_in_after_unwritten(self, start: int, written: list[str]) -> tuple[tuple[int, int] | None, list[str]]:
         """Where lines rendered just before rendered line start go when blank lines the file never wrote come between

@@ -94,6 +94,18 @@ with description("a node's lines written again from its adapter's render"):
 BLOCKS = ["with description('the log'):", "    with context('that is empty'):", "        pass", "", "    with context('that is full'):", "        pass"]
 
 
+def _moved_in_file(held: list[str]) -> list[str]:
+    """held, the two blocks as a person wrote them, with the second moved before the first as the file holds them."""
+    after = [BLOCKS[0], *BLOCKS[4:6], "", *BLOCKS[1:3]]
+    rendered = RenderedOver(BLOCKS, held)
+    moved = rendered.moved(after)
+    once_moved = rendered.once_moved(moved, rendered.in_file(moved))
+    lines = once_moved.held
+    for start, end, written in once_moved.changes(after):
+        lines[start:end] = written
+    return lines
+
+
 with description("a node's lines rendered with one stretch of them moved"):
     with context("that moves a block before another, the blank line between them written apart"):
         with before.all:
@@ -107,10 +119,29 @@ with description("a node's lines rendered with one stretch of them moved"):
         with it("should give the lines as the move alone writes them"):
             expect(self.rendered.moved_before(self.moved)).to(equal([BLOCKS[0], *BLOCKS[4:6], *BLOCKS[1:4]]))
 
+    with context("that a person wrote otherwise among the lines it moves"):
+        with it("should move the person's own lines"):
+            held = [*BLOCKS[:5], "        pass  # nothing is left out"]
+            expect(_moved_in_file(held)).to(equal([held[0], *held[4:6], "", *held[1:3]]))
+
+    with context("that holds a line of the person's the render never writes"):
+        with it("should move that line with the lines around it"):
+            held = [*BLOCKS[:5], "        # a full log", *BLOCKS[5:], "        # and no more"]
+            expect(_moved_in_file(held)).to(equal([held[0], *held[4:8], "", *held[1:3]]))
+
     with context("that a person wrote otherwise among the lines it passes"):
-        with it("should find no move"):
+        with it("should leave the lines it passes as the person wrote them"):
             held = [BLOCKS[0], "    with context('that holds nothing'):", *BLOCKS[2:]]
-            expect(RenderedOver(BLOCKS, held).moved([BLOCKS[0], *BLOCKS[4:6], "", *BLOCKS[1:3]])).to(be_none)
+            expect(_moved_in_file(held)).to(equal([held[0], *held[4:6], "", *held[1:3]]))
+
+    with context("that moves past a line changed in the same edit"):
+        with it("should put the person's own lines in, never the render's words for them"):
+            rendered = ["# Shop", "", "## Order", "", "------", "+ total: Money", "", "## Payment", "", "======", ""]
+            held = [*rendered[:9], "+ amount: int", ""]
+            lines = list(held)
+            for start, end, written in RenderedOver(rendered, held).changes(["# Shop", "", *rendered[7:], "## Order", "", "------", "+ sum: Money", ""]):
+                lines[start:end] = written
+            expect(lines).to(equal(["# Shop", "", "## Payment", "", "+ amount: int", "", "## Order", "", "------", "+ sum: Money", ""]))
 
     with context("that changes a line besides"):
         with it("should find no move"):
