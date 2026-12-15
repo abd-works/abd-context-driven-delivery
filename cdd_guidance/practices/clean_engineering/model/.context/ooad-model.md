@@ -226,17 +226,41 @@ A member was renamed to the name another member of its class has already; nothin
 
 ## ClassReferences
 
-Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse, or a line whose objects the code does not tell apart, refuses the rename before any line is written (class_references.py).
+Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse refuses the rename before any line is written; a line whose object's class the code does not tell is left and named in the answer, and so is each line of a second card of the class (class_references.py).
 
 ------
 + code_formats: list[str]
 ----
 + renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): None
-+ callers_of(member: Node): dict[Path, set[CodePlace]]
-+ callers_renamed(callers: dict[Path, set[CodePlace]], old: str, new: str): None
++ callers_of(member: Node, name: str = ""): MemberCallers | None
++ callers_renamed(callers: MemberCallers | None, old: str, new: str): None
 + lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]
 + importing_files(): set[Path]
 + names_in(file: Path): CodeNames
+
+## CardReferences
+
+The lines of other classes' cards that name a class, which a rename of the class writes the new name on: a member typed by it, an operation that takes, answers or calls it, and a class that extends it. Which class of a name a card means is told by the graph's links, else by what the code imports, else by the document the class's own card is in; a line none of them tells is left and named in the answer (card_references.py).
+
+## MemberCallers
+
+Every place in code that calls or reads one member of a class, or gives a field its value by name, by file, and the lines that may and whose object's class the code does not tell, which a rename leaves and names in its answer (member_callers.py).
+
+## MemberReads
+
+The places of one code file that name a member, and whose member each names: the class's, another's, or not told by the code (member_reads.py).
+
+## MemberOverrides
+
+The members of one name that override one another, above and below the member renamed, which are renamed with it; a class whose base the code does not tell is named in the answer instead (member_overrides.py).
+
+## HandedObjects
+
+The objects a Python expression may answer one of: those it is handed when it calls a function that may hand one back (python/handed_objects.py).
+
+## PythonLocals
+
+The locals of a Python file that are given objects of more than one class, and each way of writing the file with one value in each place they are used, so the object a member is called on is told place by place (python/python_locals.py).
 
 ## CodeNames
 
