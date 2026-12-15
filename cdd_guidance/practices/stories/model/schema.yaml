@@ -185,7 +185,7 @@ background:
 example:
   fidelity: scenarios
   row: string
-  demonstrates: class
+  demonstrates: [class]
   retrievedUsing: [operation | property]
   refersTo?: [example]
   where:

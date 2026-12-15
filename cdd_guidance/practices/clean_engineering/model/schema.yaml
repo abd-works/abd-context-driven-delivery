@@ -209,11 +209,12 @@ property:
   belongsTo: class
   type: string
   value?: string
-  hasType?: class
+  hasType?: [class]
   invokes?: [operation | property]
   invariants?: [invariant]
   where:
     - id is the class id, then this property name, joined by dots
+    - hasType is each class its type names, both classes of a list of orders or payments
     - a derived property takes no owner or state parameter
     - a relationship stereotype on the property copies onto relationship.kind
   rules:

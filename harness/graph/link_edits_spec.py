@@ -50,6 +50,12 @@ class _LinksEdited(MarkdownOoadClass):
     facts_not_edited = {"participants": "derived: read from the diagrams that name it"}
 
 
+class _OneLinked(MarkdownOoadClass):
+    """A class card whose kind writes as a link a relation the Clean Engineering schema lets lead to one node."""
+
+    editable_links = {"baseClass": WrittenLinks("baseClass", "stereotypes")}
+
+
 class _CardsOnGraph:
     """Three class cards read into a knowledge graph of its own, the first standing as a kind whose links are edited."""
 
@@ -196,6 +202,18 @@ with description("a persistent node whose kind declares the relations its source
 
     with it("should have a link edit rendered in its own file"):
         expect(self.on.card.writes_edit_in("markdown", "link")).to(equal(EditWrite.RENDERED))
+
+    with context("that is linked to a second node by a relation its schema lets lead to one"):
+        with before.each:
+            self.on.card.unlinked("dependsOn", "gone")
+            self.one = _OneLinked("Cart", 1).standing_on(self.on.node("cart"))
+
+        with it("should refuse it, naming the node it leads to and saying to relink it"):
+            expect(lambda: self.one.linked("baseClass", "order")).to(raise_error(LinkNotWritable, contain("[Book](#book)", "lets it lead to one", "relink it")))
+
+        with it("should let the other node take its place"):
+            self.one.relinked("baseClass", "book", "order")
+            expect(self.on.heading).to(equal("## Cart <<[Order](#order)>>"))
 
 
 with description("the text of a link a format writes"):

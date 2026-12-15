@@ -58,7 +58,7 @@ class LinkNotHeld(ValueError):
 
 class LinkNotWritable(ValueError):
     """A node is linked to a target its relation cannot lead to: a path no node is at, a node of a type its practice's
-    schema does not name, or one its kind refuses; the refusal says which."""
+    schema does not name, a second node where the schema allows one, or one its kind refuses; the refusal says which."""
 
     def __init__(self, node: PersistentNode, relation: str, link: str, why: str) -> None:
         super().__init__(f"cannot link {type(node).__name__} {node.name!r} to {link!r} by {relation}: {why}")
@@ -94,6 +94,10 @@ class WrittenLinks:
         moved.fact_given(node._graph_node, self.fact, links)
         targets = [target for target in (self.target_of(node, LinkText(link).path) for link in links) if target is not None]
         moved.links_given(node._graph_node, self.relation, targets, self.back)
+
+    def leads_to_one(self, node: Node) -> bool:
+        """Whether the schema of node, one of the knowledge graph, lets it hold one link of the relation, never two."""
+        return node.schema.leads_to_one(node.type, self.relation)
 
     def named_by(self, node: PersistentNode, written: str) -> str:
         """The path of the link of node that written names, a caller's text for it."""
@@ -184,10 +188,19 @@ class LinkEdit:
             raise RelationNotEditable(self._node, self._relation)
         if self._taken_out and self._path_out not in self._paths(self._links.held_by(self._node)):
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
-        why = self._links.refused(self._node, self._put_in.path) if self._put_in.path else ""
+        why = (self._links.refused(self._node, self._put_in.path) or self._refused_as_second()) if self._put_in.path else ""
         if why:
             raise LinkNotWritable(self._node, self._relation, self._put_in.written, why)
         return self
+
+    def _refused_as_second(self) -> str:
+        """Why the link put in cannot be written beside those the node writes: its schema lets the relation lead to one
+        node, and it leads to another. Empty when it can, and for one put in another's place."""
+        node = self._node._graph_node
+        held = self._links.held_by(self._node)
+        if self._taken_out or not held or self._put_in.path in self._paths(held) or not self._links.leads_to_one(node):
+            return ""
+        return f"its {self._relation} leads to {', '.join(held)} already, and the {node.practice.key} schema lets it lead to one node; relink it"
 
     def made_on(self, links: list[str]) -> list[str]:
         """links, those a source writes, as the edit leaves them."""

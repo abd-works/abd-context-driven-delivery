@@ -696,7 +696,7 @@ class Aggregate(SectionNode, Module):
             return []
         given = add.fields.get(field) or []
         named = [given] if isinstance(given, str) else list(given)
-        if not named and links.holds_one:
+        if not named and self._graph_node.schema.leads_to_one(add.kind, links.relation):
             root = AggregateParts(self._graph_node).root
             if root is None:
                 raise AggregateRuleBroken(f"adding {add.name}", f"{self.graph_path} has no root yet; add it with aggregate.new_entity_root, or name what it {links.relation}")

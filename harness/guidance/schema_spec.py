@@ -47,3 +47,7 @@ with description("a schema type"):
     with it("should not require the back-edge of a child list, though it names a type"):
         belongs = next(relationship for relationship in self.order.relationships if relationship.name == "belongsTo")
         expect((belongs.references, belongs.is_required)).to(equal((("customer",), False)))
+
+    with it("should lead to one node by a relationship written alone, and to many by one written as a list"):
+        one = [relationship.name for relationship in self.order.relationships if relationship.leads_to_one]
+        expect(one).to(equal(["belongsTo", "payment", "total"]))
