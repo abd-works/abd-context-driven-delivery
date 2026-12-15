@@ -268,6 +268,16 @@ class PracticeReading:
         read_from = Path(self.in_graph.source_root) / file
         return [read_from.resolve()] if file and read_from.is_file() else []
 
+    def files_drawn_with(self, file: Path) -> list[Path]:
+        """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from
+        the same model, as a story map's thin slice."""
+        return [file]
+
+    def draws_first(self, file: Path) -> bool:
+        """Whether a drawing format just chosen draws file where it has no drawing yet; otherwise only a render makes the
+        first one, and an edit has nothing to draw until then."""
+        return False
+
     def files_toward(self, node: Node, below: str) -> list[Path]:
         """The files, each absolute, that hold what lies at below, a path under node: read when an edit names a node at
         that path (``GraphReads.open_path``). What node holds (``files_behind``), unless the practice can name fewer, as

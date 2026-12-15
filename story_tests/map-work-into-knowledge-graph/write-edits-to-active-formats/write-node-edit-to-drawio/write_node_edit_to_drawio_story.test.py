@@ -391,8 +391,8 @@ with story("Write Node Edit To Drawio"):
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
         with when("the drawio format is switched on and the graph synchs it"):
-            # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at node-change) -> Graph._removal_written
-            #   -> RemovalWritten.written_in("drawio") -> DrawnBefore.from_said -> DrawnAgain.taken_out -> ChangeLog.passed("drawio")
+            # graph.synch -> Graph._synched -> DrawingsCaughtUp.draw_next -> DrawnBefore.from_said -> DrawnAgain.taken_out
+            #   -> ChangeLog.wrote("drawio")
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):

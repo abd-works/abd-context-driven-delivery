@@ -478,6 +478,15 @@ class StoriesReading(PracticeReading):
         file = story.source.file if story.source is not None else ""
         return (self.root / file).parent if is_story_map_file(file) else self.root
 
+    def files_drawn_with(self, file: Path) -> list[Path]:
+        """A story map's thin slice too, whose lanes show the map's stories; any other file draws itself alone."""
+        thin_slice = StoryMapFiles(file.parent).thin_slicing() if is_story_map_file(file) else None
+        return [file] if thin_slice is None else [file, thin_slice.resolve()]
+
+    def draws_first(self, file: Path) -> bool:
+        """A story map is drawn as soon as its drawing is chosen (``OpenedStoryMap.first_drawn``)."""
+        return is_story_map_file(file)
+
     def files_toward_each(self, paths: Iterable[str]) -> list[Path]:
         """What ``GraphReads.files_toward`` answers for each of paths together, each file once: every node on the way to
         one of them is asked for its files once, since what a node of the map holds is the same whatever lies below it.

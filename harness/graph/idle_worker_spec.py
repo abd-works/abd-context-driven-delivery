@@ -506,14 +506,15 @@ def _noted_beside_a_drawing(graph: Graph, edit: Callable[[Node, Node], object]) 
     of the graph let go of while it renders (*WritesAfterAnswer* ``graph_let_go``)."""
     rendering, rendered = threading.Event(), threading.Event()
 
-    def draw() -> None:
+    def draw() -> bool:
         reads = graph.reads
         with reads.unchanging(["clean_engineering"]), WritesAfterAnswer.graph_let_go(graph):
             rendering.set()
             rendered.wait(5)
+        return False
 
     drawings = WRITES_AFTER_ANSWER.of(graph.changes)
-    drawings.add_drawings([draw])
+    drawings.add_drawings_behind([draw])
     rendering.wait(5)
     try:
         return _noted_meanwhile(graph, edit)

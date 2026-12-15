@@ -18,7 +18,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange  # noqa: E402
-from harness.graph.persistent_node import PersistentNode  # noqa: E402
+from harness.graph.drawn_again import DrawnAgain  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.session_graph import SessionGraph  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
@@ -258,14 +258,11 @@ with description("a story map whose Change Log keeps a story's move into another
         OPEN_PROJECTS.close_all()
 
 
-def _drawn_raising(node, format, change):
-    """A drawing's write that raises, as the drawio adapter raised replaying a rename it could not pair."""
-    if format == "drawio":
-        raise ValueError("the drawing cannot be paired")
-    return _WRITE_IN(node, format, change)
+def _drawn_raising(*given):
+    """A drawing drawn again that raises, as the drawio adapter raised replaying a rename it could not pair: as the
+    story is written again in the map's own file, and as the drawing left behind is drawn."""
+    raise ValueError("the drawing cannot be paired")
 
-
-_WRITE_IN = PersistentNode.write_in
 
 # Card de297ab137fd: a drawing's write that raised during graph.synch ended the synch, so no format wrote anything.
 with description("a story map whose Change Log keeps a new story when the server starts, its drawing's write raising") as self:
@@ -276,7 +273,7 @@ with description("a story map whose Change Log keeps a new story when the server
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             self.root, server = started_server(STORY_MAP_TEXT, 4, drawn_passed=4)
-            with patch.object(PersistentNode, "write_in", _drawn_raising):
+            with patch.multiple(DrawnAgain, drawn=_drawn_raising, caught_up=_drawn_raising):
                 server.invoke("story-map.show", {"file": STORY_MAP})
                 self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
 

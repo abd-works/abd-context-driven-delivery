@@ -65,6 +65,7 @@ class WritesAfterAnswer:
         self._log = log
         self._waiting: deque[Callable[[], None]] = deque()
         self._drawings: deque[Callable[[], None]] = deque()
+        self._drawings_behind: deque[Callable[[], bool]] = deque()
         # Held by the one thread drawing the drawings waiting, taken before the change log's turn.
         self._drawing = threading.Lock()
 
@@ -76,12 +77,13 @@ class WritesAfterAnswer:
             self._drawings.append(drawn)
         threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start()
 
-    def add_drawings(self, drawn: list[Callable[[], None]]) -> None:
-        """Make each of drawn, a drawing's write, after the call being answered, in order, behind the drawings waiting:
-        what the replay as a graph loads leaves the drawings behind on (``Graph.replayed_from_log``)."""
+    def add_drawings_behind(self, drawn: list[Callable[[], bool]]) -> None:
+        """Make each of drawn after the call being answered, again for as long as it says another drawing waits: the
+        drawings a graph found behind as it loaded (``Graph.replayed_from_log``). They wait behind the drawings of every
+        edit, those made later too, so no edit's drawing waits for one that catches up."""
         if not drawn:
             return
-        self._drawings.extend(drawn)
+        self._drawings_behind.extend(drawn)
         threading.Thread(target=self._written_then_drawn, name="drawings written after a graph's load", daemon=True).start()
 
     def write_waiting_before_an_edit(self) -> None:
@@ -139,14 +141,24 @@ class WritesAfterAnswer:
             _DRAWING_AFTER_ANSWERS.reset(token)
 
     def _draw_waiting(self) -> None:
-        """Make every drawing's write still waiting, in the order they were added, each while holding the change log's
-        turn, once no other thread draws them."""
+        """Make every drawing's write still waiting, in the order they were added, then the drawings behind, each while
+        holding the change log's turn, once no other thread draws them."""
         with self._drawing:
             while True:
                 with self._log.taking_turns:
-                    if not self._drawings:
+                    if self._drawings:
+                        self._made(self._drawings.popleft())
+                    elif self._drawings_behind:
+                        self._made(self._next_drawn_behind)
+                    else:
                         return
-                    self._made(self._drawings.popleft())
+
+    def _next_drawn_behind(self) -> None:
+        """Draw the next drawing behind; what draws it is kept for as long as it says another one waits, and let go of
+        when it raises."""
+        draw = self._drawings_behind.popleft()
+        if draw():
+            self._drawings_behind.appendleft(draw)
 
     def _made(self, write: Callable[[], None]) -> None:
         """Make write, logging one that fails, with its error, so the writes after it are still made: this thread is the

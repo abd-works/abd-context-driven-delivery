@@ -38,6 +38,8 @@ class GraphSynch:
         # Each change whose write failed in this synch, with the key of the fidelity's format it failed in, which it does
         # not try again, so each failure is told once; the changes of other files go on.
         self.failed: set[tuple[str, int]] = set()
+        # Each drawing this synch drew, with the log's last position then, so a drawing two fidelities keep is drawn once.
+        self.drawn: dict[Path, int] = {}
         self.written = 0
         self._graph = graph
         self._turn_seconds = turn_seconds

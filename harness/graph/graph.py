@@ -32,6 +32,7 @@ from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
+from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.files_of_change import held_back
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
@@ -2723,38 +2724,45 @@ class Graph(GraphExplorer):
             turns.release()
 
     def _drawings_left_after_answer(self, synch: GraphSynch) -> None:
-        """Have each change synch, the replay as the graph loads, left a drawing behind on drawn once the call it runs in
-        is answered (*WritesAfterAnswer*), in the order the changes were made, each in a turn of its own, so an edit is
-        made between two of them, and beside one while it renders. Nothing for a replay that left none."""
+        """Have each drawing synch, the replay as the graph loads, left behind drawn once the call it runs in is answered
+        (*WritesAfterAnswer*), behind the drawings of every edit made meanwhile, each in a turn of its own, so an edit is
+        made between two of them, and beside one while it renders (*DrawingsCaughtUp*). Nothing for a replay that left
+        none."""
         if synch.leaves_drawings:
             drawing = GraphSynch(self, synch.call, None)
-            behind = [(change, each) for each in self.active_fidelity_formats if each not in synch.formats for change in self.changes.waiting_for(each)]
-            WRITES_AFTER_ANSWER.of(self.changes).add_drawings([partial(self._drawing_synched, each, change, drawing) for change, each in sorted(behind, key=lambda one: one[0].position)])
+            behind = [each for each in self.active_fidelity_formats if each not in synch.formats and self.changes.waiting_for(each)]
+            WRITES_AFTER_ANSWER.of(self.changes).add_drawings_behind([partial(self._drawing_caught_up, DrawingsCaughtUp(self, each, drawing), each) for each in behind])
 
-    def _drawing_synched(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> None:
-        """Write change in a fidelity's drawings (written) as synch writes one (``_synched_change``), while no read of files
-        changes the graph; nothing for one that waits behind an earlier change of its file (``_waits_in``)."""
-        if not self._waits_in(written, change, synch):
-            self._reached_files_read(change, written)
-            with self.reads.unchanging([change.practice or written.practice]):
-                self._synched_change(written, change, synch)
+    def _drawing_caught_up(self, drawings: DrawingsCaughtUp, written: FidelityFormat) -> bool:
+        """Draw the next of drawings, those of a fidelity's format (written), while no read of files changes the graph;
+        whether another one waits."""
+        with self.reads.unchanging([written.practice]):
+            return drawings.draw_next()
 
     def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
         """Write in a fidelity's format (written) each change it has not written, in the order made, until synch's turn is
         over; how many it has written, or passed, since. One it cannot write holds back only the later changes of its own
-        file (``_waits_in``)."""
+        file (``_waits_in``). A drawing is drawn once for all of them (*DrawingsCaughtUp*)."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import DRAWN_FORMATS
+
         behind = self.changes.waiting_for(written)
+        if written.format in DRAWN_FORMATS:
+            drawings = DrawingsCaughtUp(self, written, synch)
+            while not synch.is_turn_over and drawings.draw_next():
+                pass
+            return len(behind) - len(self.changes.waiting_for(written))
         for change in behind:
             if synch.is_turn_over:
                 break
             if self._waits_in(written, change, synch):
                 continue
-            self._reached_files_read(change, written)
+            self.files_reached_by(change, written)
             if self._synched_change(written, change, synch):
                 synch.moved_on()
         return len(behind) - len(self.changes.waiting_for(written))
 
-    def _reached_files_read(self, change: NodeChange, written: FidelityFormat) -> None:
+    def files_reached_by(self, change: NodeChange, written: FidelityFormat) -> None:
         """On a graph opened by names, read what change reaches before a fidelity's format (written) has it written, as
         the edit that made it did: the files it was made in, then the files toward its node, at the path it names and the
         one the node holds now (``GraphReads.open_path``). A server that had just started replayed its log with only the
@@ -2829,13 +2837,12 @@ class Graph(GraphExplorer):
         """Write change in format, behind on it, where its files hold the node as it was before the changes waiting
         (``PersistentNode.written_where_left_in``); whether it was written. A kind whose path is its place among others
         waits for the file the change names to hold it, since its place is read from there. Each fidelity writing one of
-        those files holds it from then, as a removal's (``_taken_in_files``). A drawing is drawn again from the graph
-        whole."""
+        those files holds it from then, as a removal's (``_taken_in_files``)."""
         # The persistent node is a model node, whose module imports this one.
-        from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode
+        from harness.graph.persistent_node import PersistentNode
 
         kind = PersistentNode.kinds.get(change.node_type)
-        if kind is None or format in DRAWN_FORMATS or not change.practice or not (kind.path_names_it or self._held_by_its_file(change)):
+        if kind is None or not change.practice or not (kind.path_names_it or self._held_by_its_file(change)):
             return False
         files = kind.written_where_left_in(self, change, format, call)
         self._taken_in_files(change, format, files)

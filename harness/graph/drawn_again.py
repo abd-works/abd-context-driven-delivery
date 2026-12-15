@@ -286,19 +286,45 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        on_disk, ids, drawn_before = self._held, DrawnIds(self._format), before.drawn_now(graph.changes, now)
+        on_disk, drawn_before = self._held, before.drawn_now(graph.changes, now)
         parts = formats.drawn_parts(drawn)
-        if parts is not None and self._renamed_alone(formats, drawn, parts, on_disk, before, drawn_before, now):
-            return True
+        if parts is None or not self._renamed_alone(formats, drawn, parts, on_disk, before, drawn_before, now):
+            self._drawn_paired(formats, graph, drawn, on_disk, drawn_before, before.gone_now(graph.changes))
+        return True
+
+    def caught_up(self, formats: Any, graph: Any, files: list[Path], missed: list[DrawnBefore]) -> bool:
+        """Draw the model graph now holds of files over the drawing once, for every change it missed, however many:
+        each cell the drawing still shows as it was before one of them given the id this render gives the cell drawn for
+        the same nodes, so it stays where the person placed it, and each cell of a node removed since taken off. missed
+        is what the changes that gave cells other ids kept of the drawing before them, in the order made. The drawing
+        shows none of those changes, so a cell is known by the first of them that names its id: a later one may give the
+        same id to another node. Whether graph held a model of files to draw; a model with nothing left in it has only
+        its cells taken off."""
+        drawn, on_disk = formats.drawn_for(self._format, graph, files), self._held
+        before, gone = _drawn_now_of(missed, graph.changes)
+        if drawn is None:
+            if gone:
+                self._written(DrawnIds(self._format).taken_out(on_disk, gone), on_disk)
+            return bool(gone)
+        if before.ids:
+            self._drawn_paired(formats, graph, drawn, on_disk, before, gone)
+        else:
+            self.drawn(formats, drawn, graph)
+        return True
+
+    def _drawn_paired(self, formats: Any, graph: Any, drawn: object, on_disk: str, before: DrawnKeys, gone: tuple[str, ...]) -> None:
+        """Draw drawn over the drawing, as read from disk (on_disk): each cell keyed in before, by the paths its nodes
+        have now, given the id this render gives the cell drawn for the same nodes, and each it no longer draws, and
+        each of gone, taken off (``renamed``)."""
+        ids, parts = DrawnIds(self._format), formats.drawn_parts(drawn)
         over = _over_drawing(formats, parts)
-        with DrawnPaths.held(drawn_before), _saying_ids_only(over):
+        with DrawnPaths.held(before), _saying_ids_only(over):
             after, rendered = self._rendered_alone(formats, drawn, onto=on_disk if over else "")
-        held = ids.taken_out(on_disk, [*ids.unpaired(drawn_before, after), *before.gone_now(graph.changes)])
-        held = ids.rekeyed(held, ids.paired(drawn_before, after))
+        held = ids.taken_out(on_disk, [*ids.unpaired(before, after), *gone])
+        held = ids.rekeyed(held, ids.paired(before, after))
         if over:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
         self._kept_onto(held, rendered, on_disk, parts)
-        return True
 
     def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str) -> bool:
         """Draw a rename of the node at before's path to now over the cells of that node and of the nodes under it
@@ -389,6 +415,22 @@ class DrawnAgain:
             self._stamps.write(self._drawing, text, self._by)
         elif text:
             self._stamps.stamp(self._drawing, text, self._by)
+
+
+def _drawn_now_of(missed: list[DrawnBefore], log: Any) -> tuple[DrawnKeys, tuple[str, ...]]:
+    """The cells a drawing that missed every change of missed still shows, each keyed by the paths its nodes have now,
+    and the ids of those drawn for a node removed since: each cell as the first of missed to name its id has it."""
+    ids: dict[str, None] = {}
+    keys, gone = {}, []
+    for before in missed:
+        new = tuple(cell for cell in before.ids if cell not in ids)
+        if not new:
+            continue
+        ids.update(dict.fromkeys(new))
+        first = replace(before, drawn=DrawnKeys(new, {cell: key for cell in new if (key := before.drawn.keys.get(cell)) is not None}))
+        keys.update(first.drawn_now(log, first.path).keys)
+        gone.extend(first.gone_now(log))
+    return DrawnKeys(tuple(ids), keys), tuple(gone)
 
 
 def _at_or_under(path: str, node: str) -> bool:

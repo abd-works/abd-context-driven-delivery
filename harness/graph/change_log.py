@@ -562,8 +562,12 @@ class ChangeLog:
         return waiting[0].position - 1 if waiting else self.last_position
 
     def waiting_for(self, written: FidelityFormat) -> list[NodeChange]:
-        """Each change of its practice a fidelity's format (written) has neither passed nor taken, in the order made."""
-        return [change for change in self.after(self.position_of(written)) if written.writes(change) and not self.has_taken(written, change.position)]
+        """Each change of its practice a fidelity's format (written) has neither passed nor taken, in the order made. The
+        log's file is looked at once for all of them."""
+        with self._lock:
+            after = self.after(self.position_of(written))
+            taken = self._taken.get(written.key, set())
+            return [change for change in after if written.writes(change) and change.position not in taken]
 
     def behind(self, written: FidelityFormat) -> int:
         """How many changes of its practice a fidelity's format (written) has not written."""

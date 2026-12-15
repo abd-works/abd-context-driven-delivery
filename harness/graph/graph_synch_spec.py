@@ -33,6 +33,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices a gra
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _MARKDOWN = FidelityFormat("shop", "map", "markdown")
+_HTML = FidelityFormat("shop", "map", "html")
 _DRAWING = FidelityFormat("shop", "map", "drawio")
 _PYTHON = FidelityFormat("shop", "tests", "python")
 _CHANGES = 40
@@ -77,7 +78,7 @@ class _Told(WriteFailuresTold):
 
 class _ShopGraph(Graph):
     """A graph whose change log is kept in a file of a folder of its own, whose active formats are the shop map's
-    markdown and drawing, and which holds no node any change names, as once each was removed."""
+    markdown and HTML, and which holds no node any change names, as once each was removed."""
 
     def __init__(self, folder: Path) -> None:
         super().__init__()
@@ -90,7 +91,7 @@ class _ShopGraph(Graph):
 
     @property
     def active_fidelity_formats(self) -> list[FidelityFormat]:
-        return [_MARKDOWN, _DRAWING]
+        return [_MARKDOWN, _HTML]
 
     def _found_for(self, change: NodeChange, call: ToolCall):
         raise PersistentNodeNotFound(change.file, change.node_path, PersistentNode)
@@ -106,7 +107,7 @@ class _FiledGraph(_ShopGraph):
 
 
 class _BehindNode:
-    """A node the graph holds that the shop map's drawing is behind on, its own markdown having written its change: each
+    """A node the graph holds that the shop map's HTML is behind on, its own markdown having written its change: each
     format graph.synch writes it in through the node's write of a format behind kept to be read."""
 
     lines_format = "markdown"
@@ -180,7 +181,7 @@ class _ReadsSeen:
 
 
 class _EditedMeanwhileNode(_BehindNode):
-    """A node the shop map's drawing is behind on, each change it writes kept to be read by its position; an edit of
+    """A node the shop map's HTML is behind on, each change it writes kept to be read by its position; an edit of
     another call starts to wait for the turn while it writes the first, and is kept beside them once it has it."""
 
     def __init__(self, changes: ChangeLog) -> None:
@@ -210,6 +211,21 @@ class _RenamedNode(PersistentNode):
     def names_left_written(cls, graph, renames: list[NodeChange], format: str):
         yield ["shop/cart_test.py"]
         yield ["shop/basket_test.py"]
+
+
+class _DrawnGraph(_ShopGraph):
+    """The shop map's graph, whose active formats are its markdown and a drawing that shows none of its changes, as one
+    never drawn."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder)
+        self.reads = SimpleNamespace(unchanging=lambda practices: nullcontext())
+        shop = SimpleNamespace(fidelities=[], reading=SimpleNamespace(in_graph=SimpleNamespace(source_root=str(folder))))
+        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={})
+
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [_MARKDOWN, _DRAWING]
 
 
 class _CodedGraph(_HeldGraph):
@@ -269,7 +285,7 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should keep each format at the last change, read back by another log of the file"):
             again = ChangeLog(self.folder / "written" / "change-log.jsonl")
-            expect((again.position_of(_MARKDOWN), again.position_of(_DRAWING))).to(equal((_CHANGES, _CHANGES)))
+            expect((again.position_of(_MARKDOWN), again.position_of(_HTML))).to(equal((_CHANGES, _CHANGES)))
 
     with context("whose last change no format can write"):
         with before.all:
@@ -281,10 +297,10 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should keep the passes before the failed write, read back by another log of the file"):
             again = ChangeLog(self.folder / "failed" / "change-log.jsonl")
-            expect((again.position_of(_MARKDOWN), again.position_of(_DRAWING))).to(equal((_CHANGES - 1, _CHANGES - 1)))
+            expect((again.position_of(_MARKDOWN), again.position_of(_HTML))).to(equal((_CHANGES - 1, _CHANGES - 1)))
 
         with it("should tell each format's failed write once"):
-            expect([failure.format for failure in self.graph.failures_told.told]).to(equal(["markdown", "drawio"]))
+            expect([failure.format for failure in self.graph.failures_told.told]).to(equal(["markdown", "html"]))
 
         with it("should tell it as a failed write, never as a hand edit to put back"):
             expect({type(failure).__name__ for failure in self.graph.failures_told.told}).to(equal({"FailedWrite"}))
@@ -364,7 +380,7 @@ with description("graph.synch over many changes of its change log"):
     # was recorded as failed at the batch's first change only, so the batch's later changes were told again.
     with context("whose file a batch's write failed on stays unreadable"):
         with before.all:
-            self.graph = _ShopGraph(self.folder / "unreadable")
+            self.graph = _DrawnGraph(self.folder / "unreadable")
             self.drawing = self.folder / "unreadable" / "shop" / "map.drawio"
             for at in range(1, 4):
                 self.graph.changes.append(_removal(_GoneNode, at))
@@ -399,7 +415,7 @@ with description("graph.synch over many changes of its change log"):
             self.graph.synch(ToolCall())
 
         with it("should write it through the node's write of a format behind, which finishes it once no format is behind"):
-            expect(self.graph.node.written_behind).to(equal(["drawio"]))
+            expect(self.graph.node.written_behind).to(equal(["html"]))
 
     # Issue #232: a synch read each changed file it needed holding the turn edits take, so no edit of any practice was made
     # for over four minutes after a restart.
@@ -454,12 +470,12 @@ with description("graph.synch over many changes of its change log"):
 
 class _LoadedInACall:
     """The shop map's graph, its drawing behind on three changes its markdown wrote, replayed as it loads while answering
-    answers a call: what its replay wrote in the drawing before the call was answered, then once every drawing left was
-    drawn. The turn edits take is held from the replay to the look, as the call's own edit holds it, so nothing left
+    answers a call: how many changes the drawing waited for when the call was answered, then once every drawing left was drawn. The
+    turn edits take is held from the replay to the look, as the call's own edit holds it, so nothing left
     for after the answer is drawn before it."""
 
     def __init__(self, folder: Path, answering: AbstractContextManager) -> None:
-        self.graph = _HeldGraph(folder)
+        self.graph = _DrawnGraph(folder)
         for at in range(1, 4):
             self.graph.changes.append(_removal(_GoneNode, at))
         self.graph.changes.passed(_MARKDOWN, 3)
@@ -469,7 +485,6 @@ class _LoadedInACall:
             self.behind_at_answer = self.graph.changes.behind(_DRAWING)
         WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
         self.behind_once_drawn = self.graph.changes.behind(_DRAWING)
-        self.drawn = list(self.graph.node.written_behind)
 
 
 # GitHub #235: the first edit after a cdd server restart loads the graph, and the replay drew every class diagram behind
@@ -488,9 +503,9 @@ with description("the replay of the change log as a graph loads, a drawing behin
         with it("should leave the drawing behind when the call is answered"):
             expect(self.loaded.behind_at_answer).to(equal(3))
 
-        with it("should draw each change once the call is answered"):
-            expect((self.loaded.drawn, self.loaded.behind_once_drawn)).to(equal((["drawio"] * 3, 0)))
+        with it("should bring the drawing up to date once the call is answered"):
+            expect(self.loaded.behind_once_drawn).to(equal(0))
 
     with context("while no call is being answered"):
-        with it("should draw each change before it ends, since nothing may run after it"):
+        with it("should bring the drawing up to date before it ends, since nothing may run after it"):
             expect(_LoadedInACall(self.folder / "alone", nullcontext()).behind_at_answer).to(equal(0))
