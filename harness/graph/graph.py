@@ -2788,7 +2788,7 @@ class Graph(GraphExplorer):
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
         log = self.changes
-        if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
+        if not any(log.behind(each) for each in self.active_fidelity_formats):
             return FormatsSynched(0, log.last_position)
         turns = log.taking_turns
         if not turns.acquire(blocking=False):
@@ -2816,7 +2816,7 @@ class Graph(GraphExplorer):
         none."""
         if synch.leaves_drawings:
             drawing = GraphSynch(self, synch.call, None)
-            behind = [each for each in self.active_fidelity_formats if each not in synch.formats and self.changes.waiting_for(each)]
+            behind = [each for each in self.active_fidelity_formats if each not in synch.formats and self.changes.behind(each)]
             WRITES_AFTER_ANSWER.of(self.changes).add_drawings_behind([partial(self._drawing_caught_up, DrawingsCaughtUp(self, each, drawing), each) for each in behind])
 
     def _drawing_caught_up(self, drawings: DrawingsCaughtUp, written: FidelityFormat) -> bool:

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from harness.graph import file_texts
+from harness.graph import file_texts, render_stamps
 from harness.process.file_swap import FileSwap
 
 
@@ -16,8 +16,8 @@ def writes_refused(*files: Path) -> Iterator[None]:
 
 
 def files_held_open(*files: Path) -> Iterator[None]:
-    """Have the system refuse each write of files through a graph's texts, as it does a file another program holds
-    open, so the file waits."""
+    """Have the system refuse each write of files through a graph's texts, and of drawings through its render stamps, as
+    it does a file another program holds open, so the file waits."""
     return _refused(files, PermissionError(errno.EACCES, "the file is held open"))
 
 
@@ -65,12 +65,19 @@ def _refused(files: tuple[Path, ...], failure: OSError) -> Iterator[None]:
 
     class Refusing(FileSwap):
         def write_bytes(self, data: bytes) -> None:
-            if self._target.resolve() in held:
-                raise type(failure)(*failure.args, str(self._target))
+            self._refused()
             super().write_bytes(data)
 
-    file_texts.FileSwap = Refusing
+        def write_text(self, text: str, newline: str | None = None) -> None:
+            self._refused()
+            super().write_text(text, newline)
+
+        def _refused(self) -> None:
+            if self._target.resolve() in held:
+                raise type(failure)(*failure.args, str(self._target))
+
+    file_texts.FileSwap = render_stamps.FileSwap = Refusing
     try:
         yield
     finally:
-        file_texts.FileSwap = FileSwap
+        file_texts.FileSwap = render_stamps.FileSwap = FileSwap

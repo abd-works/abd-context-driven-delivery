@@ -11,9 +11,12 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 from harness.drawio import DrawioFile
+from harness.graph.change_log import ChangeLog, FidelityFormat
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, MINE, TASK, TASK_GO, Shop, checked_out_in, held_open, refusing
+from harness.graph.writes_after_answer import WritesAfterAnswer
 
+_MODEL_DRAWIO = FidelityFormat("clean_engineering", "model", "drawio")
 _DRAWING = "work/.context/work-model.drawio"
 _NOTHING_DRAWN = '<mxfile><diagram id="work" name="work"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
 _CALLER_READS = ["use/module/second work/job/run"]
@@ -49,6 +52,31 @@ def _renamed_on_its_card_alone() -> Shop:
     with _python_failing():
         shop.renamed(file=CARD)
     return shop
+
+
+def _drawn_renamed_and_held() -> Shop:
+    """A shop with a class diagram whose card a person placed, then its class renamed Task while another program holds
+    open one file that names it: the drawing (placed) as it was before the rename."""
+    shop = Shop(EditedProject({**FILES, _DRAWING: _NOTHING_DRAWN}, ("markdown", "python", "drawio")))
+    shop.callers
+    shop.called("ooad-class.new_member", file=CARD, read_path="work/job", declaration="late(): None")
+    drawing = shop.project.root / _DRAWING
+    # A person moves the class's card, and the drawing is rendered, which keeps it there and stamps the drawing.
+    shop.placed = _drawing(shop).replace('x="60" y="60"', 'x="420" y="300"')
+    drawing.write_text(shop.placed, encoding="utf-8", newline="\n")
+    shop.project.graph.render_stamps.stamp(drawing, shop.placed)
+    with held_open(shop, CALLER):
+        shop.renamed(file=CARD)
+    return shop
+
+
+def _drawing(shop: Shop) -> str:
+    return (shop.project.root / _DRAWING).read_text(encoding="utf-8")
+
+
+def _log_of(shop: Shop) -> ChangeLog:
+    """The change log of the shop's project as its file says it."""
+    return ChangeLog(shop.project.graph.changes.file)
 
 
 def _discarded(shop: Shop, position: int = 1, **arguments: object) -> str:
@@ -268,21 +296,71 @@ with description("a change that waits, discarded") as self:
 
     with context("that a drawing shows, its card placed by a person"):
         with before.all:
-            shop = Shop(EditedProject({**FILES, _DRAWING: _NOTHING_DRAWN}, ("markdown", "python", "drawio")))
-            shop.callers
-            shop.called("ooad-class.new_member", file=CARD, read_path="work/job", declaration="late(): None")
-            drawing = shop.project.root / _DRAWING
-            # A person moves the class's card, and the drawing is rendered, which keeps it there and stamps the drawing.
-            placed = drawing.read_text(encoding="utf-8").replace('x="60" y="60"', 'x="420" y="300"')
-            drawing.write_text(placed, encoding="utf-8", newline="\n")
-            shop.project.graph.render_stamps.stamp(drawing, placed)
-            with held_open(shop, CALLER):
-                shop.renamed(file=CARD)
-            self.shown = drawing.read_text(encoding="utf-8")
+            shop = _drawn_renamed_and_held()
+            self.shown, self.placed = _drawing(shop), shop.placed
             self.refused = _discarded(shop, 2)
-            self.drawn, self.placed = drawing.read_text(encoding="utf-8"), placed
+            self.drawn, self.log = _drawing(shop), _log_of(shop)
 
         with it("should be taken out of the drawing, the card where the person placed it"):
             expect((self.refused, "Task" in self.shown)).to(equal(("", True)))
             expect(DrawioFile.from_text(self.drawn).whole.boxes()).to(equal(DrawioFile.from_text(self.placed).whole.boxes()))
             expect(("Task" in self.drawn, "Job" in self.drawn)).to(equal((False, True)))
+
+        with it("should leave no drawing in the change log that still shows it"):
+            expect(self.log.undone_drawings(_MODEL_DRAWIO)).to(equal([]))
+
+        with context("that another program holds open"):
+            with before.all:
+                shop = _drawn_renamed_and_held()
+                with held_open(shop, _DRAWING):
+                    told = len(shop.told)
+                    self.refused = _discarded(shop, 2)
+                    self.told, self.kept = shop.told[told:], _log_of(shop).behind(_MODEL_DRAWIO)
+                    self.still_held = shop.called("graph.synch")
+                self.shown = _drawing(shop)
+                self.synched = shop.called("graph.synch")
+                self.drawn, self.placed = _drawing(shop), shop.placed
+                self.left = _log_of(shop).undone_drawings(_MODEL_DRAWIO)
+
+            with it("should be told once, the drawing it is still on named"):
+                expect((self.refused, len(self.told))).to(equal(("", 1)))
+                expect(self.told[0]).to(contain("work-model.drawio: the change was discarded, and the drawing still shows it"))
+
+            with it("should wait in the change log, with why"):
+                waiting = self.still_held["waiting"]
+                expect((self.kept, "Task" in self.shown, [each["format"] for each in waiting])).to(equal((1, True, ["clean_engineering/model/drawio"])))
+                expect(waiting[0]["failure"]).to(contain("work/.context/work-model.drawio still shows change 2 (rename on work/job"))
+
+            with it("should be taken out of the drawing by graph.synch once it can be written"):
+                expect(DrawioFile.from_text(self.drawn).whole.boxes()).to(equal(DrawioFile.from_text(self.placed).whole.boxes()))
+                expect(("Task" in self.drawn, "Job" in self.drawn, self.synched["waiting"], self.left)).to(equal((False, True, [], [])))
+
+        with context("the server ended before it was drawn again"):
+            with before.all:
+                shop = _drawn_renamed_and_held()
+                with patch.object(WritesAfterAnswer, "add"):
+                    _discarded(shop, 2)
+                self.shown = _drawing(shop)
+                shop.project.graph.changes.trim_to(shop.project.graph.changes.last_position)
+                following = shop.next_server()
+                # The class is renamed before the drawing is looked at: the card is the one the person placed still.
+                following.renamed("Chore", file=CARD)
+                self.drawn, self.placed = _drawing(following), shop.placed
+                self.left = _log_of(following).undone_drawings(_MODEL_DRAWIO)
+
+            with it("should be taken out of the drawing as the next server loads the graph, an edit made since drawn too"):
+                expect("Task" in self.shown).to(equal(True))
+                expect(list(DrawioFile.from_text(self.drawn).whole.boxes().values())).to(equal(list(DrawioFile.from_text(self.placed).whole.boxes().values())))
+                expect(("Task" in self.drawn, "Chore" in self.drawn, self.left)).to(equal((False, True, [])))
+
+        with context("the drawing taken away since"):
+            with before.all:
+                shop = _drawn_renamed_and_held()
+                with patch.object(WritesAfterAnswer, "add"):
+                    _discarded(shop, 2)
+                (shop.project.root / _DRAWING).unlink()
+                self.synched, self.there = shop.called("graph.synch"), (shop.project.root / _DRAWING).exists()
+                self.left = _log_of(shop).undone_drawings(_MODEL_DRAWIO)
+
+            with it("should wait for it no more, and draw none"):
+                expect((self.synched["waiting"], self.there, self.left)).to(equal(([], False, [])))
