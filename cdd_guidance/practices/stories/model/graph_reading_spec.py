@@ -133,8 +133,10 @@ with description("a story map read into the graph with two scenarios files, one 
     with it("should hold one Background, in the scenarios file that writes it"):
         expect([node.source.file for node in self.backgrounds]).to(equal([_ADD_BOOK]))
 
-    with it("should place the Background where its steps begin, since its reader names no line for its heading"):
-        expect(self.backgrounds[0].source.start_line).to(equal(37))
+    # Card 2463e4ae1aea: a background's own tools (scenario.new_background, background.remove) find its lines by its
+    # heading, the line its reader names, which a copy of the read map now keeps where it took the first step's.
+    with it("should place the Background at its heading, the line its reader names"):
+        expect(self.backgrounds[0].source.start_line).to(equal(35))
 
     with it("should give the Background only to the story whose scenarios file writes it"):
         expect([parent for parent, _child in self.project.edges("background")]).to(equal(["stories:Story:.context/story-map.md:Add Book To Cart"]))

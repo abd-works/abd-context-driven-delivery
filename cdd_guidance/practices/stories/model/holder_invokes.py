@@ -28,6 +28,22 @@ class HolderInvokes:
             for holder in (self.tree.scenario_of(step), self.tree.story_of(step)):
                 if holder is not None:
                     held.setdefault(id(holder), (holder, []))[1].extend(invoked)
+        self._drop_stale(held)
         for holder, invoked in held.values():
             for operation in dict.fromkeys(invoked):
                 self.graph.edges.relate("invokes", holder, operation)
+
+    def _drop_stale(self, held: "dict[int, tuple[Node, list[Node]]]") -> None:
+        """Drop each ``invokes`` edge of a scenario or a story to an operation none of its steps invokes now: a story a
+        refresh kept, such as one moved on the map by hand, kept the edges its steps gave it before (card 55f0218e9885)."""
+        in_graph = self.tree.stories.in_graph
+        wanted = {key: {id(operation) for operation in invoked} for key, (_holder, invoked) in held.items()}
+        edges = in_graph.edge_index
+        stale = [
+            edge
+            for holder in [*in_graph.nodes("Story"), *in_graph.nodes("Scenario")]
+            for edge in edges.from_parent("invokes", holder)
+            if id(edge.child) not in wanted.get(id(holder), ())
+        ]
+        if stale:
+            edges.drop_edges(stale)
