@@ -18,6 +18,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, FIRST_READS, THREA
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.edits_taken_out import EditsTakenOutTold
 from harness.graph.graph import Graph
@@ -172,6 +173,16 @@ class SessionGraph(WriteFailuresTold):
                         self._graph, self._was_current = made, False
                         return made
                 made.build.stop_worker()
+
+    @property
+    def changes(self) -> ChangeLog:
+        """The change log of the session's graph: the graph's own once it is made, else the one it will open, read from
+        its file, so a page that changes one choice of a session nobody has open never makes its graph."""
+        graph = self._graph
+        if graph is not None:
+            return graph.changes
+        folder = self._session.work_folder
+        return ChangeLog(folder / CHANGE_LOG_FILE_NAME if folder is not None else None)
 
     @property
     def node_counter(self) -> Callable[[], int] | None:

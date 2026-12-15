@@ -733,7 +733,7 @@ class OpenedStoryMap(OpenedSections):
         when one heads it at no line."""
         into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
         if not into.name.endswith(STORY_FILE_SUFFIXES) or into.resolve().parent not in folders:
-            names = " or ".join(self._session.paths.from_project(folder) for folder in folders)
+            names = " or ".join(self._session.paths.named_by_tools(folder) for folder in folders)
             raise StoryMapEditRefused(story, "move_scenarios_to", f"{file} is no scenarios file in {names}, where the scenarios of {story.name} are kept")
         headed = self._headed_in_folders(story, folders, into)
         if not headed:
@@ -960,7 +960,7 @@ class OpenedStoryMap(OpenedSections):
         file in the story's own folder has a place for none, since what left writes is its whole sub-epic's."""
         texts, in_graph = self._session.graph.file_texts, self._practice.reading.in_graph
         text = TextLeftInScenariosFile("".join(texts.of(left)), "".join(texts.of(into)))
-        files = [self._session.paths.from_project(file) for file in (left, into)]
+        files = [self._session.paths.named_by_tools(file) for file in (left, into)]
         in_one_folder = left.resolve().parent == into.resolve().parent
         if kept := text.with_no_place if in_one_folder else [*text.with_no_place, *text.put_in]:
             return f"{files[0]} heads no story now and is kept, since it still writes text {files[1]} has no place for: {'; '.join(kept)}. Put that text where it belongs, then delete the file."
@@ -1743,7 +1743,7 @@ class OpenedStoryMap(OpenedSections):
         story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``). Opened on a scenarios file, the
         story_tests folder is the one that file sits in."""
         story_tests = next((folder for folder in self._path.parents if folder.name == STORY_TESTS_FOLDER), self._story_tests_place)
-        return self._session.paths.from_project(story_tests / parent.read_path / Name(name).kebab / f"{Name(name).snake}{STORY_FILE_SUFFIXES[0]}")
+        return self._session.paths.named_by_tools(story_tests / parent.read_path / Name(name).kebab / f"{Name(name).snake}{STORY_FILE_SUFFIXES[0]}")
 
     @property
     def _story_tests_place(self) -> Path:

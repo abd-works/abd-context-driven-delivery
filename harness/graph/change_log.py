@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -64,12 +65,14 @@ def _practice_kept_in(node_type: str) -> str:
     return parts[parts.index("practices") + 1] if "practices" in parts[:-2] else ""
 
 
-def _position_line(key: str, at: int) -> str:
-    """The line of the log that keeps the position at of the fidelity's format key names, or of a format alone."""
+def _position_line(key: str, at: int, follows_after: int | None = None) -> str:
+    """The line of the log that keeps the position at of the fidelity's format key names, or of a format alone; with
+    follows_after, the position after which the format's files follow every change (``ChangeLog.follows_after``)."""
     parts = key.split("/")
     if len(parts) != 3:
         return json.dumps({"format": key, "passed": at})
-    return json.dumps({"practice": parts[0], "fidelity": parts[1], "format": parts[2], "passed": at})
+    followed = {} if follows_after is None else {"follows_after": follows_after}
+    return json.dumps({"practice": parts[0], "fidelity": parts[1], "format": parts[2], "passed": at, **followed})
 
 
 # The fidelities, by practice, whose Claude artifact is the design canvas: a whiteboard a log kept for one stood for a
@@ -445,6 +448,11 @@ class ChangeLog:
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
         # stands.
         self._positions: dict[str, int] = {}
+        # The position after which each fidelity's format is owed every change, by its key (``follows_after``).
+        self._follows_after: dict[str, int] = {}
+        # The changes that gave a node another path or removed it, with how many changes the log held and its last
+        # position as they were found.
+        self._moving: tuple[tuple[int, int], list[NodeChange]] | None = None
         # Each format's failed writes, by the change each failed at first, until the format writes or passes that
         # change: one for each file, since a change that waits holds back only the changes of its own file.
         self._failed: dict[str, dict[int, _Failure]] = {}
@@ -913,8 +921,16 @@ class ChangeLog:
             return [change for change in self._changes if change.position > position]
 
     def path_since(self, path: str, position: int) -> str | None:
-        """The path the node at path held when the log stood at position holds now (*ChangesSince* ``path_of``)."""
-        return self.changes_since(position).path_of(path)
+        """The path the node at path held when the log stood at position holds now (*ChangesSince* ``path_of``), asked
+        of the changes that move a path alone, found once until the log changes: a synch asks it for every change
+        waiting, and going over every change of the log for each took minutes over a few thousand (GitHub #249)."""
+        with self._lock:
+            self._read()
+            kept = (len(self._changes), self._last)
+            if self._moving is None or self._moving[0] != kept:
+                self._moving = (kept, [change for change in self._changes if change.path_after(change.node_path) != change.node_path])
+            moving = self._moving[1]
+        return ChangesSince(moving[bisect_right(moving, position, key=lambda change: change.position):]).path_of(path)
 
     def former_paths(self, practice: str, path: str) -> list[str]:
         """Each path the node of practice at path now held before a rename or a move the log keeps, of it or of a node
@@ -985,6 +1001,40 @@ class ChangeLog:
             else:
                 self._places_kept([_position_line(written.key, position)])
             self._positions[written.key] = position
+
+    def follows_after(self, written: FidelityFormat) -> int | None:
+        """The position after which a fidelity's format (written) is owed every change: where the log stood as it was
+        chosen with its files there already, or the log's start for one chosen before its files were; none for one the
+        log never kept it for, which was not switched off since it kept up."""
+        with self._lock:
+            self._read()
+            return self._follows_after.get(written.key)
+
+    def follow_from_now(self, written: FidelityFormat) -> None:
+        """Have a fidelity's format (written), chosen while its files are there already, start where the log stands now:
+        its files are today's and need no earlier change. Every earlier change is passed with none written, and what
+        failed there is told no more, unless another fidelity's format still waits for it. A format chosen on a log of
+        4,184 changes was written every one from the first, into files that had long moved on (GitHub #249)."""
+        with self._lock:
+            self._read()
+            self._taken.pop(written.key, None)
+            self._positions[written.key] = self._follows_after[written.key] = self._last
+            others = [key for key in self._positions if key != written.key and key.endswith(f"/{written.format}")]
+            self._cleared(written, lambda first: all(self._holds_at(key, first) for key in others))
+            self._places_kept([_position_line(written.key, self._last, self._last)])
+
+    def keep_following(self, written: FidelityFormat) -> None:
+        """Keep the place of a fidelity's format (written) as it is switched off: switched on again, it is owed each
+        change made meanwhile."""
+        with self._lock:
+            at = self.position_of(written)
+            self._positions[written.key] = at
+            self._follows_after.setdefault(written.key, 0)
+            self._places_kept([_position_line(written.key, at, self._follows_after[written.key])])
+
+    def _holds_at(self, key: str, position: int) -> bool:
+        """Whether the fidelity's format key names holds the change at position, passed or taken."""
+        return self._positions.get(key, 0) >= position or position in self._taken.get(key, ())
 
     def took(self, written: FidelityFormat, position: int) -> None:
         """Record that a fidelity's format (written) holds the change at position already, though it waits for an
@@ -1058,7 +1108,7 @@ class ChangeLog:
         with self._lock:
             failures = self._failed.setdefault(format, {})
             kept = next((each for each in failures.values() if each.covers(position)), None) if through is None else None
-            held_by = frozenset(key for key, at in self._positions.items() if key.endswith(f"/{format}") and (at >= position or position in self._taken.get(key, ())))
+            held_by = frozenset(key for key in self._positions if key.endswith(f"/{format}") and self._holds_at(key, position))
             told = _Failure(failure, Path(file), position, position if through is None else through, held_by) if kept is None else replace(kept, said=failure, file=Path(file))
             failures[told.first] = told
 
@@ -1093,7 +1143,7 @@ class ChangeLog:
         beside itself and swapped in (*FileSwap*): emptied first, a server stopped meanwhile lost every change it held."""
         with self._lock, self._locked():
             if self._file is not None:
-                self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
+                self._changes, self._positions, self._follows_after, self._taken, self._last = None, {}, {}, {}, 0
             self._read()
             self._held_let_go()
             self._spent = 0
@@ -1103,7 +1153,7 @@ class ChangeLog:
                 return
             made_by = {at: edit for edit in self._edits.values() for at in edit.positions}
             passed = [json.dumps({**json.loads(change.line), **edit.named, "passed_everywhere": True}, ensure_ascii=False) for edit in self._edits.values() for change in edit.changes if change.position <= position]
-            lines = [json.dumps({"last": self._last}), *passed, *(self._line_of(change, made_by.get(change.position)) for change in kept), *(edit.line_of(write) for edit in self._edits.values() for write in edit.writes), *(line for edit in self._edits.values() for line in edit.lines_of_state), *self._lines_of_edits.lines, *(each.line for each in self._undone_drawings), *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
+            lines = [json.dumps({"last": self._last}), *passed, *(self._line_of(change, made_by.get(change.position)) for change in kept), *(edit.line_of(write) for edit in self._edits.values() for write in edit.writes), *(line for edit in self._edits.values() for line in edit.lines_of_state), *self._lines_of_edits.lines, *(each.line for each in self._undone_drawings), *(_position_line(name, at, self._follows_after.get(name)) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
             FileSwap(long_path(self._file)).write_through(lambda written: _on_disk_whole(written, "".join(f"{line}\n" for line in lines)))
             self._seen = self._on_disk()
 
@@ -1152,7 +1202,7 @@ class ChangeLog:
         if self._changes is not None:
             if on_disk == self._seen:
                 return
-            self._positions, self._taken, self._last, self._failed = {}, {}, 0, {}
+            self._positions, self._follows_after, self._taken, self._last, self._failed = {}, {}, {}, 0, {}
         self._changes, self._withdrawn, self._seen, self._lines_of_edits = [], set(), on_disk, LinesOfEdits()
         self._undone_drawings = []
         here = {id: edit for id, edit in self._edits.items() if not edit.is_answered and edit.process == EditProcess.current()}
@@ -1174,7 +1224,7 @@ class ChangeLog:
                         self._take(line, number)
         except ChangeLogUnreadable:
             # Read again from the start next time, so the log is never held as the changes before the line it refused.
-            self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
+            self._changes, self._positions, self._follows_after, self._taken, self._last = None, {}, {}, {}, 0
             raise
 
     def _on_disk(self) -> tuple[int, int] | None:
@@ -1218,6 +1268,8 @@ class ChangeLog:
             if written is not None:
                 # A fidelity's format kept under its name before CDR 0006 and under its name now stands at the further.
                 self._positions[written.key] = max(int(said["passed"]), self._positions.get(written.key, 0))
+                if "follows_after" in said:
+                    self._follows_after[written.key] = int(said["follows_after"])
         elif "format" in said:
             self._positions[str(said["format"])] = int(said["passed"])
         else:
