@@ -61,10 +61,10 @@ class _Shop:
     """A throwaway project holding the class Ledger's card and the code that declares it, markdown chosen for the model
     and python for the code, whose class tools run as the cdd server answers a chat's call."""
 
-    def __init__(self, card: str = _CARD, code: str = _CODE_TEXT) -> None:
+    def __init__(self, card: str = _CARD, code: str = _CODE_TEXT, others: dict[str, str] | None = None) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
-        for file, text in {_SESSION_FILE: json.dumps({"name": "shop"}), "shop/.context/module-context.md": "# shop\n", _MODEL: card, _CODE: code}.items():
+        for file, text in {_SESSION_FILE: json.dumps({"name": "shop"}), "shop/.context/module-context.md": "# shop\n", _MODEL: card, _CODE: code, **(others or {})}.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
@@ -82,7 +82,8 @@ class _Shop:
     def edited(self, operation: str, member: str, file: str = _MODEL, **arguments: str) -> None:
         """Make operation's edit of member through the class's tool, named by file, its card or its code, as a chat
         calls it, and its writes after its answer."""
-        call = ToolCall({"file": file, "read_path": _LEDGER, "member": f"{_LEDGER}/{member}", **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
+        named = {"member": f"{_LEDGER}/{member}"} if operation.endswith("member") else {}
+        call = ToolCall({"file": file, "read_path": _LEDGER, **named, **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             self.server.answer(f"ooad-class.{operation}", call)
         WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
@@ -265,6 +266,46 @@ with description("a member edit replayed from the Change Log") as self:
 
         with it("should leave no change waiting for a format, and the file as it was"):
             expect((self.shop.waiting(), self.shop.failures.told, self.shop.text("shop/books.py"))).to(equal(([], [], _CODE_TEXT)))
+
+# A file that imports the class and calls it, one that only passes everything on, and one that calls it naming neither.
+_USING = {
+    "desk/__init__.py": "from shop.ledger import *\n",
+    "desk/clerk.py": "from desk import Ledger\n\n\nclass Clerk:\n    def __init__(self, ledger: Ledger) -> None:\n        self.ledger = ledger\n\n    def sell(self) -> str:\n        return self.ledger.record(\"a pen\")\n",
+    "desk/manager.py": "from desk.clerk import Clerk\n\n\nclass Manager:\n    def __init__(self, clerk: Clerk) -> None:\n        self.clerk = clerk\n\n    def sell(self) -> str:\n        return self.clerk.ledger.record(\"a book\")\n",
+}
+
+
+with description("an edit of a class used by files no call has had the graph read yet") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        self.using = list(_USING)
+
+    with after.all:
+        self.made_describe.remove()
+
+    with context("that renames a member"):
+        with before.all:
+            self.shop = _Shop(others=_USING)
+            self.shop.edited("rename_member", "record", file=_CODE, name="enter")
+
+        with it("should rename each call of it, in a file that names the class and in one that does not"):
+            expect([self.shop.text(file) for file in self.using]).to(equal([_USING[file].replace(".record(", ".enter(") for file in self.using]))
+
+    with context("that renames the class"):
+        with before.all:
+            self.shop = _Shop(others=_USING)
+            self.shop.edited("rename", "", file=_CODE, name="Journal")
+
+        with it("should rename it in each file that imports it, through another too"):
+            expect([self.shop.text(file) for file in self.using]).to(equal([_USING[file].replace("import Ledger", "import Journal").replace(": Ledger", ": Journal") for file in self.using]))
+
+    with context("that moves the class to another file"):
+        with before.all:
+            self.shop = _Shop(others=_USING)
+            self.shop.edited("move_to", "", file=_CODE, to="shop/books.py")
+
+        with it("should import it from there"):
+            expect(self.shop.text("desk/__init__.py")).to(equal("from shop.ledger import *\nfrom shop.books import Ledger\n"))
 
 
 def _held(lines: list[str], operation: str, member: str, **arguments: str) -> bool:

@@ -7,12 +7,14 @@ and outside every class and function (*CodeScopes*); and each argument that give
 
 from __future__ import annotations
 
+import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Iterable
 
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, placed_in
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
+from harness.graph.graph_sources import GraphSources
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
@@ -99,6 +101,7 @@ class ClassReferences:
         file that imports it in turn, as the read of the code keeps each production file's imports, and each of named,
         the lines the graph's edges to the class keep, by file, for a file that names it by no import. Nothing is
         written, so a file that does not parse refuses the rename (*UnreadableSource*) with every file as it was."""
+        self._files_naming_read(_imports_naming(old))
         declared = self._declared_in(format)
         importers, passing = self._importers(old, declared, named) if declared is not None else ([], set())
         files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else [])])
@@ -169,6 +172,8 @@ class ClassReferences:
         setups and observations (``_outside_declared``); and each argument that gives a field its value as an object of
         the class is built or copied (``_arguments_naming``). A line that names it on several objects, none of which the
         code says is of the class, is refused (*CallNotTold*)."""
+        self._files_naming_read(_imports_naming(self._node.name))
+        self._files_naming_read(re.compile(rf"\.\s*{re.escape(member.name)}\b|\b{re.escape(member.name)}\s*="))
         suffixes = {Format(format).extension for format in self.code_formats}
         if self._code_index is not None:
             # An edit of a member before this one changed the members the index holds, with no read to renew it.
@@ -263,8 +268,20 @@ class ClassReferences:
 
     ## the files that may name a member
 
+    def _files_naming_read(self, naming: re.Pattern[str]) -> None:
+        """Have a graph opened by names read each file of the class's languages that naming finds in its text and it has
+        not read: such a graph holds only the files its calls opened, so a rename left every other file that imports the
+        class, or calls the member, with the old name (card e8ba6f4fecb3). Any other graph has read every file."""
+        reads = self._persisted_on.reads
+        if not reads.opened_by_names:
+            return
+        suffixes = {Format(format).extension for format in self.code_formats}
+        unread = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes and not reads.has_read(path)]
+        reads.open_files([path for path in unread if naming.search(path.read_text(encoding="utf-8", errors="replace"))])
+
     def importing_files(self) -> set[Path]:
         """Each file that imports the class, or one passing it on, from a file of its languages that declares it."""
+        self._files_naming_read(_imports_naming(self._node.name))
         declared = [self._places[format].file for format in self.code_formats]
         return {self._root / importer for file in declared for importer in self._importers(self._node.name, file, {})[0]}
 
@@ -361,3 +378,8 @@ class ClassReferences:
 def _called(references: Iterable, name: str) -> list[ClassReference]:
     """The references, each kept as a pair of the module and the name, that bring in name, or every name by a star."""
     return [reference for reference in (ClassReference(*each) for each in references) if reference.name in (name, STAR)]
+
+
+def _imports_naming(name: str) -> re.Pattern[str]:
+    """What a file that may import the class called name writes: its name, or an import of everything a file holds."""
+    return re.compile(rf"\b{re.escape(name)}\b|\bimport\s*\*")
