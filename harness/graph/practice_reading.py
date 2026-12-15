@@ -268,6 +268,12 @@ class PracticeReading:
         read_from = Path(self.in_graph.source_root) / file
         return [read_from.resolve()] if file and read_from.is_file() else []
 
+    def files_read_with(self, path: Path) -> list[Path]:
+        """The files, each absolute, a read of the file at path needs read with it, on a graph opened by names: none,
+        unless the practice says one file is read as one with another, as a BDD realization is with the code spec its
+        spec comment names."""
+        return []
+
     def not_read_yet(self, node: Node) -> bool:
         """Whether a file behind node is one the graph has not read, so what the graph holds under node is not all the
         files write: a view says so of it, and never that it holds none. Kept for each node while the graph reads no

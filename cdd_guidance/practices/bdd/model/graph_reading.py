@@ -241,6 +241,16 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         spec.imported_classes = [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
         self._add_tree(spec, text.splitlines(), relative)
 
+    def files_read_with(self, path: Path) -> list[Path]:
+        """The code spec a BDD realization at path names in its spec comment, from the project's top: the two are read
+        as one spec only when the code spec is read with it (``_add_realization``), so an edit of the realization is
+        written into the code too."""
+        if not is_bdd_realization(path):
+            return []
+        root = Path(self.in_graph.source_root)
+        named = [found.group(1) for line in path.read_text(encoding="utf-8").splitlines() if (found := _REALIZED_SPEC.match(line))]
+        return [(root / spec).resolve() for spec in named if (root / spec).is_file()]
+
     def _realization_files(self, root: Path) -> list[Path]:
         """The BDD realization documents a read reads: every one in a ``.context`` folder under the folders the scope
         keeps to, or only the edited ones when the scope names files."""
