@@ -291,7 +291,7 @@ with description("graph.synch over many changes of its change log"):
             expect(self.graph.failures_told.told[0].said).to(equal(self.said))
 
         with it("should keep the file on disk, so the next synch reads it again once it is changed back"):
-            expect(self.graph.changes.failed_file_of("markdown")).to(equal(self.folder / "conflict" / "shop" / "map.json"))
+            expect(self.graph.changes.failures_at("markdown")).to(equal({1: self.folder / "conflict" / "shop" / "map.json"}))
 
         with it("should keep the change waiting"):
             expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))
@@ -317,7 +317,7 @@ with description("graph.synch over many changes of its change log"):
             expect({type(failure).__name__ for failure in self.graph.failures_told.told}).to(equal({"FailedWrite"}))
 
         with it("should keep the file on disk, so graph.synch reads it again"):
-            expect(self.graph.changes.failed_file_of("markdown")).to(equal(self.folder / "loaded" / "shop" / "map.json"))
+            expect(self.graph.changes.failures_at("markdown")).to(equal({1: self.folder / "loaded" / "shop" / "map.json"}))
 
         with it("should keep the change waiting"):
             expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))

@@ -32,6 +32,7 @@ from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
+from harness.graph.files_of_change import held_back
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -2629,8 +2630,8 @@ class Graph(GraphExplorer):
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
         held as a batch's are (``ChangeLog.passes_held``): each format's last position is kept on disk once, when the
-        turn ends, never a line and a flush for every change passed (GitHub #201). A format whose write failed is
-        not synched again by the synch's later passes, so its failure is told once and the write not tried again.
+        turn ends, never a line and a flush for every change passed (GitHub #201). A change whose write failed is
+        not tried again by the synch's later passes, so its failure is told once.
         Whether nothing is left to write."""
         synch.turn_begun()
         caught_up = None
@@ -2666,14 +2667,16 @@ class Graph(GraphExplorer):
 
         return NodeBatch(self, call or ToolCall()).answered(edits)
 
-    def files_behind_on_log(self, failed: Collection[str] = ()) -> dict[str, list[Path]]:
+    def files_behind_on_log(self, failed: Collection[tuple[str, int]] = ()) -> dict[str, list[Path]]:
         """The files the changes waiting on the Change Log were made in, and those that held their nodes in another
         format then (``NodeChange.held_in``), each once, by the key of their practice: each change an active format,
-        those keyed in failed left out, has not written. What a replay as the graph loads
+        has not written, but those in failed, by its key and their position. What a replay as the graph loads
         (``replayed_from_log``) and graph.synch (*GraphSynch*) make changes on, so all they need read again first."""
         behind: dict[str, dict[Path, None]] = {}
         for each in self.active_fidelity_formats:
-            for change in self.changes.waiting_for(each) if each.key not in failed else ():
+            for change in self.changes.waiting_for(each):
+                if (each.key, change.position) in failed:
+                    continue
                 for file in (change.file, *change.held_in.values()):
                     behind.setdefault(change.practice or each.practice, {})[self.file_on_disk(replace(change, file=file))] = None
         return {practice: list(files) for practice, files in behind.items()}
@@ -2723,55 +2726,60 @@ class Graph(GraphExplorer):
         made between two of them, and beside one while it renders. Nothing for a replay that left none."""
         if synch.leaves_drawings:
             drawing = GraphSynch(self, synch.call, None)
-            behind = [(change, each) for each in self.active_fidelity_formats if each not in synch.formats and each.key not in synch.failed for change in self.changes.waiting_for(each)]
+            behind = [(change, each) for each in self.active_fidelity_formats if each not in synch.formats for change in self.changes.waiting_for(each)]
             WRITES_AFTER_ANSWER.of(self.changes).add_drawings([partial(self._drawing_synched, each, change, drawing) for change, each in sorted(behind, key=lambda one: one[0].position)])
 
     def _drawing_synched(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> None:
         """Write change in a fidelity's drawings (written) as synch writes one (``_synched_change``), while no read of files
-        changes the graph; nothing once an earlier change failed there, which the change waits behind."""
-        if written.key not in synch.failed:
+        changes the graph; nothing for one that waits behind an earlier change of its file (``_waits_in``)."""
+        if not self._waits_in(written, change, synch):
             with self.reads.unchanging([change.practice or written.practice]):
                 self._synched_change(written, change, synch)
 
     def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
-        """Write in a fidelity's format (written) each change it has not written, in the order made, until one stops it or
-        synch's turn is over; how many it has written, or passed, since."""
+        """Write in a fidelity's format (written) each change it has not written, in the order made, until synch's turn is
+        over; how many it has written, or passed, since. One it cannot write holds back only the later changes of its own
+        file (``_waits_in``)."""
         behind = self.changes.waiting_for(written)
         for change in behind:
-            if synch.is_turn_over or not self._synched_change(written, change, synch):
+            if synch.is_turn_over:
                 break
-            synch.moved_on()
+            if not self._waits_in(written, change, synch) and self._synched_change(written, change, synch):
+                synch.moved_on()
         return len(behind) - len(self.changes.waiting_for(written))
+
+    def _waits_in(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
+        """Whether change waits in a fidelity's format (written): its write failed in synch already, or an earlier change
+        of its file waits there (``held_back``)."""
+        if (written.key, change.position) in synch.failed:
+            return True
+        return held_back(self.changes, written, change, lambda: self.practices.named(change.practice or written.practice).reading.in_graph)
 
     def _synched_change(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
         """Write change in a fidelity's format (written), or pass it there when the format holds it already; whether the
         format goes on to its next change."""
         log, format = self.changes, written.format
-        if log.position_of(written) >= change.position:
+        if log.holds(written, change.position):
             # Written since the changes waiting were listed, as a replay of an earlier change writes a later one.
-            return True
-        if log.has_taken(written, change.position):
-            log.passed(written, change.position)
             return True
         try:
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
             if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
-                log.passed(written, change.position)
+                log.wrote(written, change.position)
                 return True
             failed = self._not_found(change, format, gone, synch)
             log.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
             self.failures_told.failed(failed)
-            synch.failed.add(written.key)
+            synch.failed.add((written.key, change.position))
             return False
         # A change logged before changes named their practice may have been made on another practice's node.
         if written not in node.fidelity_formats_of(format) or self._held_by_own_file(node, format, change, moved_on):
-            log.passed(written, change.position)
+            log.wrote(written, change.position)
             return True
-        if not self._written_or_told(node, format, change):
-            synch.failed.add(written.key)
-            return False
-        return log.position_of(written) >= change.position
+        if not self._written_or_told(node, format, change) or log.failure_covers(format, change.position):
+            synch.failed.add((written.key, change.position))
+        return log.holds(written, change.position)
 
     def _not_found(self, change: NodeChange, format: str, gone: LookupError, synch: GraphSynch) -> FailedWrite:
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
@@ -2868,7 +2876,7 @@ class Graph(GraphExplorer):
         if change.operation != "remove":
             return False
         holding = self.fidelity_formats_declaring(change.file, Format.from_extension(Path(change.file).suffix).name)
-        return bool(holding) and all(self.changes.position_of(each) >= change.position or self.changes.has_taken(each, change.position) for each in holding)
+        return bool(holding) and all(self.changes.holds(each, change.position) for each in holding)
 
     def _removed_later(self, change: NodeChange) -> bool:
         """Whether a change the log keeps after change, not itself a removal, removed its node or a node above it: the

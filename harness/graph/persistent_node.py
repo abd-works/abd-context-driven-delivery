@@ -24,6 +24,7 @@ from harness.graph.declared_tools import DeclaredTools
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
@@ -1480,7 +1481,7 @@ class PersistentNode(ModelNode):
         for format in self._other_formats(drawings):
             if log.failure_covers(format, change.position):
                 continue
-            if any(log.position_of(written) < change.position for written in self.fidelity_formats_on(format)):
+            if any(not log.holds(written, change.position) for written in self.fidelity_formats_on(format)):
                 self._told_failed(FailedWrite(change, format, self.file_in(format), f"{type(error).__name__}: {error}"), log)
 
     def _written_after_answer(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
@@ -1542,7 +1543,7 @@ class PersistentNode(ModelNode):
         drawings are drawn apart, after the answer, and write no file a finish moves, so they hold nothing back."""
         log = self.persisted_on.changes
         formats = self._other_formats(drawings=False)
-        if not any(log.position_of(each) < change.position for format in formats for each in self.fidelity_formats_on(format)):
+        if all(log.holds(each, change.position) for format in formats for each in self.fidelity_formats_on(format)):
             self.written_everywhere(change)
 
     def _other_formats(self, drawings: bool | None) -> list[str]:
@@ -1559,15 +1560,15 @@ class PersistentNode(ModelNode):
     def write_in(self, format: str, change: NodeChange) -> None:
         """Write change in this node's lines in format for each fidelity that writes the node in format
         (``fidelities_writing_in``), has format switched on and has not written it, once each has written every change
-        before it; told as a *FailedWrite* when the format cannot write it. A fidelity with format switched off passes
-        nothing, so it falls behind, writes nothing, and catches up when switched on (``Graph.synch``); one switched on
+        before it in its file (``held_back``); told as a *FailedWrite* when the format cannot write it. A fidelity with
+        format switched off passes nothing, so it falls behind, writes nothing, and catches up when switched on (``Graph.synch``); one switched on
         after another fidelity wrote the change in the node's files passes it without writing it twice; one with format
         on that writes the node in no file of format passes it, having nothing of it to write."""
         log = self.persisted_on.changes
         writing = {fidelity.name for fidelity in self.fidelities_writing_in(format)}
         switched_on = [each for each in self.fidelity_formats_on(format) if each.fidelity in writing]
         self._passed_by_others(format, writing, change)
-        needing = [written for written in switched_on if log.position_of(written) < change.position]
+        needing = [written for written in switched_on if not log.holds(written, change.position)]
         if not needing or self._behind_in(needing, change):
             return
         if not self._is_gone_from(format, change) and (len(needing) < len(switched_on) or self.edit_left_out_by(format, change)):
@@ -1614,10 +1615,10 @@ class PersistentNode(ModelNode):
 
     def _passed_by_others(self, format: str, writing: set[str], change: NodeChange) -> None:
         """Pass change for each fidelity with format switched on that is none of writing, the fidelities that write the
-        node in format, once it has written every change before it: it holds nothing of the node to write."""
+        node in format: it holds nothing of the node to write."""
         log = self.persisted_on.changes
         others = [each for each in self.fidelity_formats_on(format) if each.fidelity not in writing]
-        self._passed_in([each for each in others if log.position_of(each) < change.position and not self._behind_in([each], change)], change.position)
+        self._passed_in([each for each in others if not log.holds(each, change.position)], change.position)
 
     def _lines_written_taking_hand_edit(self, format: str, change: NodeChange) -> bool:
         """Write change in format (``lines_written_in``); when its file was changed by hand, read it into the graph
@@ -1649,7 +1650,7 @@ class PersistentNode(ModelNode):
 
     def _passed_in(self, written: list[FidelityFormat], position: int) -> None:
         for each in written:
-            self.persisted_on.changes.passed(each, position)
+            self.persisted_on.changes.wrote(each, position)
 
     def replay(self, change: NodeChange) -> Any:
         """Make change again on this node from the log, without appending it again."""
@@ -1725,10 +1726,12 @@ class PersistentNode(ModelNode):
                 log.withdraw(logged)
             raise
         if self._writes_own_lines(logged.operation):
-            self._passed_in(own, logged.position)
-        else:
+            self._passed_in(chosen, logged.position)
+        for each in own:
+            if each not in chosen:
+                log.passed_over(each, logged.position)
+        if not self._writes_own_lines(logged.operation):
             # The graph took the edit, which its own code file writes as any other format, failing for itself alone.
-            self._passed_in([each for each in own if each not in chosen], logged.position)
             self.write_in(format, logged)
         return answer
 
@@ -1767,12 +1770,13 @@ class PersistentNode(ModelNode):
     def _behind_in_own_format(self, change: NodeChange) -> bool:
         """Whether the format of the node's own file has not written change, which it refused or waits behind."""
         log = self.persisted_on.changes
-        return any(log.position_of(own) < change.position for own in self.fidelity_formats_of(self.lines_format))
+        return any(not log.holds(own, change.position) for own in self.fidelity_formats_of(self.lines_format))
 
     def _behind_in(self, written: list[FidelityFormat], change: NodeChange) -> bool:
-        """Whether a fidelity's format of written has not yet written a change made before change."""
+        """Whether a fidelity's format of written has not yet written a change made before change in a file change
+        writes too (``held_back``)."""
         log = self.persisted_on.changes
-        return any(earlier.position < change.position for each in written for earlier in log.waiting_for(each))
+        return any(held_back(log, each, change, lambda: self.persisted_on.practices.of(self.practice_kind).reading.in_graph) for each in written)
 
     def _argument(self, hint: Any, value: str) -> Any:
         if isinstance(hint, type) and issubclass(hint, PersistentNode):

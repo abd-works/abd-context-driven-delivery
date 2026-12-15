@@ -231,7 +231,7 @@ class NodeBatch:
         that format took, so graph.synch passes it rather than writing it twice in the files that did take it."""
         log = self._graph.changes
         for written in self._graph.fidelity_formats_declaring(self._named([path])[0], format):
-            passes.put_back(written, missed[0] - 1)
+            log.left_waiting(written, missed)
             for position in range(missed[0] + 1, last + 1):
                 if position not in missed:
                     log.took(written, position)

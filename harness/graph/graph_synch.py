@@ -25,7 +25,7 @@ SYNCH_TURN_SECONDS = 0.5
 
 
 class GraphSynch:
-    """One ``graph.synch``: what it has written so far, the formats whose write failed in it, and how long it writes
+    """One ``graph.synch``: what it has written so far, the changes whose write failed in it, and how long it writes
     before it lets the edits waiting be made (turn_seconds; none for the replay as a graph loads, made in one turn and
     reading no file again, which leaves the drawings for after the call's answer with leaves_drawings). Each file it needs is read again before it takes the turn edits take (``ChangeLog.taking_turns``),
     and never while it has it: a synch that read while it held the turn kept every edit of every practice waiting for
@@ -35,9 +35,9 @@ class GraphSynch:
     def __init__(self, graph: Graph, call: ToolCall, turn_seconds: float | None, leaves_drawings: bool = False) -> None:
         self.call = call
         self.leaves_drawings = leaves_drawings
-        # The key of each fidelity's format whose write failed in this synch, which it does not try again, so each
-        # failure is told once.
-        self.failed: set[str] = set()
+        # Each change whose write failed in this synch, with the key of the fidelity's format it failed in, which it does
+        # not try again, so each failure is told once; the changes of other files go on.
+        self.failed: set[tuple[str, int]] = set()
         self.written = 0
         self._graph = graph
         self._turn_seconds = turn_seconds
@@ -66,12 +66,11 @@ class GraphSynch:
 
     @property
     def formats(self) -> list[FidelityFormat]:
-        """Each fidelity's format this synch writes: every active one whose write has not failed in it, but the drawings'
-        when it leaves them."""
+        """Each fidelity's format this synch writes: every active one, but the drawings' when it leaves them."""
         # The persistent node is a model node, whose module imports the graph's.
         from harness.graph.persistent_node import DRAWN_FORMATS
 
-        return [each for each in self._graph.active_fidelity_formats if each.key not in self.failed and not (self.leaves_drawings and each.format in DRAWN_FORMATS)]
+        return [each for each in self._graph.active_fidelity_formats if not (self.leaves_drawings and each.format in DRAWN_FORMATS)]
 
     def turn_begun(self) -> None:
         self._turn_began = time.perf_counter()
@@ -118,18 +117,20 @@ class GraphSynch:
                 self._graph.reads.refresh(files, apart=answers_a_chat(), checks=False)
 
     def _failed_files_read_again(self) -> None:
-        """Read again each file a format's last write failed on that was changed since the graph read it. One that still
-        cannot be read leaves its format failed, its changes waiting."""
+        """Read again each file a write of a format failed on that was changed since the graph read it. One that still
+        cannot be read leaves that write failed, its changes waiting."""
         log, manifest = self._graph.changes, self._graph.manifest
+        if manifest is None:
+            return
         for each in self._graph.active_fidelity_formats:
-            failed = log.failed_file_of(each.format)
-            if failed is None or each.key in self.failed or manifest is None or not manifest.file_key.changed_since_read(failed):
-                continue
-            try:
-                self._graph.reads.refresh([str(failed)], apart=answers_a_chat(), checks=False)
-            except (UnreadableDrawio, UnreadableBoard) as unreadable:
-                log.failed(each.format, str(unreadable), failed, log.failed_at(each.format))
-                self.failed.add(each.key)
+            for position, file in log.failures_at(each.format).items():
+                if (each.key, position) in self.failed or not manifest.file_key.changed_since_read(file):
+                    continue
+                try:
+                    self._graph.reads.refresh([str(file)], apart=answers_a_chat(), checks=False)
+                except (UnreadableDrawio, UnreadableBoard) as unreadable:
+                    log.failed(each.format, str(unreadable), file, position)
+                    self.failed.update((each.key, change.position) for change in log.waiting_for(each) if log.failure_covers(each.format, change.position))
 
     def _made_current(self) -> list[str]:
         """Read again, in one read of each practice, the files the changes waiting were made in, where they changed since

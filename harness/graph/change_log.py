@@ -221,13 +221,31 @@ class FormatState:
         return self._failure
 
 
+@dataclass(frozen=True)
+class _Failure:
+    """A format's failed write: what failed, on which file, and the first and last position of the changes it was told
+    for, the change it failed at or the changes of the batch it failed through; and the key of each fidelity's format
+    that held the change already, whose later passes make nothing of it good."""
+
+    said: str
+    file: Path
+    first: int
+    last: int
+    held_by: frozenset[str] = frozenset()
+
+    def covers(self, position: int) -> bool:
+        return self.first <= position <= self.last
+
+
 class HeldPasses:
-    """The passes a *ChangeLog* holds while a block runs: where each fidelity's format stood before its first, and the
-    position it keeps when the block ends, its last pass unless one was put back."""
+    """The passes a *ChangeLog* holds while a block runs: where each fidelity's format stood before its first, the
+    position it keeps when the block ends, its last pass unless one was put back, and the changes it took while an
+    earlier one waited for another file."""
 
     def __init__(self, passed: Callable[[FidelityFormat, int], None]) -> None:
         self.before: dict[str, int] = {}
         self.kept: dict[FidelityFormat, int] = {}
+        self.taken: dict[str, set[int]] = {}
         self._passed = passed
 
     def passing(self, written: FidelityFormat, position: int, standing: int) -> None:
@@ -236,10 +254,18 @@ class HeldPasses:
         self.kept[written] = position
         self._passed(written, position)
 
-    def put_back(self, written: FidelityFormat, position: int) -> None:
-        """Keep written at position when the block ends, one before the first change its file did not take, so it
-        waits for every change after; a format already back there stays."""
-        self.kept[written] = min(self.kept.get(written, position), position)
+    def taking(self, written: FidelityFormat, position: int) -> None:
+        """Hold that written took the change at position while an earlier one waits (``ChangeLog.wrote``)."""
+        self.taken.setdefault(written.key, set()).add(position)
+        self._passed(written, position)
+
+    def put_back(self, written: FidelityFormat, missed: list[int]) -> None:
+        """Leave written waiting, when the block ends, for the changes at missed, which its file did not take: it keeps
+        the position before the first of them, so it waits for every change after, and took none of them. A format
+        already back there stays, and so does one that passed nothing, waiting for an earlier change."""
+        if written in self.kept:
+            self.kept[written] = min(self.kept[written], missed[0] - 1)
+        self.taken.get(written.key, set()).difference_update(missed)
 
 
 class ChangesSince:
@@ -326,10 +352,9 @@ class ChangeLog:
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
         # stands.
         self._positions: dict[str, int] = {}
-        # The formats whose last write failed, with what failed, on which file, and the range of change positions the
-        # failure was told for (the change it failed at, or the changes of the batch it failed through), until a write
-        # of that format passes a change.
-        self._failed: dict[str, tuple[str, Path | None, int, int]] = {}
+        # Each format's failed writes, by the change each failed at first, until the format writes or passes that
+        # change: one for each file, since a change that waits holds back only the changes of its own file.
+        self._failed: dict[str, dict[int, _Failure]] = {}
         # The last position given, which a trim keeps, so a position is never given twice.
         self._last = 0
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
@@ -368,6 +393,7 @@ class ChangeLog:
                                      if position > held.before.get(written.key, 0)])
                 for written, position in held.kept.items():
                     self._positions[written.key] = position
+                self._written_lines([_taken_line(key, at) for key, taken in held.taken.items() for at in sorted(taken)])
 
     @property
     def taking_turns(self) -> EditTurn:
@@ -432,6 +458,8 @@ class ChangeLog:
             self._read()
             self._written_line(json.dumps({"withdrawn": change.position}))
             self._changes = [each for each in self._changes if each.position != change.position]
+            for failures in self._failed.values():
+                failures.pop(change.position, None)
 
     def after(self, position: int) -> list[NodeChange]:
         """Each change after position, in the order made."""
@@ -449,12 +477,52 @@ class ChangeLog:
         class diagram (card 3ef1344c8d83)."""
         return ChangesSince(self.after(position))
 
+    def wrote(self, written: FidelityFormat, position: int) -> None:
+        """Record that a fidelity's format (written) has written the change at position: passed, or taken while an
+        earlier change waits for another file, so neither is written twice and the earlier one still waits."""
+        with self._lock:
+            if not any(each.position < position for each in self.waiting_for(written)):
+                self.passed(written, position)
+                return
+            self._cleared(written, lambda first: first == position)
+            if self._held is not None:
+                self._held.taking(written, position)
+            else:
+                self._written_line(_taken_line(written.key, position))
+            self._taken.setdefault(written.key, set()).add(position)
+
+    def left_waiting(self, written: FidelityFormat, missed: list[int]) -> None:
+        """Leave a fidelity's format (written) waiting for the changes at missed, which a batch whose passes are held
+        made and its file did not take (``HeldPasses.put_back``)."""
+        with self._lock:
+            self._held.put_back(written, missed)
+            self._taken.get(written.key, set()).difference_update(missed)
+
+    def holds(self, written: FidelityFormat, position: int) -> bool:
+        """Whether a fidelity's format (written) holds the change at position, passed or taken."""
+        return self.position_of(written) >= position or self.has_taken(written, position)
+
+    def _cleared(self, written: FidelityFormat, is_over: Callable[[int], bool]) -> None:
+        """Forget each failed write of written's format at a change of its practice that is over (is_over), but one written
+        held already when another fidelity's write failed."""
+        kept = {change.position: change for change in self._changes or []}
+        failures = self._failed.get(written.format, {})
+        for first in [first for first, each in failures.items() if is_over(first) and written.key not in each.held_by and (first not in kept or written.writes(kept[first]))]:
+            del failures[first]
+
     def passed(self, written: FidelityFormat, position: int) -> None:
         """Record that a fidelity's format (written) has written every change up to position; one already past it, as
         one a synch replays an earlier change for, keeps its place."""
         with self._lock:
             self._read()
-            self._failed.pop(written.format, None)
+            self._cleared(written, lambda first: first <= position)
+            self.passed_over(written, position)
+
+    def passed_over(self, written: FidelityFormat, position: int) -> None:
+        """Move a fidelity's format (written) to position, as ``passed`` does, for a fidelity that has the format
+        switched off and wrote nothing, so each failed write of the format is still told."""
+        with self._lock:
+            self._read()
             if position <= self._positions.get(written.key, 0):
                 return
             if self._held is not None:
@@ -494,8 +562,8 @@ class ChangeLog:
         return waiting[0].position - 1 if waiting else self.last_position
 
     def waiting_for(self, written: FidelityFormat) -> list[NodeChange]:
-        """Each change of its practice a fidelity's format (written) has not written, in the order made."""
-        return [change for change in self.after(self.position_of(written)) if written.writes(change)]
+        """Each change of its practice a fidelity's format (written) has neither passed nor taken, in the order made."""
+        return [change for change in self.after(self.position_of(written)) if written.writes(change) and not self.has_taken(written, change.position)]
 
     def behind(self, written: FidelityFormat) -> int:
         """How many changes of its practice a fidelity's format (written) has not written."""
@@ -522,39 +590,33 @@ class ChangeLog:
             return list(self._positions.values())
 
     def failed(self, format: str, failure: str, file: Path, position: int, through: int | None = None) -> None:
-        """Remember that format's last write failed on file, at the change at position, with what failed, until it
-        passes a change. A batch's failure covers each change of the batch, from position through `through`. A failure
-        recorded again at a change the format's failure already covers, such as the first change of a batch, keeps the
-        range it covered, so the batch's later changes are not told again."""
+        """Remember that a write of format failed on file, at the change at position, with what failed, until the format
+        writes that change. A batch's failure covers each change of the batch, from position through `through`. A failure
+        recorded again at a change one of the format's failures already covers, such as the first change of a batch,
+        keeps the range it covered, so the batch's later changes are not told again."""
         with self._lock:
-            first, last = position, position if through is None else through
-            kept = self._failed.get(format)
-            if through is None and kept is not None and kept[2] <= position <= kept[3]:
-                first, last = kept[2], kept[3]
-            self._failed[format] = (failure, Path(file), first, last)
+            failures = self._failed.setdefault(format, {})
+            kept = next((each for each in failures.values() if each.covers(position)), None) if through is None else None
+            held_by = frozenset(key for key, at in self._positions.items() if key.endswith(f"/{format}") and (at >= position or position in self._taken.get(key, ())))
+            told = _Failure(failure, Path(file), position, position if through is None else through, held_by) if kept is None else replace(kept, said=failure, file=Path(file))
+            failures[told.first] = told
+
+    def failures_at(self, format: str) -> dict[int, Path]:
+        """The file of each failed write of format not yet made good, by the first change it was told for."""
+        with self._lock:
+            return {first: each.file for first, each in sorted(self._failed.get(format, {}).items())}
 
     def failure_of(self, format: str) -> str:
-        """What failed on format's last write; empty when it did not fail."""
+        """What failed on the earliest of format's failed writes; empty when none failed."""
         with self._lock:
-            return self._failed.get(format, ("", None, 0, 0))[0]
-
-    def failed_file_of(self, format: str) -> Path | None:
-        """The file format's last write failed on; none when it did not fail."""
-        with self._lock:
-            return self._failed.get(format, ("", None, 0, 0))[1]
-
-    def failed_at(self, format: str) -> int:
-        """The position of the first change format's last write failure covers: the change it failed at, or the first
-        change of the batch it failed through. `failure_covers` answers the rest of the range. 0 when it did not fail."""
-        with self._lock:
-            return self._failed.get(format, ("", None, 0, 0))[2]
+            failures = self._failed.get(format)
+            return failures[min(failures)].said if failures else ""
 
     def failure_covers(self, format: str, position: int) -> bool:
-        """Whether format's last write failure was told for the change at position: the change it failed at, or one
-        of the changes of the batch it failed through."""
+        """Whether a failed write of format was told for the change at position: the change it failed at, or one of the
+        changes of the batch it failed through."""
         with self._lock:
-            _, _, first, last = self._failed.get(format, ("", None, 0, 0))
-            return first != 0 and first <= position <= last
+            return any(each.covers(position) for each in self._failed.get(format, {}).values())
 
     def trim_to(self, position: int) -> None:
         """Drop each change up to position, which every format and the saved graph hold, and keep the rest: the file

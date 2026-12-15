@@ -139,8 +139,8 @@ with description("the change log a graph keeps its edits in"):
                 expect(self.log.state_of(DRAWIO, True).failure).to(equal("drawio cannot write it"))
 
             # Card 538f6faa5e6e: a format told failed at a change is told no second time for it.
-            with it("should say the change it failed at"):
-                expect(self.log.failed_at("drawio")).to(equal(1))
+            with it("should say the change it failed at, and the file"):
+                expect(self.log.failures_at("drawio")).to(equal({1: self.folder / "story-map.drawio"}))
 
             with it("should cover only the change it failed at"):
                 expect([self.log.failure_covers("drawio", position) for position in (1, 2)]).to(equal([True, False]))
@@ -164,12 +164,12 @@ with description("the change log a graph keeps its edits in"):
                 expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
             with it("should cover the same changes once the failure is recorded again at the batch's first change"):
-                self.log.failed("drawio", "drawio still cannot write it", self.drawing, self.log.failed_at("drawio"))
+                self.log.failed("drawio", "drawio still cannot write it", self.drawing, 1)
                 expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
-            with it("should cover only the new change once a failure is recorded after the batch's last change"):
+            with it("should cover the batch's changes still once a later change fails too, and say what failed first"):
                 self.log.failed("drawio", "drawio cannot write the next", self.drawing, 4)
-                expect(self.covered([1, 2, 3, 4])).to(equal([False, False, False, True]))
+                expect((self.covered([1, 2, 3, 4]), self.log.failure_of("drawio"))).to(equal(([True] * 4, "drawio cannot write it")))
 
         with context("that it is trimmed to a position every format holds"):
             with before.each:
@@ -275,7 +275,7 @@ with description("the change log a graph keeps its edits in"):
 
         with context("that put one back, as a file changed by hand from its second change"):
             with before.each:
-                self.passes.put_back(MARKDOWN, 1)
+                self.passes.put_back(MARKDOWN, [2])
                 self.held.__exit__(None, None, None)
 
             with it("should leave the format waiting for the changes after it"):
