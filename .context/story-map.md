@@ -2303,7 +2303,7 @@ Observed (2026-11-14): pressing the session's name opened the Files app on `.ses
 
 Built: a page the chat opened, such as the Story UI editor, sends the chat an `open_file`, and the chat opens that file in the Files app on its session folder (`harness/chat-ui/pane/hooks/chat-bar/check-in-client.ts` `shown`, `openFileInViewer`).
 
-### (S) Files App --> [List Files The Link Names](../story_tests/review-generated-work-in-file-windows/open-files-in-files-app/open_files_in_files_app_story.test.md#story-list-files-the-link-names)
+### (S) File Explorer --> List Files The Link Names
 
 Observed (2026-11-14): the page reads only the files its link names, each once, and never the board (`files-page.ts` `list`); a file not generated yet is listed but cannot be opened. Was View Fidelity Files on the board and the chat bar.
 
