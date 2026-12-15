@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.refused_writes_spec_support import writes_refused
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -31,6 +32,8 @@ class EditedProject:
 
     def __init__(self, files: dict[str, str], formats: tuple[str, ...] = ("markdown", "python"), is_read: bool = True) -> None:
         self._formats = formats
+        # The chat whose agent calls the tools; none named.
+        self.chat = ""
         self.root = ThrowawayProject().root
         session = self.root / ".sessions" / "main"
         session.mkdir(parents=True)
@@ -41,10 +44,30 @@ class EditedProject:
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8", newline="\n")
         self._files = list(files)
-        self._server = ProjectToolsets(project=self.root)
-        self._server.start([ToolsetReference.parsed(each) for each in _TOOLSETS])
+        self._served()
         if is_read:
             self._session_graph.current_of(_CLEAN_ENGINEERING, [self.root / file for file in files])
+
+    def _served(self) -> None:
+        self._server = ProjectToolsets(project=self.root)
+        self._server.start([ToolsetReference.parsed(each) for each in _TOOLSETS])
+
+    def copied(self, root: Path | None = None) -> EditedProject:
+        """This project as its files and its change log are on disk now, in a folder of its own, root when it is given,
+        which no graph has opened: what the next server finds when the one that holds this project is killed now."""
+        root = root or ThrowawayProject().root
+        shutil.copytree(self.root, root, dirs_exist_ok=True)
+        session = root / ".sessions" / "main" / "session.json"
+        session.write_text(json.dumps({**json.loads(session.read_text(encoding="utf-8")), "workpath": str(root)}), encoding="utf-8")
+        return EditedProject.opened_at(root, self._files, self._formats)
+
+    @classmethod
+    def opened_at(cls, root: Path, files: list[str], formats: tuple[str, ...] = ("markdown", "python")) -> EditedProject:
+        """The project whose files and session are at root already, as a server that starts finds it."""
+        project = object.__new__(cls)
+        project.root, project._files, project._formats, project.chat = root, list(files), formats, ""
+        project._served()
+        return project
 
     @property
     def _session_graph(self) -> Any:
@@ -58,7 +81,7 @@ class EditedProject:
         """What a chat's agent is sent for tool, once the edit is written in every format."""
         host = McpHost(self._server)
         try:
-            return json.loads(json.dumps(host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=host)), None), default=data_of))
+            return json.loads(json.dumps(host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(ChatPointer.from_request(self.chat), tool, mcp_host=host)), None), default=data_of))
         finally:
             WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 

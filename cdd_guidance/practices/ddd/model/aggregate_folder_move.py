@@ -21,7 +21,6 @@ from cdd_guidance.practices.stories.model.story_folder_moved import links_to_mov
 from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
-from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -131,11 +130,10 @@ class AggregateFolderMove:
         written = {**{self._there(file): file for file in leaving}, **{file: file for file in self._written if not file.startswith(f"{self._to}/")}}
         for now, file in written.items():
             lines = self._text_at(file, now).splitlines(keepends=True)
-            (self._root / now).parent.mkdir(parents=True, exist_ok=True)
             texts.write(self._root / now, lines)
         texts.write_held()
         for file in leaving:
-            take_away(self._root / file)
+            texts.take_away(self._root / file)
         _taken_away_when_empty(self._root / self._left)
         self._links_led_there()
         return [*leaving, *written, *self._linking]

@@ -26,7 +26,6 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLine
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_field
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
@@ -393,8 +392,6 @@ class OoadClass(OoadNode):
             renamed = OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
             self._cards_left_alone = [*self.cards_left_alone, *renamed.cards_left_alone]
             files += renamed._files_written_in
-        # The card of the last is written after its edit, and one read before it is would list the old name.
-        WRITES_AFTER_ANSWER.of(self.persisted_on.changes).write_waiting_before_an_edit()
         self._read_from_files_again(list(dict.fromkeys(files)))
 
     @property
@@ -424,13 +421,16 @@ class OoadClass(OoadNode):
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which other cards of the class it left as they were
         (``cards_left_alone``)."""
-        # The other card still lists a member the edit names by the name it has before the edit.
+        # The other card still lists a member the edit names by the name it has before the edit, and is the class's until
+        # a rename is written, after which the graph reads it as a class of its own.
         index, path = self._graph_node.practice.reading.in_graph.edge_index, change.arguments.get("member", "")
         named = next((edge.child.name for edge in index.leaving(self._graph_node) if edge.child.type in _MEMBER_KINDS and edge.child.path == path), "") if path else ""
+        is_told = change.operation in _CARD_EDITS and not replaying
+        other_cards = self.references.other_cards(change.node_name, named) if is_told else []
         answer = super().persist(change, made, replaying)
         edited = self._edited
-        if change.operation in _CARD_EDITS and not replaying and isinstance(edited, OoadClass):
-            edited._cards_left_alone = [*edited.references.other_cards(change.node_name, named), *(line for node in {id(self): self, id(edited): edited}.values() for line in node.__dict__.pop("_cards_left_naming", []))]
+        if is_told and isinstance(edited, OoadClass):
+            edited._cards_left_alone = [*other_cards, *(line for node in {id(self): self, id(edited): edited}.values() for line in node.__dict__.pop("_cards_left_naming", []))]
         return answer
 
     @property

@@ -241,16 +241,20 @@ class SessionGraph(WriteFailuresTold):
         change is written (``HandEdit.way_out``)."""
         self._told(edit.said, f"{edit.way_out}. The hand edit:\n{edit.difference}" if edit.difference else edit.way_out)
 
+    def taken_back(self, said: str, chat: str) -> None:
+        """Tell chat, whose call was cut off as the server ended, that its edit was taken back."""
+        self._told(said, "Make the edit again if it is still wanted.", chat)
+
     def no_space(self, said: str) -> None:
         """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the
         person frees space on the drive; the reads try again on their own."""
         self._told(said, "Free space on the drive; nothing needs calling again.")
 
-    def _told(self, failure: str, context: str) -> None:
-        """failure sent to the chat the call came from, else the session's chat, as a page's failure is shown on its chat
-        bar; the server's log keeps it when no chat is live."""
+    def _told(self, failure: str, context: str, chat: str = "") -> None:
+        """failure sent to chat when it is given, else to the chat the call came from, else the session's chat, as a
+        page's failure is shown on its chat bar; the server's log keeps it when no chat is live."""
         call = CALLS_BEING_ANSWERED.current
-        chat = (call.chat_id if call is not None else "") or self._session.checkout.assigned_chat
+        chat = chat or (call.chat_id if call is not None else "") or self._session.checkout.assigned_chat
         try:
             if not chat:
                 raise ChatNotConnectedError(chat)

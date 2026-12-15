@@ -25,7 +25,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
 from harness.mcp.server_watch import ServerWatch
-from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls, failed_line
+from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls, failed_line, kept_hearing
 from harness.metrics.measure_types import SPEED
 from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
 from harness.metrics.target import Target
@@ -377,6 +377,37 @@ with description("tool calls on worker threads") as self:
 
 # The server's log once said only "MCP tool step.rename failed" on the line a count of failures reads, its error many
 # lines below in the traceback, so 23 story node tools were counted as failing with no error (card d5c47813ab39).
+with description("the caller of a call that runs on and reports nothing"):
+    # Claude Code gave up on a render that said nothing for 300 seconds, and its answer was lost (2026-12-10).
+    with it("should hear every so often that it still runs, until it is answered"):
+        heard: list[str] = []
+
+        async def say(message: str) -> None:
+            heard.append(message)
+
+        async def answered() -> int:
+            async with kept_hearing(say, "validate.validate", every=0.001):
+                while len(heard) < 2:
+                    await anyio.sleep(0.001)
+            count = len(heard)
+            await anyio.sleep(0.01)
+            return count
+
+        count = anyio.run(answered)
+        expect([len(heard), heard[0]]).to(equal([count, "validate.validate is still running after 0 s"]))
+
+    with it("should be answered though its connection closed meanwhile"):
+        async def closed(_message: str) -> None:
+            raise ConnectionError("the caller closed it")
+
+        async def answered() -> str:
+            async with kept_hearing(closed, "validate.validate", every=0.001):
+                await anyio.sleep(0.01)
+            return "answered"
+
+        expect(anyio.run(answered)).to(equal("answered"))
+
+
 with description("the line a failed tool call is logged under"):
     with it("should name the tool, the failure's type and what it says"):
         failure = LookupError("no StoryNode 'sell/fill-cart/add-book/step-3' on its story map")

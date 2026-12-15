@@ -1,0 +1,115 @@
+"""FilesOfEdit, EditPartlyTakenBack. The files one edit writes, such as a class's code, each file that
+names it and its card: all of them hold the edit, or each is as it was before it, when the edit fails (cards f70a15909df9
+and e8ba6f4fecb3), as when the server is killed in the middle of it
+(*EditsLeftHalfway*, card 9e638dacde0f)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
+from harness.graph.edits_left_halfway import EditsLeftHalfway, each_held, holds_still
+from harness.graph.file_texts import FilesNoted
+from harness.graph.graph_reads import GraphLetGo
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog
+
+if TYPE_CHECKING:
+    from harness.graph.edit_in_log import EditInLog
+    from harness.graph.graph import Graph
+
+
+class EditPartlyTakenBack(RuntimeError):
+    """An edit failed partway, and some of the files it wrote could not be put back as they were: changed by another hand
+    since the edit wrote them, or refused by the system. It names each with what it holds now, and what the edit failed
+    with."""
+
+    def __init__(self, failure: BaseException, files: dict[Path, str]) -> None:
+        if isinstance(failure, EditPartlyTakenBack):
+            failure = failure.failure
+        # What an edit that was not saved says of itself, that nothing changed, is not so here.
+        said = failure.failure.said if isinstance(failure, EditNotSaved) else str(failure)
+        super().__init__(f"{said}; the edit was not made and every other file is as it was before it, but these could not be put back, so look at each: {each_held(files)}")
+        self.failure = failure
+        self.files = list(files)
+
+
+def edit_whole(graph: Graph) -> AbstractContextManager[EditInLog]:
+    """Keep what this thread writes while the block runs as one edit's in graph's change log (``ChangeLog.edit_whole``),
+    asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
+    opened, as one still ending while this one started, is taken back first."""
+    if graph.changes.edit_made_here is None:
+        put_back = EditsLeftHalfway(graph).taken_back()
+        if put_back:
+            graph.reads.refresh([str(path) for path in put_back], apart=False, checks=False)
+    call = CALLS_BEING_ANSWERED.current
+    return graph.changes.edit_whole(call.chat_id if call is not None else "")
+
+
+class FilesOfEdit:
+    """*FilesOfEdit* runs an edit that writes several files, and takes it back when it fails partway: each file holds
+    what it did before, and the knowledge graph reads it again. The graph's texts note each file as it is written, moved
+    or taken away (``FileTexts.noted``), so an edit need not say which it changes; files are those it wants refused
+    before any is written when a hand changed one since the graph read it (*FileChangedOutside*), and folders those a
+    read makes nodes of that it changes."""
+
+    def __init__(self, graph: Graph, files: Iterable[Path] = (), folders: Iterable[Path] = ()) -> None:
+        self._graph = graph
+        # The folders a read makes nodes of that the edit changes, read again with the files put back.
+        self._folders = list(folders)
+        self._texts = graph.file_texts
+        self._named = [path.resolve() for path in dict.fromkeys(files)]
+        for path in self._named:
+            self._texts.of(path)
+
+    @contextmanager
+    def or_taken_back(self, but_for: tuple[type[Exception], ...] = (), is_read_again: bool = True) -> Iterator[None]:
+        """Run the edit; when it fails, put back each file it wrote, and take the changes it kept out of the log, an
+        edit of several changes having kept the earlier ones, then raise its failure again, or *EditPartlyTakenBack* when
+        a file could not be put back. A failure of but_for, and an edit that waits in the log (*EditWaitsInChangeLog*),
+        puts nothing back. The graph reads the files again but when is_read_again is false, for a write of an edit it
+        keeps. Until the edit is over the log holds each file's text before and after (``ChangeLog.edit_whole``), so the
+        next server takes it back when this one is killed (*EditsLeftHalfway*)."""
+        log = self._graph.changes
+        with edit_whole(self._graph), self._texts.noted() as noted, log.appended_here() as appended:
+            try:
+                yield
+                return
+            except (EditWaitsInChangeLog, *but_for):
+                raise
+            except BaseException as failed:
+                failure = failed
+            for change in reversed(appended):
+                if not log.is_withdrawn(change):
+                    log.withdraw(change)
+            left = self._taken_back(noted, is_read_again)
+        if left:
+            raise EditPartlyTakenBack(failure, left) from failure
+        raise failure
+
+    def _taken_back(self, noted: FilesNoted, is_read_again: bool) -> dict[Path, str]:
+        """Have each file the edit wrote hold what it did before it; answer those left as they are, each with what it
+        holds. A file whose write was refused is read again too, since its nodes may have the edit."""
+        left = {}
+        for path in reversed(list(noted.wrote)):
+            if holds := holds_still(self._texts, path, noted.before[path], [noted.wrote[path]], noted.folders_made.get(path)):
+                left[path] = holds
+        if is_read_again:
+            self._read_again([*dict.fromkeys([*self._named, *(path for path in noted.before if self._is_read(path))]), *self._folders])
+        return left
+
+    def _read_again(self, paths: list[Path]) -> None:
+        if not paths:
+            return
+        try:
+            self._graph.reads.refresh([str(path) for path in paths], apart=False, checks=False)
+        except GraphLetGo:
+            # Its holder let go of the graph meanwhile; the one it makes next reads the files as they are.
+            return
+
+    def _is_read(self, path: Path) -> bool:
+        """Whether the graph holds the file at path: one opened by names holds only those its calls opened."""
+        reads = self._graph.reads
+        return not reads.opened_by_names or reads.has_read(path)

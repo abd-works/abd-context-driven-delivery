@@ -1,4 +1,4 @@
-"""WritesAfterAnswer - the writes of a node edit in its other formats, made after the edit is answered."""
+"""WritesAfterAnswer - the drawings of a node edit, drawn after the edit is answered."""
 
 from __future__ import annotations
 
@@ -41,45 +41,36 @@ class DrawingsAwaitedInsideATurn(RuntimeError):
 
 
 class WritesAfterAnswer:
-    """The writes of the edits a view made, in every format but the node's own, waiting to be made after the edit was
-    answered: the view shows the edit once the change log and the graph hold it, and each format's badge stays yellow
-    until its file holds it, since writing drawings and code took longer than the person should wait for the view.
+    """The drawings of the edits made, waiting to be drawn after each edit was answered: every other format is written
+    before the answer (``PersistentNode.persist``), and a drawing's badge stays yellow until its file holds the edit,
+    since drawing took longer than the person should wait for a view.
 
-    The writes are made in the order the edits were, each while the change log's turn is held, as every edit is made:
-    a thread made for them takes the turn once the edit's call lets it go, and any other edit, or anything else that
-    takes the turn and asks first (``write_waiting_before_an_edit``), makes the writes still waiting itself, so a format
-    never writes an edit after a later one, and the next edit finds every file as the last one left it. A write the
-    process ends before is a change a format has not written, which the change log keeps and ``graph.synch`` writes.
+    One thread at a time draws them, in the order the edits were, each while the change log's turn is held, as every edit
+    is made, and lets go of the graph while it renders a model drawn apart from it (``graph_let_go``), so the next edit is
+    made meanwhile. No edit writes a drawing in its answer, so each drawing is still written in the order the edits were.
+    A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it (card
+    31d9b81ec20e). A drawing the process ends before is a change its format has not written, which the change log keeps
+    and the next load of the graph, or ``graph.synch``, draws.
 
-    The drawings' writes wait apart, and an edit does not make them first: one thread at a time draws them, in the order
-    the edits were, and lets go of the graph while it renders a model drawn apart from it (``graph_let_go``), so the next
-    edit is made meanwhile. No edit writes a drawing in its answer, so each drawing is still written in the order the
-    edits were. A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it
-    (card 31d9b81ec20e).
-
-    A write that fails is logged and the writes after it are still made (``_made``), so neither ``write_waiting`` nor the
-    next edit raises it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
-    answer tells before the failure reaches this log (``PersistentNode._written_unchanging``), its change waiting in the
+    A write that fails is logged and the writes after it are still made (``_made``), so ``write_waiting`` does not raise
+    it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
+    answer tells before the failure reaches this log (``PersistentNode._drawn_unchanging``), its change waiting in the
     change log for ``graph.synch`` (card 875265a2c6b8)."""
 
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
-        self._waiting: deque[Callable[[], None]] = deque()
         self._drawings: deque[Callable[[], None]] = deque()
         self._drawings_behind: deque[Callable[[], bool]] = deque()
         # Held by the one thread drawing the drawings waiting, taken before the change log's turn.
         self._drawing = threading.Lock()
 
-    def add(self, write: Callable[[], None], drawn: Callable[[], None] | None = None) -> None:
-        """Make write, then drawn, the edit's drawings, once the call that made the edit is answered
+    def add(self, drawn: Callable[[], None]) -> None:
+        """Draw an edit's drawings (drawn) once the call that made the edit is answered
         (``CallsBeingAnswered.once_answered``) and the change log's turn is free. An edit may work on after it is logged
-        and its turn is over: an aggregate's rename moves the folder of its code then, and a thread started at once
-        wrote that code halfway through the move, in the file the rename was taking away, so the write was told as
-        failed one time in fifteen (card d8a4494eed73)."""
-        self._waiting.append(write)
-        if drawn is not None:
-            self._drawings.append(drawn)
-        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start)
+        and its turn is over: an aggregate's rename moves the folder of its code then, and a thread started at once wrote
+        halfway through the move (card d8a4494eed73)."""
+        self._drawings.append(drawn)
+        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="drawings written after an edit's answer", daemon=True).start)
 
     def add_drawings_behind(self, drawn: list[Callable[[], bool]]) -> None:
         """Make each of drawn after the call being answered, again for as long as it says another drawing waits: the
@@ -88,24 +79,15 @@ class WritesAfterAnswer:
         if not drawn:
             return
         self._drawings_behind.extend(drawn)
-        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._written_then_drawn, name="drawings written after a graph's load", daemon=True).start)
-
-    def write_waiting_before_an_edit(self) -> None:
-        """Make every write still waiting but the drawings', in the order they were added, while holding the change
-        log's turn: what an edit makes before it is made. One that fails is not raised here, where it would refuse the
-        next edit for a change not its own: it is told to the chat and logged (``_made``)."""
-        with self._log.taking_turns:
-            while self._waiting:
-                self._made(self._waiting.popleft())
+        CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="drawings written after a graph's load", daemon=True).start)
 
     def write_waiting(self) -> None:
-        """Make every write still waiting, the drawings' too, in the order they were added; a drawing another thread is
+        """Draw every drawing still waiting, in the order they were added; a drawing another thread is
         drawing is waited for. Refused for a thread that holds the change log's turn (*DrawingsAwaitedInsideATurn*), since
         the thread drawing takes the turn and the graph's reads back to write. A write that fails is not raised here: it
         is told to the chat and logged (``_made``)."""
         if self._log.holds_turn:
             raise DrawingsAwaitedInsideATurn(self._log.file)
-        self.write_waiting_before_an_edit()
         self._draw_waiting()
 
     @staticmethod
@@ -136,8 +118,7 @@ class WritesAfterAnswer:
             yield
         graph.reads.refused_once_let_go()
 
-    def _written_then_drawn(self) -> None:
-        self.write_waiting_before_an_edit()
+    def _drawn_after_answers(self) -> None:
         token = _DRAWING_AFTER_ANSWERS.set(True)
         try:
             self._draw_waiting()
@@ -166,10 +147,9 @@ class WritesAfterAnswer:
 
     def _made(self, write: Callable[[], None]) -> None:
         """Make write, logging one that fails, with its error, so the writes after it are still made: this thread is the
-        last that could catch it, and one failure ended it with every later drawing left waiting (card 5503fe95fede),
-        or, in a format besides the drawings, left its own edit's drawing undrawn and refused the next edit (issue
-        #230). The node's write has told the chat of it already (*WriteFailuresTold*,
-        ``PersistentNode._written_unchanging``). A write of a graph its holder let go of meanwhile stops with
+        last that could catch it, and one failure ended it with every later drawing left waiting (card 5503fe95fede).
+        The node's write has told the chat of it already (*WriteFailuresTold*,
+        ``PersistentNode._drawn_unchanging``). A write of a graph its holder let go of meanwhile stops with
         *GraphLetGo*, logged naming the graph: its change waits in the log for the graph the holder makes next."""
         try:
             write()

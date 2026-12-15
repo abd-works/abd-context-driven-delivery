@@ -11,15 +11,26 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
+from typing import BinaryIO, TextIO
 
 from harness.agent_tools.thread_waits import WaitedLock
+from harness.graph.edit_in_log import EditInLog, EditProcess, FileWrite
 from harness.graph.file_lines import long_path
 from harness.graph.removal_places import NAMED_BEFORE_CLAUDE_ARTIFACT, RemovalPlaces, format_named_now
 from harness.annotations.name import Name
 from harness.installation.data_class import data_field
+from harness.process.file_swap import FileSwap
+from harness.process.lock_file import LockFile
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
 CHANGE_LOG_FILE_NAME = "change-log.jsonl"
+# How long a write of the log waits for another process writing it, as a cdd server ending does while the one started in
+# its place opens the log.
+_LOCK_SECONDS = 10.0
+# How much the lines of answered edits may hold, which nothing reads again, before the log is written without them.
+_SPENT_BYTES = 5_000_000
+# How much of the log's end is read at a time to find where its last whole line ends.
+_LOOKED_BACK = 65536
 
 
 class ChangeSource(str, Enum):
@@ -378,6 +389,8 @@ class ChangeLog:
     def __init__(self, file: Path | None) -> None:
         self._file = Path(file) if file is not None else None
         self._lock = threading.RLock()
+        # The lock the processes that write the log's file take turns by, used while this one's own lock is held.
+        self._file_lock = LockFile(long_path(self._file.with_name(f"{self._file.name}.lock")), _LOCK_SECONDS) if self._file is not None else None
         # The lock edits take turns by, apart from the lock that keeps the log's lines whole, so the log is read while
         # an edit is being made.
         self._turns = EditTurn()
@@ -403,6 +416,14 @@ class ChangeLog:
         # The changes taken out of the log, by their positions (``withdraw``), as the log now on disk says: one that
         # replaced it counts its positions from the start again.
         self._withdrawn: set[int] = set()
+        # Those withdrawn through this log, each itself: a drawing may still wait for one once a trimmed log, read again,
+        # no longer says it was withdrawn.
+        self._withdrawn_here: list[NodeChange] = []
+        # Each edit the log holds that no line says was answered or taken back, by its id: the one a thread makes now, one
+        # another process makes, and one whose process ended halfway (``left_halfway``).
+        self._unanswered: dict[str, EditInLog] = {}
+        # How much the lines of the edits answered since the last trim hold.
+        self._spent = 0
         # The size and modification time of the file as this log last read or wrote it, so a file deleted or replaced
         # since, as a session's folder taken away between two runs is, is read again; none for a file not there.
         self._seen: tuple[int, int] | None = None
@@ -428,11 +449,89 @@ class ChangeLog:
         finally:
             self._held = None
             with self._lock:
-                self._written_lines([_position_line(written.key, position) for written, position in held.kept.items()
-                                     if position > held.before.get(written.key, 0)])
+                self._places_kept([_position_line(written.key, position) for written, position in held.kept.items()
+                                   if position > held.before.get(written.key, 0)])
                 for written, position in held.kept.items():
                     self._positions[written.key] = position
-                self._written_lines([_taken_line(key, at) for key, taken in held.taken.items() for at in sorted(taken)])
+                self._places_kept([_taken_line(key, at) for key, taken in held.taken.items() for at in sorted(taken)])
+
+    ## the files of each edit, kept before they are written
+
+    @contextmanager
+    def edit_whole(self, chat: str = "") -> Iterator[EditInLog]:
+        """Keep each write of a file this thread makes while the block runs as one edit's, asked for by chat, until it is
+        answered as the block ends: an edit the log says nothing more of was cut off halfway, and the next server takes it
+        back (``left_halfway``). The places the formats move to meanwhile are kept on disk with that last line, in one
+        write, so no format has passed a change that is taken back. A block inside another's is part of that edit."""
+        outer = self.edit_made_here
+        if outer is not None:
+            yield outer
+            return
+        edit = self._making.edit = EditInLog(EditProcess.current(), chat)
+        try:
+            yield edit
+        finally:
+            self._making.edit = None
+            with self._lock:
+                self._answered(edit)
+
+    @property
+    def edit_made_here(self) -> EditInLog | None:
+        """The edit this thread makes now (``edit_whole``); none outside one."""
+        return getattr(self._making, "edit", None)
+
+    def write_kept(self, write: FileWrite) -> None:
+        """Keep write, which the edit made on this thread is about to make, on disk before the file is written; nothing
+        outside an edit, as for a drawing, which is drawn from the graph again."""
+        edit = self.edit_made_here
+        if edit is None:
+            return
+        with self._lock:
+            self._read()
+            edit.writes.append(write)
+            self._unanswered[edit.id] = edit
+            line = edit.line_of(write)
+            self._spent += len(line)
+            self._written_line(line)
+
+    @property
+    def left_halfway(self) -> list[EditInLog]:
+        """Each edit the log never says was answered, whose process is gone, the last begun first."""
+        with self._lock:
+            self._read()
+            return [edit for edit in reversed(list(self._unanswered.values())) if edit.process.is_gone]
+
+    def taken_back(self, edit: EditInLog) -> None:
+        """Keep that edit, left halfway, was taken back: the changes it appended leave the log with it, in one line."""
+        with self._lock:
+            self._written_line(json.dumps({"edit": edit.id, "taken_back": edit.positions}))
+            self._let_go_of(edit, edit.positions)
+
+    def _answered(self, edit: EditInLog) -> None:
+        if edit.places or edit.id in self._unanswered:
+            self._written_line(json.dumps({"edit": edit.id, "answered": [json.loads(place) for place in edit.places]}))
+        self._unanswered.pop(edit.id, None)
+        if self._spent > _SPENT_BYTES:
+            # No change is at the position before the first: the trim drops the answered edits' lines alone.
+            self.trim_to(0)
+
+    def _let_go_of(self, edit: EditInLog, positions: list[int]) -> None:
+        self._unanswered.pop(edit.id, None)
+        gone = set(positions)
+        self._changes = [each for each in self._changes if each.position not in gone]
+        self._withdrawn |= gone
+        for failures in self._failed.values():
+            for position in gone:
+                failures.pop(position, None)
+
+    def _places_kept(self, lines: list[str]) -> None:
+        """Keep lines, each a format's place in the log: with the line that answers the edit made on this thread, else
+        at once."""
+        edit = self.edit_made_here
+        if edit is None:
+            self._written_lines(lines)
+        else:
+            edit.places.extend(lines)
 
     @property
     def taking_turns(self) -> EditTurn:
@@ -486,7 +585,13 @@ class ChangeLog:
         with self._lock:
             self._read()
             logged = change.at(self._last + 1)
-            self._written_line(logged.line)
+            edit = self.edit_made_here
+            if edit is None:
+                self._written_line(logged.line)
+            else:
+                edit.positions.append(logged.position)
+                self._unanswered[edit.id] = edit
+                self._written_line(json.dumps({**json.loads(logged.line), **edit.named}, ensure_ascii=False))
             self._changes.append(logged)
             self._last = logged.position
             for appended in getattr(self._making, "appended", ()):
@@ -512,12 +617,13 @@ class ChangeLog:
             self._written_line(json.dumps({"withdrawn": change.position}))
             self._changes = [each for each in self._changes if each.position != change.position]
             self._withdrawn.add(change.position)
+            self._withdrawn_here.append(change)
             for failures in self._failed.values():
                 failures.pop(change.position, None)
 
     def is_withdrawn(self, change: NodeChange) -> bool:
         """Whether change was taken out of the log since, so no write still waiting for it is made."""
-        return change.position in self._withdrawn
+        return change.position in self._withdrawn or any(each is change for each in self._withdrawn_here)
 
     def after(self, position: int) -> list[NodeChange]:
         """Each change after position, in the order made."""
@@ -556,7 +662,7 @@ class ChangeLog:
             if self._held is not None:
                 self._held.taking(written, position)
             else:
-                self._written_line(_taken_line(written.key, position))
+                self._places_kept([_taken_line(written.key, position)])
             self._taken.setdefault(written.key, set()).add(position)
 
     def left_waiting(self, written: FidelityFormat, missed: list[int]) -> None:
@@ -596,7 +702,7 @@ class ChangeLog:
             if self._held is not None:
                 self._held.passing(written, position, self._positions.get(written.key, 0))
             else:
-                self._written_line(_position_line(written.key, position))
+                self._places_kept([_position_line(written.key, position)])
             self._positions[written.key] = position
 
     def took(self, written: FidelityFormat, position: int) -> None:
@@ -605,7 +711,7 @@ class ChangeLog:
         refused an earlier change. A synch passes it rather than writing it twice."""
         with self._lock:
             self._read()
-            self._written_line(_taken_line(written.key, position))
+            self._places_kept([_taken_line(written.key, position)])
             self._taken.setdefault(written.key, set()).add(position)
 
     def has_taken(self, written: FidelityFormat, position: int) -> bool:
@@ -698,22 +804,27 @@ class ChangeLog:
     def trim_to(self, position: int) -> None:
         """Drop each change up to position, which every format and the saved graph hold, and keep the rest: the file
         read again first, since another cdd server may have appended to it, as one started in this one's place does
-        while this one saves on its way out. A log kept in memory has no file to read again, and keeps what it holds."""
-        with self._lock:
+        while this one saves on its way out. A log kept in memory has no file to read again, and keeps what it holds.
+        The lines of an edit not answered stay, whoever makes it, and those of an answered one go. The log is written
+        beside itself and swapped in (*FileSwap*): emptied first, a server stopped meanwhile lost every change it held."""
+        with self._lock, self._locked():
             if self._file is not None:
                 self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
             self._read()
+            self._spent = 0
             kept = [change for change in self._changes if change.position > position]
             self._changes = kept
             if self._file is None:
                 return
-            lines = [json.dumps({"last": self._last}), *(change.line for change in kept), *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
-            long_path(self._file.parent).mkdir(parents=True, exist_ok=True)
-            with open(long_path(self._file), "w", encoding="utf-8", newline="\n") as written:
-                written.write("".join(f"{line}\n" for line in lines))
-                written.flush()
-                os.fsync(written.fileno())
+            made_by = {at: edit for edit in self._unanswered.values() for at in edit.positions}
+            lines = [json.dumps({"last": self._last}), *(self._line_of(change, made_by.get(change.position)) for change in kept), *(edit.line_of(write) for edit in self._unanswered.values() for write in edit.writes), *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
+            FileSwap(long_path(self._file)).write_through(lambda written: _on_disk_whole(written, "".join(f"{line}\n" for line in lines)))
             self._seen = self._on_disk()
+
+    @staticmethod
+    def _line_of(change: NodeChange, made_by: EditInLog | None) -> str:
+        """The line of the log that keeps change, naming the edit that made it until it is answered."""
+        return change.line if made_by is None else json.dumps({**json.loads(change.line), **made_by.named}, ensure_ascii=False)
 
     @property
     def _first_held(self) -> int:
@@ -723,32 +834,55 @@ class ChangeLog:
         self._written_lines([line])
 
     def _written_lines(self, lines: list[str]) -> None:
-        """Append lines to the file, flushed and synced to disk once; nothing for no lines, or a log kept in memory."""
+        """Append lines to the file, flushed and synced to disk once; nothing for no lines, or a log kept in memory. What a
+        server stopped in the middle of a line left of it is cut off first: the next line joined it, and every read of the
+        log then failed (*ChangeLogUnreadable*)."""
         if self._file is None or not lines:
             return
-        long_path(self._file.parent).mkdir(parents=True, exist_ok=True)
-        with open(long_path(self._file), "a", encoding="utf-8", newline="\n") as log:
-            log.write("".join(f"{line}\n" for line in lines))
+        with self._locked(), open(long_path(self._file), "a+b") as log:
+            log.truncate(_end_of_last_line(log))
+            log.write("".join(f"{line}\n" for line in lines).encode("utf-8"))
             log.flush()
             os.fsync(log.fileno())
         self._seen = self._on_disk()
 
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """Hold the log's file for one write of it, waiting for another process that writes it; nothing for a log kept in
+        memory."""
+        if self._file is None:
+            yield
+            return
+        with self._file_lock.held():
+            yield
+
     def _read(self) -> None:
         """Read the file once, and again when it was deleted or replaced since this log last read or wrote it: what the
         log held then is gone with the file, failed writes and all, so no format is held behind on changes the file no
-        longer keeps."""
+        longer keeps. A last line with no end is one a server was stopped in the middle of, whose edit was never answered,
+        so it is left out. What an edit made on a thread of this process has done so far stays, though its formats' places
+        are on disk only once it is answered."""
         on_disk = self._on_disk()
         if self._changes is not None:
             if on_disk == self._seen:
                 return
             self._positions, self._taken, self._last, self._failed = {}, {}, 0, {}
         self._changes, self._withdrawn, self._seen = [], set(), on_disk
-        if self._seen is None:
-            return
+        here = {id: edit for id, edit in self._unanswered.items() if edit.process == EditProcess.current()}
+        self._unanswered = {}
+        if self._seen is not None:
+            self._lines_read()
+        self._unanswered.update(here)
+        for edit in here.values():
+            for place in edit.places:
+                self._take_said(json.loads(place))
+
+    def _lines_read(self) -> None:
+        """Take what each line of the log's file says."""
         try:
             with open(long_path(self._file), encoding="utf-8") as log:
                 for number, line in enumerate(log, start=1):
-                    if line.strip():
+                    if line.strip() and line.endswith("\n"):
                         self._take(line, number)
         except ChangeLogUnreadable:
             # Read again from the start next time, so the log is never held as the changes before the line it refused.
@@ -773,7 +907,9 @@ class ChangeLog:
             raise ChangeLogUnreadable(self._file, number, read, str(unreadable)) from unreadable
 
     def _take_said(self, said: dict) -> None:
-        if "withdrawn" in said:
+        if "edit" in said and "position" not in said:
+            self._take_of_edit(said)
+        elif "withdrawn" in said:
             self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
             self._withdrawn.add(int(said["withdrawn"]))
         elif "last" in said:
@@ -791,5 +927,38 @@ class ChangeLog:
             self._positions[str(said["format"])] = int(said["passed"])
         else:
             change = NodeChange.from_line(said)
+            if "edit" in said:
+                self._unanswered.setdefault(str(said["edit"]), EditInLog.from_named(said)).positions.append(change.position)
             self._changes.append(change)
             self._last = max(self._last, change.position)
+
+    def _take_of_edit(self, said: dict) -> None:
+        """Take a line about one edit: a write of a file it is about to make, or that it was answered or taken back."""
+        edit = str(said["edit"])
+        if "answered" in said:
+            self._unanswered.pop(edit, None)
+            for place in said["answered"]:
+                self._take_said(place)
+        elif "taken_back" in said:
+            self._let_go_of(self._unanswered.get(edit) or EditInLog(EditProcess.current(), id=edit), [int(at) for at in said["taken_back"]])
+        else:
+            self._unanswered.setdefault(edit, EditInLog.from_named(said)).writes.append(FileWrite.from_said(said))
+
+
+def _on_disk_whole(written: TextIO, text: str) -> None:
+    written.write(text)
+    written.flush()
+    os.fsync(written.fileno())
+
+
+def _end_of_last_line(log: BinaryIO) -> int:
+    """Where the last line of log that has an end ends: its length, but for one a server was stopped in the middle of."""
+    end = log.seek(0, os.SEEK_END)
+    while end:
+        start = max(0, end - _LOOKED_BACK)
+        log.seek(start)
+        found = log.read(end - start).rfind(b"\n")
+        if found >= 0:
+            return start + found + 1
+        end = start
+    return 0

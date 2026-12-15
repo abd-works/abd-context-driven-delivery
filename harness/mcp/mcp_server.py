@@ -12,7 +12,7 @@ import re
 import socket
 import sys
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +51,7 @@ from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
 from harness.mcp.server_watch import SERVER_WATCH
-from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line
+from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line, kept_hearing
 
 logger = logging.getLogger(__name__)
 BUILTIN_PING_TOOL = "cdd.ping"
@@ -1227,8 +1227,10 @@ class ChatProtocol:
         if call.request.tool == BUILTIN_PING_TOOL:
             return PONG
         seconds = self._host.checkout_toolsets.call_seconds(call.request.tool)
+        say = self._progress_said()
         try:
-            return await self._tool_calls.run(call, seconds, self._progress_reporter())
+            async with kept_hearing(say, call.request.tool):
+                return await self._tool_calls.run(call, seconds, self._progress_reporter(say))
         except ToolCallStopped:
             if not self._host.checkout_toolsets.is_idempotent(call.request.tool):
                 raise
@@ -1245,11 +1247,10 @@ class ChatProtocol:
         finally:
             self.answering_again -= 1
 
-    def _progress_reporter(self) -> Callable[[str], None] | None:
-        """Sends a tool's progress reports as notifications for its call, when the caller asked for them with a progress
-        token, on the stream that answers the call: a client that opens no stream of its own, as a page's connection
-        opens none, hears them there. The tool runs on a worker thread, so each report goes back through the event
-        loop, at most four a second (*ThrottledReporter*), however often the tool reports."""
+    def _progress_said(self) -> Callable[[str], Awaitable[None]] | None:
+        """Sends what it is given as a progress notification for the call being answered, when the caller asked for them
+        with a progress token, on the stream that answers the call: a client that opens no stream of its own, as a page's
+        connection opens none, hears it there. None when the caller asked for none."""
         context = self._request_context()
         if context is None:
             return None
@@ -1258,10 +1259,22 @@ class ChatProtocol:
             return None
         reported = iter(range(1, sys.maxsize))
 
+        async def said(message: str) -> None:
+            await context.session.send_progress_notification(token, next(reported), None, message, context.request_id)
+
+        return said
+
+    @staticmethod
+    def _progress_reporter(say: Callable[[str], Awaitable[None]] | None) -> Callable[[str], None] | None:
+        """Says a tool's progress reports: the tool runs on a worker thread, so each goes back through the event loop, at
+        most four a second (*ThrottledReporter*), however often the tool reports."""
+        if say is None:
+            return None
+
         def report(message: str) -> None:
             import anyio.from_thread
 
-            anyio.from_thread.run(context.session.send_progress_notification, token, next(reported), None, message, context.request_id)
+            anyio.from_thread.run(say, message)
 
         return ThrottledReporter(report)
 

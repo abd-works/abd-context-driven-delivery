@@ -3,6 +3,9 @@ import logging
 import os
 import sys
 import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -16,7 +19,8 @@ from mamba import after, before, context, description, it
 
 import harness.metrics.watch as watch_module
 from harness.agent_tools.chat_pointer import ChatPointer
-from harness.agent_tools.tool_call import OpenGraph, ToolCall, ToolRequest
+from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, OpenGraph, ToolCall, ToolRequest
 from harness.mcp.server_watch import RunBeside, ServerWatch
 from harness.mcp.tool_calls import ThrottledReporter
 from harness.metrics.limit_break import WatchedWork
@@ -48,6 +52,26 @@ def _tools(is_long: bool = False, waits_for_news: bool = False) -> SimpleNamespa
 
 def _renames_books(call: ToolCall) -> WatchedWork | None:
     return WatchedWork(BOOK_RENAMED, "one-book", "node edits", action="book.rename of 1 book", asked_by=call.chat_id) if call.request.tool == "book.rename" else None
+
+
+@contextmanager
+def _waiting_behind(tool: str) -> Iterator[int]:
+    """A thread that waits for a lock a call of tool holds, which is let go of as the block ends."""
+    lock, waits = WaitedLock(), threading.Event()
+
+    def waiting() -> None:
+        waits.set()
+        with lock:
+            pass
+
+    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(tool=tool))), lock:
+        thread = threading.Thread(target=waiting)
+        thread.start()
+        waits.wait(5)
+        while not lock.waiters:
+            time.sleep(0.001)
+        yield thread.ident
+    thread.join(5)
 
 
 with description("the server watch") as self:
@@ -137,6 +161,14 @@ with description("the server watch") as self:
             self.watch.began(FakeRun("board.show", held=31))
             self.clock.pass_seconds(60)
             expect([(each.action, each.cause) for each in self.told]).to(equal([("board.show", "the work of board.show")]))
+
+        # The person, 2026-12-15: whoever waits 30 seconds is stopped, however ordinary the work they wait behind is.
+        with it("should tell at 30 seconds of one that waits behind a call that may take minutes, by that call's work"):
+            self.watch.began(FakeRun("validate.validate", held=1, tools=_tools(is_long=True)))
+            with _waiting_behind("validate.validate") as thread:
+                self.watch.began(FakeRun("board.show", thread=thread))
+                self.clock.pass_seconds(31)
+            expect([(each.action, each.figure, each.cause) for each in self.told]).to(equal([("board.show", 30, "the work of validate.validate")]))
 
         with it("should tell of one that says it may take minutes only after 10 minutes"):
             self.watch.began(FakeRun("board.show", tools=_tools(is_long=True)))

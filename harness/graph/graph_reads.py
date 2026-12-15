@@ -24,6 +24,7 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.skipped_folders import WALKS
+from harness.graph.edits_left_halfway import EditsLeftHalfway
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
@@ -314,6 +315,7 @@ class GraphReads:
             graph.scope = LoadScope(folder, [])
             graph.manifest = None
             self.opened_by_names = False
+            EditsLeftHalfway(graph).taken_back()
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 

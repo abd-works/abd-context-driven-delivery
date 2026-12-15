@@ -1,15 +1,18 @@
 """The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
 
 import json
+import os
 import shutil
 import threading
 import time
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from expects import be_a, be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.edit_in_log import EditProcess, FileWrite
 from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, EditTurn, FidelityFormat, NodeChange
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -151,6 +154,12 @@ with description("the change log a graph keeps its edits in"):
                 read_back = ChangeLog(self.file)
                 read_back.after(0)
                 expect([log.is_withdrawn(self.logged) for log in (self.log, read_back)]).to(equal([True, True]))
+
+            with it("should say so of it still once the log was trimmed and its file read again"):
+                self.log.trim_to(0)
+                self.file.write_text(self.file.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="\n")
+                self.log.after(0)
+                expect(self.log.is_withdrawn(self.logged)).to(equal(True))
 
             # A change of a log that replaced this one was taken for the withdrawn change of its position, so no format
             # wrote it and nobody was told.
@@ -413,6 +422,76 @@ with description("the change log a graph keeps its edits in"):
 
         with it("should follow the node to the kebab case of its new name under the same parent"):
             expect(ChangeLog(self.file).path_since("orders/place-order", 0)).to(equal("customer-orders/place-order"))
+
+
+def _an_edit(log: ChangeLog, chat: str = "") -> AbstractContextManager:
+    # Mamba reads a `with` on an attribute's method as a context of its own.
+    return log.edit_whole(chat)
+
+
+def _of_process(log: Path, process: EditProcess) -> None:
+    """Have each edit the log's file holds be process's."""
+    lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    log.write_text("".join(json.dumps({**line, "process": [process.pid, process.started]} if "process" in line else line) + "\n" for line in lines), encoding="utf-8")
+
+
+# Card 9e638dacde0f: a server killed between two files of one edit left half of it made, with nobody told.
+with description("the files of an edit, kept in the change log before they are written"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.file = self.folder / "change-log.jsonl"
+        self.log = ChangeLog(self.file)
+        self.write = FileWrite("map.md", "one\ntwo\nthree\n", "one\n2\nthree\n")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("while the edit is made"):
+        with before.each:
+            with _an_edit(self.log, "a-chat"):
+                self.log.append(_change("Orders"))
+                self.log.wrote(MARKDOWN, 1)
+                self.log.write_kept(self.write)
+                self.halfway, self.passed = self.file.read_bytes(), self.log.position_of(MARKDOWN)
+
+        with it("should be read back by the next server as an edit left halfway, its process gone"):
+            self.file.write_bytes(self.halfway)
+            _of_process(self.file, EditProcess(1, "2001-01-01T00:00:00+00:00"))
+            [left] = ChangeLog(self.file).left_halfway
+            expect((left.chat, left.positions, left.writes)).to(equal(("a-chat", [1], [self.write])))
+
+        with it("should not be taken back while the process that makes it runs"):
+            self.file.write_bytes(self.halfway)
+            _of_process(self.file, EditProcess.of(os.getppid()))
+            expect(ChangeLog(self.file).left_halfway).to(equal([]))
+
+        with it("should have no format past its change on disk until it is answered"):
+            self.file.write_bytes(self.halfway)
+            expect([ChangeLog(self.file).position_of(MARKDOWN), self.passed]).to(equal([0, 1]))
+
+        with it("should leave nothing to take back once it is answered, its change kept and its format past it"):
+            read_back = ChangeLog(self.file)
+            expect([read_back.left_halfway, len(read_back.after(0)), read_back.position_of(MARKDOWN)]).to(equal([[], 1, 1]))
+
+        with it("should keep its files in a log trimmed while it is made"):
+            with _an_edit(self.log):
+                self.log.write_kept(self.write)
+                self.log.trim_to(0)
+                _of_process(self.file, EditProcess(1, "2001-01-01T00:00:00+00:00"))
+                expect([each.writes for each in ChangeLog(self.file).left_halfway]).to(equal([[self.write]]))
+
+    with context("with the line of one cut short as its server was killed"):
+        with before.each:
+            self.log.append(_change("Orders"))
+            with open(self.file, "ab") as cut:
+                cut.write(b'{"edit": "e1", "process": [1, ""], "chat": "", "file": "map.md", "bef')
+
+        with it("should leave that line out, the file not yet written"):
+            expect([len(ChangeLog(self.file).after(0)), ChangeLog(self.file).left_halfway]).to(equal([1, []]))
+
+        with it("should keep the next change on a line of its own"):
+            ChangeLog(self.file).append(_change("Refunds"))
+            expect([change.arguments["name"] for change in ChangeLog(self.file).after(0)]).to(equal(["Orders", "Refunds"]))
 
 
 with description("the turn the edits of one change log take"):

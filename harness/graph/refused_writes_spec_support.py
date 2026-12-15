@@ -3,7 +3,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 
 from harness.graph import file_texts
 from harness.process.file_swap import FileSwap
@@ -16,10 +15,10 @@ def writes_refused(*files: Path) -> Iterator[None]:
     held = {file.resolve() for file in files}
 
     class Refusing(FileSwap):
-        def write_text(self, text: str, **named: Any) -> None:
+        def write_bytes(self, data: bytes) -> None:
             if self._target.resolve() in held:
                 raise PermissionError(13, "the file is held open", str(self._target))
-            super().write_text(text, **named)
+            super().write_bytes(data)
 
     file_texts.FileSwap = Refusing
     try:

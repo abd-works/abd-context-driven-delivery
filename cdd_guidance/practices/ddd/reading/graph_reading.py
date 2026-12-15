@@ -46,7 +46,7 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
-from harness.graph.files_written_together import FilesWrittenTogether
+from harness.graph.files_of_edit import FilesOfEdit
 from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
 from cdd_guidance.practices.ddd.reading.section_lines import SectionLines
 from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames, name_of_context
@@ -300,9 +300,9 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def sections_edited(self, file: str) -> Iterator[None]:
         """Run an edit of the sections file, a document that describes the domain, heads, with the own file of each
         bounded context linking them kept true (*ContextFileLinks*); when one of the files cannot be written, each is
-        put back and the graph reads them again (*FilesWrittenTogether*)."""
+        put back and the graph reads them again (*FilesOfEdit*)."""
         links = ContextFileLinks(self, file)
-        with FilesWrittenTogether(self.graph, [self.root / file, *links.files]).or_put_back(), links.kept():
+        with FilesOfEdit(self.graph, [self.root / file, *links.files]).or_taken_back(), links.kept():
             yield
 
     def anchors_in(self, file: str) -> dict[int, str]:

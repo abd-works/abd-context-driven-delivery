@@ -91,7 +91,7 @@ with description("a rename that fails while another hand changes a file it wrote
         expect(self.texts).to(equal({**_FILES, "use/first.py": "# mine\n"}))
 
     with it("should name that file and what it holds, and not say that nothing changed"):
-        expect(self.said).to(start_with("EditPartlyPutBack"))
+        expect(self.said).to(start_with("EditPartlyTakenBack"))
         expect(self.said).to(contain("first.py holds what another hand wrote there since the edit wrote it"))
         expect(self.said).not_to(contain("nothing changed"))
 

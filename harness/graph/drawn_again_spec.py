@@ -454,7 +454,6 @@ class _EditsOfADrawing:
     def renamed(self, was: str, now: str, *nodes: tuple[str, str]) -> None:
         """Rename the node at was to now, the graph then holding nodes, and leave its drawing to be drawn after."""
         with self._holding():
-            self.writes.write_waiting_before_an_edit()
             before = self._again().before(self.formats, self.graph, self.file, self.root, was)
             self._logged(was, "rename", {"name": dict(nodes)[now]})
             self.graph.model = DrawnModel(*nodes)
@@ -504,7 +503,6 @@ class _EditsOfADrawing:
         """Remove the node at path, the graph then holding nodes, and leave its drawing to be drawn after: its own cells
         taken off, or the cells that draw it drawn again when it has none (*PersistentNode* ``write_in``)."""
         with self._holding():
-            self.writes.write_waiting_before_an_edit()
             before = self._again().before_removal(self.formats, self.graph, self.file, self.root, path)
             self._logged(path, "remove", {})
             self.graph.model = DrawnModel(*nodes)
@@ -522,7 +520,7 @@ class _EditsOfADrawing:
             with self._holding():
                 draw()
 
-        self.writes.add(lambda: None, drawn)
+        self.writes.add(drawn)
 
     def _again(self) -> DrawnAgain:
         return DrawnAgain(self.stamps, self.drawing, _DRAWIO)

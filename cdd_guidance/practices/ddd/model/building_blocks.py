@@ -19,7 +19,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.installation.data_class import data_field
 from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.files_written_together import FilesWrittenTogether
+from harness.graph.files_of_edit import FilesOfEdit
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
@@ -152,8 +152,8 @@ class DomainNode(PersistentNode):
 
     def edited_with_code(self, operation: str, edit: "Callable[[DescribedSections, int], None]", in_code: ClassInCode, taken: "Callable[[], None] | None" = None) -> None:
         """Make operation by edit in the document that describes this node (``document_edited``) and by in_code in the
-        code that declares it; when one of the files cannot be written, each is put back (*FilesWrittenTogether*)."""
-        with self.files_together(in_code.files).or_put_back():
+        code that declares it; when one of the files cannot be written, each is put back (*FilesOfEdit*)."""
+        with self.files_together(in_code.files).or_taken_back():
             self.document_edited(operation, edit, taken)
             in_code.made()
 
@@ -174,12 +174,12 @@ class DomainNode(PersistentNode):
             reading.ids_as_read(place.file)
             raise
 
-    def files_together(self, others: list[str]) -> FilesWrittenTogether:
+    def files_together(self, others: list[str]) -> FilesOfEdit:
         """The document that describes this node and others, files an edit of it writes too, by their paths from the
-        practice's root, kept as they are so an edit that fails partway puts them back (*FilesWrittenTogether*)."""
+        practice's root, kept as they are so an edit that fails partway puts them back (*FilesOfEdit*)."""
         place = self._graph_node.practice.reading.document_place(self._graph_node)
         written = [*([place.file] if place is not None else []), *others]
-        return FilesWrittenTogether(self.persisted_on, [Path(self._source_root) / file for file in written])
+        return FilesOfEdit(self.persisted_on, [Path(self._source_root) / file for file in written])
 
     @property
     @data_field
@@ -603,14 +603,14 @@ class DomainClass(DomainNode, OoadClass):
     def rename(self, name: str) -> "DomainClass":
         """Rename this building block on its card, in its code and wherever another node of its file names it, and
         answer it. A root's repository is called after it, so the repository called `{Root}Repository` is renamed too;
-        when either rename fails, both are put back (*FilesWrittenTogether*)."""
+        when either rename fails, both are put back (*FilesOfEdit*)."""
         node = self._graph_node
         parts = AggregateParts.holding(node) if node.type == "EntityRoot" else None
         repository = parts.repository if parts is not None else None
         keeps_name = repository is not None and repository.name == TacticalClass(self).repository_name
         if self.persisted_on.changes.is_making:
             return self._renamed(name)
-        with FilesWrittenTogether(self.persisted_on).or_put_back(but_for=(FileChangedOutside,)):
+        with FilesOfEdit(self.persisted_on).or_taken_back(but_for=(FileChangedOutside,)):
             renamed = self._renamed(name)
             if keeps_name:
                 DomainClass.from_graph_node(repository, node.practice, self.change_file)._renamed(f"{name}Repository")
@@ -645,7 +645,7 @@ class DomainClass(DomainNode, OoadClass):
         goes with it to the code that declares parent's classes (*BlockClassMove*). A move that takes an aggregate's
         only root from its parts, puts a second root or repository in parent, or leaves its class no file to go to, is
         refused before any line is written (*AggregateRuleBroken*, *ClassNotMovable*); one that fails partway puts its
-        card and each code file back (*FilesWrittenTogether*)."""
+        card and each code file back (*FilesOfEdit*)."""
         node = self._graph_node
         place = node.practice.reading.document_place
         card_place = place(node)
@@ -668,7 +668,7 @@ class DomainClass(DomainNode, OoadClass):
         def taken() -> None:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
 
-        with self.files_together(class_move.files if class_move is not None else []).or_put_back():
+        with self.files_together(class_move.files if class_move is not None else []).or_taken_back():
             self.document_edited("move_under", edited, taken)
             if class_move is not None:
                 class_move.made(left, joined)
@@ -761,7 +761,7 @@ class DomainClass(DomainNode, OoadClass):
         since the edit goes on with this node."""
         node, naming = self._graph_node, {owner.path for owner in self._cards_naming}
         in_code = ClassRenamedInCode(node, name)
-        with self.files_together(in_code.files).or_put_back():
+        with self.files_together(in_code.files).or_taken_back():
             self.document_edited("rename", lambda sections, line: DescribedBlock(sections, line).renamed(name, naming), lambda: NodeNames(node.practice.reading.in_graph).call(node, name))
             in_code.written()
         self._renamed_files = in_code.files
@@ -1316,7 +1316,7 @@ class DomainEvent(DomainNode, Property):
     def event_edited(self, operation: str, edit: "Callable[[PublishedEvent], None]", taken: "Callable[[], None] | None" = None, in_code: ClassInCode | None = None) -> "DomainEvent":
         """Make operation by edit, a change of this event in every place its document writes it (*PublishedEvent*), and
         in_code, the same change of the class code declares it as; an edit that fails partway puts the document and
-        each code file back (*FilesWrittenTogether*)."""
+        each code file back (*FilesOfEdit*)."""
         in_code = in_code or ClassInCode(self._graph_node)
         producer, name = self._publisher, self.name
         self.edited_with_code(operation, lambda sections, _line: edit(PublishedEvent(sections, producer, name)), in_code, taken)

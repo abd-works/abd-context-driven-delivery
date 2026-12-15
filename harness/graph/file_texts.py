@@ -6,11 +6,12 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from harness.graph.edit_in_log import LOSSLESS, same_text, with_endings_of
 from harness.graph.file_lines import long_path
 from harness.process.file_swap import FileSwap, take_away
 
@@ -47,12 +48,14 @@ class FileChangedOutside(Exception):
 
 class FilesNoted:
     """What each file an edit writes held before its first write of it, and what the edit last wrote there, by its
-    resolved path: None for a file that is not there. Kept apart from the writes held (*HeldWrites*), which are let go
-    of as they are written, so a batch's edit that fails after its files were written knows what they held."""
+    resolved path: None for a file that is not there; and the topmost folder made for a file the edit makes. Kept apart
+    from the writes held (*HeldWrites*), which are let go of as they are written, so a batch's edit that fails after its
+    files were written knows what they held."""
 
     def __init__(self) -> None:
-        self.before: dict[Path, list[str] | None] = {}
-        self.wrote: dict[Path, list[str] | None] = {}
+        self.before: dict[Path, str | None] = {}
+        self.wrote: dict[Path, str | None] = {}
+        self.folders_made: dict[Path, Path] = {}
         self.thread = threading.get_ident()
 
 
@@ -70,7 +73,8 @@ class FileTexts:
     missed in about half the runs, and the drawing drawn after it put the cell back (card 2dcfb41d162f); git calls such
     an entry of its index racily clean and checks it the same way."""
 
-    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns) -> None:
+    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns,
+                 about_to_write: Callable[[Path, str | None, str | None, Path | None], None] = lambda path, before, after, folder_made: None) -> None:
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
         self._clock = clock
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
@@ -80,6 +84,9 @@ class FileTexts:
         self._as_read = as_read
         # Told each file written, which the graph then holds as it is.
         self._written = written
+        # Told each file about to be changed on disk, with its text before and after, None for one that is not there, and
+        # the topmost folder that will be made for it: the change log keeps them before the file changes.
+        self._about_to_write = about_to_write
         # The writes held (``held``) while they are; none while they are not.
         self._held: HeldWrites | None = None
         # The files each edit running now writes, an edit inside another's after it (``noted``).
@@ -162,8 +169,41 @@ class FileTexts:
         self._drawn_now(held, resolved)
         self._note_before(resolved)
         self._lines[resolved] = list(lines)
-        self._note_wrote(resolved, lines)
+        self._note_wrote(resolved, "".join(lines))
         held.wrote(resolved)
+
+    def write_now(self, path: Path, text: str, made_from: str | None = None) -> None:
+        """Write text as the whole file at path at once, also while writes are held, those held of other files made
+        first: for a file that is read from disk right after, such as one of a folder that moves. A text made_from the
+        file as it is on disk now, whoever wrote it, is written over that; else a change by hand refuses it."""
+        self.write_held()
+        resolved = Path(path).resolve()
+        if made_from is not None and _stamp(resolved) is not None and _whole(resolved) == made_from:
+            self._lines[resolved] = made_from.splitlines(keepends=True)
+            self._kept_stamp(resolved, _stamp(resolved))
+        self._written_once(resolved, text.splitlines(keepends=True))
+
+    def move(self, old: Path, new: Path, text: str | None = None) -> None:
+        """Move the file at old to new at once, holding text there when it is given, else its bytes as they are: new is
+        written first, so the words of the file are in one of the two at every moment."""
+        self.write_held()
+        self._written_once(Path(new).resolve(), (_whole(Path(old).resolve()) if text is None else text).splitlines(keepends=True))
+        self.take_away(old)
+
+    def take_away(self, path: Path) -> None:
+        """Take the file at path off the disk at once, with the write of it still held, and keep it as gone, so one added
+        there later is not refused as written over a person's own removal of it; nothing when it is not there."""
+        resolved = Path(path).resolve()
+        self._note_before(resolved)
+        if self._held is not None:
+            for held in (self._held.before, self._held.drawn):
+                held.pop(resolved, None)
+        if _stamp(resolved) is not None:
+            self._about_to_write(resolved, _whole(resolved), None, None)
+            take_away(long_path(resolved))
+        self._lines[resolved] = []
+        self._stamps[resolved] = None
+        self._note_wrote(resolved, None)
 
     def write_drawn(self, path: Path, drawn: Callable[[], list[str]]) -> None:
         """Write the whole file as drawn gives its lines from what the graph holds, refused as ``write`` is. While writes
@@ -185,7 +225,9 @@ class FileTexts:
         """Keep in held the text the file at resolved had before its first held write, refused when it changed since."""
         if resolved not in held.before:
             self._refused_if_changed(resolved)
-            held.before[resolved] = list(self._lines.get(resolved, []))
+            if resolved not in self._lines:
+                self._lines[resolved] = _whole(resolved).splitlines(keepends=True) if _stamp(resolved) is not None else []
+            held.before[resolved] = list(self._lines[resolved])
 
     def _drawn_now(self, held: HeldWrites, resolved: Path) -> None:
         """Have the drawing of the file at resolved that waits in held, when one does, give the file's lines."""
@@ -217,9 +259,11 @@ class FileTexts:
         does, never refuses the write and leaves an edit half written across its files."""
         self._refused_if_changed(resolved)
         self._note_before(resolved)
-        FileSwap(long_path(resolved)).write_text("".join(lines), newline="")
+        text, before = "".join(lines), _whole(resolved) if _stamp(resolved) is not None else None
+        self._about_to_write(resolved, before, text, _folder_missing(resolved) if before is None else None)
+        FileSwap(long_path(resolved)).write_bytes(text.encode("utf-8", LOSSLESS))
         self._lines[resolved] = list(lines)
-        self._note_wrote(resolved, lines)
+        self._note_wrote(resolved, text)
         self._kept_stamp(resolved, _stamp(resolved))
         self._written(resolved)
 
@@ -237,54 +281,60 @@ class FileTexts:
         finally:
             self._noted.remove(noted)
 
-    def put_back(self, path: Path, noted: FilesNoted) -> None:
-        """Write what the file at path held before the edit noted wrote it, or take it away when the edit made it: only
-        while it holds exactly what that edit wrote, so nobody else's words are written over (*FileChangedOutside*). One
-        that is gone holds nobody's words, and is written again."""
+    def put_back(self, path: Path, before: str | None, wrote: Collection[str | None], folder_made: Path | None = None) -> None:
+        """Have the file at path hold before again, the text it held before an edit, or take it away for None, with the
+        folders made for it, from folder_made down, that hold nothing now: only while it holds one of wrote, the texts the
+        edit wrote there, so nobody else's words are written over (*FileChangedOutside*). Texts are compared without their
+        line endings, which git may have changed, and before is written with those the file has then. A file that is gone
+        holds nobody's words, and is written again. An edit that fails and one a server was killed in the middle of are
+        both taken back here."""
         resolved = Path(path).resolve()
-        if resolved not in noted.wrote or noted.before[resolved] == noted.wrote[resolved]:
-            return
-        before = noted.before[resolved]
-        is_there = _stamp(resolved) is not None
-        if is_there and (self._lines.get(resolved) != noted.wrote[resolved] or self._is_changed_on_disk(resolved)):
-            raise FileChangedOutside(resolved, list(noted.wrote[resolved] or []), _read(resolved))
-        if before is None:
-            self._taken_away(resolved)
-            return
-        if not is_there:
-            self._kept_stamp(resolved, None)
-        self.write(resolved, before)
+        now = self._whole_now(resolved)
+        if not same_text(now, before):
+            if now is not None and (self._is_changed_under_held(resolved) or not any(same_text(now, each) for each in wrote)):
+                last = next((each for each in wrote if each is not None), "")
+                raise FileChangedOutside(resolved, last.splitlines(keepends=True), _read(resolved))
+            if before is None:
+                self.take_away(resolved)
+            else:
+                if not self._is_held(resolved):
+                    # The text there now is one the edit wrote, whatever was last kept of the file.
+                    self._lines[resolved] = [] if now is None else now.splitlines(keepends=True)
+                    self._kept_stamp(resolved, _stamp(resolved))
+                self.write(resolved, (before if now is None or now in wrote else with_endings_of(before, now)).splitlines(keepends=True))
+        if before is None and folder_made is not None:
+            _emptied_folders_taken_away(resolved.parent, folder_made)
 
-    def _is_changed_on_disk(self, resolved: Path) -> bool:
-        """Whether the file at resolved holds something else than was kept for it, or, while its writes are held, than
-        it held before them."""
-        held = self._held
-        return _read(resolved) != (held.before[resolved] if held is not None and resolved in held.before else self._lines[resolved])
+    def _is_held(self, resolved: Path) -> bool:
+        return self._held is not None and resolved in self._held.before
 
-    def _taken_away(self, resolved: Path) -> None:
-        """Take away the file at resolved, which an edit made, with the write of it still held."""
-        if self._held is not None:
-            self._held.before.pop(resolved, None)
-        take_away(long_path(resolved))
-        self._lines.pop(resolved, None)
-        self._stamps.pop(resolved, None)
-        self._note_wrote(resolved, None)
+    def _is_changed_under_held(self, resolved: Path) -> bool:
+        """Whether the file at resolved, a write of which is held, holds something else on disk than before that write."""
+        return self._is_held(resolved) and _stamp(resolved) is not None and not same_text(_whole(resolved), "".join(self._held.before[resolved]))
+
+    def _whole_now(self, resolved: Path) -> str | None:
+        """The text of the file at resolved, as its held writes leave it; None for one that is not there."""
+        if self._is_held(resolved):
+            text = "".join(self._lines[resolved])
+            return text if text or _stamp(resolved) is not None else None
+        return _whole(resolved) if _stamp(resolved) is not None else None
 
     def _note_before(self, resolved: Path) -> None:
         """Note the text of the file at resolved, about to be written, for each edit running on this thread that writes
         it for the first time."""
         noting = [each for each in self._noted if each.thread == threading.get_ident() and resolved not in each.before]
         if noting:
-            is_held = self._held is not None and resolved in self._held.before
-            is_there = is_held and bool(self._lines.get(resolved)) or _stamp(resolved) is not None
-            before = list(self._lines[resolved]) if is_there and resolved in self._lines else _read(resolved) if is_there else None
+            before = self._whole_now(resolved)
+            folder_made = _folder_missing(resolved) if before is None else None
             for each in noting:
                 each.before[resolved] = before
+                if folder_made is not None:
+                    each.folders_made[resolved] = folder_made
 
-    def _note_wrote(self, resolved: Path, lines: list[str] | None) -> None:
+    def _note_wrote(self, resolved: Path, text: str | None) -> None:
         for each in self._noted:
             if each.thread == threading.get_ident() and resolved in each.before:
-                each.wrote[resolved] = None if lines is None else list(lines)
+                each.wrote[resolved] = text
 
     def _refused_if_not_written(self, held: HeldWrites) -> None:
         """Refuse the edit running now a file it wrote that the system would not write, which keeps the text it had
@@ -293,7 +343,7 @@ class FileTexts:
         failures = {path: failure for path, failure in held.failed.items() if any(path in each.wrote for each in self._noted)}
         for path in failures:
             writing = [each for each in self._noted if path in each.wrote]
-            if any(each.before[path] == self._lines[path] for each in writing):
+            if any(each.before[path] == "".join(self._lines[path]) for each in writing):
                 del held.failed[path]
             for each in writing:
                 del each.wrote[path]
@@ -372,3 +422,21 @@ def _stamp(path: Path) -> tuple[int, int] | None:
 def _read(path: Path) -> list[str]:
     with open(long_path(path), encoding="utf-8", newline="") as file:
         return file.read().splitlines(keepends=True)
+
+
+def _whole(path: Path) -> str:
+    """The file's text with its line endings, its bytes as they are also where they are not UTF-8."""
+    return long_path(path).read_bytes().decode("utf-8", LOSSLESS)
+
+
+def _folder_missing(path: Path) -> Path | None:
+    """The topmost folder above path that is not there, which a write of path makes; none when its own folder is there."""
+    missing = [folder for folder in path.parents if not long_path(folder).exists()]
+    return missing[-1] if missing else None
+
+
+def _emptied_folders_taken_away(folder: Path, top: Path) -> None:
+    """Take away folder and each above it, up to top, that holds nothing."""
+    while folder.is_relative_to(top) and long_path(folder).is_dir() and not any(long_path(folder).iterdir()):
+        long_path(folder).rmdir()
+        folder = folder.parent

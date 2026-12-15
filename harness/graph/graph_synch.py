@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph.explorer import FormatsSynched
+from harness.graph.files_of_edit import edit_whole
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.write_failures import FailedWrite
 from harness.whiteboard.whiteboard import UnreadableBoard
@@ -111,7 +112,7 @@ class GraphSynch:
     def _written_and_read(self, writes: Iterator[list[str]]) -> None:
         """Make each of writes in a turn of its own, and read the files it answers again once the turn is let go of."""
         while True:
-            with self._graph.synch_turn():
+            with self._graph.synch_turn(), edit_whole(self._graph):
                 files = next(writes, None)
             if files is None:
                 return

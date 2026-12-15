@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from bisect import insort_right
@@ -30,10 +31,12 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
+from harness.graph.edit_in_log import FileWrite
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.files_of_change import held_back
+from harness.graph.files_of_edit import edit_whole
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -2575,7 +2578,7 @@ class Graph(GraphExplorer):
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
-        self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
+        self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write)
         # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
         # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
         self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in)
@@ -2614,6 +2617,21 @@ class Graph(GraphExplorer):
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
+
+    def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
+        """Keep in the change log what the file at path holds before and after the write an edit is about to make of it
+        (``ChangeLog.write_kept``), so an edit a server is killed in the middle of is taken back (*EditsLeftHalfway*)."""
+        if self.changes.edit_made_here is not None:
+            self.changes.write_kept(FileWrite(self._from_folder(path), before, after, self._from_folder(folder_made) if folder_made is not None else ""))
+
+    def _from_folder(self, path: Path) -> str:
+        """path as the change log names a file: from the graph's folder, so a project that was moved finds it; whole for
+        one on another drive."""
+        folder = self.scope.folder
+        try:
+            return Path(os.path.relpath(path, Path(folder).resolve())).as_posix() if folder is not None else path.as_posix()
+        except ValueError:
+            return path.as_posix()
 
     @property
     def changes(self) -> ChangeLog:
@@ -2666,13 +2684,13 @@ class Graph(GraphExplorer):
 
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
-        held as a batch's are (``ChangeLog.passes_held``): each format's last position is kept on disk once, when the
+        held as a batch's are (``ChangeLog.passes_held``) and its files kept in the log as one edit's: each format's last position is kept on disk once, when the
         turn ends, never a line and a flush for every change passed (GitHub #201). A change whose write failed is
         not tried again by the synch's later passes, so its failure is told once.
         Whether nothing is left to write."""
         synch.turn_begun()
         caught_up = None
-        with self.changes.passes_held(lambda passed, position: None):
+        with edit_whole(self), self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:

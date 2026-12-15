@@ -1,4 +1,4 @@
-"""The writes of a node edit in its other formats, made after the edit is answered: a drawing's write lets go of the graph
+"""The drawings of a node edit, drawn after the edit is answered: a drawing's write lets go of the graph
 while it renders, so the next edit is made meanwhile, and each drawing is still written in the order the edits were
 (card 31d9b81ec20e). On tools-model.md 44 arrows behind its drawing, the drawing's write after an edit routed every
 missing arrow, 65 s, and the next edit waited for it."""
@@ -41,10 +41,6 @@ def _failed_drawing(edit: str) -> None:
     raise OSError(f"the drawing of {edit} could not be written")
 
 
-def _failed_write(edit: str) -> None:
-    raise LookupError(f"python could not write {edit}")
-
-
 class _LogsKept(logging.Handler):
     """The messages logged while it is attached, each with its error."""
 
@@ -70,16 +66,12 @@ class _EditsOfAGraph:
         self.gave_way_to_calls_alone: bool | None = None
 
     def answered(self, edit: str, drawn_slowly: bool = False) -> None:
-        """Answer edit, leaving its writes in its other formats, and in its drawing, to be made after its answer."""
-        self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: self._drawn(edit, drawn_slowly))
+        """Answer edit, leaving its drawing to be drawn after its answer."""
+        self.writes.add(lambda: self._drawn(edit, drawn_slowly))
 
     def answered_failing(self, edit: str) -> None:
         """Answer edit, whose drawing's write fails, as a drawing whose file cannot be written does."""
-        self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: _failed_drawing(edit))
-
-    def answered_unwritten(self, edit: str) -> None:
-        """Answer edit, whose write in a format besides its drawings fails, as one its code refuses does."""
-        self.writes.add(lambda: _failed_write(edit), lambda: self._drawn(edit, False))
+        self.writes.add(lambda: _failed_drawing(edit))
 
     def _drawn(self, edit: str, slowly: bool) -> None:
         """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
@@ -91,13 +83,12 @@ class _EditsOfAGraph:
         self.done.append(f"{edit} drawn")
 
     def edited_meanwhile(self, edit: str) -> None:
-        """Make edit as an edit is made: holding the graph's turn and reads, once the writes waiting before it are made."""
+        """Make edit as an edit is made: holding the graph's turn and reads."""
         with _holding(self.graph):
-            self.writes.write_waiting_before_an_edit()
             self.done.append(f"{edit} made")
 
 
-with description("the writes of node edits made after each edit's answer") as self:
+with description("the drawings of node edits drawn after each edit's answer") as self:
     with before.each:
         self.edits = _EditsOfAGraph()
 
@@ -114,7 +105,7 @@ with description("the writes of node edits made after each edit's answer") as se
             self.before_drawn = list(self.edits.done)
 
         with it("should make the next edit before the drawing is written"):
-            expect(self.before_drawn).to(equal(["first written", "second made"]))
+            expect(self.before_drawn).to(equal(["second made"]))
 
         # Card 64dc09dd646f: a class diagram's render held the interpreter, and an edit answered beside it waited for it
         # after each system call: 1.9 s rather than 0.07 s.
@@ -150,14 +141,14 @@ with description("the writes of node edits made after each edit's answer") as se
             expect([self.written_meanwhile, self.written.wait(_WAIT_SECONDS)]).to(equal([False, True]))
 
     with context("with no drawing rendering"):
-        with it("should make every write still waiting, the drawings' too, when asked for every write"):
+        with it("should draw every drawing still waiting when asked for them"):
             self.edits.answered("first")
             self.edits.writes.write_waiting()
-            expect(sorted(self.edits.done)).to(equal(["first drawn", "first written"]))
+            expect(self.edits.done).to(equal(["first drawn"]))
 
     # Card 549a3053d6cb: the drawings waiting are drawn on a thread of their own, which takes the Change Log's turn and
     # the graph's reads back once it renders, so a caller that waited for them while holding both waited forever.
-    with context("asked for every write while holding the Change Log's turn, as an edit or a read of the graph does"):
+    with context("asked for every drawing while holding the Change Log's turn, as an edit or a read of the graph does"):
         with it("should refuse, saying the drawings are drawn on a thread that needs the turn"):
             self.edits.answered("first")
             turn = self.edits.graph.changes.taking_turns
@@ -184,31 +175,6 @@ with description("the writes of node edits made after each edit's answer") as se
 
         with it("should draw the next edit's drawing"):
             expect(self.edits.done).to(contain("second drawn"))
-
-    # Issue #230: a write that raised left its edit's drawing undrawn, and raised in the next edit's own call, which was
-    # refused for a change not its own.
-    with context("with an edit whose write in another format fails"):
-        with before.each:
-            self.logs = _LogsKept()
-            logging.getLogger("harness.graph.writes_after_answer").addHandler(self.logs)
-            # The turn is held while both edits are answered, so both writes wait for the next edit, which makes them.
-            with _holding(self.edits.graph):
-                self.edits.answered_unwritten("first")
-                self.edits.answered("second")
-                self.edits.edited_meanwhile("third")
-            self.edits.writes.write_waiting()
-
-        with after.each:
-            logging.getLogger("harness.graph.writes_after_answer").removeHandler(self.logs)
-
-        with it("should make the write behind it, then the next edit"):
-            expect([done for done in self.edits.done if not done.endswith("drawn")]).to(equal(["second written", "third made"]))
-
-        with it("should draw the edit's own drawing"):
-            expect(self.edits.done).to(contain("first drawn"))
-
-        with it("should log the failure, naming its error"):
-            expect([message for message in self.logs.messages if "python could not write first" in message]).to(have_len(1))
 
     # Card 6c9326c23bcb: a session lets go of its graph as its root or work folder moves (GraphReads.let_go), and a
     # drawing still rendering with the graph let go of took its reads back after and wrote on a graph no practice holds,
