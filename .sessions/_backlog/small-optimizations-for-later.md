@@ -84,3 +84,23 @@ The person, 2026-12-15, of "the prose around the nodes, which no node tool holds
 **Story tests whose steps have grown apart from their scenarios**
 
 120 scenarios (73 browser tests, 47 Python) have a story test with more or fewer steps than the scenarios file. Found 2026-12-15 by the Story tests robot. CDD joins a step to its test line by position, so there it leaves unsure lines alone and unlinked. The lasting fix is to write those tests and scenarios with the same steps again, a few stories at a time, deciding for each which of the two is right.
+
+**Small faults judges and robots found on 2026-12-15, each rare or with no work lost**
+
+- Stories: after a scenario is moved or removed, its old story keeps the old number of scenarios until the file is refreshed, so the "more than seven scenarios" warning is wrong until then.
+- Stories: no tool moves a step to another scenario, or an example to another table.
+- Stories: when two steps of one scenario have the same words, renaming the first is refused. Nothing is written; removing the repeated step first avoids it.
+- Classes: changing the kind of a relationship on a whiteboard makes a new arrow, without the side and colour a person gave the old one.
+- Classes: the refusal of a dependency written `[words](#Module)` does not say which form works. 8 of 15 such classes.
+- Classes: 77 properties written below the `----` line of 45 class cards are not read.
+- Classes: 64 classes stand on two cards of one folder.
+- Classes: fields set to an arrow function of several lines are not read, and some measures stay old after a class edit until the next refresh.
+- Comments: one dependency written under two operations is taken off both by one unlink.
+- Server: when the worktree the dev server served is gone, that server stays running with its graph in memory until the next install (`ServerLanes.other_lane_answering`).
+- Server: a check of a folder with more than 20 files reads every changed file, for minutes.
+- Tests just over 100 ms: three examples of `ux/model/claude_design/project_story_canvas_spec.py` (111 to 150 ms), one of `scenario_node_lines` (102 ms), single examples of `practice_session_output_spec`, `change_log_spec`, `session_spec` and `generate_spec` (116 to 134 ms).
+- Formats: a format with no file yet, switched on in a session with a long change log, is written change by change, about 1 second each, and the first edit after a restart waits for all of them. Only JavaScript for Stories in session main is in that state, and nobody uses it. The story map is made again from the graph for each change (`StoryMap.load` in `Graph._found_for`).
+- Formats: a class renamed through its Python file while markdown is off keeps waiting once markdown is on again, though both files hold the new name. `graph.discard` with `format="markdown"` clears it.
+- Stories: a story is refused a rename when a file of it has a path of 260 characters or more (`story_folder_moved.py`, line 76). Four story tests are that long. Nothing is written.
+- Stories: a format switched off before 15 December has no note of where it stopped, so edits missed while it was off are passed over without a word. No file holds an old name because of it today.
+- Graph: the first edit of each story takes about 3 s, most of it linking its tests' steps to the code they call (`CodeFile.reach_of`).

@@ -20,7 +20,6 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCata
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
-    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
     from harness.graph.moved_in_graph import PartsAsRead
@@ -150,12 +149,6 @@ class PracticeReading:
         """The refresh just built is done: let go of what the practice kept of the nodes it replaced for its next read,
         such as the nodes touched since a reading last read them, so they are freed now, not at the next refresh. Most
         practices keep nothing."""
-
-    def changes_kept(self, changes: list[NodeChange]) -> list[int]:
-        """The position of each of changes, the change log's, that the practice still shows something from on a read of
-        the files, such as a rename whose node warns of its old folder while that folder holds its files, which a trim
-        of the log keeps, with every change after it; none for a practice that reads nothing from the log."""
-        return []
 
     def linked_edited(self, paths: list[str]) -> None:
         """Take, on this practice's nodes that link them, what a tool of another practice changed of the nodes at paths

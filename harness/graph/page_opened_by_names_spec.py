@@ -19,6 +19,8 @@ FILES = {
     "shop/.context/module-context.md": "# Shop\n\n## Purpose\n\nSells books.\n",
     CART: "class Cart:\n    def add(self, title: str) -> None:\n        self.title = title\n",
     LEDGER: "class Ledger:\n    def record(self, title: str) -> None:\n        self.noted(title)\n\n    def noted(self, title: str) -> None:\n        self.title = title\n",
+    "store/till.py": "class Till:\n    def ring(self) -> None:\n        self.rang = True\n",
+    "store/old.py": "class Old:\n    pass\n",
     "store/shelf.py": "class Shelf:\n    def put(self, title: str) -> None:\n        self.title = title\n",
     ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n",
     STORIES: "# Add Book\n\n## Scenario: Add one book\n\n- Given a shopper\n- When the shopper adds a book\n- Then the cart holds one book\n",
@@ -66,10 +68,32 @@ class _Page:
     def branch(self, node_type: str, path: str) -> dict[str, Any]:
         return self.asked("graph.explorer_branch", node_id=self.id_of(node_type, path), filter={})
 
+    def line_of(self, path: str) -> int:
+        """The line the class at path is written on, as the graph holds it."""
+        return next(node.source.start_line for node in self.project.graph.practices.named("clean_engineering").reading.in_graph.nodes_at_path(path))
+
+    def classes(self) -> dict[str, str]:
+        """The file of each class the graph names, by the class's name."""
+        return {node_id.rpartition(":")[2]: file for node_id, file in self.nodes("OoadClass").items()}
+
     def nodes(self, *types: str) -> dict[str, str]:
         """The file of each node of types graph.return_nodes answers, by its id."""
         found = self.project.call("graph.return_nodes", filter={"types": list(types)})
         return {each["node"]["node_id"]: each["node"]["source"]["file"] for each in found}
+
+
+@contextmanager
+def _unsearched(name: str) -> Iterator[None]:
+    """Have the system refuse each read of the text of the file called name, as of one another program holds."""
+    text_of = names_in_text._text_of
+
+    def refused(file: Path) -> str:
+        if file.name == name:
+            raise PermissionError("another program holds it")
+        return text_of(file)
+
+    with patch.object(names_in_text, "_text_of", refused):
+        yield
 
 
 def _names(entry: dict[str, Any]) -> list[str]:
@@ -149,7 +173,7 @@ with description("a folder of code a person opened on the Graph app's page") as 
 
         with it("should keep the id and the file of every class"):
             expect(self.page.nodes("OoadClass")).to(equal(self.held))
-            expect(sorted(self.held.values())).to(equal([CARD, CART, LEDGER, "store/shelf.py"]))
+            expect(sorted(self.held.values())).to(equal([CARD, CART, LEDGER, "store/old.py", "store/shelf.py", "store/till.py"]))
 
     with context("with another of its classes opened"):
         with before.all:
@@ -181,14 +205,50 @@ with description("a folder of code a person opened on the Graph app's page") as 
     with context("after files nobody opened were written, added and deleted"):
         with before.all:
             self.page.read.clear()
+            self.page.write("store/till.py", "# Rings up each sale.\n\n" + FILES["store/till.py"])
+            (self.page.project.root / "store/old.py").unlink()
             self.page.write("store/shelf.py", '"""\nclass Shelf:\n"""\n\n\nclass Rack:\n    pass\n')
             self.page.write("shop/receipt.py", "class Receipt:\n    total = 0\n")
             self.page.opened()
-            self.classes = {name.rpartition(":")[2]: file for name, file in self.page.nodes("OoadClass").items()}
+            self.classes = self.page.classes()
 
         with it("should show the classes they declare now, a class no longer only carded at its code, having read none"):
-            expect(self.classes).to(equal({"Cart": CART, "Ledger": LEDGER, "Receipt": "shop/receipt.py", "Rack": "store/shelf.py"}))
+            expect(self.classes).to(equal({"Cart": CART, "Ledger": LEDGER, "Receipt": "shop/receipt.py", "Rack": "store/shelf.py", "Till": "store/till.py"}))
             expect(self.page.read).to(be_empty)
+
+        with it("should hold a class whose line alone moved at its line now"):
+            expect(self.page.line_of("store/till")).to(equal(3))
+
+    with context("after files nobody opened changed, the names of one of which cannot be listed"):
+        with before.all:
+            self.told: list[str] = []
+            self.page.project.graph.failures_told.names_not_listed = lambda files: self.told.extend(files)
+            self.page.write("shop/receipt.py", "class Bill:\n    total = 0\n")
+            self.page.write("store/till.py", "class Drawer:\n    pass\n")
+            self.page.read.clear()
+            with _unsearched("receipt.py"):
+                self.page.opened()
+                self.page.opened()
+            self.meanwhile = self.page.classes()
+            self.page.opened()
+
+        with it("should show the classes the others declare now"):
+            expect((self.meanwhile.get("Drawer"), "Till" in self.meanwhile)).to(equal(("store/till.py", False)))
+
+        with it("should tell once which file it is, and why"):
+            expect(self.told).to(equal(["shop/receipt.py: PermissionError: another program holds it"]))
+
+        with it("should show the class it declares once it can be listed, the one it declared before only carded again"):
+            expect([self.page.classes().get(name) for name in ("Bill", "Receipt")]).to(equal(["shop/receipt.py", CARD]))
+
+    with context("after the graph was opened by its names again"):
+        with before.all:
+            self.before = self.page.classes()
+            self.page.project.graph.reads.open_names(self.page.project.graph.scope.folder)
+            self.page.opened()
+
+        with it("should list them again"):
+            expect(self.page.classes()).to(equal(self.before))
 
 
 def _unread_links(entry: dict[str, Any]) -> list[tuple[str, bool]]:
@@ -217,7 +277,7 @@ with description("whether a file nobody opened may hold the other end of a node'
         with before.all:
             self.page.branch("Story", _STORY)
             self.page.branch("Package", "store")
-            for path in ("shop/cart", "shop/ledger", "store/shelf"):
+            for path in ("shop/cart", "shop/ledger", "store/old", "store/till", "store/shelf"):
                 self.cart = self.page.branch("OoadClass", path)
 
         with it("should be so no longer"):

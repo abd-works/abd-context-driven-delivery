@@ -87,6 +87,28 @@ with description("an operation renamed where the code does not tell what overrid
         with it("should name the class, whose base may call the old name"):
             expect(self.left).to(equal(["work/job.py line 4: class Job(Thread):"]))
 
+    with context("as its class extends one of the code that declares no such operation, imported under another name"):
+        with before.all:
+            files = {"kept/base.py": "class Base:\n    def stop(self) -> None:\n        pass\n", "work/job.py": _JOB.replace("Job:", "Job(Root):").replace("class", "from kept.base import Base as Root\n\n\nclass", 1)}
+            self.left = {is_read: EditedProject(files, is_read=is_read).call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="go")["calls_left_alone"] for is_read in (True, False)}
+
+        with after.all:
+            projects_closed()
+
+        with it("should name nothing, whether or not the file of that class was read"):
+            expect(self.left).to(equal({True: [], False: []}))
+
+    with context("as its class extends one of the code that extends one from outside it"):
+        with before.all:
+            files = {"kept/base.py": "from threading import Thread\n\n\nclass Base(Thread):\n    pass\n", "work/job.py": "from kept.base import Base\n\n\n" + _JOB.replace("Job:", "Job(Base):")}
+            self.left = {is_read: EditedProject(files, is_read=is_read).call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="go")["calls_left_alone"] for is_read in (True, False)}
+
+        with after.all:
+            projects_closed()
+
+        with it("should name the class that does, whether or not its file was read"):
+            expect(self.left).to(equal(dict.fromkeys((True, False), ["kept/base.py line 4: class Base(Thread):"])))
+
     with context("as its class satisfies a protocol without extending it"):
         with before.all:
             protocol = "from typing import Protocol\n\n\nclass Runs(Protocol):\n    def run(self) -> None: ...\n\n    def stop(self) -> None: ...\n"

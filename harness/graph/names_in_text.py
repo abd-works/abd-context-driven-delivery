@@ -63,11 +63,10 @@ class NamesInText:
         """The names the text of file, one ``files_using`` gave, used when it was last searched."""
         return self._kept[file][2]
 
-    def changed(self, files: Iterable[Path]) -> list[Path]:
-        """Those of files not searched since they were written, and each file searched before that is gone."""
-        listed = set(files)
-        written = [file for file in listed if (kept := self._kept.get(file)) is None or kept[0] != _stamp_of(file)]
-        return sorted([*written, *(file for file in self._kept.keys() - listed if _stamp_of(file) is None)])
+    def searched_at(self, file: Path) -> "tuple | None":
+        """When file was written as it was last searched; none for one not searched, or gone then."""
+        kept = self._kept.get(file)
+        return kept[0] if kept is not None else None
 
 
 class NamesListed:
@@ -79,6 +78,10 @@ class NamesListed:
         self._reading = reading
         self._folders: set[Path] = set()
         self._is_whole = False
+        # When each file was written as the graph came to hold the names its text gives. Told by the last search of the
+        # file, a file whose names could not be held, or that something else searched meanwhile, passed for listed, and
+        # the graph kept its old names (card 300fb6bcbc31).
+        self._held_at: dict[Path, tuple] = {}
 
     @property
     def files(self) -> list[Path]:
@@ -105,9 +108,23 @@ class NamesListed:
         was_whole, self._is_whole = self._is_whole, True
         return not was_whole
 
+    def changed(self) -> list[Path]:
+        """The files listed whose names now the graph does not hold, and each whose names it holds that is gone."""
+        listed = set(self.files)
+        return sorted(file for file in listed | self._held_at.keys() if (file in listed or _stamp_of(file) is None) and self._held_at.get(file) != _stamp_of(file))
+
+    def note_held(self, files: Iterable[Path]) -> None:
+        """Note that the graph holds the names files gave when they were last searched."""
+        for file in files:
+            searched = self._reading.names_in_text.searched_at(file)
+            if searched is None:
+                self._held_at.pop(file, None)
+            else:
+                self._held_at[file] = searched
+
     def forget(self) -> None:
         """List none: the graph is opened by its names again."""
-        self._folders, self._is_whole = set(), False
+        self._folders, self._is_whole, self._held_at = set(), False, {}
 
 
 def names_found(found: "Iterable[tuple[str, int, str]]", text: str) -> "list[NameInText]":

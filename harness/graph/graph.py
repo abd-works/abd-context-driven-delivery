@@ -1621,7 +1621,7 @@ class PracticeNodes:
             node = Node(self.practice, NodeIdentity(type=type, node_id=node_id, name=name), Source.from_root(self.source_root, location))
             node.is_named_only = True
             return self.add(node, node_id, location)
-        if held.source.start_line != location.start_line:
+        if held.source.start_line != location.line:
             held.place(location)
         return held
 
@@ -3429,18 +3429,11 @@ class Graph(GraphExplorer):
 
     def trim_changes_to(self, position: int) -> None:
         """Drop from the change log each change up to position, the last one a save of the graph holds, keeping every
-        change a fidelity's format has not written, every position a format holds, and each change a practice still
-        shows something from. A save here trims it, and so does a save the graph's kept worker made that this process
+        change a fidelity's format has not written and every position a format holds. A save here trims it, and so does a save the graph's kept worker made that this process
         counts as its own (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
         log's own lock, which nothing holds while it waits for another."""
         log = self.changes
-        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
-
-    def _changes_kept(self, log: ChangeLog) -> list[int]:
-        """The position before each change a practice the graph holds still shows something from (*PracticeReading*
-        ``changes_kept``), which a trim keeps."""
-        changes = log.after(0)
-        return [kept - 1 for practice in self.practices.held.values() for kept in practice.reading.changes_kept(changes)]
+        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions]))
 
     @property
     def format_settings(self) -> FormatSettings:

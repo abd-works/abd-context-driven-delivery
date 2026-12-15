@@ -198,9 +198,10 @@ class ClassCard:
         ends = next((index for index in range(at, len(self._lines)) if is_above and _opens_members(self._lines[index])), len(self._lines))
         oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:ends] if line.strip().startswith("- ")]
         written = [*self._lines[:at], *self._lines[ends:]]
-        # An arrow set in under a member is that member's, with more members after it; the first one at the start of a
-        # line opens the dependencies that end the card.
-        last = next((index for index, line in enumerate(written) if Relationship.read_line(line) and not line[:1].isspace()), len(written))
+        # An arrow with members below it keeps its place under the member above it, set in or not; the first one at the
+        # start of a line with none below it opens the dependencies that end the card.
+        members_end = max((index for index, line in enumerate(written) if line.startswith(("+ ", "- "))), default=-1)
+        last = next((index for index, line in enumerate(written) if index > members_end and Relationship.read_line(line) and not line[:1].isspace()), len(written))
         text_lines = written[:last]
         dependencies = Relationship.read_lines([*filter(Relationship.read_line, text_lines), *written[last:]])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))

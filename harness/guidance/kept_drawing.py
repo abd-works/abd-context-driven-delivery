@@ -13,13 +13,14 @@ inside its bounded context, is measured from the container's corner, so it stays
 the file does not hold, round cards the person placed, is drawn round them with the room the render gives it, behind
 every other cell. A cell only the file holds is put back on the page; one whose words the render drew under another
 name, or one with no words on a page whose cells the render named anew, is left out, so it is not drawn twice, and
-named as dropped, unless a person drew it in the draw.io editor, which gives its cells ids of a form of its own. A cell
-put back whose container, or an edge whose card, is left out goes to the one drawn again in its place, where the person
-sees it, or with none onto the page, so no cell names one that is not in the file (*_CellsRejoined*). A cell the render
-names as one it takes off (``taken_off``), by its exact id, such as the actor of a story that has none now, is left out
-wherever the person put it, and named as dropped; a person's own cell that says the same words has another id, and
-stays. Unless the render placed the file's cells itself (``layout_kept``), when each stays
-where it put it.
+named as dropped. An arrow that joins two cells staying under their own names is put back, whatever it says, when the
+render draws none between them, as is any cell a person drew in the draw.io editor, which gives its cells ids of a form
+of its own. A cell put back whose container, or an edge whose card, is left out goes to the one drawn again in its
+place, where the person sees it, or with none onto the page, so no cell names one that is not in the file
+(*_CellsRejoined*). A cell the render names as one it takes off (``taken_off``), by its exact id, such as the actor of a
+story that has none now, is left out wherever the person put it, and named as dropped; a person's own cell that says the
+same words has another id, and stays. Unless the render placed the file's cells itself (``layout_kept``), when each
+stays where it put it.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Collection
+from functools import cached_property
 from typing import Dict, List, Optional, Tuple
 
 from harness.guidance.practice_formats import Reshaped
@@ -127,6 +129,10 @@ class _Page:
         named = self.cells
         cards = [name for name, cell in named.items() if self._is_vertex(cell)]
         return 2 * sum(1 for name in cards if name in drawn.cells) > len(cards)
+
+    def holds_vertex(self, cell_id: str) -> bool:
+        """Whether the page holds a card called cell_id, not an arrow."""
+        return cell_id in self.cells and self._is_vertex(self.cells[cell_id])
 
     def _is_vertex(self, cell: ET.Element) -> bool:
         held = _cell_in(cell)
@@ -319,13 +325,8 @@ class _PageKept:
             if name in self._drawn.cells:
                 continue
             words = _words_of(cell)
-            own = is_drawn_by_a_person(name)
-            if name in self._taken_off:
-                self.dropped.append(f"{name} '{words}', taken off by the render")
-            elif not own and (again := self._rejoined.drawn_again_as(name)):
-                self.dropped.append(f"{cell.get('id')} '{words}', drawn again as {again}")
-            elif not own and not words and not self._keeps_names:
-                self.dropped.append(f"{cell.get('id')} '', with no words, on a page whose cells the render named anew")
+            if why := self._left_out(name):
+                self.dropped.append(f"{cell.get('id')} '{words}', {why}")
             else:
                 own_cells[name] = copy.deepcopy(cell)
                 self._drawn.root.append(own_cells[name])
@@ -336,6 +337,32 @@ class _PageKept:
         self._drawn.cells.update(own_cells)
         for name in sorted(own_cells, key=self._held.depth):
             self._rejoined.rejoin(name)
+
+    def _left_out(self, name: str) -> str:
+        """Why the cell called name, one only the file holds, is not put back on the page; empty when it is."""
+        if name in self._taken_off:
+            return "taken off by the render"
+        if is_drawn_by_a_person(name) or self._joins_cells_that_stay(name):
+            return ""
+        if again := self._rejoined.drawn_again_as(name):
+            return f"drawn again as {again}"
+        if _words_of(self._by_name[name]) or self._keeps_names:
+            return ""
+        return "with no words, on a page whose cells the render named anew"
+
+    def _joins_cells_that_stay(self, name: str) -> bool:
+        """Whether the cell called name is an arrow between two cells that stay on the page under their own names, with no
+        arrow of the render's between them: the render names neither anew, so it did not draw the arrow again."""
+        arrow = self._held.cell(name)
+        ends = [arrow.get(side) or "" for side in _ENDS] if arrow is not None and arrow.get("edge") == "1" else []
+        stay = [end in self._drawn.cells or (self._held.holds_vertex(end) and not self._left_out(end)) for end in ends]
+        return len(stay) == len(_ENDS) and all(stay) and tuple(ends) not in self._arrows_drawn
+
+    @cached_property
+    def _arrows_drawn(self) -> set[Tuple[str, str]]:
+        """The two ends of each arrow the render draws on the page."""
+        cells = [_cell_in(cell) for cell in self._drawn.cells.values()]
+        return {(cell.get("source") or "", cell.get("target") or "") for cell in cells if cell is not None and cell.get("edge") == "1"}
 
     def _keep_places(self) -> None:
         """Every cell both draw back where the file had it on the page; a new container round the cards it holds that

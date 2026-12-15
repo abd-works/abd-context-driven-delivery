@@ -136,3 +136,25 @@ with description("a class card whose lines stand in another order than CDD write
 
     with it("should hold its invariants and each class it depends on"):
         expect((self.order.invariants, [each.target for each in self.order.dependencies])).to(equal((["an order placed is never changed", "an order belongs to one buyer"], ["EmptyOrder", "Till"])))
+
+
+# Card 1d425694db9c: six operations of Session, written below one of the class's own dependencies, were not read.
+with description("a class card whose arrow to another class stands at the start of a line with more operations below it") as self:
+    with before.each:
+        self.text = PLACED_CARD.replace("\t---<<raises>>--> EmptyOrder\n", "---<<raises>>--> EmptyOrder\n+ send(): None\n")
+        self.order = MarkdownCleanEngineeringModel().parse(self.text).modules[0].classes[0]
+
+    with it("should hold the operations below it"):
+        expect([operation.name for operation in self.order.operations]).to(equal(["Order", "place", "send", "pay"]))
+
+    with it("should hold each class it depends on once"):
+        expect([each.target for each in self.order.dependencies]).to(equal(["EmptyOrder", "Till"]))
+
+    with it("should write the arrow under the operation above it when the card is edited"):
+        from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownOoadClass
+
+        lines = self.text.split("\n")[2:]
+        card = MarkdownOoadClass("Order", 1)
+        after = card.span_render(card.span_read(lines, MarkdownCleanEngineeringModel))
+        at = after.index("+ place(): None")
+        expect((after[at:at + 3], after.count("---<<runs>>--> Till"))).to(equal((["+ place(): None", "\t---<<raises>>--> EmptyOrder", "+ send(): None"], 1)))

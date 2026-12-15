@@ -233,6 +233,11 @@ class WriteFailuresTold(ABC):
         replaced. The server's log keeps it unless a chat is told."""
         _LOGGER.warning("the graph read each byte that is not UTF-8 as a replacement character: %s", " ".join(files))
 
+    def names_not_listed(self, files: list[str]) -> None:
+        """Tell that the classes or specs some files declare could not be listed, each file said by its name and why; the
+        next call lists them again. The server's log keeps it unless a chat is told."""
+        _LOGGER.warning("the graph still shows what it last listed of these files: %s", " ".join(files))
+
 
 class WriteFailuresLogged(WriteFailuresTold):
     """A graph no session holds tells its write failures to the server's log."""

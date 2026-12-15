@@ -115,6 +115,19 @@ with description("what a person drew on a render's cells, kept when the render n
         with it("should keep its bends where the person sees them, and its words on it"):
             expect((self.joined.points(EDGE)[0], self.joined.cells[WORDS].get("parent"), self.joined.cells[WORDS].find("mxGeometry").get("relative"))).to(equal(((None, 310, 300), EDGE, "1")))
 
+    with context("with an arrow of an earlier render's, no words on it, between two cards the render has no say over"):
+        # Card 1d425694db9c: actions-model.drawio lost the 11 arrows to a base of another module each time it was drawn
+        # again, since the render drew fewer than half of the page's cards and so was taken to name every cell anew.
+        with before.all:
+            others = [_vertex(name, name, (0, place * 100, 90, 40)) for place, name in enumerate(("Base", "Kind", "Other kind"))]
+            self.beside = Kept(*others, _edge("24", "Kind", "Base"), _edge("25", "Kind", "gone-card"))
+
+        with it("should keep the arrow between them"):
+            expect(self.beside.joined("24")).to(equal(("1", "Kind", "Base")))
+
+        with it("should leave out the one to a card that is gone"):
+            expect("25" in self.beside.cells).to(equal(False))
+
     with context("with a person's words on a render's arrow that is left out"):
         with it("should keep the words where the arrow had them"):
             expect((self.arrow_gone.place(WORDS), self.arrow_gone.cells[WORDS].find("mxGeometry").get("relative"), self.arrow_gone.points(WORDS))).to(equal((("1", 265, 705, 0, 0), None, [])))

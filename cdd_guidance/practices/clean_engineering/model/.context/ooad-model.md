@@ -240,6 +240,10 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + files_declaring(name: str): list[str]
 + imports_called(old: str): dict[str, list[ClassReference]]
 
+## KeptOfText
+
+What a search of the code worked out from each file's text, kept from one edit to the next as long as the file holds that text.
+
 ## CardReferences
 
 The lines of other classes' cards that name a class, which a rename of the class writes the new name on: a member typed by it, an operation that takes, answers or calls it, and a class that extends it. Which class of a name a card means is told by the graph's links, else by what the code imports, else by the document the class's own card is in; a line none of them tells is left and named in the answer (card_references.py).

@@ -19,6 +19,7 @@ from harness.process.capped_log_file import CappedLogFile
 from harness.process.left_behind_clearing import LEFT_BEHIND_CLEARING, ClearedSpace
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.process_ending import PROCESS_ENDING
+from harness.process.process_priority import ProcessPriority
 from harness.process.server_daemon import RunningServer, ServerDaemon
 from harness.mcp.servers_behind import ServersBehind
 
@@ -84,7 +85,7 @@ class McpDaemon(ServerDaemon):
     def restart(self) -> RunningServer:
         """Serve the code the home names now, as a repin or an install does, with no moment when the lane's port does
         not answer: a new server starts behind the front door, the door swaps to it once it answers, and the old one
-        finishes its calls and stops (*ServersBehind.swap_in*). A front door running an older copy of its own code is
+        finishes its calls and stops (*ServersBehind.swap_in*). A front door to renew (``front_door_renewal_reason``) is
         started again first, which loses nothing, since it keeps its sessions in the lane's folder; a cdd server from
         before there was a front door is stopped the way it always was, once its calls end, and the front door takes
         the port. A restart that fails raises *ServerNotRestarted*, and the server that ran before goes on answering."""
@@ -92,8 +93,8 @@ class McpDaemon(ServerDaemon):
         if status is None and self.running() is not None:
             self._let_running_calls_end()
             super().stop("restarting it behind a front door")
-        elif status is not None and self._runs_older_code(status):
-            super().stop("its front door runs older code")
+        elif self.front_door_renewal_reason:
+            super().stop(self.front_door_renewal_reason)
         running = super().ensure()
         if self.front_door.status() is None:
             return running
@@ -101,20 +102,23 @@ class McpDaemon(ServerDaemon):
         return self.ensure()
 
     @property
-    def front_door_runs_older_code(self) -> bool:
-        """Whether the lane's front door runs an older copy of its own code than the lane's folder holds, as after an
-        install copied a new one; false when no front door answers."""
+    def front_door_renewal_reason(self) -> str:
+        """Why a restart starts the lane's front door again too: it runs an older copy of its own code than the lane's
+        folder holds, as after an install copied a new one, or it runs below the priority of other programs, as one an
+        earlier CDD started, so a busy machine can keep it from answering. Empty when it needs none, or none answers."""
         status = self.front_door.status()
-        return status is not None and self._runs_older_code(status)
+        if status is None:
+            return ""
+        if status.version != FrontDoorScript(self.home.front_door_script).version:
+            return "its front door runs older code"
+        priority = ProcessPriority.of(status.pid)
+        return "its front door runs below normal priority" if priority is not None and priority.below_normal else ""
 
     def renew_front_door(self) -> None:
         """Stop the lane's front door and start it again on the copy of its code the lane's folder holds, leaving the
         server behind it running; the new door forwards to that server, with the sessions the old one kept."""
-        super().stop("its front door runs older code")
+        super().stop(self.front_door_renewal_reason)
         super().ensure()
-
-    def _runs_older_code(self, status: FrontDoorStatus) -> bool:
-        return status.version != FrontDoorScript(self.home.front_door_script).version
 
     def stop(self, reason: str = "asked to stop") -> None:
         """Stop the lane: the server behind the front door, then the front door."""
@@ -277,6 +281,8 @@ class ServingProcess:
     def __init__(self, home: CddHome, address: McpAddress) -> None:
         self.home = home
         self.address = address
+        # How the system ranks this process beside other programs; a spec gives its own.
+        self.priority = ProcessPriority.of(os.getpid())
         # The server's log, where it says when it answers and when it ends, beside what it writes to its output.
         self.log = CappedLogFile(home.log_path)
         # The steps that remove what ended processes left behind, which higher layers register; a spec gives its own.
@@ -328,10 +334,15 @@ class ServingProcess:
 
     def publish(self, source: Path, listener: socket.socket) -> None:
         """Write the address and pid for tools that look for the server without calling it, and log that it answers on
-        listener's private port, behind the lane's front door."""
+        listener's private port, behind the lane's front door, and what it waits behind other programs for, if anything:
+        a server below normal priority stood still for 81 seconds on a busy machine on 2026-12-15, and nothing said why."""
         self.home.state_file.write({"url": self.address.url, "port": self.address.port, "pid": os.getpid(), "source": str(source)})
         self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on its private port {listener.getsockname()[1]} behind the front door "
                             f"on port {self.address.port}, serving {source}")
+        if self.priority is not None and self.priority.below_normal:
+            self.log.write_line(f"the cdd server, pid {os.getpid()}, runs below normal priority: it waits behind every other program for "
+                                f"{', '.join(self.priority.below_normal)}, so a busy machine can keep it from answering for minutes; "
+                                "restart it, or run the CDD install, to have it started at normal priority")
 
     @property
     def belongs_to_a_run(self) -> bool:
