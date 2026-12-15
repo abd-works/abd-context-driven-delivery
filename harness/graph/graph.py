@@ -2621,11 +2621,14 @@ class Graph(GraphExplorer):
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
         """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
-        from harness.agent_tools.tool_call import ToolCall
+        from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
         # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
         self.render_stamps.taken_as_they_are()
-        return GraphSynch(self, call or ToolCall(), self.synch_turn_seconds).answered()
+        call = call or CALLS_BEING_ANSWERED.current or ToolCall()
+        # A file changed by hand is read again for a change only while a call is answered, which a script's synch is not.
+        with CALLS_BEING_ANSWERED.answering(call):
+            return GraphSynch(self, call, self.synch_turn_seconds).answered()
 
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes

@@ -180,21 +180,26 @@ with description("a change waiting for a model document, then another class of t
 
 # The lead, 2026-12-15: three additions waited while a robot wrote their bodies in the code by hand, and one member of
 # ClassMove was logged three times.
-_TILL_BY_HAND = _CODE.format(name="Till").rstrip("\n") + "\n\n    def total(self) -> int:\n        # Written by hand.\n        return 3 + 4\n"
+_TILL_BY_HAND = _CODE.format(name="Till").rstrip("\n") + "\n\n    def open(self) -> bool:\n        raise NotImplementedError\n\n    def total(self) -> int:\n        # Written by hand.\n        return 3 + 4\n"
 _CARD_CLASS = "cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model.MarkdownOoadClass"
 _CODE_CLASS = "cdd_guidance.practices.clean_engineering.model.python.python_class_model.PythonClass"
 
 
-def _with_body_by_hand(kind: str, file: str, server_started_again: bool) -> ShopOfTwoModules:
+def _with_body_by_hand(kind: str, file: str, server_started_again: bool, call_answered: bool = True) -> ShopOfTwoModules:
     """The shop after graph.synch wrote the member total of Till, which the log held three times, added by the class of
-    kind in file and written in no format, while the code held its body, written by hand."""
+    kind in file and written in no format, while the code held its body, written by hand: graph.synch called while its call is answered, or by a script."""
     shop = ShopOfTwoModules()
+    # An edit first, so the graph keeps the text of the code, which the body written by hand then changes.
+    shop.new_member(TILL_CODE, TILL, "open(): bool")
     for _ in range(3):
         shop.graph.changes.append(NodeChange(kind, TILL, file, "new_member", {"declaration": "total(): int"}, node_name="Till", practice="clean_engineering"))
     (shop.root / TILL_CODE).write_text(_TILL_BY_HAND, encoding="utf-8")
     if server_started_again:
         shop.server_started_again()
-    shop.synched()
+    if call_answered:
+        shop.synched()
+    else:
+        shop.call("graph.synch")
     return shop
 
 
@@ -262,3 +267,19 @@ with description("a member waiting in the log three times, whose body a person w
 
         with it("should leave nothing waiting, and no failure told"):
             expect([(self.shop.waiting(format), self.shop.failure_told(format)) for format in ("markdown", "python")]).to(equal([([], ""), ([], "")]))
+
+
+# Found by the Session robot, 2026-12-15: a synch a script called ended with the change still listed as waiting for the
+# code, which held it.
+with description("graph.synch called outside any call being answered, as a script calls it"):
+    with before.all:
+        self.shop = _with_body_by_hand(_CARD_CLASS, TILL_CARD, server_started_again=False, call_answered=False)
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should leave the code as it was written by hand, the member in it once"):
+        expect(self.shop.text(TILL_CODE)).to(equal(_TILL_BY_HAND))
+
+    with it("should leave nothing waiting, and no failure told"):
+        expect([(self.shop.waiting(format), self.shop.failure_told(format)) for format in ("markdown", "python")]).to(equal([([], ""), ([], "")]))
