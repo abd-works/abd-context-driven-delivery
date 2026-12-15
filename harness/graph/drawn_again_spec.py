@@ -67,6 +67,7 @@ with description("a drawing the graph drew from its model") as self:
     # rendered from the model the graph holds, which keeps none, took it off the story map's drawio and whiteboard.
     with context("that keeps the document it was drawn from, as the Render action writes it, drawn again for an edit"):
         with before.each:
+            self.file.write_text(_MODEL_DOCUMENT.text, encoding="utf-8")
             kept = DrawioFile.from_text(self.drawing.read_text(encoding="utf-8"))
             kept.keep(_MODEL_DOCUMENT)
             self.drawing.write_text(kept.save(), encoding="utf-8")
@@ -284,7 +285,7 @@ with description("a drawing drawn again from the model the graph holds") as self
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order").of_its_node()
             renders = self.formats.renders
             self.graph.model = DrawnModel(("m/line", "Line"))
-            self.again.taken_out(self.kept)
+            self.again.taken_out(self.kept, [self.file])
             self.renders_after = self.formats.renders - renders
             self.text = self.drawing.read_text(encoding="utf-8")
 
@@ -523,7 +524,7 @@ class _EditsOfADrawing:
             self._logged(path, "remove", {})
             self.graph.model = DrawnModel(*nodes)
         if before.draws_its_node:
-            self._drawn_after(lambda: self._again().taken_out(before.of_its_node()))
+            self._drawn_after(lambda: self._again().taken_out(before.of_its_node(), [self.file]))
         else:
             self._drawn_after(lambda: self._again().removed(self.formats, self.graph, [self.file], before))
 
@@ -698,3 +699,72 @@ with description("the cells drawn before an edit, brought to the paths the graph
 
         with it("should leave the paths of the cells taken off as they were drawn"):
             expect(self.before_edit.drawn_now(self.log, "m/start").keys["n--class-0"]).to(equal(("m/class-0", "class")))
+
+
+# Card 76b4ee2bb43f: a node edit's draw kept the document the drawing kept, written by the last whole render, so the
+# story map's drawing and board said what the story map said then, not what it says after the edit.
+_MODEL_NOW = SourceDocument(Format("markdown"), "# Model\n\nAn order holds lines and gifts.\n")
+
+
+def _kept_document(drawing: Path) -> SourceDocument | None:
+    return DrawioFile.from_text(drawing.read_text(encoding="utf-8")).kept_document
+
+
+with description("a drawing that keeps the document it was drawn from, the file changed since") as self:
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        self.root = Path(SPEC_FOLDERS.made())
+        self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
+        self.file.write_text(_MODEL_DOCUMENT.text, encoding="utf-8")
+        self.stamps = RenderStamps()
+        self.nodes = (("m/order", "Order"), ("m/line", "Line"))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
+
+    def _drawn_keeping_its_document(self, formats) -> DrawnAgain:
+        """The drawing drawn by formats, then given the document as the Render action keeps it, stamped so, and the file
+        written over after it."""
+        again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
+        again.drawn_from_graph(formats, GraphOfModel(DrawnModel(*self.nodes)), [self.file])
+        kept = DrawioFile.from_text(self.drawing.read_text(encoding="utf-8"))
+        kept.keep(_MODEL_DOCUMENT)
+        self.drawing.write_text(kept.save(), encoding="utf-8")
+        self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
+        if isinstance(formats, PartDrawingFormats):
+            self.stamps.keep_parts(self.drawing, formats.drawn_parts(DrawnModel(*self.nodes)))
+        self.file.write_text(_MODEL_NOW.text, encoding="utf-8")
+        return again
+
+    with context("drawn again for an edit that adds a node"):
+        with it("should keep the document as the file holds it now"):
+            self._drawn_keeping_its_document(DrawingFormats()).drawn_from_graph(DrawingFormats(), GraphOfModel(DrawnModel(*self.nodes, ("m/gift", "Gift"))), [self.file])
+            expect(_kept_document(self.drawing)).to(equal(_MODEL_NOW))
+
+    with context("drawn again for an edit that changes nothing it shows"):
+        with before.each:
+            self.formats = PartDrawingFormats()
+            self._drawn_keeping_its_document(self.formats).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(*self.nodes)), [self.file])
+
+        with it("should keep the document as the file holds it now"):
+            expect(_kept_document(self.drawing)).to(equal(_MODEL_NOW))
+
+        with it("should render nothing"):
+            expect(self.formats.renders).to(equal(1))
+
+    with context("with a removal taken off it"):
+        with it("should keep the document as the file holds it now"):
+            formats = PartDrawingFormats()
+            again = self._drawn_keeping_its_document(formats)
+            removed = again.before_removal(formats, GraphOfModel(DrawnModel(*self.nodes)), self.file, self.root, "m/order")
+            again.taken_out(removed, [self.file])
+            expect(_kept_document(self.drawing)).to(equal(_MODEL_NOW))
+
+    with context("drawn again once the file it was drawn from is gone"):
+        with it("should keep the document it kept"):
+            again = self._drawn_keeping_its_document(DrawingFormats())
+            self.file.unlink()
+            again.drawn_from_graph(DrawingFormats(), GraphOfModel(DrawnModel(*self.nodes, ("m/gift", "Gift"))), [self.file])
+            expect(_kept_document(self.drawing)).to(equal(_MODEL_DOCUMENT))

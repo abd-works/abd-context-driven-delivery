@@ -15,7 +15,9 @@ before it writes the file, whatever the adapter did:
   as in a draw.io drawing.
 - **The document a drawing or board was drawn from**, which it keeps hidden (``KeepsDocumentInDrawing``,
   ``Whiteboard.DOCUMENT``): kept when the render keeps none, as a render of the model the graph holds keeps none when a
-  node edit draws it (card 61dc55ac7e6a); a render that keeps one of its own, from the source, keeps its own.
+  node edit draws it (card 61dc55ac7e6a); a render that keeps one of its own, from the source, keeps its own. A node
+  edit's draw then puts the file it is drawn from, as it is now, in its place (``with_document``, card 76b4ee2bb43f),
+  so the document never stays as the last whole render read it.
 
 A cell or element is the one the render drew when both have one name: its cell id or element id, which each format
 works out from the node's path, so a node the source renamed is at another path and drawn as a new one; a markdown line
@@ -52,7 +54,7 @@ from typing import Optional
 from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
 from harness.whiteboard import Arrow, ElementId, Whiteboard
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
@@ -101,6 +103,27 @@ class KeptDocument:
             return self._drawio(existing, rendered) if self._format.name == "drawio" else self._whiteboard(existing, rendered)
         except (ET.ParseError, json.JSONDecodeError, KeyError, TypeError) as unreadable:
             raise ExistingFileUnreadable(self._path, str(unreadable)) from unreadable
+
+    def with_document(self, text: str, document: SourceDocument) -> str:
+        """text, a drawing or board that keeps the document it was drawn from, keeping document in its place: the file
+        it is drawn from as it is now, so a node edit's draw never keeps the story map the last whole render read
+        (card 76b4ee2bb43f). text as it is, every character, when it keeps document already, or keeps none, since the
+        format's render says which drawings keep one, and for a format that keeps no document."""
+        if self._format.name == "drawio":
+            drawing = KeepsDocumentInDrawing()
+            kept = drawing.document_kept_in(text)
+            return text if kept is None or kept == document else str(drawing.keeping(text, document))
+        if self._format.name != "claude_artifact":
+            return text
+        try:
+            board = json.loads(text)
+        except json.JSONDecodeError as unreadable:
+            raise ExistingFileUnreadable(self._path, str(unreadable)) from unreadable
+        said = {"format": str(document.format), "text": document.text}
+        if not isinstance(board, dict) or Whiteboard.DOCUMENT not in board or board[Whiteboard.DOCUMENT] == said:
+            return text
+        board[Whiteboard.DOCUMENT] = said
+        return json.dumps(board, indent=1, ensure_ascii=False) if "\n" in text.strip() else json.dumps(board)
 
     def _markdown(self, existing: str, rendered: str) -> Reshaped:
         lines = existing.splitlines()

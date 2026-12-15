@@ -1483,7 +1483,7 @@ class OpenedStoryMap(OpenedSections):
         (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
         drawing in format beside it when there is one, as its increments' lanes; each written through the stamp the
         graph keeps of it (*RenderStamps*), so a drawing changed by hand is refused (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._model)
+        self._drawn_over(self._drawing_in(format), Format(format), self._model, self._path)
         self.slice_drawn_again(format)
 
     def first_drawn(self, format: str) -> bool:
@@ -1503,7 +1503,7 @@ class OpenedStoryMap(OpenedSections):
 
         drawing, file = self._slice_drawing(format), self._slice_path
         if drawing is not None and file is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), file)
 
     def slice_renamed(self, format: str, before: DrawnBefore | None, now_path: str) -> None:
         """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
@@ -1530,7 +1530,7 @@ class OpenedStoryMap(OpenedSections):
         its increments again."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).taken_out(before)
+            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).taken_out(before, [self._slice_path])
         self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:

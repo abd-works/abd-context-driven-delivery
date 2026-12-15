@@ -222,11 +222,11 @@ with description("a story map's drawing an edit draws again") as self:
             drawing = (Path(SPEC_FOLDERS.made(prefix="edit-put-back-")) / "story-map").with_suffix(Format(format).extension)
             told = self.told[format] = []
             stamps = RenderStamps(put_back=lambda put_back, told=told: told.append(put_back.said))
-            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_STORY_MAP), None)
+            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_STORY_MAP), None, [drawing.with_suffix('.md')])
             dragged = _Drawing(format, False, drawing.read_text(encoding="utf-8")).changed("Add Book", right=2700).text
             drawing.write_bytes(dragged.encode("utf-8"))
             stamps.stamp(drawing, dragged)
-            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_NEW_SUB_EPIC), None)
+            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_NEW_SUB_EPIC), None, [drawing.with_suffix('.md')])
         made.remove()
 
     with it("should tell the card the edit's draw put back"):

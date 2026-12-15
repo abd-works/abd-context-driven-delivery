@@ -102,7 +102,7 @@ node.persist(change)
 *Given* the drawio format is active for the {practice} practice  
   *And* `{file}` draws the {node}  
 *When* the **Agent** removes the {node} through its node tool  
-*Then* `{file}` no longer draws the {node}, nor anything drawn inside it or joining it, every other line as it was  
+*Then* `{file}` no longer draws the {node}, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was  
   *And* the drawio format has passed the removal in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
 #### Examples
@@ -117,7 +117,7 @@ node.persist(change)
 *Given* the drawio format is switched off for the {practice} practice  
   *And* the **Agent** removed the {node}, which `{file}` still draws  
 *When* the drawio format is switched on and the graph synchs it  
-*Then* `{file}` no longer draws the {node}, every other line as it was  
+*Then* `{file}` no longer draws the {node} and keeps the model document as the file holds it now, every other line as it was  
   *And* the drawio format has passed the removal in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
 #### Examples

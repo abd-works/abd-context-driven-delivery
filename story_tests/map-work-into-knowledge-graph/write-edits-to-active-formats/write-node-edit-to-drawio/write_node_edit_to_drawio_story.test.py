@@ -22,7 +22,8 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
-from harness.markdown.format import Format  # noqa: E402
+from harness.guidance.kept_document import KeptDocument  # noqa: E402
+from harness.markdown.format import Format, SourceDocument  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
@@ -110,6 +111,12 @@ class DrawioProject:
     @property
     def written(self) -> str:
         return (self.root / self.drawing).read_text(encoding="utf-8")
+
+    def documented(self, drawing: str) -> str:
+        """drawing keeping as its document the model file as it holds it now, as every edit's draw keeps it (card
+        76b4ee2bb43f)."""
+        now = SourceDocument(Format.from_extension(Path(self._file).suffix), (self.root / self._file).read_text(encoding="utf-8"))
+        return KeptDocument(Format("drawio")).with_document(drawing, now)
 
     @property
     def drawio_passed(self) -> int:
@@ -359,8 +366,8 @@ with story("Write Node Edit To Drawio"):
             #   graph) -> PersistentNode.write_in("drawio", change) -> RemovalWritten.written_in -> DrawnAgain.taken_out
             #   -> ChangeLog.passed("drawio")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
-        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was"):
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -437,8 +444,8 @@ with story("Write Node Edit To Drawio"):
             #   -> ChangeLog.wrote("drawio")
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
-        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange and keeps the model document as the file holds it now, every other line as it was"):
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -449,11 +456,11 @@ with story("Write Node Edit To Drawio"):
             # Agent -> aggregate.remove -> PersistentNode.removed (DrawnBefore of the drawing's ids, before it leaves the
             #   graph) -> PersistentNode.write_in("drawio") -> RemovalWritten.written_in -> DrawnAgain.taken_out
             self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
-        with then(".context/domain-model.drawio no longer draws the aggregate Order, nor the cards of its classes, nor an arrow that joins one"):
+        with then("`.context/domain-model.drawio` no longer draws the aggregate Order, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was"):
             expect(ORDER_DRAWN.findall(self.project.written)).to(be_empty)
         with and_("every other line of .context/domain-model.drawio is as it was"):
             taken = [cell for cell in re.findall(r'id="([^"]+)"', self.project.drawn) if cell == "aggregate-ordering-custom-order" or cell.startswith("ordering-custom-order--") or ORDER_DRAWN.search(cell_of(self.project.drawn, cell))]
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, *taken)))
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, *taken))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
