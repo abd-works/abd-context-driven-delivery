@@ -412,17 +412,20 @@ with description("the domain services of an aggregate") as self:
                     self.unlike_a_read.append(said)
                 for shop in (unread, read):
                     shop.removed()
-            self.in_typescript = DomainOpenedByNames(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: _BASKET_TS_CODE})
-            self.in_typescript.edited(*_ADDED)
-
-        with after.all:
-            self.in_typescript.removed()
+            # The first lines of the service's TypeScript file after each edit, with the aggregate's file read and not read.
+            self.imported = {}
+            for said, edit in (("added", _ADDED), ("linked", _EDITS["linked"]), ("relinked", _EDITS["relinked"])):
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    shop = kind(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: _BASKET_TS_CODE})
+                    shop.edited(*edit)
+                    self.imported[said, kind.__name__] = _text_of(shop, _ORDER_TS)[: len(_IMPORTING_BASKET_TS)]
+                    shop.removed()
 
         with it("should write what it writes with every file read, whichever edit it is"):
             expect(self.unlike_a_read).to(be_empty)
 
         with it("should import the root of another aggregate in TypeScript too"):
-            expect(_text_of(self.in_typescript, _ORDER_TS)).to(contain(_IMPORTING_BASKET_TS + _ORDER_TS_WITH_SERVICE))
+            expect(self.imported).to(equal(dict.fromkeys(self.imported, _IMPORTING_BASKET_TS)))
 
     with context("given a type no file gives its code"):
         with before.all:
