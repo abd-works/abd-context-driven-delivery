@@ -395,11 +395,6 @@ examples: str
 	-> practice_guidance.scope_at(self)
 markdown_scope: MarkdownScope
 	// its practice's scope at this fidelity, read within ("Fidelities", name)
-----
-published_name(tool: AgentTool): str
-	// its own instructions under its slug alone when a practice holds it
-installed_as(tool: AgentTool): InstalledName
-	// its practice's install folder, named after its kebab slug
 checked_rule_collections: list[RulesCollection]
 	// the practice's shared rules, then its own, then each supplement's rules for this fidelity
 	-> PracticeSupplement.rules_for
@@ -408,6 +403,10 @@ every_rule: list[Rule]
 declared: DeclaredOutputs
 	// the files its outputs declare, made again whenever its outputs change
 ----
+published_name(tool: AgentTool): str
+	// its own instructions under its slug alone when a practice holds it
+installed_as(tool: AgentTool): InstalledName
+	// its practice's install folder, named after its kebab slug
 generate_output(): str
 	// the practice's generate_output recipe, expanded
 render(format: str, content: RenderContent, source: str | None): Rendered
