@@ -75,6 +75,17 @@ class FileSwap:
         handle = _windows_handle(self._target, _GENERIC_READ)
         return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
 
+    @property
+    def version(self) -> tuple[int, int, int] | None:
+        """target's identity, last-written time and size; none while it is not there. Every swap puts a new file in
+        target's place, with an identity of its own, so the version changes with each swap however soon it follows
+        the last, where the time alone may stay the same for writes a few milliseconds apart."""
+        try:
+            status = self._target.stat()
+        except FileNotFoundError:
+            return None
+        return status.st_ino, status.st_mtime_ns, status.st_size
+
     def read_bytes(self) -> bytes:
         """target's bytes, read as ``opened_to_read`` reads them."""
         with self.opened_to_read() as file:

@@ -23,7 +23,7 @@ from harness.annotations.annotation import noCatalog
 from harness.chat.chat import CHATS_FOLDER, Chat, ChatNotConnectedError
 from harness.installation.data_class import data_field, data_of, identity, language_adapter
 from harness.installation.files import command
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.installation.json_file import JsonFile, JsonFileUnreadable, KeptJsonFile
 from harness.mcp.mcp_annotations import mcp
 from space.kanban.ticket_checkout import LEAVE_DELETE_WORKTREE, LEAVE_STEPS, Leaving
 from space.session.handoffs import Handoff, Handoffs
@@ -1795,7 +1795,7 @@ class Queue:
         kept beside it rather than the chat's own: a change made to it answers that its card went with that handoff."""
         self._chat = chat
         self._folder = file.parent
-        self._file = JsonFile(file, QueueFileUnreadable)
+        self._file = KeptJsonFile(file, QueueFileUnreadable)
         self._archive_folder = archive or file.parent / ARCHIVE_FOLDER
         self._attachments_folder = file.parent / ATTACHMENTS_FOLDER
         self._handed_off_with = handed_off_with
@@ -2049,13 +2049,13 @@ class Queue:
     @agent_tool
     def show_segment(self, number: int) -> QueueSegment:
         """Answer segment number, from 1, of this chat's whole prompt queue as queue.show_whole answers it, cut by size, for the queue band: Claude Code does not pass on a longer answer whole. The texts of segments 1 to count of one version, joined in order, are the queue as JSON; a segment of another version is of a queue changed since, so read again from segment 1. To check the queue, call queue.show."""
-        whole = json.dumps(data_of(self))
+        whole = WHOLE_ANSWERS.of(self)
         start = (number - 1) * SEGMENT_CHARACTERS
         return {
             "number": number,
-            "count": -(-len(whole) // SEGMENT_CHARACTERS),
-            "version": hashlib.sha256(whole.encode()).hexdigest()[:_SEGMENT_VERSION_LENGTH],
-            "text": whole[start:start + SEGMENT_CHARACTERS],
+            "count": -(-len(whole.text) // SEGMENT_CHARACTERS),
+            "version": whole.version,
+            "text": whole.text[start:start + SEGMENT_CHARACTERS],
         }
 
     @mcp
@@ -2067,6 +2067,16 @@ class Queue:
         data["prompts"] = [data_of(prompt) for prompt in self._answered(self.prompts, keeping=self._items_waited_on)]
         page = QueuePage(data).write(self._folder)
         return _ok(path=str(page))
+
+    @property
+    def file_version(self) -> tuple[int, ...] | None:
+        """What changes whenever the queue's file is written (*JsonFile.version*): every answer of the queue is read
+        from that file alone, so an answer made for one version answers every call until the file changes."""
+        return self._file.version
+
+    @property
+    def file_path(self) -> Path:
+        return self._file.path
 
     @property
     def _items_waited_on(self) -> set[str]:
@@ -2656,6 +2666,43 @@ class Queue:
         the queue's file holds. Its caller holds the file from the read prompts were made from, so no other caller's change
         comes between that read and this write."""
         self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts], **(beside or {})})
+
+
+class WholeAnswer:
+    """A queue's whole answer, as queue.show_whole gives it, in the JSON text queue.show_segment cuts, with the version
+    the band joins its segments by."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.version = hashlib.sha256(text.encode()).hexdigest()[:_SEGMENT_VERSION_LENGTH]
+
+
+class WholeAnswers:
+    """The whole answer of each chat's queue, kept for the version of the queue's file it was made from. The band of
+    every robot asks for each segment of it, seven for a queue of 145 cards, and making it read the file 97 times and
+    held the interpreter for a quarter of a second, while every edit and check of the server waited (card
+    d81405192281); now it is made once for each change of the file, and every other segment is cut from it."""
+
+    def __init__(self) -> None:
+        # Each queue's answer by its file and chat: the file's version it was made from, and the answer.
+        self._kept: dict[tuple[Path, str], tuple[tuple[int, ...], WholeAnswer]] = {}
+
+    def of(self, queue: Queue) -> WholeAnswer:
+        """queue's whole answer: the one kept when its file is the version it was made from, else made and kept. The
+        version is asked before the answer is made, so an answer kept for it is never older than it."""
+        version = queue.file_version
+        key = (queue.file_path, queue.chat)
+        kept = self._kept.get(key)
+        if version is not None and kept is not None and kept[0] == version:
+            return kept[1]
+        answer = WholeAnswer(json.dumps(data_of(queue)))
+        if version is not None:
+            self._kept[key] = (version, answer)
+        return answer
+
+
+# The one keeper of every queue's whole answer this process gives.
+WHOLE_ANSWERS = WholeAnswers()
 
 
 def _after_mark(text: str) -> str:

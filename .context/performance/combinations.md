@@ -2,7 +2,7 @@
 
 Each line is one combination of what is acted on, the operation, the way in and the size, named by the path its measured facts are kept under in `.context/measured-facts/`. The target is written in the Then step at that path and copied here; the step decides. The list is not whole yet: it holds only the combinations of editing Stories nodes and of refreshing and checking Stories files that were given a limit on 2026-12-14. The person has not accepted these targets yet: 10 s for the story map is under question, and a story map whose story was renamed by hand, and `graph.synch` with an edit waiting behind a file changed by hand, have no target and are not listed. The links of the UX map are timed by `cdd_guidance/practices/ux/model/json/edit_budgets_heavy_spec.py`, whose combinations are still to be listed here, as are the other practices' edits.
 
-**Not yet met: 18 of 18**: 17 unmeasured, 1 missed.
+**Not yet met: 20 of 20**: 17 unmeasured, 1 missed, 2 with no target.
 
 | Combination | Identity | Dataset | Target | Latest figure | Status |
 |---|---|---|---|---|---|
@@ -23,6 +23,8 @@ Each line is one combination of what is acted on, the operation, the way in and 
 | Watch one action of a running product, from its start to its end | `harness/metrics/watch/action` | `ten-thousand-watched-actions` | at most 0.05 s | none | unmeasured |
 | Any other call a chat makes, by the seconds its thread runs Python | `harness/mcp/server-watch/thread-held` | `one-chat-call` | at most 10 s | none | unmeasured |
 | A call that may take minutes (`@long_call`), by the seconds its thread runs Python | `harness/mcp/server-watch/long-thread-held` | `one-long-chat-call` | at most 600 s | none | unmeasured |
+| Answer every segment of a chat's prompt queue to one robot's band, the queue unchanged since the last answer | `tools/prompt_queue/queue/show-segment/unchanged` | `queue-of-145-cards-15-robots` | none yet | 243 ms of the interpreter for each segment before card d81405192281 (97 reads of the file, 7 segments a robot); after it, one stat a segment: to time after the restart | no target |
+| Answer the board, every ticket's latest report judged | `space/kanban/board/show/judged-reports` | `this-repository-sessions` | none yet | 1.1 s in process on 2026-12-14 (0.11 s of it parsing reports' saved graphs, now once per change); 2.1 s of Python on the live server | no target |
 | Serve one repository of 250 MB on disk, its sessions' graphs open | `harness/mcp/server-watch/repository-memory` | `one-repository-of-250-mb` | at most 500 MB | 4,340 MB, read by hand from the running server on 2026-12-14, with the graphs of 6 sessions open | missed |
 
 How each dataset is built again: `story_tests/generated_stories.py` generates a story map of 640 stories, as many as this repository's has, with 3 scenarios files of 250 nodes (5 stories of 7 scenarios of 6 steps), the Python story tests they render to, and 2 larger Python story tests that alone hold their stories, of 60 and 50 scenarios, in a throwaway project with its drawings off. Nothing of the repository is copied. The one Python story test is the one of 60 scenarios; the five files are the 3 scenarios files and those 2 story tests; in `cdd-story-map-one-story-renamed` one story that holds scenarios is renamed in the map's file alone. `cdd-stories-every-practice` is the same story map and scenarios files beside one file of each other practice, every format active.

@@ -5,6 +5,7 @@ hit's."""
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_false, be_true, equal, expect
 from mamba import after, before, context, description, it
@@ -124,3 +125,24 @@ with description("the findings of a judged validation report") as self:
             before_text = self.report.saved_graph.read_text(encoding="utf-8")
             self.findings.violations
             expect(self.report.saved_graph.read_text(encoding="utf-8") == before_text).to(be_true)
+
+    # Card d81405192281: every board call asked each ticket's latest report for its findings, and each ask parsed the
+    # graph saved beside the report, holding the interpreter while every edit of the cdd server waited.
+    with context("that the board asks for them again and again, the graph beside the report unchanged"):
+        with before.each:
+            self.report.saved_graph.write_text(_saved(self.top, _node("cl-shelf", "OoadClass", "Shelf", 1, 8), _node("op-stock", "Operation", "stock", 4, 6)).text, encoding="utf-8")
+            self.first = JudgedFindings(self.report, self.top, self.top).violations
+            read = SavedGraph.from_file
+            self.reads = []
+            with patch("space.session.validation.judged_findings.SavedGraph.from_file", side_effect=lambda path: (self.reads.append(path), read(path))[1]):
+                self.asked = [JudgedFindings(self.report, self.top, self.top).violations for _call in range(3)]
+
+        with it("should read the graph beside the report once"):
+            expect(self.reads).to(equal([]))
+
+        with it("should answer the same findings each time"):
+            expect(self.asked).to(equal([self.first] * 3))
+
+        with it("should read the judgment the judge changed since"):
+            self.report.write(_GRAPH_SECTION + _EDITED_JUDGMENT)
+            expect(_on_nodes(JudgedFindings(self.report, self.top, self.top).violations)).to(equal([("cl-shelf", "OoadClass `Shelf`", 2)]))

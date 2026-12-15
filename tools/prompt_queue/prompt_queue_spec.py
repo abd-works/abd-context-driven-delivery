@@ -6,12 +6,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from mamba import after, context, describe, it, before
+from mamba import after, context, describe, it, before, description
 from expects import contain, expect, equal, match, raise_error
 
 from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
-from harness.installation.json_file import JsonFile
+from harness.installation.json_file import JsonFile, KeptJsonFile
 import tools.prompt_queue.prompt_queue as prompt_queue_module
 from tools.prompt_queue.in_memory_json_file import InMemoryJsonFile
 from harness.chat.chat import ChatNotConnectedError
@@ -46,9 +46,11 @@ with describe(Queue):
     # The queue's files are kept in memory: the real file's lock, swap and damaged-file behaviour are in prompt_queue_heavy_spec.py.
     with before.all:
         prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
 
     with after.all:
         prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
 
     with after.each:
         made = getattr(self, "made", None)
@@ -2344,3 +2346,44 @@ with describe("a robot's runs"):
 
         with it("answers no robots while none has run"):
             expect(self.queue.robot_runs()).to(equal({"robots": []}))
+
+
+# Card d81405192281: every robot's band asks the cdd server for each segment of the queue, and making one read the
+# queue's file 97 times, holding the interpreter while every edit and check of the server waited behind it.
+with description("a queue answered in segments to every robot polling it"):
+    with before.all:
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        InMemoryJsonFile.forget_all()
+        self.made = SPEC_FOLDERS.since()
+        self.path = Path(SPEC_FOLDERS.made()) / "prompt-queue.json"
+        self.queue = Queue("chat-1", self.path)
+        for number in range(2):
+            self.queue.new_item(f"Card {number}: " + "a step to work " * 4000, title=f"Card {number}")
+        self.first = self.queue.show_segment(1)
+
+    with after.each:
+        self.made.remove()
+
+    with context("that six robots ask for every segment, the queue unchanged"):
+        with before.each:
+            reads = InMemoryJsonFile._read_kept
+            self.reads = []
+            with patch.object(InMemoryJsonFile, "_read_kept", autospec=True, side_effect=lambda file: (self.reads.append(file.path), reads(file))[1]):
+                self.answers = [[Queue("chat-1", self.path).show_segment(number) for number in range(1, self.first["count"] + 1)] for _robot in range(6)]
+
+        with it("should read the queue's file for none of them after the first segment"):
+            expect(self.reads).to(equal([]))
+
+        with it("should answer each robot the same segments"):
+            expect([[segment["text"] for segment in answer] for answer in self.answers[1:]]).to(equal([[segment["text"] for segment in self.answers[0]]] * 5))
+
+    with context("that a card changes between two robots' segments"):
+        with it("should answer the second robot the changed card"):
+            Queue("chat-1", self.path).prompts[0].done()
+            segments = [Queue("chat-1", self.path).show_segment(number) for number in range(1, self.first["count"] + 1)]
+            expect(json.loads("".join(segment["text"] for segment in segments))["prompts"][0]["is_done"]).to(equal(True))

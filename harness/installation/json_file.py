@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -76,13 +77,27 @@ class JsonFile:
     def exists(self) -> bool:
         return self.path.is_file()
 
+    @property
+    def version(self) -> tuple[int, ...] | None:
+        """What changes whenever the file is written: its identity, last-written time and size (*FileSwap.version*);
+        none while there is no file."""
+        return FileSwap(self.path).version
+
     def read(self) -> dict[str, Any]:
         """The object the file holds; empty when there is no file."""
         if not self.path.is_file():
             return {}
         try:
-            data = json.loads(self._text())
-        except (OSError, ValueError) as error:
+            text = self._text()
+        except OSError as error:
+            raise self._unreadable(self.path, error) from error
+        return self._parsed(text)
+
+    def _parsed(self, text: str) -> dict[str, Any]:
+        """The object text holds, refused as the owner's kind of *JsonFileUnreadable* when it holds no object."""
+        try:
+            data = json.loads(text)
+        except ValueError as error:
             raise self._unreadable(self.path, error) from error
         if not isinstance(data, dict):
             raise self._unreadable(self.path, TypeError(f"expected an object, found {type(data).__name__}"))
@@ -133,6 +148,61 @@ class JsonFile:
         with io.TextIOWrapper(FileSwap(self.path).opened_to_read(), encoding=encoding) as text:
             return text.read()
 
+
+
+class _KeptParse:
+    """What one version of a file held: its text and the object parsed from it."""
+
+    def __init__(self, version: tuple[int, ...], text: str, data: dict[str, Any]) -> None:
+        self.version = version
+        self.text = text
+        self.data = data
+
+
+class KeptJsonFile(JsonFile):
+    """A *JsonFile* many calls of the process read at once, such as a chat's prompt queue, which every robot polls: its
+    text is read and parsed once for each version of the file (*JsonFile.version*), and every reader in the process,
+    through any *KeptJsonFile* of the same path, is given a copy of that parse. A read costs one ``stat`` while the
+    file is unchanged, where reading and parsing it held the interpreter, and kept the file open, for every reader in
+    turn: one queue.show_segment read a queue of 145 cards 97 times, and every other call of the server waited
+    (card d81405192281). A write of the object the file already holds compares it with the kept text, reading
+    nothing."""
+
+    # The latest parse of each file, by its path, for the whole process.
+    _KEPT: dict[Path, _KeptParse] = {}
+    _KEEPING = threading.Lock()
+
+    def read(self) -> dict[str, Any]:
+        """A copy of the object the file holds, so a reader changing it changes nothing kept; empty when there is no
+        file. The version is asked before the text is read, so what is kept for it is never older than it."""
+        version = self.version
+        if version is None:
+            return {}
+        kept = self._KEPT.get(self.path)
+        if kept is None or kept.version != version:
+            try:
+                text = self._text()
+            except OSError as error:
+                raise self._unreadable(self.path, error) from error
+            kept = _KeptParse(version, text, self._parsed(text))
+            with self._KEEPING:
+                self._KEPT[self.path] = kept
+        return _copied(kept.data)
+
+    def _holds(self, text: str) -> bool:
+        kept = self._KEPT.get(self.path)
+        if kept is not None and kept.version == self.version:
+            return kept.text == text
+        return super()._holds(text)
+
+
+def _copied(value: Any) -> Any:
+    """A copy of a JSON value, each object and list in it its own: about half the time a parse of the same text takes."""
+    if type(value) is dict:
+        return {key: _copied(item) for key, item in value.items()}
+    if type(value) is list:
+        return [_copied(item) for item in value]
+    return value
 
 
 class HeldJsonFile:
