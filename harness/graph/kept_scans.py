@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from weakref import WeakKeyDictionary
 
-from harness.graph.skipped_folders import scanned_files, skips_folder
+from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files, skips_folder
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -16,12 +16,13 @@ if TYPE_CHECKING:
 
 
 class _Scan:
-    """One scan's files under one folder, with the suffixes it kept, and each file by its path from the folder, in the
-    case and with the separators the system compares paths by."""
+    """One scan's files under one folder, with the suffixes it kept and whether it entered each folder's ``.context``,
+    and each file by its path from the folder, in the case and with the separators the system compares paths by."""
 
-    def __init__(self, root: Path, suffixes: frozenset[str] | None, files: tuple[Path, ...]) -> None:
+    def __init__(self, root: Path, suffixes: frozenset[str] | None, files: tuple[Path, ...], entering_context: bool = False) -> None:
         self.root = root
         self.suffixes = suffixes
+        self.entering_context = entering_context
         self.files = files
         start = len(str(root))
         self._held = {os.path.normcase(str(file)[start:].lstrip("\\/")) for file in files}
@@ -57,9 +58,9 @@ class _Scan:
         return self._changed(made, gone)
 
     def _lists(self, relative: Path) -> bool:
-        """Whether a scan of this folder would list a file at relative from it: in no folder a scan skips, with a suffix
-        the scan keeps."""
-        if any(skips_folder(part) for part in relative.parts[:-1]):
+        """Whether a scan of this folder would list a file at relative from it: in no folder a scan skips, but a
+        ``.context`` when the scan enters them, with a suffix the scan keeps."""
+        if any(skips_folder(part) and not (self.entering_context and part == CONTEXT_FOLDER) for part in relative.parts[:-1]):
             return False
         return self.suffixes is None or relative.suffix.lower() in self.suffixes
 
@@ -68,7 +69,7 @@ class _Scan:
         scan sorts them."""
         start = len(str(self.root))
         kept = [file for file in self.files if os.path.normcase(str(file)[start:].lstrip("\\/")) not in gone]
-        return _Scan(self.root, self.suffixes, tuple(sorted(kept + made)))
+        return _Scan(self.root, self.suffixes, tuple(sorted(kept + made)), self.entering_context)
 
 
 class KeptScans:
@@ -83,7 +84,7 @@ class KeptScans:
     _BY_GRAPH: WeakKeyDictionary[Graph, KeptScans] = WeakKeyDictionary()
 
     def __init__(self) -> None:
-        self._scans: dict[tuple[str, frozenset[str] | None], _Scan] = {}
+        self._scans: dict[tuple[str, frozenset[str] | None, bool], _Scan] = {}
 
     @classmethod
     def of(cls, graph: Graph) -> KeptScans:
@@ -92,15 +93,16 @@ class KeptScans:
             kept = cls._BY_GRAPH[graph] = cls()
         return kept
 
-    def files(self, scope: LoadScope, root: Path, suffixes: set[str] | None = None) -> tuple[Path, ...]:
-        """Every file under root outside skipped folders, sorted, only suffixes when given, as scanned_files lists them:
-        the files the last scan of root listed, with each file scope, the read under way, names put in when made and
-        taken out when gone (``_Scan.named_again``); a scan made again when scope names a folder or no path. The same tuple while the files stay as they were, so a
+    def files(self, scope: LoadScope, root: Path, suffixes: set[str] | None = None, entering_context: bool = False) -> tuple[Path, ...]:
+        """Every file under root outside skipped folders, sorted, only suffixes when given, those in each folder's
+        ``.context`` too with entering_context, as scanned_files lists them: the files the last scan of root listed, with
+        each file scope, the read under way, names put in when made and taken out when gone (``_Scan.named_again``); a
+        scan made again when scope names a folder or no path. The same tuple while the files stay as they were, so a
         caller may keep what it works out from it."""
-        key = (os.path.normcase(str(root)), None if suffixes is None else frozenset(suffix.lower() for suffix in suffixes))
+        key = (os.path.normcase(str(root)), None if suffixes is None else frozenset(suffix.lower() for suffix in suffixes), entering_context)
         kept = self._scans.get(key)
         named_again = kept.named_again(scope) if kept is not None else None
         if named_again is None:
-            named_again = _Scan(root, key[1], tuple(scanned_files(root, suffixes)))
+            named_again = _Scan(root, key[1], tuple(scanned_files(root, suffixes, entering_context)), entering_context)
         self._scans[key] = named_again
         return named_again.files

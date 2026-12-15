@@ -3,6 +3,7 @@ the scan holds as they are takes the kept files, and one that names a file made 
 (card 2f5349326f11)."""
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,10 +44,16 @@ class _Scanned:
     def refreshing(self, *paths: Path) -> LoadScope:
         return LoadScope(self.root, list(paths))
 
-    def walks_for(self, scope: LoadScope) -> int:
-        """How many times the working copy's folders are walked while the files of scope are taken."""
+    def documents(self, scope: LoadScope) -> tuple[Path, ...]:
+        """The markdown files of scope, those in each folder's ``.context`` too, as a practice reading its documents
+        asks for them."""
+        return self.kept.files(scope, self.root, {".md"}, entering_context=True)
+
+    def walks_for(self, scope: LoadScope, taken: Callable[[LoadScope], object] | None = None) -> int:
+        """How many times the working copy's folders are walked while the files of scope are taken, as taken takes them,
+        the code files when it is not given."""
         with patch.object(kept_scans, "scanned_files", wraps=kept_scans.scanned_files) as walking:
-            self.files(scope)
+            (taken or self.files)(scope)
         return walking.call_count
 
     def leave(self) -> None:
@@ -104,3 +111,21 @@ with description("the files a scan of a graph's working copy found") as self:
     with context("with a read of the whole working copy"):
         with it("should scan again"):
             expect(self.scanned.files(LoadScope(self.scanned.root))).not_to(be(self.scanned.first))
+
+    with context("with the documents in each folder's .context asked for too"):
+        with before.each:
+            self.model = _made(self.scanned.root, "shop/.context/domain-model.md")
+            self.documents = self.scanned.documents(LoadScope(self.scanned.root))
+
+        with it("should list the documents a .context holds"):
+            expect([path.relative_to(self.scanned.root).as_posix() for path in self.documents]).to(equal(["shop/.context/domain-model.md", "shop/notes.md"]))
+
+        with context("with a refresh naming a document made since in a .context"):
+            with before.each:
+                self.marker = _made(self.scanned.root, "shop/.context/bounded-context.md")
+
+            with it("should list it"):
+                expect(self.scanned.documents(self.scanned.refreshing(self.marker))).to(equal((self.marker, self.model, self.scanned.note)))
+
+            with it("should list it without walking the working copy's folders again"):
+                expect(self.scanned.walks_for(self.scanned.refreshing(self.marker), self.scanned.documents)).to(equal(0))

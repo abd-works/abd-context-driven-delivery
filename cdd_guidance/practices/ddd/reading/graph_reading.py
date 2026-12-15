@@ -8,7 +8,6 @@ place too; a building block read from code is joined to the Clean Engineering cl
 
 from __future__ import annotations
 
-import os
 import posixpath
 import re
 from functools import cached_property
@@ -33,7 +32,7 @@ from harness.markdown.format import Format
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
-from harness.graph.skipped_folders import skips_folder
+from harness.graph.kept_scans import KeptScans
 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDELITY, MODEL_FIDELITY
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
@@ -645,8 +644,9 @@ class _WorkingCopyRead:
     def read(self) -> None:
         """Bounded contexts come from the folders that mark one, else from the headings of the documents that describe
         the domain, else the whole folder is one."""
-        marked = self._bounded_contexts()
-        self._hold_documents()
+        documents = self._context_documents()
+        marked = self._bounded_contexts(documents)
+        self._hold_documents(documents)
         described = _DescribedDomain(self._reading, self._contexts, self._links)
         self._read_contexts(marked)
         if not marked and not described.read_contexts():
@@ -682,17 +682,28 @@ class _WorkingCopyRead:
             return named.parent.parent
         return None
 
-    def _bounded_contexts(self) -> list[tuple[str, BoundedContext, str]]:
-        """Each folder that holds ``.context/bounded-context.md`` is a bounded context, read by the DDD model: the
-        folder, the context, and its file. Only the folders the practice takes files from are walked."""
-        found = []
-        for top in self._reading.scope.roots(self._root):
-            for dirpath, dirnames, _filenames in os.walk(top):
-                dirnames[:] = [name for name in dirnames if not skips_folder(name)]
-                marker = Path(dirpath) / BOUNDED_CONTEXT_MARKER
-                if marker.is_file():
-                    found.append(self._bounded_context(Path(dirpath), marker))
-        return sorted(found, key=lambda item: item[0])
+    def _context_documents(self) -> list[Path]:
+        """Every markdown document in a folder's ``.context`` under the folders the practice takes files from, as the
+        scan of the working copy kept from the last read lists them, with the files the read under way names (*KeptScans*):
+        a refresh naming only files walks no folder. Walking every folder of this repository on each check, about 1,800
+        of them, took half a second of a one-file check, and each listing waited behind every busy call on the server
+        (cards d474a5501e07 and e4d0abf2ac40)."""
+        scope, scans = self._reading.scope, KeptScans.of(self._graph)
+        found = (file for top in scope.roots(self._root) for file in scans.files(scope, top, {".md"}, entering_context=True))
+        return [file for file in found if _CONTEXT_FOLDER in file.parts]
+
+    def _bounded_contexts(self, documents: list[Path]) -> list[tuple[str, BoundedContext, str]]:
+        """Each folder that holds ``.context/bounded-context.md`` among documents, the ``.context`` documents of the
+        practice's folders, is a bounded context, read by the DDD model: the folder, the context, and its file. A
+        ``.context`` inside another marks none."""
+        markers = [file for file in documents if self._marks_a_context(file)]
+        return sorted((self._bounded_context(marker.parent.parent, marker) for marker in markers), key=lambda item: item[0])
+
+    def _marks_a_context(self, file: Path) -> bool:
+        """Whether file is a folder's ``.context/bounded-context.md``, the folder in no ``.context`` itself."""
+        if file.name != BOUNDED_CONTEXT_MARKER.name or file.parent.name != _CONTEXT_FOLDER:
+            return False
+        return _CONTEXT_FOLDER not in PurePosixPath(self._from_root(file)).parts[:-2]
 
     def _bounded_context(self, folder: Path, marker: Path) -> tuple[str, BoundedContext, str]:
         context = BoundedContext(sequential_order=1)
@@ -769,15 +780,10 @@ class _WorkingCopyRead:
             return edge.parent is not context and edge.parent.type in ("BoundedContext", "Practice")
         return edge.kind == "belongsTo" and edge.parent is aggregate and edge.child is not context and edge.child.type in ("BoundedContext", "Practice")
 
-    def _hold_documents(self) -> None:
-        """Each document that describes the domain, in a ``.context`` folder under the practice's root: the domain
-        models first, whose aggregates hold classes, then the bounded-context maps. Only the folders the practice takes
-        files from are walked."""
-        found = []
-        for top in self._reading.scope.roots(self._root):
-            for dirpath, dirnames, filenames in os.walk(top):
-                dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
-                found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
+    def _hold_documents(self, documents: list[Path]) -> None:
+        """Each document that describes the domain among documents, the ``.context`` documents of the practice's
+        folders: the domain models first, whose aggregates hold classes, then the bounded-context maps."""
+        found = [file for file in documents if self._reading.describes_the_domain(file)]
         models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
         documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
         self._reading.domain_documents.hold(documents)
