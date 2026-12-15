@@ -90,6 +90,21 @@ with description("a story whose scenarios file holds scenarios its story test ne
         with it("should name its own story in the scenario written"):
             expect(self.project.scenarios).to(equal(['"Close Any Board", "Close a board"', '"Open Any Board", "Open a board"']))
 
+    # Card 33c0429ed024: a batch answers the last edit's node alone, so what an earlier edit left out was never told.
+    with context("written in a batch with another edit after it"):
+        with before.all:
+            self.project = BoardsProject({**TWO_STORIES, SCENARIOS_FILE: TWO_STORIES[SCENARIOS_FILE] + CLOSED_FROM_MENU + DRAWN_IN_THE_APP, SHARED_FILE: FILES[SHARED_FILE]})
+            self.project.call_from_chat("graph.batch", edits=[
+                {"tool": "story.write_missing_scenarios", "arguments": {"file": SCENARIOS_FILE, "read_path": OTHER_STORY}},
+                {"tool": "scenario.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{STORY}/open-a-board", "name": "Open one board"}},
+            ])
+
+        with it("should tell the chat which scenario that edit left out"):
+            expect(self.project.sent["edits"][0]["told"]["scenarios_left"][0]).to(contain("Fade the board out", "app/src/board/fade.spec.ts"))
+
+        with it("should tell nothing left out by the other edit"):
+            expect(self.project.sent["edits"][1]["told"]).to(equal({}))
+
     with context("one of its scenarios there, with a body, lacking its last step"):
         with before.all:
             self.held = FILES[SHARED_FILE].rpartition('\n    @s.then("the board opens")')[0]

@@ -364,6 +364,13 @@ class StoryNode(PersistentNode, ABC):
         return found
 
     @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """What the edit left out for the person to act on, which its map says (``StoryMap`` ``text_left``,
+        ``scenarios_left``): told for each edit of a batch, which answers the last edit's node alone."""
+        opened = self.story_map.opened
+        return {name: [left] for name, left in (("text_left", opened.text_left), ("scenarios_left", opened.scenarios_left)) if left}
+
+    @property
     def story_map(self) -> "StoryMap":
         """The story map at the top of its parent chain; for a node taken off its map, the map it left."""
         parent = getattr(self, "parent", None)
