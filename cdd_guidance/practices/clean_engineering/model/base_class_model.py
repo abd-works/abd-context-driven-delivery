@@ -1374,6 +1374,15 @@ class OoadClass(OoadNode):
         return type(self).from_graph_node(moved, moved.practice)
 
     @classmethod
+    def part_left_by(cls, change: NodeChange) -> str:
+        """The path the member a rename, a removal or a move to another class was made on had before it; empty for a
+        rename that leaves the member's path as it was, as one of its casing alone."""
+        member = str(change.arguments.get("member", ""))
+        if change.operation == "rename_member":
+            return member if Name(str(change.arguments["name"])).kebab != member.rpartition("/")[2] else ""
+        return member if change.operation in ("remove_member", "move_member_to") else ""
+
+    @classmethod
     def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
         """The code file a move of a class (``move_to``) put it in (*ClassMove* ``goes_to``), or, for a class its tools
         named by its card, the model document its card is in there; and the path it has there: its own last part, under

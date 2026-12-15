@@ -2841,10 +2841,11 @@ class Graph(GraphExplorer):
         self._taken_in_files(change, format, files)
         return bool(files)
 
-    def left_in(self, change: NodeChange, format: str) -> Node | None:
-        """The node change was made on as a file of format still holds it, at the path it had before change, or that path
-        under the module a later move to another file took it to, its card moved with it as it was; apart from the file
-        its tools name it by now, which holds change; none when no file does, or the graph read none of them."""
+    def left_in(self, change: NodeChange, format: str, part: str = "") -> Node | None:
+        """The node change was made on, or the part of it at the path part, as a file of format still holds it, at the
+        path it had before change, or that path under the module a later move to another file took it to, its card moved
+        with it as it was; apart from the file its tools name it by now, which holds change; none when no file does, or
+        the graph read none of them."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
@@ -2853,25 +2854,32 @@ class Graph(GraphExplorer):
             return None
         carried: list[str] = []
         _, file_now = self.where_since(change.node_path, change.file, change.position - 1, carried) or ("", change.file)
-        leaf, in_graph = change.node_path.rpartition("/")[2], self.practices.named(change.practice).reading.in_graph
-        for node in [each for path in dict.fromkeys((change.node_path, *(f"{under}/{leaf}" for under in carried))) for each in in_graph.nodes_at_path(path)]:
+        was, in_graph = part or change.node_path, self.practices.named(change.practice).reading.in_graph
+        below = was[len(change.node_path.rpartition("/")[0]):].lstrip("/")
+        for node in [each for path in dict.fromkeys((was, *(f"{under}/{below}" for under in carried))) for each in in_graph.nodes_at_path(path)]:
             files = [place.file for place in (node.source, *node.places.values()) if place is not None]
-            if kind.loads_type(node.type) and not {change.file, file_now} & set(files) and any(Format.from_extension(Path(file).suffix).name == format for file in files):
+            if (part or kind.loads_type(node.type)) and not {change.file, file_now} & set(files) and any(Format.from_extension(Path(file).suffix).name == format for file in files):
                 return node
         return None
 
     def refuse_left_in(self, change: NodeChange, format: str) -> None:
-        """Refuse (*NodeLeftAsItWas*) to count change, a rename, a removal or a move that gives its node another path, as
-        written in format while a file of format still holds the node at the path it had before: an edit that found
-        nothing to write there wrote nothing, and passed as written it was lost with nobody told (card d8a4494eed73).
-        The file is read again first, since the graph may hold it as it was before the write."""
-        if change.path_after(change.node_path) == change.node_path or (left := self.left_in(change, format)) is None:
+        """Refuse (*NodeLeftAsItWas*) to count change, a rename, a removal or a move that gives its node, or a part of it
+        such as a class's member (``PersistentNode.part_left_by``), another path, as written in format while a file of
+        format still holds that node at the path it had before: an edit that found nothing to write there wrote
+        nothing, and passed as written it was lost with nobody told (card d8a4494eed73). The file is read again first,
+        since the graph may hold it as it was before the write."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        kind = PersistentNode.kinds.get(change.node_type)
+        part = kind.part_left_by(change) if kind is not None else ""
+        if not part and change.path_after(change.node_path) == change.node_path or (left := self.left_in(change, format, part)) is None:
             return
         practice = self.practices.named(change.practice)
         files = [place.file for place in (left.source, *left.places.values()) if place is not None]
         self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], apart=False, checks=False)
-        if (left := self.left_in(change, format)) is not None:
-            raise NodeLeftAsItWas(change, left.source.file)
+        if (left := self.left_in(change, format, part)) is not None:
+            raise NodeLeftAsItWas(change, left.source.file, part)
 
     def _not_found(self, change: NodeChange, format: str, gone: LookupError, synch: GraphSynch) -> FailedWrite:
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes

@@ -5,7 +5,7 @@ card changed by hand (card d8a4494eed73)."""
 
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect, have_length
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -154,6 +154,26 @@ with description("an edit of a class left to be written by the next cdd server t
 
         with it("should rename the member in the code that moved, and where it is called"):
             expect([self.both.told, self.both.waited]).to(equal([["", ""], self.both.at_once]))
+
+    # Change 3643 of this repository: a member's rename was passed as written while a model document held the old name.
+    with context("with a member of the class renamed, where a second model document writes a card of the class"):
+        with before.all:
+            again = "shop/.context/books-model.md"
+            files = {**_SHOP, again: _SHOP[_CARDS]}
+            self.project = BoardsProject(files, shown_first=MAP_FILE, toolsets=_TOOLSETS).started_again_after([("ooad-class.rename_member", {"file": _LEDGER_PY, "read_path": "shop/ledger", "member": "shop/ledger/record", "name": "keep"})])
+            self.left = [file for file in (again, _CARDS) if "record" in self.project.text_of(file)]
+
+        with it("should tell which document still holds the member by its old name"):
+            expect(self.left).to(have_length(1))
+            expect(self.project.failure_of("markdown")).to(contain(f"{self.left[0]} still holds record of Ledger"))
+
+    with context("with a member of the class taken out, where a second model document writes a card of the class"):
+        with before.all:
+            files = {**_SHOP, "shop/.context/books-model.md": _SHOP[_CARDS]}
+            self.project = BoardsProject(files, shown_first=MAP_FILE, toolsets=_TOOLSETS).started_again_after([("ooad-class.remove_member", {"file": _LEDGER_PY, "read_path": "shop/ledger", "member": "shop/ledger/record"})])
+
+        with it("should keep the change waiting for the document that still holds the member"):
+            expect(self.project.failure_of("markdown")).to(contain("still holds record of Ledger"))
 
     with context("with the last member of the class moved before its first"):
         with before.all:

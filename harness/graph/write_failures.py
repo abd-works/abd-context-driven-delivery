@@ -40,8 +40,11 @@ class NodeLeftAsItWas(Exception):
     """A file of a format still holds a node at the path it had before a rename, a removal or a move, after that format
     was to have written the change: the change is told and waits there, never passed as written."""
 
-    def __init__(self, change: NodeChange, file: str) -> None:
-        super().__init__(f"{file} still holds {change.node_name or change.node_path} as it was before change {change.position}, and nothing there was written")
+    def __init__(self, change: NodeChange, file: str, part: str = "") -> None:
+        """change left its node, or the part of it at the path part, such as a class's member, as it was in file."""
+        named = change.node_name or change.node_path
+        held = f"{part.rpartition('/')[2]} of {named}" if part else named
+        super().__init__(f"{file} still holds {held} as it was before change {change.position}, and nothing there was written")
         self.file = file
 
 

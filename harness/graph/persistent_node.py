@@ -1022,6 +1022,12 @@ class PersistentNode(ModelNode):
         return RemovalWritten(graph.render_stamps, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
     @classmethod
+    def part_left_by(cls, change: NodeChange) -> str:
+        """The path that change, an edit of a node of this kind, leaves of a part of it, as a class's rename of a member
+        leaves the member's old one; empty for an edit that leaves the paths of its parts as they are."""
+        return ""
+
+    @classmethod
     def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> tuple[str, str] | None:
         """The file, and the path in graph, that change gives its node of this kind, which its tools named by file, when
         it moved it to another file, as a class moved out of its module; none for any other change. A kind whose tools move
