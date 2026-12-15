@@ -31,8 +31,8 @@ from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
-from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
-from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
+from cdd_guidance.practices.stories.model.markdown.map_reading import described, described_under, has_map_structure, is_outline, outline_level, OutlineLines, read_at, read_map, read_node, ReplacedOutline
+from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
