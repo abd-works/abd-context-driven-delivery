@@ -2828,6 +2828,9 @@ with description("a story map edited through its tools") as self:
             with it("should fail in markdown for nothing"):
                 expect(self.changes.failure_of("markdown")).to(equal(""))
 
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
             with it("should write its section after what the other file holds, with the term, the table and the Background it uses"):
                 expect(self.project.text(JOINED_SCENARIOS_FILE)).to(equal(_JOINED_HEAD + "\n" + SHARED_STORY_OWN_FILE.replace("deploy-story-ui-app/", f"{CHAT_BAR_FOLDER}/")))
 
@@ -2858,6 +2861,9 @@ with description("a story map edited through its tools") as self:
 
             with it("should fail in markdown for nothing"):
                 expect(self.changes.failure_of("markdown")).to(equal(""))
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
 
             with it("should take away the scenarios file it left, which heads no story now"):
                 expect((self.project.root / SCENARIO_FILE).exists()).to(be_false)
