@@ -9,6 +9,7 @@ from pathlib import Path
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.drawio.drawio import DrawioFile
 from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.drawn_ids import DrawnKeys
@@ -16,10 +17,12 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, KeepingFormats, PartDrawingFormats
 from harness.graph.writes_after_answer import WritesAfterAnswer
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWIO = Format("drawio")
+# The document a drawing of the model was drawn from, as the Render action keeps it in the drawing.
+_MODEL_DOCUMENT = SourceDocument(Format("markdown"), "# Model\n\nAn order holds lines.\n")
 # What a cell's place across is written after in a drawing.
 _ACROSS = '<mxGeometry x="'
 
@@ -59,6 +62,19 @@ with description("a drawing the graph drew from its model") as self:
 
         with it("should keep on its stamp the practice and fidelity whose render it is"):
             expect(self.stamps.rendered_by("clean_engineering")).to(equal({self.drawing.resolve(): "model"}))
+
+    # Card 61dc55ac7e6a: the Render action keeps in a drawing the document it was drawn from, and a node edit's draw,
+    # rendered from the model the graph holds, which keeps none, took it off the story map's drawio and whiteboard.
+    with context("that keeps the document it was drawn from, as the Render action writes it, drawn again for an edit"):
+        with before.each:
+            kept = DrawioFile.from_text(self.drawing.read_text(encoding="utf-8"))
+            kept.keep(_MODEL_DOCUMENT)
+            self.drawing.write_text(kept.save(), encoding="utf-8")
+            self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
+            DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
+
+        with it("should keep that document"):
+            expect(DrawioFile.from_text(self.drawing.read_text(encoding="utf-8")).kept_document).to(equal(_MODEL_DOCUMENT))
 
     with context("drawn again with the graph changed in nothing it draws"):
         with it("should render it again from the model, keeping no render of it"):

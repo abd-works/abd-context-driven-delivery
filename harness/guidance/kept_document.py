@@ -13,6 +13,9 @@ before it writes the file, whatever the adapter did:
   where the render put it.
 - **A whiteboard**: the same, for its elements, each with the size a person gave it when that is larger than the render's,
   as in a draw.io drawing.
+- **The document a drawing or board was drawn from**, which it keeps hidden (``KeepsDocumentInDrawing``,
+  ``Whiteboard.DOCUMENT``): kept when the render keeps none, as a render of the model the graph holds keeps none when a
+  node edit draws it (card 61dc55ac7e6a); a render that keeps one of its own, from the source, keeps its own.
 
 A cell or element is the one the render drew when both have one name: its cell id or element id, which each format
 works out from the node's path, so a node the source renamed is at another path and drawn as a new one; a markdown line
@@ -42,19 +45,23 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
+from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
-from harness.whiteboard import Arrow, ElementId
+from harness.whiteboard import Arrow, ElementId, Whiteboard
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
 _PLACE = ("x", "y")
 _SIZE = ("w", "h")
 _ARROW_ENDS = ("from", "to")
+# What a board saved writes after its meta: its elements' records, then the versions they were read at.
+_BOARD_RECORDS = ("elements", "versions")
 
 
 class ExistingFileUnreadable(ValueError):
@@ -111,7 +118,12 @@ class KeptDocument:
         return Reshaped(text, [line.strip() for line in apart], [line.strip() for line in written], set_apart=len(apart))
 
     def _drawio(self, existing: str, rendered: str) -> Reshaped:
-        return KeptDrawing(existing, rendered, self._layout_kept, taken_off=self._rewritten).reshaped()
+        reshaped = KeptDrawing(existing, rendered, self._layout_kept, taken_off=self._rewritten).reshaped()
+        drawing = KeepsDocumentInDrawing()
+        document = drawing.document_kept_in(existing)
+        if document is None or drawing.document_kept_in(reshaped.text) is not None:
+            return reshaped
+        return replace(reshaped, text=drawing.keeping(reshaped.text, document))
 
     def _are_mostly_drawn(self, held: dict, drawn: dict) -> bool:
         """Whether the render drew at least half of what the file holds under the names the file gives it: a format that
@@ -128,6 +140,8 @@ class KeptDocument:
 
     def _whiteboard(self, existing: str, rendered: str) -> Reshaped:
         before, after = json.loads(existing), json.loads(rendered)
+        if Whiteboard.DOCUMENT in before and Whiteboard.DOCUMENT not in after:
+            after, rendered = self._document_kept(before, after)
         drawn = after["elements"]
         held = dict(before["elements"])
         again = self._drawn_again(held, drawn)
@@ -151,6 +165,14 @@ class KeptDocument:
         after["order"] = [*after.get("order", []), *only_in_file]
         kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
         return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
+
+    def _document_kept(self, before: dict, after: dict) -> tuple[dict, str]:
+        """after, a render that keeps no document, keeping the document before, the board as it was, keeps in its meta
+        (``Whiteboard.DOCUMENT``), where a board saved writes it, ahead of its elements; with its text."""
+        meta = {key: value for key, value in after.items() if key not in _BOARD_RECORDS}
+        rest = {key: value for key, value in after.items() if key in _BOARD_RECORDS}
+        kept = {**meta, Whiteboard.DOCUMENT: before[Whiteboard.DOCUMENT], **rest}
+        return kept, json.dumps(kept)
 
     def _place_kept(self, held: dict, drawn: dict, name: str) -> dict[str, float]:
         """Where the element called name stands and how large it is, once written onto the board: at the place the file

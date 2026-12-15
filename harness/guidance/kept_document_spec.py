@@ -12,11 +12,14 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
+from harness.whiteboard import KeepsDocumentOnBoard
 
 NOTE = "Ask Dana before changing this"
 MODEL = "# Domain Model\n\n## Cart\n\nA cart holds lines.\n"
+STORY_MAP = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy books.\n")
 MODEL_WITH_NOTES = f"# Domain Model\n\n## Cart\n\nA cart holds lines.\n\n{NOTE}.\n\n## Open questions\n\n- Who owns returns?\n"
 
 
@@ -141,6 +144,15 @@ with description("a document rendered onto one that is already there") as self:
         with it("should write the drawing exactly as rendered"):
             rendered = _drawing("20", ORDER_CELL)
             expect(KeptDocument(Format("drawio")).onto(_drawing("20"), rendered).text).to(equal(rendered))
+
+    # Card 61dc55ac7e6a: the same for a node edit's draw of the story map's draw.io drawing.
+    with context("as a draw.io drawing whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            drawing = KeepsDocumentInDrawing()
+            self.kept = drawing.document_kept_in(KeptDocument(Format("drawio")).onto(drawing.keeping(_drawing("7777"), STORY_MAP), _drawing("20", ORDER_CELL)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
 
     with context("as a draw.io drawing whose file holds only a note a person wrote, and none of the render's cells"):
         with before.each:
@@ -321,6 +333,16 @@ with description("a document rendered onto one that is already there") as self:
         with it("should write the board exactly as rendered"):
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
             expect(KeptDocument(Format("claude_artifact")).onto(_board(20), rendered).text).to(equal(rendered))
+
+    # Card 61dc55ac7e6a: a node edit draws the story map's whiteboard again from the model the graph holds, which keeps
+    # no document, and the board lost the story map it kept in its meta.
+    with context("as a whiteboard whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            board = KeepsDocumentOnBoard()
+            self.kept = board.document_kept_in(KeptDocument(Format("claude_artifact")).onto(board.keeping(_board(7777), STORY_MAP), _board(20)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
 
     with context("as a draw.io drawing whose render takes off a cell it drew before, beside a person's own cell saying the same words"):
         with before.each:
