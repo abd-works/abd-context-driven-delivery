@@ -4,14 +4,17 @@ import os
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import be_none, contain, equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
+import harness.metrics.watch as watch_module
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import OpenGraph, ToolCall, ToolRequest
 from harness.mcp.server_watch import RunBeside, ServerWatch
@@ -27,8 +30,8 @@ BOOK_RENAMED = "sell-books/keep-catalogue/rename-book/step-3"
 class FakeRun:
     """A run of a tool on the server, with the seconds it ran Python and what ran beside it as the spec sets them."""
 
-    def __init__(self, tool: str, held: float = 0.0, beside: tuple[RunBeside, ...] = (), thread: int | None = None, answers_a_chat: bool = True) -> None:
-        self.call = ToolCall.sent({}, Path("project"), ToolRequest(tool=tool, chat=ChatPointer("ada"), answers_a_chat=answers_a_chat))
+    def __init__(self, tool: str, held: float = 0.0, beside: tuple[RunBeside, ...] = (), thread: int | None = None, answers_a_chat: bool = True, tools: SimpleNamespace | None = None) -> None:
+        self.call = ToolCall.sent({}, Path("project"), ToolRequest(tool=tool, chat=ChatPointer("ada"), answers_a_chat=answers_a_chat, mcp_host=tools))
         self.seconds_held = held
         self.beside = list(beside)
         self.thread = thread
@@ -36,6 +39,11 @@ class FakeRun:
 
 def _graph_of(repository: str, session: str, nodes: int) -> OpenGraph:
     return OpenGraph(Path(repository), session, lambda: nodes)
+
+
+def _tools(is_long: bool = False, waits_for_news: bool = False) -> SimpleNamespace:
+    """The server's host, whose every tool may take minutes, or only waits for news."""
+    return SimpleNamespace(checkout_toolsets=SimpleNamespace(is_long_call=lambda tool: is_long, waits_for_news=lambda tool: waits_for_news))
 
 
 def _renames_books(call: ToolCall) -> WatchedWork | None:
@@ -52,6 +60,8 @@ with description("the server watch") as self:
         self.targets = [
             Target(BOOK_RENAMED, SPEED, 1, "one-book"),
             Target(self.watch.thread_held(call).node_path, SPEED, 10, "one-chat-call"),
+            Target(self.watch.answered(call).node_path, SPEED, 30, "one-chat-call"),
+            Target(self.watch.long_answered(call).node_path, SPEED, 600, "one-long-chat-call"),
         ]
 
     with context("before its targets are read"):
@@ -107,30 +117,43 @@ with description("the server watch") as self:
                 expect(told.cause).to(equal("it waited in ThrottledReporter.__call__"))
                 expect(told.detail).to(contain("harness/mcp/tool_calls.py:", f"Server process {os.getpid()}", "It ran Python for 0.0 s of 1.0 s"))
 
-    with context("holding a call with no target of its own to the seconds it may run Python"):
+    with context("holding a call with no target of its own"):
         with before.each:
             self.watch.hold_to(self.targets)
 
-        with it("should tell nobody while it only waits"):
-            self.watch.began(FakeRun("board.show", held=9.5))
+        with it("should tell of one that only waits and never ends, as it reaches 30 seconds"):
+            self.watch.began(FakeRun("board.show"))
             self.clock.pass_seconds(600)
-            expect(self.told).to(equal([]))
+            expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 30, "board.show waited, with nothing else running", True)]))
 
-        with it("should tell of it once it ran Python for the limit"):
-            self.watch.began(FakeRun("board.show", held=12))
-            self.clock.pass_seconds(1)
-            expect([(each.action, each.figure, each.cause) for each in self.told]).to(equal([("board.show running Python on a cdd server thread", 12, "the work of board.show itself")]))
-
-        with it("should tell once of a tool that does it twice"):
-            for _ in range(2):
-                self.watch.began(FakeRun("board.show", held=12)).end()
+        with it("should keep one that ran Python for its limit among the breaks, and tell nobody before it lasts 30 seconds"):
+            with patch.object(watch_module, "logger"):
+                for watched in self.watch.began(FakeRun("board.show", held=12)):
+                    watched.end()
                 self.clock.pass_seconds(1)
-            expect([len(self.told), self.watch.breaks[0].count]).to(equal([1, 2]))
+            expect([self.told, [(each.action, each.figure) for each in self.watch.breaks]]).to(equal([[], [("board.show running Python on a cdd server thread", 12)]]))
+
+        with it("should tell once of one that ran Python all that time"):
+            self.watch.began(FakeRun("board.show", held=31))
+            self.clock.pass_seconds(60)
+            expect([(each.action, each.cause) for each in self.told]).to(equal([("board.show", "the work of board.show itself")]))
+
+        with it("should tell of one that says it may take minutes only after 10 minutes"):
+            self.watch.began(FakeRun("board.show", tools=_tools(is_long=True)))
+            self.clock.pass_seconds(599)
+            told_before = len(self.told)
+            self.clock.pass_seconds(1)
+            expect([told_before, [each.figure for each in self.told]]).to(equal([0, [600]]))
+
+        with it("should tell nobody of one that waits for news, which waits for as long as nothing happens"):
+            self.watch.began(FakeRun("board.show", tools=_tools(waits_for_news=True)))
+            self.clock.pass_seconds(3600)
+            expect(self.told).to(equal([]))
 
     with context("given a call made in process, answering no chat"):
         with it("should not watch it"):
             self.watch.hold_to(self.targets)
-            expect(self.watch.began(FakeRun("book.rename", answers_a_chat=False))).to(be_none)
+            expect(self.watch.began(FakeRun("book.rename", answers_a_chat=False))).to(equal(()))
 
     with context("with a memory target for the server"):
         with before.each:

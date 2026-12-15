@@ -235,6 +235,15 @@ with description("a watch over a bookshop whose search may take 2 seconds and wh
             self.searched(3, "the disk is full")
             expect([each.count for each in self.told]).to(equal([1, 2]))
 
+        with it("should tell again, a minute later, of an action that still runs, so a hang is heard of once somebody listens"):
+            search = self.search()
+            with patch.object(watch_module, "logger"):
+                self.clock.pass_seconds(62)
+            self.watch.tell_with(self.told.append)
+            self.clock.pass_seconds(60)
+            search.end()
+            expect([len(self.told), self.told[-1].is_running]).to(equal([3, True]))
+
     with context("with nobody to tell"):
         with it("should still keep each break"):
             expect(self.watch.tell_with(None)).not_to(be_none)
