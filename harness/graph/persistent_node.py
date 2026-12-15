@@ -40,7 +40,7 @@ from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, identity
 from harness.markdown.format import Format
@@ -175,6 +175,15 @@ class OwnLinesNotWritten(Exception):
         self.edit = edit
         self.file = node.change_file
         self.line = line
+
+
+class NodeGoneFromFile(Exception):
+    """A file of a format wrote a node's own lines when a change was made on it and no file of that format does now, as
+    once a person renamed its card by hand: the format cannot write the change, and says so."""
+
+    def __init__(self, file: str, name: str) -> None:
+        super().__init__(f"{file} no longer holds {name}")
+        self.file = file
 
 
 def _read_off_graph_node(field: property) -> property:
@@ -553,7 +562,9 @@ class PersistentNode(ModelNode):
         holds the node, so each format writes the removal then or, for a format switched off or failed now, later
         (*RemovalWritten*), with the name each node its arguments name by path had before the edit
         (``names_before_edit``), and for a rename with the path the graph gives the node under its new name
-        (``NodeChange.new_path``), which the log's paths follow."""
+        (``NodeChange.new_path``), which the log's paths follow. Every change keeps the file of each other format that
+        writes the node's own lines (``NodeChange.held_in``)."""
+        change = replace(change, held_in={format: at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file})
         named = self.names_before_edit(change.operation, change.arguments)
         if named:
             change = replace(change, named_before=named)
@@ -966,10 +977,8 @@ class PersistentNode(ModelNode):
     def _place_renamed(self, format: str, change: NodeChange) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
         card a model document gives a class its code declares, as that format's node class writes its own lines;
-        whether that class could write it there. A node with no place in format has nothing to write there when format
-        is on only for fidelities other than the one that writes the node's own file, such as a screen of the
-        information architecture no html mockup shows; on for that fidelity, the node should be written in it, and
-        cannot be yet. A node placed at no line of format's file, or a kind that cannot write the rename on its lines
+        whether that class could write it there. A node with no place in format has nothing to write there
+        (``_nothing_to_write_in``), such as a screen of the information architecture no html mockup shows. A node placed at no line of format's file, or a kind that cannot write the rename on its lines
         there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
         cause is told by its own refusal."""
         node = self._graph_node
@@ -1213,10 +1222,14 @@ class PersistentNode(ModelNode):
         return next((each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if _written_in(each, file)), None)
 
     def _nothing_to_write_in(self, format: str) -> bool:
-        """Whether a node with no place in format has nothing to write there: format is on only for fidelities other
-        than the one that writes the node's own file, such as a screen of the information architecture no html mockup
-        shows; on for that fidelity, the node should be written in it, and cannot be yet."""
-        return not any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
+        """Whether a node with no place in format has nothing to write there: every node, such as a class no model
+        document has a card of (card 5ae6eb761302), but one of a kind whose format writes each node of a file it writes
+        any of."""
+        return True
+
+    def _on_for_its_own_fidelity(self, format: str) -> bool:
+        """Whether format is on for a fidelity whose outputs name the node's own file, rather than only for others."""
+        return any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old on each line of format's files that other nodes' code names this node on, when
@@ -1557,11 +1570,17 @@ class PersistentNode(ModelNode):
         needing = [written for written in switched_on if log.position_of(written) < change.position]
         if not needing or self._behind_in(needing, change):
             return
-        if len(needing) < len(switched_on) or self.edit_left_out_by(format, change):
+        if not self._is_gone_from(format, change) and (len(needing) < len(switched_on) or self.edit_left_out_by(format, change)):
             self._passed_in(needing, change.position)
             return
         try:
             written = self._lines_written_taking_hand_edit(format, change)
+        except NodeGoneFromFile as gone:
+            lost = HandEditConflict(change, format, gone.file, str(gone))
+            # The file on disk, which the next synch reads again once the person has put the node back in it.
+            log.failed(format, lost.said, self._source_root / gone.file, change.position)
+            self.persisted_on.failures_told.failed(lost)
+            return
         except FileChangedOutside as refused:
             self._told_hand_edit(HandEdit.of(change, refused, format), log)
             return
@@ -1607,13 +1626,26 @@ class PersistentNode(ModelNode):
         file is read again (``_made_in_own_format``): a class code declares, whose code is written after the graph took
         its edit, answered the node the read replaced, its path its name alone (card 88e7d1e8f98d)."""
         try:
-            return self.lines_written_in(format, change)
+            return self._lines_written_where_held(format, change)
         except FileChangedOutside as refused:
             taken = self._after_hand_edit(refused, change)
             if taken is None:
                 raise
             self._made_on = taken if taken is not self else None
-            return taken.lines_written_in(format, change)
+            return taken._lines_written_where_held(format, change)
+
+    def _lines_written_where_held(self, format: str, change: NodeChange) -> bool:
+        """Write change in format (``lines_written_in``), refused when the node is gone from format's file
+        (``_is_gone_from``, *NodeGoneFromFile*): the format would find nothing to write and pass the change over without a
+        word."""
+        if self._is_gone_from(format, change):
+            raise NodeGoneFromFile(change.held_in[format], change.node_name)
+        return self.lines_written_in(format, change)
+
+    def _is_gone_from(self, format: str, change: NodeChange) -> bool:
+        """Whether a file of format wrote this node's own lines as change was made (``NodeChange.held_in``) and none does
+        now, as once a person renamed its card by hand; never for a removal, which takes the node's lines out itself."""
+        return change.operation != "remove" and format in change.held_in and format not in self._graph_node.places
 
     def _passed_in(self, written: list[FidelityFormat], position: int) -> None:
         for each in written:

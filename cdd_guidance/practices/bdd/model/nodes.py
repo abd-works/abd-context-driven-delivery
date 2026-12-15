@@ -127,9 +127,9 @@ class BehaviorNode(CodeReadWith):
         # the block's path, which each other format writes as the block's own format wrote it (``lines_written_in``).
 
     def _nothing_to_write_in(self, format: str) -> bool:
-        """Whether a block with no place in format has nothing to write there: as every node, and when format writes
-        no block of its spec (``spec_written_in``)."""
-        return super()._nothing_to_write_in(format) or not spec_written_in(format, self._graph_node)
+        """Whether a block with no place in format has nothing to write there: when format is on only for other
+        fidelities (``_on_for_its_own_fidelity``), or writes no block of its spec (``spec_written_in``)."""
+        return not (self._on_for_its_own_fidelity(format) and spec_written_in(format, self._graph_node))
 
     def load_span_facts(self, span: str) -> None:
         """Fill the facts this node's own lines carry, and what its setup reaches: its lines after its own opening

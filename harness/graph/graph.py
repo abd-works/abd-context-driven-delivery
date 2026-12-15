@@ -2667,13 +2667,15 @@ class Graph(GraphExplorer):
         return NodeBatch(self, call or ToolCall()).answered(edits)
 
     def files_behind_on_log(self, failed: Collection[str] = ()) -> dict[str, list[Path]]:
-        """The files the changes waiting on the Change Log were made in, each once, by the key of their practice: each
-        change an active format, those keyed in failed left out, has not written. What a replay as the graph loads
+        """The files the changes waiting on the Change Log were made in, and those that held their nodes in another
+        format then (``NodeChange.held_in``), each once, by the key of their practice: each change an active format,
+        those keyed in failed left out, has not written. What a replay as the graph loads
         (``replayed_from_log``) and graph.synch (*GraphSynch*) make changes on, so all they need read again first."""
         behind: dict[str, dict[Path, None]] = {}
         for each in self.active_fidelity_formats:
             for change in self.changes.waiting_for(each) if each.key not in failed else ():
-                behind.setdefault(change.practice or each.practice, {})[self.file_on_disk(change)] = None
+                for file in (change.file, *change.held_in.values()):
+                    behind.setdefault(change.practice or each.practice, {})[self.file_on_disk(replace(change, file=file))] = None
         return {practice: list(files) for practice, files in behind.items()}
 
     def replayed_from_log(self) -> FormatsSynched:

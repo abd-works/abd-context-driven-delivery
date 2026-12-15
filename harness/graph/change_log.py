@@ -90,7 +90,9 @@ class NodeChange:
     the graph took the edit, when the path leads nowhere, finds it on the node's own lines. A rename keeps the path the
     graph gives the node under its new name (new_path, ``Node.path_named``), worked out when it is logged, which the
     paths after it follow (``path_after``), so the log and the graph join a node by one path however the graph names
-    it (card 4d716955f33b)."""
+    it (card 4d716955f33b). A change keeps the file that wrote the node's own lines in each other format when it was made
+    (held_in, by format), so a format that finds the node in no file of its own later tells one lost from its file, by a
+    hand edit, from one it never held (card 5ae6eb761302)."""
 
     node_type: str
     node_path: str
@@ -104,18 +106,19 @@ class NodeChange:
     written_at: RemovalPlaces = field(default_factory=RemovalPlaces)
     named_before: dict[str, str] = field(default_factory=dict)
     new_path: str = ""
+    held_in: dict[str, str] = field(default_factory=dict)
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
         said = {"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}
-        kept = {name: value for name, value in (("written_at", self.written_at.said()), ("named_before", self.named_before), ("new_path", self.new_path)) if value}
+        kept = {name: value for name, value in (("written_at", self.written_at.said()), ("named_before", self.named_before), ("new_path", self.new_path), ("held_in", self.held_in)) if value}
         return json.dumps({**said, **kept}, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), RemovalPlaces.from_said(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()}, str(said.get("new_path", "")))
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), RemovalPlaces.from_said(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()}, str(said.get("new_path", "")), {str(format): str(file) for format, file in said.get("held_in", {}).items()})
 
 
     def at(self, position: int) -> "NodeChange":
