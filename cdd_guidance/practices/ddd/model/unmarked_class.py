@@ -73,8 +73,11 @@ class UnmarkedClass:
         ]
 
     def _marks_in(self, file: str) -> str:
-        """The decorators that mark the block, as the language of file writes them."""
+        """What marks the block, as the language of file writes it: its decorators, or, for JavaScript, which node runs
+        with no decorators, its stereotypes in the comment above the class, as CDD's own JavaScript render writes them."""
         label = STEREOTYPES_OF_KIND[self._kind]
+        if file.endswith(JAVASCRIPT.suffixes):
+            return f"`{' '.join(f'<<{each}>>' for each in label)}`, first in the comment above it"
         return " and ".join(f"@{snake_case_decorator(each)}" if file.endswith(PYTHON.suffixes) else f"@{pascal_case_decorator(each)}()" for each in label)
 
     def _said(self, file: str, line: int, word: str) -> str:

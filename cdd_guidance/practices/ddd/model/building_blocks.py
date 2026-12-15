@@ -50,6 +50,7 @@ from cdd_guidance.practices.ddd.model.one_name import is_one_name
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
+from cdd_guidance.practices.ddd.model.whole_card import WholeCard
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -149,14 +150,23 @@ class DomainNode(PersistentNode):
         reading = node.practice.reading
         place = reading.document_place(node)
         if place is None or not reading.document_edited(node, place.file, lambda sections: edit(sections, place.line), taken):
-            raise OwnLinesNotWritten(self, operation)
+            raise OwnLinesNotWritten(self, operation, in_the_way=reading.in_the_way(node, place.file, lambda sections: edit(sections, place.line)) if place is not None else "")
         return self
 
     def edited_with_code(self, operation: str, edit: "Callable[[DescribedSections, int], None]", in_code: ClassInCode, taken: "Callable[[], None] | None" = None) -> None:
         """Make operation by edit in the document that describes this node (``document_edited``) and by in_code in the
-        code that declares it; when one of the files cannot be written, each is put back (*FilesOfEdit*)."""
+        code that declares it; when one of the files cannot be written, each is put back (*FilesOfEdit*). An edit that
+        takes its card out, or to another aggregate, takes along every word a person wrote on it (*WholeCard*)."""
         with self.files_together(in_code.files).or_taken_back():
+            place = self._graph_node.practice.reading.document_place(self._graph_node) if operation in ("remove", "move_under") else None
+            card = WholeCard(self._graph_node, place.file.replace("\\", "/")) if place is not None else None
+            if card is not None:
+                card.written_plain()
             self.document_edited(operation, edit, taken)
+            if card is not None and operation == "remove":
+                self._words_taken_out = card.words
+            elif card is not None:
+                card.words_put_back()
             in_code.made()
 
     @contextmanager
@@ -185,6 +195,14 @@ class DomainNode(PersistentNode):
 
     @property
     @data_field
+    def words_taken_out(self) -> list[str]:
+        """After a block whose whole card an edit takes out, or an event, is removed, each line a person wrote on its card
+        that no part of the block says, such as a note, a to-do list or a code block, with the line it was on:
+        `.context/domain-model.md line 57: Note from Ana: never split twice.` Empty after any other edit."""
+        return self.__dict__.get("_words_taken_out", [])
+
+    @property
+    @data_field
     def imports_missing(self) -> list[str]:
         """After an edit that puts a type in TypeScript or Python code no file of the project gives it, each such line,
         with the type to import there for the file to compile, such as `ordering/order/order.ts line 12: nothing gives it Money;
@@ -193,9 +211,10 @@ class DomainNode(PersistentNode):
 
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
-        """What a person must do for an edit's code to compile, told for each edit of a batch too."""
-        left = {"imports_missing": self.imports_missing} if self.imports_missing else {}
-        return {**super().told_with_answer, **left}
+        """What a person must do for an edit's code to compile, and what they wrote that went with a card taken out, told
+        for each edit of a batch too."""
+        told = {"imports_missing": self.imports_missing, "words_taken_out": self.words_taken_out}
+        return {**super().told_with_answer, **{name: said for name, said in told.items() if said}}
 
     def persist(self, change: "NodeChange", made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which types it put in code no file gives it
@@ -296,11 +315,12 @@ class DomainNode(PersistentNode):
         """How format writes edit of a DDD node: an edit of the whole document is written there as it is made, whichever
         file its tools named the node by, drawn again in each drawing, and written in no code, which declares no
         mapping or aggregate of its own and whose class of an event is written with the document (*ClassInCode*); any
-        other edit as its kind writes it."""
+        other edit as its kind writes it. A drawing takes a rename or a removal as it takes any node's, on the cells it
+        drew for the node: drawn again alone, the box under its old name stayed beside the new."""
         if edit not in self.document_edits:
             return super().writes_edit_in(format, edit)
         if format in DRAWN_FORMATS:
-            return EditWrite.DRAWN_AGAIN
+            return super().writes_edit_in(format, edit) if edit in ("rename", "remove") else EditWrite.DRAWN_AGAIN
         return EditWrite.OWN_LINES if format == self.lines_format == "markdown" else EditWrite.NOTHING
 
 
@@ -618,7 +638,7 @@ class DomainClass(DomainNode, OoadClass):
         an operation of it that takes something else now, such as `ordering/basket/basket.py line 21:
         till.checkOut(self)`: hand it what the operation takes; and each parameter of that operation its card does not
         show, such as `...codes: string[]`, which stays as it was. After any edit of a block its code declares and
-        nothing marks as the block, where that class is and the decorator to give it (*UnmarkedClass*), since the edit
+        nothing marks as the block, where that class is and what to mark it with (*UnmarkedClass*), since the edit
         is then on the card alone; and after one whose operation's code cannot be read, where that operation is. Empty
         after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
@@ -1428,7 +1448,7 @@ class DomainEvent(DomainNode, Property):
         constructor that does not set a property added, a line that still names one taken off, a field its card never
         named, and each line that makes the event and now gives it too little or too much, such as
         `shipping/van.py line 7: return OrderPlaced(1)`. After any edit of an event whose class nothing marks as one,
-        where that class is and the decorator to give it (*UnmarkedClass*), since the edit is then in the document
+        where that class is and what to mark it with (*UnmarkedClass*), since the edit is then in the document
         alone. Empty after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
@@ -1443,6 +1463,8 @@ class DomainEvent(DomainNode, Property):
         self.description = kwargs.get("description", "")
         self.producer = None
         self.consumers = []
+        # Whether its aggregate's own lines name it, rather than the event map alone.
+        self.is_listed = True
         self.subject = self._blank_subject()
 
     def _blank_subject(self) -> Property:

@@ -44,6 +44,14 @@ _EDITS = {
     "an aggregate moved in the first": ((_ORDER, "move_under", "catalogue"), ()),
 }
 
+# The second with an event map, its list of what the aggregate emits left to the first, and the event an edit leaves there.
+_MAPPED = _TEXT + "\n### Invoice\n\n#### Invoice <<Aggregate Root>> <<Entity>>\n\n------\n+ invoiceId: InvoiceId\n\n## Event map\n\n- OrderPaid: emitted by [Order](#order); consumed by [Invoice](#invoice)\n"
+_OF_THE_EVENT = {
+    "renamed": (("rename", "OrderSettled"), (("OrderPaid", "OrderSettled"),)),
+    "carrying": (("set_payload", ["total: Money"]), (("<<Domain Event>>\n\n------\n+ orderId: OrderId", "<<Domain Event>>\n\n------\n+ total: Money"),)),
+    "reacted to by nobody": (("unlink", "consumers", "ordering/invoice"), (("; consumed by [Invoice](#invoice)", ""),)),
+}
+
 
 def _shop(second: str = _TEXT, kind: type = DomainOnGraph) -> DomainOnGraph:
     return kind(basket_code=BASKET_PY, context_files={**CONTEXT_FILES, _SECOND: second})
@@ -100,9 +108,27 @@ with description("an aggregate two domain models describe") as self:
         with it("should leave the knowledge graph holding what a read of both gives"):
             expect(self.unlike_a_read).to(be_empty)
 
+    with context("whose second document lists its event in an event map alone"):
+        with before.all:
+            self.second = {}
+            for said, (edit, _replaced) in _OF_THE_EVENT.items():
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    shop = _shop(_MAPPED, kind)
+                    shop.edited(f"{_ORDER}/order-paid", *edit)
+                    self.second.setdefault(said, []).append((shop.root / _SECOND).read_text(encoding="utf-8"))
+                    shop.removed()
+
+        with it("should have an edit of the event write what it changes, and no list of events the document left out"):
+            expected = {}
+            for said, (_edit, replaced) in _OF_THE_EVENT.items():
+                expected[said] = _MAPPED
+                for old, new in replaced:
+                    expected[said] = expected[said].replace(old, new)
+            expect(self.second).to(equal({said: [text] * 2 for said, text in expected.items()}))
+
     with context("whose event only the second draws, reacted to by an aggregate only the first does"):
         with before.all:
             self.refused = refusal_of(_shop(), f"{_ORDER}/order-paid", "link", "consumers", "ordering/basket")
 
-        with it("should be refused, saying that its document does not describe that aggregate"):
-            expect(self.refused).to(contain(f"ordering/basket is not described in the document that describes {_ORDER}/order-paid"))
+        with it("should be refused, naming the document that describes each"):
+            expect(self.refused).to(contain(f"{_SECOND} describes {_ORDER}/order-paid and {DOCUMENT} describes ordering/basket"))

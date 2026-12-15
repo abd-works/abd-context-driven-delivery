@@ -170,11 +170,12 @@ class OwnLinesNotWritten(Exception):
     """A node was edited whose format cannot yet write the edit on its own lines, such as a class read from code, or
     whose own lines do not write what the edit changes; the edit is refused, and nothing is written. It names the node,
     the edit, the file its tools named it by, and, when the refusal is for the line the node is held at, that line, such
-    as 0 for a node held at no line of the file (card 5ae2dc4aa73f)."""
+    as 0 for a node held at no line of the file (card 5ae2dc4aa73f), or what else is in the way."""
 
-    def __init__(self, node: "PersistentNode", edit: str, line: int | None = None) -> None:
+    def __init__(self, node: "PersistentNode", edit: str, line: int | None = None, in_the_way: str = "") -> None:
         held_at = "" if line is None else f": it is held at line {line}, no line of the file"
-        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}{held_at}")
+        told = f": {in_the_way}" if in_the_way else held_at
+        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}{told}")
         self.node = node
         self.edit = edit
         self.file = node.change_file

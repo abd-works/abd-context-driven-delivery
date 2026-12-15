@@ -17,22 +17,32 @@ class ImportCannotFollow(ValueError):
 class PackageImports:
     """The imports of one Python file as they read once the package a folder holds is moved from old to new, both
     folders by their paths from the project, and the file itself from file to now. An import under another root than the
-    project's, such as `src`, is known when both folders stand under that root."""
+    project's, such as `src`, is known when both folders stand under that root. roots are the folders whose names the
+    code is known to leave out of its imports, such as `src` in `from shop.ledger import book`: a relative import that a
+    move has to name whole leaves it out too, and an import of the package under a root it leaves cannot follow."""
 
-    def __init__(self, file: str, now: str, old: str, new: str) -> None:
+    def __init__(self, file: str, now: str, old: str, new: str, roots: tuple[str, ...] = ()) -> None:
         self._file, self._now = file, now
+        self._old, self._roots = old, sorted(roots, key=len, reverse=True)
         shared = [base for base in PurePosixPath(old).parents if base in PurePosixPath(new).parents and (base != PurePosixPath(old).parent or base == PurePosixPath("."))]
         # The package's name before and after the move, under each root it may be imported from.
         self._names = {_dotted(PurePosixPath(old).relative_to(base)): _dotted(PurePosixPath(new).relative_to(base)) for base in shared}
+        for root in self._roots:
+            if PurePosixPath(root) in PurePosixPath(new).parents:
+                self._names[_dotted(PurePosixPath(old).relative_to(root))] = _dotted(PurePosixPath(new).relative_to(root))
+        # The package's name under each root the move takes it out of, which names nothing after it.
+        self._left = {_dotted(PurePosixPath(old).relative_to(root)): root for root in self._roots if PurePosixPath(root) not in PurePosixPath(new).parents}
 
     def rewritten(self, text: str) -> str:
         """text with each import of the package, or of a module in it, naming it where it is now, and each relative
         import of a file that moved still reaching the module it reached; refused when an import names the package by
-        its whole dotted name with no `as`, since every line that reads it spells that name."""
+        its whole dotted name with no `as`, or a line reads it through a package above it, as `shop.ledger.page` after
+        `import shop`, since every line that reads it spells that name."""
         try:
             tree = ast.parse(text)
         except SyntaxError as error:
             raise ImportCannotFollow(f"{self._file} is not valid Python at line {error.lineno}, so its imports cannot follow") from error
+        self._refused_if_spelled_out(tree)
         lines = text.splitlines(keepends=True)
         for statement in sorted((each for each in ast.walk(tree) if isinstance(each, (ast.Import, ast.ImportFrom))), key=lambda each: each.lineno, reverse=True):
             if isinstance(statement, ast.Import):
@@ -40,6 +50,18 @@ class PackageImports:
             else:
                 self._from_rewritten(lines, statement)
         return "".join(lines)
+
+    def _refused_if_spelled_out(self, tree: ast.Module) -> None:
+        """Refuse a line that reads the package through the name an import of a package above it gives the file."""
+        bound = {alias.asname or alias.name.split(".")[0]: alias.name if alias.asname else alias.name.split(".")[0] for each in ast.walk(tree) if isinstance(each, ast.Import) for alias in each.names}
+        above = {name: module for name, module in bound.items() if any(old.startswith(f"{module}.") for old in self._names)}
+        if not above:
+            return
+        for each in ast.walk(tree):
+            spelled = _spelled(each) if isinstance(each, ast.Attribute) else ""
+            name, _, rest = spelled.partition(".")
+            if name in above and f"{above[name]}.{rest}" in self._names:
+                raise ImportCannotFollow(f"{self._file} line {each.lineno} reads {spelled} through its import of {above[name]}; import what it reads from the module it is in first")
 
     def _import_rewritten(self, lines: list[str], statement: ast.Import) -> None:
         for alias in statement.names:
@@ -53,11 +75,11 @@ class PackageImports:
 
     def _from_rewritten(self, lines: list[str], statement: ast.ImportFrom) -> None:
         module, at = self._absolute(statement), statement.lineno - 1
-        package = next((alias for alias in statement.names if self._moved(f"{module}.{alias.name}") is not None and self._moved(module) is None), None)
+        moved = self._moved(module)
+        package = next((alias for alias in statement.names if moved is None and self._moved(f"{module}.{alias.name}") is not None), None)
         if package is not None:
             self._package_taken_apart(lines, statement, package, module)
             return
-        moved = self._moved(module)
         stays = statement.level and self._file != self._now and moved is not None
         if stays or (moved is None and not (statement.level and self._file != self._now)):
             return
@@ -82,13 +104,25 @@ class PackageImports:
         for old, new in self._names.items():
             if module == old or module.startswith(f"{old}."):
                 return f"{new}{module[len(old):]}"
+        for old, root in self._left.items():
+            if module == old or module.startswith(f"{old}."):
+                raise ImportCannotFollow(f"{self._file} imports {module} by its name under {root}, which it would leave, so the import would name nothing")
         return None
 
     def _absolute(self, statement: ast.ImportFrom) -> str:
         if not statement.level:
             return statement.module or ""
-        package = PurePosixPath(self._file).parent.parts
+        folder = PurePosixPath(self._file).parent
+        package = next((folder.relative_to(root) for root in self._roots if folder.is_relative_to(root)), folder).parts
         return ".".join([*package[: len(package) - statement.level + 1], *([statement.module] if statement.module else [])])
+
+
+def _spelled(node: ast.expr) -> str:
+    """What an expression of names and the attributes read of them spells, `shop.ledger`; empty for any other."""
+    if isinstance(node, ast.Name):
+        return node.id
+    above = _spelled(node.value) if isinstance(node, ast.Attribute) else ""
+    return f"{above}.{node.attr}" if above else ""
 
 
 def _dotted(path: PurePosixPath) -> str:

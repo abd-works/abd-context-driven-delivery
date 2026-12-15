@@ -9,19 +9,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.tool_call import ToolCall
-from harness.graph.change_log import FidelityFormat, NodeChange
+from harness.graph.change_log import DrawingUndone, FidelityFormat, NodeChange
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
-from harness.graph.drawn_again import DrawnAgain
+from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.edit_in_log import EditInLog, FileWrite, same_text, text_mark, with_endings_of
 from harness.graph.edits_left_halfway import holds_still
-from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
 from harness.graph.files_waiting import joined_or_why, text_on_disk
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.graph_synch import GraphSynch
 from harness.graph.practice_drawings import PracticeDrawings
-from harness.graph.write_failures import FailedWrite, HandEdit
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.markdown.format import Format
 
@@ -82,6 +80,7 @@ class ChangeDiscarded:
                     with FilesOfEdit(graph).or_taken_back():
                         for file, writes in edit.files:
                             self._put_back(edit, file, writes)
+                    drawings.kept()
                 except BaseException:
                     undoing.undoes = None
                     raise
@@ -172,14 +171,16 @@ class ChangeDiscarded:
 
 class _DrawingsUndone:
     """The drawings that show an edit about to be undone, each with the ids its cells have while the graph holds the
-    edit, so a cell a person placed stays there once it is drawn without the edit (``DrawnAgain.undone``)."""
+    edit, so a cell a person placed stays there once it is drawn without the edit. The change log keeps them with the
+    discard (*DrawingUndone*), so one that cannot be drawn after the answer, or whose server ends first, is drawn by
+    graph.synch or as the graph loads next (*DrawingsCaughtUp*)."""
 
     def __init__(self, graph: Graph, edit: EditInLog, call: ToolCall) -> None:
         # The persistent node is a model node, whose module imports the graph's.
         from harness.graph.persistent_node import DRAWN_FORMATS
 
-        self._graph, self._edit = graph, edit
-        self._drawn: dict[Path, tuple[FidelityFormat, Path, DrawnKeys]] = {}
+        self._graph, self._edit, self._call = graph, edit, call
+        self._drawn: dict[Path, DrawingUndone] = {}
         for written in graph.active_fidelity_formats:
             changes = [change for change in edit.changes if written.writes(change)] if written.format in DRAWN_FORMATS else []
             drawings = DrawingsCaughtUp(graph, written, GraphSynch(graph, call, None))
@@ -187,31 +188,29 @@ class _DrawingsUndone:
                 graph.files_reached_by(change, written)
                 for drawing, file in drawings.drawings_of(change).items():
                     if drawing not in self._drawn:
-                        self._drawn[drawing] = (written, file, self._ids(written, drawing, file))
+                        before = DrawnBefore(self._from_root(drawing, written), self._from_root(file, written), self._ids(written, drawing, file).moved(self._path_before), at=graph.changes.last_position)
+                        self._drawn[drawing] = DrawingUndone(written, edit.changes[0], before.said())
+
+    def kept(self) -> None:
+        """Keep in the change log that each of them shows the edit, until it is drawn without it."""
+        self._graph.changes.drawings_show_undone(list(self._drawn.values()))
 
     def drawn_after_answer(self) -> None:
         if self._drawn:
             WRITES_AFTER_ANSWER.of(self._graph.changes).add(self._draw)
 
     def _draw(self) -> None:
-        reads = self._graph.reads
+        reads, synch = self._graph.reads, GraphSynch(self._graph, self._call, None)
         unchanging = reads.unchanging_after_answer if WritesAfterAnswer.draws_after_answers() else reads.unchanging
-        for drawing, (written, file, ids) in self._drawn.items():
+        for written in dict.fromkeys(each.written for each in self._drawn.values()):
             with unchanging([written.practice]):
-                self._drawn_or_told(written, drawing, file, ids)
+                drawings = DrawingsCaughtUp(self._graph, written, synch)
+                while drawings.draw_next_undone():
+                    pass
 
-    def _drawn_or_told(self, written: FidelityFormat, drawing: Path, file: Path, ids: DrawnKeys) -> None:
-        graph, first = self._graph, self._edit.changes[0]
-        try:
-            graph.reads.open_files([file])
-            if not self._again(written, drawing).undone(self._drawings(written).formats_of(drawing), graph, [file], ids, self._path_before):
-                raise LookupError(f"the graph holds no model of {file.name} to draw")
-        except GraphLetGo:
-            raise
-        except FileChangedOutside as refused:
-            graph.failures_told.hand_edit(HandEdit.of(first, refused, written.format))
-        except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so every other drawing is drawn
-            graph.failures_told.failed(FailedWrite(first, written.format, str(drawing), f"the change was discarded, and the drawing still shows it: {type(raised).__name__}: {raised}"))
+    def _from_root(self, file: Path, written: FidelityFormat) -> str:
+        root = Path(self._graph.practices.named(written.practice).reading.in_graph.source_root)
+        return file.resolve().relative_to(root.resolve()).as_posix()
 
     def _ids(self, written: FidelityFormat, drawing: Path, file: Path) -> DrawnKeys:
         """The ids the drawing's cells have now; none for one that cannot be drawn, which is told once it is drawn."""

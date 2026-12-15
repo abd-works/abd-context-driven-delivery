@@ -35,9 +35,15 @@ class AggregateLinks(WrittenLinks):
             return super().refused(node, path)
         reading = target.practice.reading
         held, place = reading.document_place(node._graph_node), reading.document_place(target)
-        if held is None or place is None or held.file != place.file:
-            return f"{path} is not described in the document that describes {node.graph_path}"
+        if held is None or place is None or (held.file != place.file and not self.is_headed_in(held.file, target)):
+            files = [f"{where.file} describes {each}" if where is not None else f"no document describes {each}" for where, each in ((held, node.graph_path), (place, path))]
+            return f"{' and '.join(files)}, and a link joins what one document describes; write the aggregate's section in the document that says the link first"
         return self.refused_for(node, target)
+
+    def is_headed_in(self, file: str, target: Node) -> bool:
+        """Whether file, the document node is written in, heads target too, an aggregate another document describes
+        first."""
+        return False
 
     def refused_for(self, node: PersistentNode, target: Node) -> str:
         """Why the relation cannot join node to target, an aggregate of its document; empty when it can."""
@@ -76,6 +82,9 @@ class EventConsumers(AggregateLinks):
 
     def __init__(self) -> None:
         super().__init__("consumers")
+
+    def is_headed_in(self, file: str, target: Node) -> bool:
+        return target.path in target.practice.reading.domain_documents.paths_written_in(file)
 
     def refused_for(self, node: PersistentNode, target: Node) -> str:
         held = node._graph_node

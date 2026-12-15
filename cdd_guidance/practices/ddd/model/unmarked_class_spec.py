@@ -12,7 +12,11 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, ORDER_PY, DomainOnGraph, DomainOpenedByNames
 
 _IN_TYPESCRIPT = {"model": ["markdown"], "tactics": ["typescript"]}
+_IN_JAVASCRIPT = {"model": ["markdown"], "tactics": ["javascript"]}
 _ORDER_TS, _BASKET_TS = "ordering/order/order.ts", "ordering/basket/basket.ts"
+_ORDER_JS, _BASKET_JS = "ordering/order/order.js", "ordering/basket/basket.js"
+_ROOT_JS = "/**\n * <<Aggregate Root>> <<Entity>>\n * Module: Ordering | custom · {0}\n */\nexport class {0} {{\n  constructor(id) {{\n    this.id = id;\n  }}\n}}\n"
+_DECLARED_IN = {"py": CODE, "ts": _ORDER_TS, "js": _ORDER_JS}
 _ROOT_TS = "/** Module: Ordering | custom · {0} */\n@AggregateRoot()\n@Entity()\nexport class {0} {{\n  id: {0}Id;\n}}\n"
 _EVENT, _SERVICE, _ORDER, _BASKET = "ordering/order/order-placed", "ordering/order/checkout", "ordering/order", "ordering/basket"
 _TEMPLATES = Path(__file__).parents[1] / "templates"
@@ -34,12 +38,14 @@ _PLACED = {
     "a named tuple": ("py", "name", 'OrderPlaced = namedtuple("OrderPlaced", "orderId")\n'),
     "a class in TypeScript": ("ts", "class", "export class OrderPlaced {\n  constructor(readonly orderId: OrderId) {}\n}\n"),
     "an interface": ("ts", "interface", "export interface OrderPlaced {\n  orderId: OrderId;\n}\n"),
+    "a class in JavaScript": ("js", "class", "export class OrderPlaced {\n  constructor(orderId) {\n    this.orderId = orderId;\n  }\n}\n"),
     "a type": ("ts", "type", "export type OrderPlaced = { orderId: OrderId };\n"),
 }
 _EVENT_EDITS = {"renamed": (_EVENT, "rename", "OrderSubmitted"), "removed": (_EVENT, "remove"), "carrying": (_EVENT, "set_payload", ["total: Money"]), "moved": (_EVENT, "move_under", _BASKET)}
 _SERVICES = {
     "py": 'class Checkout:\n    """Coordinates."""\n\n    def checkOut(self, order: Order) -> None:\n        ...\n',
     "ts": "export class Checkout {\n  checkOut(order: Order): void {}\n}\n",
+    "js": "export class Checkout {\n  checkOut(order) {}\n}\n",
 }
 _SERVICE_EDITS = {
     "renamed": (_SERVICE, "rename", "Till"),
@@ -50,17 +56,21 @@ _SERVICE_EDITS = {
     "moved": (_SERVICE, "move_under", _BASKET),
 }
 _MARKS = {("py", "DomainEvent"): "@domain_event", ("ts", "DomainEvent"): "@DomainEvent()", ("py", "DomainService"): "@domain_service", ("ts", "DomainService"): "@DomainService()"}
+# Node runs no decorators, so a JavaScript class is marked as CDD's own render of one is.
+_MARKS |= {("js", kind): f"`<<{label}>>`, first in the comment above it" for kind, label in (("DomainEvent", "Domain Event"), ("DomainService", "Domain Service"))}
 
 
 def _shop(kind: type, language: str, block: str, text: str = BOOKSHOP) -> DomainOnGraph:
     """The bookshop whose code declares block below Order, Basket's beside it."""
     if language == "py":
         return kind(code=f"{ORDER_PY}\n\n{block}", text=text, formats=BOTH_FILES, basket_code=BASKET_PY)
+    if language == "js":
+        return kind(text=text, formats=_IN_JAVASCRIPT, other_code={_ORDER_JS: f"{_ROOT_JS.format('Order')}\n{block}", _BASKET_JS: _ROOT_JS.format("Basket")})
     return kind(text=text, formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: f"{_ROOT_TS.format('Order')}\n{block}", _BASKET_TS: _ROOT_TS.format("Basket")})
 
 
 def _code(shop: DomainOnGraph) -> dict[str, str]:
-    return {file: text for file, text in shop.texts().items() if file.endswith((".py", ".ts"))}
+    return {file: text for file, text in shop.texts().items() if file.endswith((".py", ".ts", ".js"))}
 
 
 def _line_of(shop: DomainOnGraph, file: str, name: str) -> int:
@@ -74,7 +84,7 @@ class _Left:
 
     def __init__(self, language: str, word: str, block: str, name: str, kind: str, edits: dict) -> None:
         self.code_changed, self.told_otherwise, self.document_alike = [], [], []
-        file, mark = (CODE if language == "py" else _ORDER_TS), _MARKS[language, kind]
+        file, mark = _DECLARED_IN[language], _MARKS[language, kind]
         label = {"DomainEvent": "Domain Event", "DomainService": "Domain Service"}[kind]
         how = f"mark it with {mark}" if word == "class" else f"declare it as a class marked with {mark}"
         for said, edit in edits.items():
@@ -159,14 +169,14 @@ with description("a block whose class nothing marks"):
         with before.all:
             text = BOOKSHOP.replace("#### Checkout ", "#### CheckoutService ")
             self.code, self.told = {}, {}
-            for language, block in _SERVICES.items():
+            for language, block in ((each, _SERVICES[each]) for each in ("py", "ts")):
                 for opened in (DomainOnGraph, DomainOpenedByNames):
                     for said, edit in _SERVICE_EDITS.items():
                         if language == "ts" and said == "moved":
                             continue
                         shop = _shop(opened, language, block.replace("Checkout", "CheckoutService"), text)
                         edited = shop.edited(f"{_SERVICE}-service", *("TillService" if each == "Till" else each for each in edit[1:]))
-                        self.code[language, opened.__name__, said] = _code(shop)[CODE if language == "py" else _ORDER_TS]
+                        self.code[language, opened.__name__, said] = _code(shop)[_DECLARED_IN[language]]
                         self.told[language, opened.__name__, said] = edited.told_with_answer
                         shop.removed()
 

@@ -66,6 +66,32 @@ export class OrderPlaced {
 }
 """
 
+_IN_JAVASCRIPT = {"model": ["markdown"], "tactics": ["javascript"]}
+_ORDER_JS = "ordering/order/order.js"
+_MARKED_JS = """/** Module: Ordering | custom · Order */
+@AggregateRoot()
+@Entity()
+export class Order {
+  constructor(orderId) {
+    this.orderId = orderId;
+  }
+}
+
+/** Module: Ordering | custom · Order */
+@DomainEvent()
+export class OrderPlaced {
+  constructor(orderId) {
+    this.orderId = orderId;
+  }
+}
+"""
+_LEFT_JS = {
+    "one more": "constructor(orderId, total) {\n    this.orderId = orderId;\n    this.total = total;\n  }\n}\n",
+    "another instead": "constructor(total) {\n    this.total = total;\n  }\n}\n",
+    "another type": "constructor(orderId) {\n    this.orderId = orderId;\n  }\n}\n",
+    "nothing": "constructor() {\n  }\n}\n",
+}
+
 
 def _shops(constructor: str) -> list[DomainOnGraph]:
     """The bookshop whose OrderPlaced is declared by constructor alone, in a graph read whole and in one opened by names."""
@@ -107,6 +133,19 @@ with description("an event whose constructor alone sets its properties") as self
         with it("should answer where to import it, for an event given it and one added with it"):
             said = [[[line.partition(": ")[2] for line in each] for each in pair] for pair in self.told]
             expect(said).to(equal([[["nothing gives it Reason; import it there"], ["nothing gives it Person; import it there"]]] * 2))
+
+    with context("in JavaScript, given another payload"):
+        with before.all:
+            self.written = {}
+            for said, payload in _PAYLOADS.items():
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    shop = kind(formats=_IN_JAVASCRIPT, other_code={_ORDER_JS: _MARKED_JS})
+                    shop.edited(_EVENT, "set_payload", payload)
+                    self.written.setdefault(said, []).append((shop.root / _ORDER_JS).read_text(encoding="utf-8").partition("class OrderPlaced {\n  ")[2])
+                    shop.removed()
+
+        with it("should have its constructor take and set each property it carries"):
+            expect(self.written).to(equal({said: [left] * 2 for said, left in _LEFT_JS.items()}))
 
 
 with description("an event whose getter answers a private property") as self:

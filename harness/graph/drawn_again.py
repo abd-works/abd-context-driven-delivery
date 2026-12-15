@@ -20,7 +20,7 @@ those off the drawing, every other line as it was, with no render after it (``ta
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -313,17 +313,6 @@ class DrawnAgain:
             self._drawn_paired(formats, graph, drawn, on_disk, before, gone)
         else:
             self.drawn(formats, drawn, graph)
-        return True
-
-    def undone(self, formats: Any, graph: Any, files: list[Path], before: DrawnKeys, path_before: Callable[[str], str]) -> bool:
-        """Draw the model graph now holds of files, an edit of it just undone, over the drawing: each cell keyed in before,
-        the ids a render gave while the model held the edit, given the id this render gives the cell drawn for the same
-        nodes, which path_before says the path of before the edit, so it stays where the person placed it, and each cell
-        of a node the edit added taken off; whether graph held a model of files to draw."""
-        drawn = formats.drawn_for(self._format, graph, files)
-        if drawn is None:
-            return False
-        self._drawn_paired(formats, graph, drawn, self._held, before.moved(path_before), ())
         return True
 
     def _drawn_paired(self, formats: Any, graph: Any, drawn: object, on_disk: str, before: DrawnKeys, gone: tuple[str, ...]) -> None:
