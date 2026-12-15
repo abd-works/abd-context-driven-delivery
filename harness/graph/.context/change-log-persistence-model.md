@@ -169,6 +169,10 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + checked(): NodeAdd
 ------
 
+## NodeRename
+
+*NodeRename* is one node called by a new name. It refuses a rename to a name another child of the node's parent already has (*NodeNotRenamable*), naming that child, before anything is logged or written, as the persisted decorator checks every rename tool, whichever kind of node writes it. A part of a model no practice holds, such as a story of a story map shown, is checked against the node the graph holds at the path the new name gives it. The same name under another parent, and a node its place names, such as a step, are allowed.
+
 ## DeclaredTools
 
 *DeclaredTools* is the node tools one kind of node gets from what its class says is edited of it: `edit_field` from `PersistentNode.editable_fields`, `link`, `unlink` and `relink` from `editable_links`, `move_under` from `movable_under`, and `new_<type>` for each type of `child_kinds`. They are made once, on the class that declares them, each calling the base edit of *PersistentNode*; a class that writes one of these tools itself keeps its own.
