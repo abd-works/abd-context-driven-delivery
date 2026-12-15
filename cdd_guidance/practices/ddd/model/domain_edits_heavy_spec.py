@@ -189,7 +189,7 @@ with description("the edits of a domain model") as self:
 
     with context("of its domain events"):
         with it("should add an event its aggregate publishes, with its payload"):
-            made("catalogue/book", "new_domain_event", ("BookRepriced", ["bookId: BookId"]), ("#### BookRepriced <<Domain Event>>\n\n------\n+ bookId: BookId\n", "emits events:\n  - BookRepriced\n", "- BookRepriced: emitted by [Book](#book); consumed by"))
+            made("catalogue/book", "new_domain_event", ("BookRepriced", ["bookId: BookId"]), ("#### BookRepriced <<Domain Event>>\n\n------\n+ bookId: BookId\n", "emits events:\n  - BookRepriced\n", "- BookRepriced: emitted by [Book](#book)\n"))
 
         with it("should rename an event wherever the document names it"):
             made("ordering/order/order-placed", "rename", ("OrderTaken",), ("#### OrderTaken <<Domain Event>>", "+ place(): OrderTaken", "emits events:\n  - OrderTaken", "consumes events:\n  - OrderTaken", "- OrderTaken: emitted by [Order](#order); consumed by [Basket](#basket)"), ("OrderPlaced",))

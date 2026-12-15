@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
 from harness.graph.node_names import NodeNames
-from cdd_guidance.practices.stories.model.story_folder_moved import RELATIVE_LINK
+from harness.markdown.relative_links import RELATIVE_LINK
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes

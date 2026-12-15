@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
-from cdd_guidance.practices.stories.model.story_folder_moved import relative_links_moved
+from harness.markdown.relative_links import relative_links_moved
 
 _HEADING = re.compile(r"^(?P<marks>#{1,6})\s+(?P<words>.*?)\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")

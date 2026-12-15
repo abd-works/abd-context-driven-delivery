@@ -13,35 +13,15 @@ import stat
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
+from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 from harness.process.file_swap import take_away
 
 
-# A markdown link's target written relative to the file: not an anchor in the file, an address, or a path from the root.
-RELATIVE_LINK = re.compile(r"\]\((?P<target>(?![#/]|[A-Za-z][A-Za-z0-9+.-]*:)[^)\s#]+)(?P<anchor>#[^)\s]*)?\)")
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
 # A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
 # `import "./setup"`, `require('../steps')`, `import("./lazy")`.
 RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
-
-
-def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> tuple[str, dict[str, str]]:
-    """text, markdown written in old_folder, as written in new_folder, both from story_tests: each relative link reaches
-    from new_folder what it reached from old_folder, a target under old_base, a folder a move takes to new_base, reached
-    at its new place; with each target rewritten, old to new."""
-    rewritten: dict[str, str] = {}
-
-    def reached_from_there(link: re.Match) -> str:
-        target = link.group("target")
-        reached = posixpath.normpath(posixpath.join(old_folder, target))
-        if reached == old_base or reached.startswith(f"{old_base}/"):
-            reached = new_base + reached[len(old_base):]
-        moved = posixpath.relpath(reached, new_folder)
-        if moved != target:
-            rewritten[target] = moved
-        return f"]({moved}{link.group('anchor') or ''})"
-
-    return RELATIVE_LINK.sub(reached_from_there, text), rewritten
 
 
 def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:

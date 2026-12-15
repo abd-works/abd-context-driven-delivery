@@ -53,6 +53,13 @@ class PublishedEvent:
             if each is not None:
                 each.name = name
 
+    @property
+    def reacting(self) -> list[str]:
+        """Each aggregate that reacts to it, by its path, and each domain service, by the name the event map gives it."""
+        consumers = self._listed.consumers if self._listed is not None else []
+        aggregates = [each for each in self._sections.map.every_aggregate if self._name in each.consumed_events or any(each is other for other in consumers)]
+        return [*(self._sections.path_of(each) for each in aggregates), *(each.name for each in consumers if not any(each is other for other in aggregates))]
+
     def removed(self) -> None:
         """Take it out of every place the document writes it."""
         self._left()

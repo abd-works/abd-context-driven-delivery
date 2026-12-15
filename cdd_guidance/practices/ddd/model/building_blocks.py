@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from harness.annotations.name import Name
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.installation.data_class import data_field
 from harness.graph.edit_write import EditWrite
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
@@ -38,7 +39,7 @@ from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChan
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
-from cdd_guidance.practices.ddd.model.event_in_code import EventInCode, EventMovedInCode, EventPayloadInCode, EventRemovedInCode, EventRenamedInCode
+from cdd_guidance.practices.ddd.model.event_in_code import EventInCode, EventMovedInCode, EventPayloadInCode, EventRemovedInCode, EventRenamedInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
@@ -1066,8 +1067,14 @@ class DomainEvent(DomainNode, Property):
     def remove(self) -> "DomainEvent":
         """Take this event, with its payload, out of its document and off the knowledge graph: the aggregate that
         publishes it, each that reacts to it and the event map name it no more, and the code that declared it declares it no
-        more; answer it. Refused while other code still reads its class (*AggregateRuleBroken*)."""
-        return self.event_edited("remove", lambda event: event.removed(), in_code=EventRemovedInCode(self._graph_node))
+        more; answer it, with each aggregate that reacted to it (``reactions_taken_out``). Refused while other code still
+        reads its class (*AggregateRuleBroken*)."""
+
+        def edit(event: PublishedEvent) -> None:
+            self._reactions_taken_out = event.reacting
+            event.removed()
+
+        return self.event_edited("remove", edit, in_code=EventRemovedInCode(self._graph_node))
 
     @mcp
     @agent_tool
@@ -1075,7 +1082,8 @@ class DomainEvent(DomainNode, Property):
     def set_payload(self, payload: list[str]) -> "DomainEvent":
         """Have this event carry exactly the properties payload declares, such as `orderId: OrderId`, on its card under
         the aggregate that publishes it, which is drawn when it has none, and on the class the aggregate's code declares it
-        as, which is declared there when it has none; answer it."""
+        as, which is declared there when it has none; answer it, with each line of the class left for a person to look at
+        (``code_left_alone``)."""
         declared = [member_declared(each) for each in payload]
         if any(not isinstance(each, Property) for each in declared):
             raise AggregateRuleBroken("set_payload", f"{payload} declares an operation, and an event carries properties only, such as `orderId: OrderId`")
@@ -1111,7 +1119,8 @@ class DomainEvent(DomainNode, Property):
         LinkEdit.from_arguments(self, edit, arguments).checked()
         links = self.editable_links[arguments["relation"]]
         out, into = (links.target_of(self, LinkText(arguments[name]).path) if name else None for name in LINK_EDITS[edit])
-        return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))))
+        in_code = EventUnlinkedInCode(self._graph_node, out) if out is not None else None
+        return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))), in_code=in_code)
 
     @property
     def _publisher(self) -> "Node":
@@ -1127,7 +1136,30 @@ class DomainEvent(DomainNode, Property):
         with self.files_together(in_code.files).or_put_back():
             self.document_edited(operation, lambda sections, _line: edit(PublishedEvent(sections, producer, name)), taken)
             in_code.made()
+        self._code_left_alone = in_code.left_alone
         return self
+
+    @property
+    @data_field
+    def reactions_taken_out(self) -> list[str]:
+        """After the event is removed, each aggregate that reacted to it, by its path, such as `ordering/basket`, and each
+        domain service that did, by its name: what it did then, nothing sets off any more, so look at each. Empty after
+        any other edit."""
+        return self.__dict__.get("_reactions_taken_out", [])
+
+    @property
+    @data_field
+    def code_left_alone(self) -> list[str]:
+        """After its payload is set, each line of its class left as a person wrote it that a person is to look at: the
+        constructor that does not set a property added, and a line that still names one taken off, such as
+        `ordering/order/order.py line 31: def __init__(self) -> None:`. Empty after any other edit."""
+        return self.__dict__.get("_code_left_alone", [])
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """What an edit left for a person to look at, told for each edit of a batch too."""
+        left = {"reactions_taken_out": self.reactions_taken_out, "code_left_alone": self.code_left_alone}
+        return {**super().told_with_answer, **{name: said for name, said in left.items() if said}}
 
     def __init__(self, name: str = "", sequential_order: int = 0, **kwargs) -> None:
         super().__init__(name, sequential_order, kwargs.get("type_hint", ""))
@@ -1150,10 +1182,10 @@ class DomainEvent(DomainNode, Property):
     def map_entry(self) -> str:
         """The event as a map's event map lists it, each aggregate a link to its heading and each domain service in
         words: `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`,
-        which `BoundedContextMap.wire_events` reads back."""
+        which `BoundedContextMap.wire_events` reads back; one nobody reacts to names no consumer."""
         producer = _heading_link(self.producer) if self.producer is not None else ""
         consumers = ", ".join(item.name if isinstance(item, DomainService) else _heading_link(item) for item in self.consumers)
-        return f"{self.name}: emitted by {producer}; consumed by {consumers}"
+        return f"{self.name}: emitted by {producer}{f'; consumed by {consumers}' if consumers else ''}"
 
 
 # The links from a member of one card to the class it names: its type, its return type, and the calls it makes on it.
