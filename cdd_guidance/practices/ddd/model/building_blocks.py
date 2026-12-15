@@ -21,7 +21,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
+from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotHeld, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
@@ -1367,7 +1367,11 @@ class DomainEvent(DomainNode, Property):
     def _link_edited(self, edit: str, **arguments: str) -> "DomainEvent":
         """Make edit, one of the link tools', on the aggregates that react to this event, once it is checked
         (*LinkEdit*)."""
-        LinkEdit.from_arguments(self, edit, arguments).checked()
+        try:
+            LinkEdit.from_arguments(self, edit, arguments).checked()
+        except LinkNotHeld as refused:
+            self._refuse_reaction_in_words(LinkText(refused.link).path)
+            raise
         links = self.editable_links[arguments["relation"]]
         for path in (LinkText(arguments[name]).path for name in LINK_EDITS[edit] if name):
             # A graph opened by names holds an aggregate no tool named yet without its code, which may still read the event.
@@ -1375,6 +1379,14 @@ class DomainEvent(DomainNode, Property):
         out, into = (links.target_of(self, LinkText(arguments[name]).path) if name else None for name in LINK_EDITS[edit])
         in_code = EventUnlinkedInCode(self._graph_node, out) if out is not None else None
         return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))), in_code=in_code)
+
+    def _refuse_reaction_in_words(self, path: str) -> None:
+        """Refuse to take out the aggregate at path, which no link names as one that reacts to this event, when the
+        document says in words that it does (*EventMapInWords*), so the refusal says what to write there."""
+        reading = self._graph_node.practice.reading
+        place = reading.document_place(self._graph_node)
+        if place is not None:
+            reading.sections_of(place.file).refuse_reaction_in_words(self.name, path)
 
     @property
     def _publisher(self) -> "Node":

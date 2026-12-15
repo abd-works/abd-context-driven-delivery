@@ -1758,12 +1758,11 @@ class BoundedContextMap(FormatAdapter):
         labels = path.split(_PATH)
         return self.context_at(labels[:-1]).aggregate_named(labels[-1])
 
-    def wire_events(self, entries: list[str]) -> None:
+    def wire_events(self, entries: list[str]) -> list[DomainEvent | None]:
         """Read each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry of an event map onto its
-        producer's root."""
+        producer's root; answer the event each entry wires, none for one that names its producer in words."""
         wiring = _EventWiring(self.every_aggregate)
-        for entry in entries:
-            wiring.wire(entry)
+        return [wiring.wire(entry) for entry in entries]
 
     def write_classes(self, model: CleanEngineeringModel, as_aggregate_view: bool = False) -> None:
         """Write this map into model, a Clean Engineering model of some format, as that format's own modules and
@@ -1879,19 +1878,20 @@ class _EventWiring:
         self._aggregates = {item.anchor: item for item in reversed(aggregates)}
         self._services: dict[str, DomainService] = {}
 
-    def wire(self, entry: str) -> None:
+    def wire(self, entry: str) -> DomainEvent | None:
         """One `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`
         entry. The producer is the aggregate whose heading its link opens; an entry that names its producer in words
-        wires nothing, since words name no heading."""
+        wires nothing, since words name no heading. Answers the event it wires."""
         name, _, rest = entry.partition(":")
         emitted, _, consumed = rest.partition("consumed by")
         producer = self._linked(emitted.replace("emitted by", "").strip(" ;"))
         if producer is None or producer.root is None:
-            return
+            return None
         event = self._event_of(producer, name.strip())
         for consumer in (part.strip() for part in consumed.split(",")):
             if consumer:
                 event.consumers.append(self._consumer(consumer, len(event.consumers) + 1))
+        return event
 
     def _linked(self, written: str) -> Aggregate | None:
         """The aggregate whose heading written, a link, opens; none for words."""

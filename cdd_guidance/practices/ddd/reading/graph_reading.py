@@ -289,8 +289,9 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         edited = DescribedSections(file, text)
         before, cards = edited.lines, edited.cards
         edit(edited)
+        after = edited.lines
         with self.sections_edited(file):
-            if not lines.rendered_over(before, edited.lines):
+            if not lines.rendered_over(before, after):
                 return False
             if taken is not None:
                 taken()
@@ -340,7 +341,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         place = self.document_place(aggregate)
         if place is None:
             return []
-        return DescribedSections(place.file, "".join(self.graph.file_texts.of(self.root / place.file))).aggregate(place.line).place_labels
+        return self.sections_of(place.file).aggregate(place.line).place_labels
+
+    def sections_of(self, file: str) -> DescribedSections:
+        """The sections of file, a document that describes the domain, as an edit reads them."""
+        return DescribedSections(file, self._text_of(file))
 
     def context_folder(self, context: Node) -> str | None:
         """The folder of context's code, by its path from the root: the one its own file marks, else the one the module
@@ -1747,7 +1752,7 @@ class _DescribedDomain:
     def _read_event(self, document: _DomainDocument, producer: Node, event: DomainEvent) -> None:
         """The event the event map lists, under the aggregate that emits it: the node of the card that aggregate draws
         for it, which holds its payload, else one at the map's line for it."""
-        line = document.line_of(f"- {event.name}:", (1, document.last_line))
+        line = document.map.event_map.line_of(event.name) or 1
         node = next((child for child in self._edges.direct_children(producer) if child.type == "DomainEvent" and child.name == event.name), None)
         if node is None:
             node = self._in_graph.add(DomainEvent(event.name, 1), f"ddd:DomainEvent:{document.relative}:{event.name}", Location(document.relative, line, line))
@@ -1769,13 +1774,26 @@ class DescribedSections:
     heading, and the lines the map writes."""
 
     def __init__(self, relative: str, text: str) -> None:
-        self._document = _DomainDocument(relative, text, MarkdownBoundedContextMap().parse_as_written(text))
+        self._document = _DomainDocument(relative, text, MarkdownBoundedContextMap().parse_as_written(text, relative))
         self.map = self._document.map
 
     @property
     def lines(self) -> list[str]:
         """The document as the markdown format writes the map now."""
         return self.map.save().splitlines()
+
+    def event_map_begun(self) -> None:
+        """Have each event of a document with no event map hold who reacts to it, as `consumes events:` says, for the
+        event map an edit begins (*EventMapSection* ``reacting_by_name``)."""
+        aggregates = self.map.every_aggregate
+        self.map.event_map.reacting_by_name([event for each in aggregates for event in each.events], aggregates)
+
+    def refuse_reaction_in_words(self, event: str, path: str) -> None:
+        """Refuse to take the aggregate at path out of those that react to event, when only words say that it does: a
+        line of the event map, or `consumes events:` of the aggregate (*EventMapInWords*)."""
+        reacting = next((each for each in self.map.every_aggregate if self.path_of(each) == path), None)
+        if reacting is not None:
+            self.map.event_map.refuse_reaction(event, reacting)
 
     @property
     def cards(self) -> dict[str, str]:
