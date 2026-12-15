@@ -251,6 +251,26 @@ with description("the cdd server process") as self:
                 expect(self.unused.exists()).to(equal(False))
 
 
+# Issue 250: the dev lane's server went on running when the feature it served was gone and its record withdrawn; the next
+# feature's install then pinned its commit and left that server on the old code, reporting it as running.
+with description("a checkout installed into a lane that names no code") as self:
+    def installed_with(self, is_running: bool) -> list[str]:
+        asked: list[str] = []
+        home = SimpleNamespace(is_installed=False, install=lambda checkout, script: asked.append("pinned"))
+        daemon = SimpleNamespace(home=home, is_running=lambda: is_running, status=lambda running: running,
+                                 restart=lambda: asked.append("restarted"), ensure=lambda: asked.append("ensured"))
+        ServedCheckout(daemon, SERVED).ensure()
+        return asked
+
+    with context("while a server still runs there"):
+        with it("should have that server restarted on the code the install pinned"):
+            expect(self.installed_with(is_running=True)).to(equal(["pinned", "restarted"]))
+
+    with context("with no server running"):
+        with it("should have one started"):
+            expect(self.installed_with(is_running=False)).to(equal(["pinned", "ensured"]))
+
+
 # Card 703a6e508e51: an update of a pinned lane names the commit it pinned, with what the pin reported, such as an edit
 # that clashed with the commit, and the server's status after its restart, which the install prints. The home and the
 # server are doubles, so no build is made and no server restarts.

@@ -23,6 +23,8 @@ _SCRIPT = Path(__file__).resolve().parent / "install.py"
 _spec = importlib.util.spec_from_file_location("cdd_install_script", _SCRIPT)
 install = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(install)
+# Every install registers CDD's apps first, so they are imported here, not timed as part of the first example that installs.
+install._registered_apps()
 
 
 class FakeServed:

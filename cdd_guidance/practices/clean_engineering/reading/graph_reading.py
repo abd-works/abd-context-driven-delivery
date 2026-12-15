@@ -452,8 +452,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each code file a whole read reads, and each model document of the practice's own."""
         root = Path(self.in_graph.source_root)
         scope = LoadScope(self.graph.scope.folder).within(self.folders_taken_from)
-        code = [file for file in scope.source_files(root, _MEASURED_SUFFIXES) if is_scanned(file.parent, root)]
-        return [*code, *self.model_documents.every()]
+        files = [(file.parent, file) for file in scope.source_files(root, _MEASURED_SUFFIXES)]
+        # Asked of each folder once: every call that makes the graph current lists these files.
+        scanned = {folder for folder in {folder for folder, _file in files} if is_scanned(folder, root)}
+        return [*(file for folder, file in files if folder in scanned), *self.model_documents.every()]
 
     def names_found_in(self, file: Path, text: str) -> list[NameInText]:
         return class_names_in(file, text)
