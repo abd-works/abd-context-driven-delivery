@@ -49,7 +49,7 @@ function saying(view: ReactNode): ReactNode {
 }
 
 // The Stories nodes as the Knowledge Graph Explorer draws and edits them: each node type's generated client, its
-// generated whole view, and the children Add Child To offers, each added by the node's own Stories operation.
+// generated whole view, and the children the + on its entry offers, each added by the node's own Stories operation.
 export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews {
   const epic = {
     client: EpicClientGenerated.named,

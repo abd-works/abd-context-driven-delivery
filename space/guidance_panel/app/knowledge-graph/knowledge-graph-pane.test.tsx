@@ -1606,6 +1606,83 @@ describe('a Stories node in the Knowledge Graph', () => {
   });
 });
 
+describe('the + on an entry of the tree', () => {
+  async function openOnPlus() {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    return { user, plus: screen.getByRole('button', { name: 'Add to Onboard' }) };
+  }
+  const offered = () => screen.queryAllByRole('button', { name: /^Add .+ to Onboard$/ }).map((choice) => choice.textContent);
+
+  it('should offer nothing until it is clicked', async () => {
+    await openOnPlus();
+    expect(offered()).toEqual([]);
+  });
+
+  it('should offer what can be added to the node, each as a button, once it is clicked', async () => {
+    const { user, plus } = await openOnPlus();
+    await user.click(plus);
+    expect([offered(), plus.getAttribute('aria-expanded')]).toEqual([['Sub-epic', 'Story'], 'true']);
+  });
+
+  it('should offer a scenario alone on a story', async () => {
+    const { user } = await openOnPlus();
+    await expand(user, 'Onboard');
+    await user.click(screen.getByRole('button', { name: 'Add to Create Account' }));
+    expect(screen.getAllByRole('button', { name: /^Add .+ to Create Account$/ }).map((choice) => choice.textContent)).toEqual(['Scenario']);
+  });
+
+  it('should close when the mouse leaves it', async () => {
+    const { user, plus } = await openOnPlus();
+    await user.click(plus);
+    await user.hover(screen.getByText('Onboard'));
+    expect(offered()).toEqual([]);
+  });
+
+  it('should open from the keyboard, with its choices next', async () => {
+    const { user, plus } = await openOnPlus();
+    plus.focus();
+    await user.keyboard('{Enter}');
+    await user.tab();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Add Sub-epic to Onboard');
+  });
+
+  it('should close on Escape, with the focus on the + again', async () => {
+    const { user, plus } = await openOnPlus();
+    plus.focus();
+    await user.keyboard(' ');
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect([offered(), document.activeElement]).toEqual([[], plus]);
+  });
+
+  it('should close when the focus leaves it', async () => {
+    const { user, plus } = await openOnPlus();
+    plus.focus();
+    await user.keyboard('{Enter}');
+    act(() => screen.getByRole('button', { name: /Collapse stories/ }).focus());
+    expect(offered()).toEqual([]);
+  });
+
+  it('should keep the field for the name, and what was typed, when the mouse leaves', async () => {
+    const { user, plus } = await openOnPlus();
+    await user.click(plus);
+    await user.click(screen.getByRole('button', { name: 'Add Story to Onboard' }));
+    await user.type(screen.getByRole('textbox', { name: 'New Story' }), 'Reset Pass');
+    await user.hover(screen.getByText('Onboard'));
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'New Story' }).value).toBe('Reset Pass');
+  });
+
+  it("should add the child through the node's own operation", async () => {
+    const { user, plus } = await openOnPlus();
+    await user.click(plus);
+    await user.click(screen.getByRole('button', { name: 'Add Story to Onboard' }));
+    await user.type(screen.getByRole('textbox', { name: 'New Story' }), 'Reset Password{Enter}');
+    await waitFor(() => expect(calls.find((call) => call.operation === 'new_story')?.body).toMatchObject({ name: 'Reset Password' }));
+  });
+});
+
 // Opens the pane on its Stories tree alone.
 async function openStories(user: UserEvent) {
   render(<KnowledgeGraphPane practicesOn={null} />);

@@ -455,7 +455,7 @@ node                                      // a ModelNodeClientGenerated
 // one tree entry: draws the node's generated whole view inside it, and its children when the Pane has it open
 // open/close -> PaneClientGenerated.openNode / closeNode
 // select -> SessionClientGenerated.select, drag -> node.moveBefore, drop -> parent.addUnder: the domain operation only, nothing kept in the page; every pane reads again on Session.after
-// the tree's structural edits, on each entry (the person, 2026-12-09): Add Child To, a menu of the child types its NodeSchema allows -> node.addChild(type, name); rename in place; remove -> node.delete
+// the tree's structural edits, on each entry (the person, 2026-12-09): Add Child To, a plain + that opens the child types its NodeSchema allows in a line to its right (the person, 2026-12-15) -> node.addChild(type, name); rename in place; remove -> node.delete
 // the Story Editor's and Story Explorer's hierarchies offer the same Add Child To and remove on their entries
 ```
 

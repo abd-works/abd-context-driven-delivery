@@ -653,6 +653,28 @@ html[data-theme="engineering"] .site-nav {
   list-style: none;
 }
 
+/* The + on an entry and what it opens: the line lies over the tree, so no entry moves as it opens and closes. */
+.node-edits { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.node-add { position: relative; display: inline-flex; align-items: center; }
+.node-add-choices {
+  position: absolute;
+  left: 100%;
+  z-index: 2;
+  display: inline-flex;
+  gap: var(--space-sm);
+  max-width: 0;
+  overflow: hidden;
+  padding: 0 var(--space-xs);
+  white-space: nowrap;
+  background: var(--surface);
+  opacity: 0;
+  visibility: hidden;
+  transition: max-width 220ms ease-out, opacity 220ms ease-out, visibility 0s 220ms;
+}
+.node-add.is-open .node-add-choices { opacity: 1; visibility: visible; transition-delay: 0s; }
+.node-add-choices button:hover, .node-add-choices button:focus-visible { color: var(--select); }
+@media (prefers-reduced-motion: reduce) { .node-add-choices { transition: none; } }
+
 ul.tree ul {
   list-style: none;
   padding-left: 1.25rem;
@@ -778,8 +800,7 @@ ul.tree ul {
 .rule-unchecked { margin-left: var(--space-xs); font-style: italic; opacity: 0.8; }
 .tree-unread { color: var(--muted); font-style: italic; }
 .tree-opening { color: var(--muted); font-style: italic; animation: cursor-blink 1.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .tree-unread { color: var(--muted); font-style: italic; }
-.tree-opening { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tree-opening { animation: none; } }
 .rule-status.prompt { color: var(--text-muted, var(--text)); }
 
 .source-highlight {

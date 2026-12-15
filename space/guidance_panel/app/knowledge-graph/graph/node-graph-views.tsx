@@ -16,7 +16,7 @@ export type NodeClient = {
 export type ChildAdding<Client> = { label: string; add: (client: Client, name: string) => Promise<unknown> };
 
 // What a practice registers for one of its node types: how to build the generated client a tree entry edits
-// the node through, the whole view of a node as the graph answered it, and the children Add Child To offers on it.
+// the node through, the whole view of a node as the graph answered it, and the children the + on its entry offers.
 export type NodeViews<Client extends NodeClient = NodeClient> = {
   client: (api: CddApi, file: string, readPath: string) => Client;
   whole: (api: CddApi, node: NodeData) => ReactNode;

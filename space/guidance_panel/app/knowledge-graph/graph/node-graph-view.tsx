@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
+import { NodeAddView } from './node-add-view';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, and what to do once an edit
@@ -10,7 +11,7 @@ export type NodeEditing = { views: NodeGraphViews; api: CddApi; onEdited: () => 
 
 const DRAGGED = 'application/x-cdd-node-place';
 
-// The edits on one entry of the tree, each through its node's generated client: rename in place, remove, Add Child To,
+// The edits on one entry of the tree, each through its node's generated client: rename in place, remove, add a child,
 // and drag the entry before another of its kind. A node whose practice registered no views offers none.
 export function NodeGraphView({ node, editing }: { node: NodeData; editing: NodeEditing }) {
   const views = editing.views.of(node);
@@ -38,10 +39,7 @@ export function NodeGraphView({ node, editing }: { node: NodeData; editing: Node
         adding ? (
           <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const child = views.children.find((each) => each.label === adding); setAdding(''); if (name && child) void edit(`add ${child.label} to`, () => child.add(client(), name)); }} />
         ) : (
-          <select className="node-edit" data-testid="node-add-child" value="" title="Add Child To" onChange={(event) => setAdding(event.target.value)}>
-            <option value="">＋</option>
-            {views.children.map((child) => <option key={child.label} value={child.label}>{child.label}</option>)}
-          </select>
+          <NodeAddView name={node.name} labels={views.children.map((child) => child.label)} onChoose={setAdding} />
         )
       ) : null}
     </span>
