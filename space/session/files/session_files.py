@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path, walk
-from harness.process.whole_path import whole_paths_kept
+from harness.process.whole_path import whole_path, whole_paths_kept
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
@@ -82,6 +82,15 @@ class FilesLookedAt(NamedTuple):
     stamps: FileStamps
 
 
+class HeldByFidelity(NamedTuple):
+    """The files each fidelity held of those it was asked about, by its slug, with what that was worked out from: the
+    fidelities' folders and the graph as it was, and each file asked about with its stamp, none for one not listed."""
+
+    made_from: tuple
+    asked: dict[Path, tuple[int, int] | None]
+    held: dict[str, set[Path]]
+
+
 class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
@@ -105,7 +114,7 @@ class SessionFiles:
         # under_root's answer, with the files and the branch's changes it was made from.
         self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
         # The files each fidelity holds, with what they were worked out from (``_held_by_fidelity``).
-        self._by_fidelity: tuple[tuple, dict[str, set[Path]]] | None = None
+        self._by_fidelity: HeldByFidelity | None = None
 
     @property
     def file_manager(self) -> FileManager:
@@ -227,7 +236,10 @@ class SessionFiles:
     def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
         published at, as listing lists them for the selection (``of_root``): Session files, the rule
-        ticket.files_under_workpath answers by."""
+        ticket.files_under_workpath answers by. The files the session's areas are written in are asked for first, since
+        that has the graph read them, and which fidelity holds a file is the graph's to say once it has read it: asked the
+        other way round, the first list of a server differed from the next, and the next worked both out again."""
+        self._session.filter.area_files
         return [listing.of_root(entry) for entry in self._placed(entries)]
 
     def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
@@ -252,21 +264,29 @@ class SessionFiles:
         about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
         of some 6,000 files. None of a fidelity whose practice works in no session, nor of a practice switched off in the
         session, which a page hides the fidelities of and which would otherwise read the graph for nothing, as DDD's
-        claims do (card 16954ff0f043). Kept while the files, those fidelities, the folders they write in, and what the
-        graph holds and has read stay as they are: a list asked again asked every fidelity about every file again."""
+        claims do (card 16954ff0f043). Kept while those fidelities, the folders they write in, and what the graph holds
+        and has read stay as they are, and asked again only about the files added or changed since: a list asked again
+        asked every fidelity about every file again."""
         outputs = {
             fidelity.slug: fidelity.session_output
             for practice in self._session.own_practices.values() if practice.enabled
             for fidelity in practice.fidelities if fidelity.session_output is not None
         }
-        made_from = (files, self.stamps_at(self._session.work_root), {slug: output.roots for slug, output in outputs.items()}, self._graph_as_read())
+        root = self._session.work_root
+        stamps = self.stamps_at(root)
+        asked = {file: stamps.get(file) for file in files}
+        made_from = ({slug: output.roots for slug, output in outputs.items()}, self._graph_as_read())
         kept = self._by_fidelity
-        if kept is not None and kept[0] == made_from:
-            return kept[1]
-        with whole_paths_kept():
-            found = {slug: set(output.written.held_among(files)) for slug, output in outputs.items()}
-        self._by_fidelity = (made_from, found)
-        return found
+        if kept is None or kept.made_from != made_from:
+            kept = HeldByFidelity(made_from, {}, {slug: set() for slug in outputs})
+        changed = [file for file, stamp in asked.items() if stamp is None or kept.asked.get(file) != stamp]
+        if changed or len(asked) != len(kept.asked):
+            stay = asked.keys() - changed
+            with whole_paths_kept(self.whole_paths_at(root)):
+                held = {slug: (kept.held[slug] & stay) | set(output.written.held_among(changed)) for slug, output in outputs.items()}
+            kept = HeldByFidelity(made_from, asked, held)
+        self._by_fidelity = kept
+        return kept.held
 
     def _graph_as_read(self) -> tuple | None:
         """What tells the session's graph as it is now from the same one once it holds, or has read, anything else, and
@@ -289,6 +309,13 @@ class SessionFiles:
         """Each file ``files_at`` lists for root with its stamp, so what was worked out from them is told from what must
         be worked out again; the same one while the listing is kept."""
         return self._look_at(root).stamps
+
+    def whole_paths_at(self, root: Path) -> dict[str, Path]:
+        """The whole path of each file ``files_at`` lists for root but a link, by the path it lists: a file is listed
+        under no linked folder, so its whole path is root's with its own name below it, and the disk is not asked."""
+        looked, real = self._look_at(root), whole_path(root)
+        named = {str(path): path for path in looked.files if path not in looked.links}
+        return named if real == root else {name: real / path.relative_to(root) for name, path in named.items()}
 
     def _look_at(self, root: Path) -> FilesLookedAt:
         """The files ``files_at`` lists for root, with those of them that are links."""

@@ -4,6 +4,7 @@ areas, each the node paths of every practice the work touches, kept in its sessi
 from __future__ import annotations
 
 import os
+import threading
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,6 +87,7 @@ class GraphNodePaths:
     def __init__(self, session: Session) -> None:
         self._session = session
         self._opened = OpenedPaths()
+        self._working_out = threading.RLock()
         # The files answered last, with what they were worked out from (``files_of``).
         self._files: tuple[tuple, AreaFiles] | None = None
 
@@ -129,18 +131,25 @@ class GraphNodePaths:
         """The files and folders the nodes of area, and every node under one, are written in. A practice the graph does not
         hold, such as one switched off since, and a path no node is at any more have none. Kept while area, the practices
         the graph holds, what the graph holds and the files on the disk stay as they are, since every list a page shows
-        asks for them and the nodes of one session's areas are thousands."""
+        asks for them and the nodes of one session's areas are thousands. A file changed and not added or deleted leaves them
+        as they are until the graph reads it. A second ask made meanwhile waits for the first and takes its answer, since a
+        page asks for two lists at once as it opens."""
+        with self._working_out:
+            return self._files_worked_out(area)
+
+    def _files_worked_out(self, area: Area) -> AreaFiles:
         graph, files = self._session.graph, self._session.session_files
         opened = graph.practices.opened
         held = {practice: paths for practice, paths in area.items() if practice in opened}
-        stamps = files.stamps_at(Path(self._session.checkout.root))
-        self._opened.open(graph, held, stamps)
+        root = Path(self._session.checkout.root)
+        listed = files.files_at(root)
+        self._opened.open(graph, held, files.stamps_at(root))
         # The graph itself beside its count of changes: one made again counts from none.
-        made_from = (weakref.ref(graph), graph.build.revision, held, stamps)
+        made_from = (weakref.ref(graph), graph.build.revision, held, listed)
         kept = self._files
         if kept is not None and kept[0] == made_from:
             return kept[1]
-        with whole_paths_kept():
+        with whole_paths_kept(files.whole_paths_at(root)):
             written = WrittenPlaces()
             for practice, paths in held.items():
                 for node in (node for path in paths for node in opened[practice].reading.in_graph.nodes_at_path(path)):

@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 from space.session.opened_paths import OpenedPaths
 
 _MAP, _SCENARIOS, _NOTES = Path("story-map.md"), Path("pay_story.test.md"), Path("notes.txt")
+_REFUND = Path("refund_story.test.md")
 _PAY = {"stories": ["sell-books/pay"]}
 # The files on the disk, each with when it was written and its size.
 _STAMPS = {_MAP: (1, 10), _SCENARIOS: (1, 20), _NOTES: (1, 30)}
@@ -22,13 +23,17 @@ class ReadsByName:
     def __init__(self) -> None:
         self.opened_by_names = True
         self.looked_for: list[str] = []
+        self.opened: list[list[Path]] = []
         self.read = {_MAP}
+        # The files behind each path, the scenarios file alone for one not named.
+        self.behind: dict[str, list[Path]] = {}
 
     def files_toward(self, practice_key: str, read_path: str) -> list[Path]:
         self.looked_for.append(read_path)
-        return [_SCENARIOS]
+        return self.behind.get(read_path, [_SCENARIOS])
 
     def open_files(self, files: list[Path]) -> None:
+        self.opened.append(files)
         self.read.update(files)
 
     def has_read(self, file: Path) -> bool:
@@ -42,9 +47,10 @@ class FakedGraph:
         self.reads, self.practices = reads, practices
 
 
-def graph_read_by(reads: ReadsByName) -> FakedGraph:
-    """Fake: a graph whose Stories reads markdown files alone."""
-    stories = SimpleNamespace(reading=SimpleNamespace(may_read=lambda files: any(file.suffix == ".md" for file in files)))
+def graph_read_by(reads: ReadsByName, held: set[str]) -> FakedGraph:
+    """Fake: a graph whose Stories reads markdown files alone and holds a node at each path of held."""
+    in_graph = SimpleNamespace(nodes_at_path=lambda path: [path] if path in held else [])
+    stories = SimpleNamespace(reading=SimpleNamespace(in_graph=in_graph, may_read=lambda files: any(file.suffix == ".md" for file in files)))
     return FakedGraph(reads, SimpleNamespace(named=lambda key: stories))
 
 
@@ -52,7 +58,8 @@ def graph_read_by(reads: ReadsByName) -> FakedGraph:
 with description("the paths of a session's areas, opened in its graph") as self:
     with before.each:
         self.reads = ReadsByName()
-        self.graph = graph_read_by(self.reads)
+        self.held = set(_PAY["stories"])
+        self.graph = graph_read_by(self.reads, self.held)
         self.opened = OpenedPaths()
         self.opened.open(self.graph, _PAY, dict(_STAMPS))
 
@@ -64,6 +71,22 @@ with description("the paths of a session's areas, opened in its graph") as self:
     with it("should have the graph read the files behind them"):
         expect(self.reads.read).to(equal({_MAP, _SCENARIOS}))
 
+    # Read one after another, the paths of one session's areas had the graph link everything it holds again for each, two
+    # minutes of the first list after a server starts.
+    with context("with two paths, each behind a file of its own"):
+        with before.each:
+            self.reads = ReadsByName()
+            self.reads.behind = {"sell-books/pay": [_SCENARIOS], "sell-books/refund": [_REFUND]}
+            self.paths = {"stories": ["sell-books/pay", "sell-books/refund"]}
+
+        with it("should have the graph read both files in one read"):
+            OpenedPaths().open(graph_read_by(self.reads, set(self.paths["stories"])), self.paths, dict(_STAMPS))
+            expect(self.reads.opened).to(equal([[_SCENARIOS, _REFUND]]))
+
+        with it("should look once more for one the graph still holds no node at, now it read the file above it"):
+            OpenedPaths().open(graph_read_by(self.reads, {"sell-books/pay"}), self.paths, dict(_STAMPS))
+            expect(self.reads.looked_for).to(equal([*self.paths["stories"], "sell-books/refund"]))
+
     with context("then opened again with nothing changed"):
         with it("should look for no file"):
             expect(self.looked_for_again(dict(_STAMPS))).to(equal([]))
@@ -72,15 +95,21 @@ with description("the paths of a session's areas, opened in its graph") as self:
         with it("should look for that path's files alone"):
             expect(self.looked_for_again(dict(_STAMPS), paths={"stories": [*_PAY["stories"], "sell-books/refund"]})).to(equal(["sell-books/refund"]))
 
-    with context("then opened with a file added that the practice may read"):
-        with it("should look again, since the new file may hold one of them"):
-            expect(self.looked_for_again({**_STAMPS, Path("refund_story.test.md"): (2, 5)})).to(equal(_PAY["stories"]))
+    with context("then opened with a file added that may hold one the graph holds no node at"):
+        with before.each:
+            self.held.discard(_PAY["stories"][0])
 
-    with context("then opened with a file changed that the practice does not read"):
-        with it("should look for no file"):
+        with it("should look for it again, since the new file may hold it"):
+            expect(self.looked_for_again({**_STAMPS, _REFUND: (2, 5)})).to(equal(_PAY["stories"]))
+
+        with it("should look for it again once a file that may hold it changes"):
+            expect(self.looked_for_again({**_STAMPS, _SCENARIOS: (2, 21)})).to(equal(_PAY["stories"]))
+
+        with it("should look for no file once only a file the practice does not read changes"):
             expect(self.looked_for_again({**_STAMPS, _NOTES: (2, 31)})).to(equal([]))
 
-    with context("then opened with a file changed that the graph has read, which its refresh keeps right"):
+    # Robots save files all day, and each save opened every path again, 3 s of the next list.
+    with context("then opened with a file changed while the graph holds a node at each"):
         with it("should look for no file"):
             expect(self.looked_for_again({**_STAMPS, _SCENARIOS: (2, 21)})).to(equal([]))
 
@@ -91,9 +120,9 @@ with description("the paths of a session's areas, opened in its graph") as self:
 
     with context("then opened in a graph made anew"):
         with it("should look again"):
-            expect(self.looked_for_again(dict(_STAMPS), graph=graph_read_by(self.reads))).to(equal(_PAY["stories"]))
+            expect(self.looked_for_again(dict(_STAMPS), graph=graph_read_by(self.reads, self.held))).to(equal(_PAY["stories"]))
 
     with context("in a graph that holds every file already"):
         with it("should look for no file"):
             self.reads.opened_by_names = False
-            expect(self.looked_for_again(dict(_STAMPS), graph=graph_read_by(self.reads))).to(equal([]))
+            expect(self.looked_for_again(dict(_STAMPS), graph=graph_read_by(self.reads, self.held))).to(equal([]))

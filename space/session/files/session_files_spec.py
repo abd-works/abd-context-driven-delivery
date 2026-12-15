@@ -16,7 +16,7 @@ from space.repo.mock_repo import MockGit
 from space.session import Session, Sessions
 from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
-from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
+from space.session.files.file_manager import FileChangedSinceReadError, FileEntry, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
 from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
 from space.session.session_filter import SessionFilter
@@ -347,11 +347,11 @@ class _HoldsCode:
 
     def __init__(self) -> None:
         self.roots = [Path("src")]
-        self.asks = 0
+        self.asked: list[list[str]] = []
         self.written = self
 
     def held_among(self, files: list[Path]) -> list[Path]:
-        self.asks += 1
+        self.asked.append([file.name for file in files])
         return [file for file in files if file.suffix == ".py"]
 
 
@@ -363,6 +363,18 @@ class _Graph:
 
     class Manifest:
         """Fake: the files a graph has read."""
+
+
+class _AreasReadIntoGraph:
+    """Fake: a session's filter, whose areas' files are read into graph as they are asked for."""
+
+    def __init__(self, graph: _Graph) -> None:
+        self._graph = graph
+
+    @property
+    def area_files(self) -> AreaFiles:
+        self._graph.build.revision = 2
+        return AreaFiles.whole()
 
 
 # Card 0bcd3fe6578c: every fidelity was asked about every file again for each list, seconds over 8,000 files.
@@ -385,6 +397,7 @@ with description("the files each fidelity of a session holds") as self:
             session_graph=SimpleNamespace(node_counter=lambda: 1, graph=self.graph),
         )
         self.held(), self.held()
+        self.every_file = ["cart.py", "till.py"]
 
     with after.each:
         self.tmp.cleanup()
@@ -397,16 +410,27 @@ with description("the files each fidelity of a session holds") as self:
         expect(self.held()).to(equal({"code": ["cart.py", "till.py"], "model": ["cart.py", "till.py"]}))
 
     with it("should be worked out once while nothing changes"):
-        expect(self.code.asks).to(equal(1))
+        expect(self.code.asked).to(equal([self.every_file]))
 
-    with it("should be worked out again once a file is added"):
+    with it("should be worked out for a file added, and for no other"):
         (self.project / "order.py").write_text(CART_TEXT, encoding="utf-8")
-        expect(self.held()["code"]).to(equal(["cart.py", "order.py", "till.py"]))
+        expect((self.held()["code"], self.code.asked[1:])).to(equal((["cart.py", "order.py", "till.py"], [["order.py"]])))
 
-    with it("should be worked out again once a file changes on the disk"):
+    with it("should be worked out again for a file changed on the disk, and for no other"):
         (self.project / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
-        self.held()
-        expect(self.code.asks).to(equal(2))
+        expect((self.held()["code"], self.code.asked[1:])).to(equal((self.every_file, [["cart.py"]])))
+
+    with it("should leave out a file deleted from the disk"):
+        (self.project / "cart.py").unlink()
+        expect(self.held()["code"]).to(equal(["till.py"]))
+
+    # The first list of a server asked the fidelities before the areas' files were read, so the second worked them out again.
+    with it("should be worked out once for a list whose areas' files the graph reads, and not again for the next"):
+        self.files._by_fidelity = None
+        self.files._session.filter = _AreasReadIntoGraph(self.graph)
+        for _list in range(2):
+            self.files.listed_by(SimpleNamespace(of_root=lambda entry: entry), [FileEntry("cart.py", True), FileEntry("till.py", True)])
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
     with it("should leave out a practice once it is switched off"):
         self.practices["ddd"].enabled = False
@@ -415,27 +439,27 @@ with description("the files each fidelity of a session holds") as self:
     with it("should be worked out again once a fidelity writes in another folder"):
         self.code.roots = [Path("app")]
         self.held()
-        expect(self.code.asks).to(equal(2))
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
     with it("should be worked out again once the graph holds something else"):
         self.graph.build.revision = 2
         self.held()
-        expect(self.code.asks).to(equal(2))
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
     with it("should be worked out again once the graph has read other files"):
         self.graph.manifest = _Graph.Manifest()
         self.held()
-        expect(self.code.asks).to(equal(2))
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
     with it("should be worked out again once a render wrote a file"):
         self.graph.render_stamps.revision = 2
         self.held()
-        expect(self.code.asks).to(equal(2))
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
     with it("should be worked out again once the graph is made anew"):
         self.files._session.session_graph.graph = _Graph()
         self.held()
-        expect(self.code.asks).to(equal(2))
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
 
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the

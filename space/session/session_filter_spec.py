@@ -557,8 +557,8 @@ with description("the files a session's areas are written in") as self:
         self.session.graph.build = SimpleNamespace(revision=1)
         self.session.graph.reads.opened_by_names = False
         self.session.graph.reads.has_read = lambda file: True
-        self.stamps = {self.folder / "orders.py": (1, 1)}
-        self.session.session_files = SimpleNamespace(stamps_at=lambda root: dict(self.stamps))
+        self.listed = [self.folder / "orders.py"]
+        self.session.session_files = SimpleNamespace(files_at=lambda root: list(self.listed), stamps_at=lambda root: {}, whole_paths_at=lambda root: {})
         self.session.checkout = SimpleNamespace(root=self.folder)
         self.session.repo = SimpleNamespace(path_from_top=lambda path: path.relative_to(self.folder).as_posix())
         self.node_paths = GraphNodePaths(self.session)
@@ -593,8 +593,8 @@ with description("the files a session's areas are written in") as self:
             del self.session.graph.practices.opened["clean_engineering"]
             expect(self.files_of("shop/order")).to(equal([]))
 
-    with context("asked for once a file is written on the disk"):
+    with context("asked for once a file is added on the disk"):
         with it("should be gathered again"):
-            self.stamps[self.folder / "refunds.py"] = (2, 1)
+            self.listed.append(self.folder / "refunds.py")
             self.files_of("shop/order")
             expect(self.code.asked).to(equal(["shop/order"]))

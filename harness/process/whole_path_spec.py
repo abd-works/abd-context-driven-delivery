@@ -61,3 +61,8 @@ with description("the whole path of a file") as self:
 
         with it("should be asked of the disk again after that answer"):
             expect(len(self.asked)).to(equal(2))
+
+    with context("asked for by an answer that knows it already"):
+        with it("should be the one it knows, with the disk not asked"):
+            with patch.object(Path, "resolve", side_effect=AssertionError("the disk was asked")), whole_paths_kept({str(self.file): self.file}):
+                expect(whole_path(self.file)).to(equal(self.file))
