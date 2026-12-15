@@ -80,6 +80,8 @@ class ShownStepLinks(WrittenLinks):
 
 SERVED_LINKS = (ServedLinks("Story", "shows", "story_keys"), ServedLinks("Scenario", "showsScenarios", "scenario_keys"))
 """The stories and the scenarios a screen or a control serves, as every format writes them."""
+SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
+"""The node types that serve stories: a screen, and each kind of control on it."""
 SHOWN_LINKS: dict[str, WrittenLinks] = {links.relation: links for links in (*SERVED_LINKS, ShownStepLinks())}
 """Each relation a screen or a control shows something by, with how its links are written."""
 

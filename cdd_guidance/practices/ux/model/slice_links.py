@@ -13,7 +13,9 @@ that the graph holds nothing read from it and no folder Stories reads holds it, 
 to a step no node is at the path of, is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
 as a story the graph did not load. The rest of an interaction's pair that a stale link broke is linked to none of its
-steps, as a broken pair is, and kept in the slice as it was (``unpaired_edges``), so the next write keeps it whole. The
+steps, as a broken pair is, and kept in the slice as it was (``unpaired_edges``), so the next write keeps it whole. A link
+into a story file the graph has not read yet, as on a graph opened by names, **waits** (``waiting_edges``): nobody can say
+yet what it reaches, so it is kept in the slice as it is, named nowhere and breaking no pair, until the file is read. The
 practice's root keeps what each read settled, by file, and ``SliceLinks.of_file`` reads it back for whoever writes or
 renders the map.
 
@@ -68,6 +70,8 @@ class SliceLinks:
     unpaired_edges: list[dict] = field(default_factory=list)
     """Each edge of an interaction's pair that a stale link broke, as the slice writes it: held by the read but linked
     to none of the pair's steps, as a broken pair is, so the slice still keeps it."""
+    waiting_edges: list[dict] = field(default_factory=list)
+    """Each link into a file the graph has not read yet, as the slice writes it."""
 
     @property
     def stale(self) -> list[str]:
@@ -81,13 +85,13 @@ class SliceLinks:
         if not kept:
             return cls(file)
         return cls(file, [(old, new) for old, new in kept["relinked"]], list(kept["stale_edges"]), list(kept["dropped"]), list(kept["warnings"]),
-                   list(kept.get("unpaired_edges") or []))
+                   list(kept.get("unpaired_edges") or []), list(kept.get("waiting_edges") or []))
 
     def keep_on(self, root: "Node") -> None:
         """Keep what this read settled on the UX practice's root, in place of what an earlier read of the file settled."""
         held = dict(root.get_fact(SLICE_LINKS_FACT) or {})
         held[self.file] = {"relinked": [list(pair) for pair in self.relinked], "stale_edges": self.stale_edges, "dropped": self.dropped,
-                           "warnings": self.warnings, "unpaired_edges": self.unpaired_edges}
+                           "warnings": self.warnings, "unpaired_edges": self.unpaired_edges, "waiting_edges": self.waiting_edges}
         root.set_fact(SLICE_LINKS_FACT, held)
 
     def stale_of(self, parent: str) -> list[dict]:
@@ -98,11 +102,16 @@ class SliceLinks:
         """Each edge of the pair of the interaction whose id is parent that a stale link broke."""
         return [edge for edge in self.unpaired_edges if edge["parent"] == parent]
 
+    def waiting_of(self, parent: str) -> list[dict]:
+        """Each link of the node whose id is parent into a file the graph has not read yet."""
+        return [edge for edge in self.waiting_edges if edge["parent"] == parent]
+
     def steps_forgotten(self, parent: str) -> None:
         """Forget every link of the interaction whose id is parent to a step of its pair, stale or broken, once it is
         given a pair of its own, so the slice keeps only the pair it now has."""
         self.stale_edges = [edge for edge in self.stale_edges if edge["parent"] != parent or edge["kind"] not in STEP_EDGES]
         self.unpaired_edges = [edge for edge in self.unpaired_edges if edge["parent"] != parent]
+        self.waiting_edges = [edge for edge in self.waiting_edges if edge["parent"] != parent or edge["kind"] not in STEP_EDGES]
         self.warnings = [warning for warning in self.warnings if f"from {parent} to " not in warning]
 
     def taken_out(self, stale: dict) -> None:
@@ -200,7 +209,11 @@ class SliceLinkRead:
         self.links = SliceLinks(file)
 
     def child_for(self, kept: Edge[str]) -> Optional["Node"]:
-        """The node kept's link reaches now: the step it is matched to, re-linked; none when it is kept stale or dropped."""
+        """The node kept's link reaches now: the step it is matched to, re-linked; none when it waits for a file to be read,
+        or is kept stale or dropped."""
+        if self.file_not_read(kept.child) is not None:
+            self.links.waiting_edges.append(dict(kept.record))
+            return None
         step, matched_by = self._matched(kept)
         if step is None:
             step, matched_by = self._rerooted(kept.child)
@@ -218,6 +231,18 @@ class SliceLinkRead:
         self.links.warnings.append(f"Kept the link from {kept.parent} to {kept.child} stale, under its old id: {self.unmatched(kept.child, (kept.facts.get(STEP_PATH_FACT) or [''])[0])}. "
                                    f"Link it to the step it shows in {self.links.file}, or remove it.")
         return None
+
+    def file_not_read(self, child: str) -> Path | None:
+        """The story file child, a node's id as the slice names it, is written in, when the graph, opened by names, has not
+        read it yet; none when it has, and for a file that is gone."""
+        practice, _node_type, file = (child.split(":", 3) + ["", "", ""])[:3]
+        reads = self.graph.reads
+        if self.tree is None or practice != "stories" or not file or not reads.opened_by_names or self.tree.holds_file(file):
+            return None
+        root = Path(self.tree.stories.in_graph.source_root)
+        there = next((root / named for named in [file, *self.tree.stories.files_named(file)] if (root / named).is_file()), None)
+        # The read of the names itself keeps no manifest until it ends, and has read no story file.
+        return there.resolve() if there is not None and (self.graph.manifest is None or not reads.has_read(there)) else None
 
     def _matched(self, kept: Edge[str]) -> tuple[Optional["Node"], str]:
         """The step at the path kept's edge keeps of its step, whatever its kind; none for an edge that keeps none."""

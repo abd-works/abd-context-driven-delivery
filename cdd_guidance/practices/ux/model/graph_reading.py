@@ -37,7 +37,8 @@ from cdd_guidance.practices.ux.model.nodes import (
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
-from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
+from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks
 from cdd_guidance.practices.ux.model.story_link import (
     PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
@@ -66,8 +67,6 @@ _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"
 _GROUP_TYPES = frozenset({"Aggregate"})
 # The names a UX map file kept as the knowledge graph's slice goes by.
 _SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
-# The node types that serve stories: a screen, and each kind of control on it.
-_SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 
 
 class UxNodeTypes(PracticeNodeTypes):
@@ -208,6 +207,15 @@ class UxReading(PracticeReading):
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
         _InteractionPairLinks(self).link()
+
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """What holds what lies at below, and, of a screen, a control or an interaction itself, the story files that hold
+        what it and the parts under it link to: an edit of it checks and writes its stories, its scenarios and the steps
+        its interactions' pairs carry out, which a graph opened by names holds only once those files are read."""
+        files = super().files_toward(node, below)
+        if below or node.type not in (*SERVING_TYPES, "Interaction"):
+            return files
+        return [*files, *_ServedStoryLinks(self).files_linked(node)]
 
     def part_held_under(self, part: UxNode, parent: Node, kind: str) -> None:
         """Hold part, a new node of a map, under parent in its list of kind: a model node's own list records the edge
@@ -636,6 +644,12 @@ class UxMapsRead:
         return self._held[relative]
 
 
+def _pair_links(interaction: Node) -> list[str]:
+    """Each link of the When→Then pair interaction writes, its When first; none for any other node, or one that writes none."""
+    written = interaction.get_fact("step_pair") or {}
+    return [written.get("when", ""), *written.get("thens", [])] if written else []
+
+
 class _LinksAcrossPractices:
     """The edges one kind of UX node has to the nodes of the other practices its graph reads, made for one UX reading."""
 
@@ -662,7 +676,7 @@ class _ServedStoryLinks(_LinksAcrossPractices):
     kept from an earlier read, a plain node in a worker process, links the same way as one just parsed."""
 
     def link(self) -> None:
-        for node_type in _SERVING_TYPES:
+        for node_type in SERVING_TYPES:
             for node in self._reading.in_graph.nodes(node_type):
                 self._link_served(node)
 
@@ -676,6 +690,25 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                     self._graph.edges.relate(links.relation, node, shown)
                     self._graph.edges.relate(links.back, shown, node)
         self.without_path_kept(node)
+
+    def files_linked(self, node: Node) -> list[Path]:
+        """The story files that hold what node and every part under it link to: the stories and scenarios each serves, and
+        the steps of each interaction's pair, those that wait in a map kept as the graph's slice among them (*SliceLinks*
+        ``waiting_edges``). None while the graph reads no Stories."""
+        if self._story_tree is None:
+            return []
+        paths, waited, parts = [], [], [node]
+        while parts:
+            part = parts.pop()
+            parts.extend(self._reading.in_graph.edge_index.direct_children(part))
+            written = [*(link for links in SERVED_LINKS for link in part.get_fact(links.fact) or []), *_pair_links(part)]
+            paths.extend(LinkText(link).path for link in written if LinkText(link).is_link)
+            if part.source is not None:
+                slice_read = SliceLinkRead(self._graph, part.source.file)
+                waited.extend(slice_read.file_not_read(edge["child"]) for edge in SliceLinks.of_file(self._graph, part.source.file).waiting_of(part.node_id))
+        stories = self._story_tree.stories.practice.key
+        named = [file for path in dict.fromkeys(paths) for file in self._graph.reads.files_toward(stories, path)]
+        return [*named, *(file for file in dict.fromkeys(waited) if file is not None)]
 
     def without_path_kept(self, node: Node) -> None:
         """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;
@@ -832,10 +865,10 @@ class _InteractionPairLinks(_ServedStoryLinks):
         read_again = {file.relative_to(root).as_posix() for file in self._graph.scope.named or [] if file.is_relative_to(root)}
         for interaction in self._reading.in_graph.nodes("Interaction"):
             written = interaction.get_fact("step_pair") or {}
-            if written and not self._is_linked(interaction, written, read_again):
+            if written and not self._is_linked(interaction, read_again):
                 self._link_pair(interaction, StepPair.from_record(written))
 
-    def _is_linked(self, interaction: Node, written: dict, read_again: set[str]) -> bool:
+    def _is_linked(self, interaction: Node, read_again: set[str]) -> bool:
         """Whether interaction, kept from an earlier read, still leads to each step the pair it writes names, each at
         the path its link names, in a story file that is none of read_again, the story files this refresh reads: its pair is
         then as whole as that read found it. A read that drops a step drops the edges to it, a story moved gives its
@@ -844,7 +877,7 @@ class _InteractionPairLinks(_ServedStoryLinks):
         steps = [edge.child for kind in (WHEN_STEP, THEN_STEPS) for edge in edges.from_parent(kind, interaction)]
         if not steps or steps[0].source is None:
             return False
-        links = (written.get("when", ""), *written.get("thens", []))
+        links = _pair_links(interaction)
         named = {id(self._story_tree.linked_at("Step", LinkText(link).path)) for link in links}
         return named == {id(step) for step in steps} and steps[0].source.file not in read_again
 
@@ -900,6 +933,8 @@ class _InteractionPairLinks(_ServedStoryLinks):
         no step or the steps are no When→Then pair. None while the graph reads no Stories."""
         if self._story_tree is None:
             return []
+        for link in pair.links:
+            self._graph.reads.open_path(self._story_tree.stories.practice.key, link.path)
         steps = [self._followed_at(where, link) for link in pair.links]
         unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
         if unreached:

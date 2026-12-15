@@ -127,8 +127,18 @@ class WrittenLinks:
         return not set(self._types(node)).isdisjoint(found.schema.types_it_is(found.type))
 
     def _nodes_at(self, node: PersistentNode, path: str) -> list[Node]:
-        """The node each open practice of the graph holds at path."""
-        opened = node.persisted_on.practices.opened.values()
+        """The node each open practice of the graph holds at path, once the graph has read what holds it: a graph opened by
+        names has read a story of the story map but not yet the scenarios file its steps are in."""
+        graph = node.persisted_on
+        opened = list(graph.practices.opened.values())
+        found = self._held_at(opened, path)
+        if found:
+            return found
+        for practice in opened:
+            graph.reads.open_path(practice.key, path)
+        return self._held_at(opened, path)
+
+    def _held_at(self, opened: list[Any], path: str) -> list[Node]:
         return [found for found in (practice.reading.in_graph.node_at_path(path) for practice in opened) if found is not None]
 
     def _is_read(self, node: PersistentNode) -> bool:

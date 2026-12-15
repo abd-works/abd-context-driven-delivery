@@ -357,10 +357,10 @@ class GraphReads:
         is read, and a class card is joined to its class only once the code declaring it is read."""
         if not self.opened_by_names:
             return
-        self.open_files(self._files_toward(practice_key, read_path))
+        self.open_files(self.files_toward(practice_key, read_path))
 
-    def _files_toward(self, practice_key: str, read_path: str) -> list[Path]:
-        """What ``open_path`` reads for read_path: of each node above it and at it, what holds the path below it."""
+    def files_toward(self, practice_key: str, read_path: str) -> list[Path]:
+        """What ``open_path`` reads for read_path, and what a practice whose nodes link to it names with its own files: of each node above it and at it, what holds the path below it."""
         reading = self._graph.practices.named(practice_key).reading
         parts = read_path.split("/")
         return [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
@@ -376,7 +376,7 @@ class GraphReads:
         self.refused_once_let_go()
         if not self._replayed or not self.holds_whole_read or self._owes_links_to([practice_key]):
             return False
-        toward = self._files_toward(practice_key, read_path) if self.opened_by_names else []
+        toward = self.files_toward(practice_key, read_path) if self.opened_by_names else []
         manifest = self.manifest_held
         return manifest is not None and all(manifest.file_key.keeps_as_is(Path(each).resolve()) for each in [file, *toward])
 

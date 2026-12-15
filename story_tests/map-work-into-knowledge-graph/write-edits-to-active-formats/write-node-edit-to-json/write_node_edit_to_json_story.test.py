@@ -15,7 +15,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
-from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE, SCENARIO, SHOWN, ShopProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import FILES, MAP_FILE, SCENARIO, SHOWN, ShopProject, graph_read_from  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
@@ -83,7 +83,7 @@ class SlicedShop(ShopProject):
     SCREEN = {"file": MAP_FILE, "read_path": "shop/book-list"}
 
     def __init__(self) -> None:
-        super().__init__(ux_map=UxGraphSlice(ShopProject(beside={}).graph).text_of(MAP_FILE), beside={})
+        super().__init__(ux_map=UxGraphSlice(graph_read_from(FILES)).text_of("ux.json"), beside={})
         # Written once by a node tool, so the file reads as each later write of the slice leaves it.
         self.call_from_chat("screen.edit_field", {**self.SCREEN, "field": "layout", "text": "two columns"})
         self.seeded = self.map_text

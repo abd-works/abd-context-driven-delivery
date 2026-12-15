@@ -538,9 +538,11 @@ def _at_path(block: Any, path: str) -> bool:
 
 
 def _holding(node: Node, practice: Any, file: str) -> HoldsBlocks:
-    """The spec, describe or context node is, as a node its edits render, named by file: the graph's own object, else
-    one of its kind standing on the plain node a graph built in a worker or loaded from its saved JSON holds."""
-    if isinstance(node, HoldsBlocks):
+    """The spec, describe or context node is, as a node its edits render, named by file: the graph's own object when
+    it was read from file, or file does not write it, else one of its kind standing on it, whose own lines are its lines in
+    file, as a tool names any node (*PersistentNode* ``_standing_on_held``): a spec a realization draws is read from its
+    code, and an edit named by the realization is written there first."""
+    if isinstance(node, HoldsBlocks) and (node.source.file == file or all(place.file != file for place in node.places.values())):
         return node
     kind = {"Description": Description, "Context": Context}.get(node.type) or practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
     return kind.from_graph_node(node, practice, file)

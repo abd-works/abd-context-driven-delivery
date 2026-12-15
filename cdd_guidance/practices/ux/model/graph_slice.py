@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
-from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
 from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, StaleStepLink, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
@@ -76,7 +76,7 @@ class UxGraphSlice:
         edges = [self._addressed(edge, form) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
         links = self.links_of(file)
         edges += [{**edge, "child": form.kept(edge["child"])} for edge in links.stale_edges if edge["parent"] in ids]
-        edges += [edge for edge in links.unpaired_edges if edge["parent"] in ids]
+        edges += [edge for edge in (*links.unpaired_edges, *links.waiting_edges) if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
             "overlays": [],
@@ -285,10 +285,12 @@ class UxGraphSlice:
             node = self.graph.node(kept.node_id)
             if node is None:
                 continue
-            for served in SERVED_LINKS:
+            for served in SERVED_LINKS if node.type in SERVING_TYPES else ():
                 links = [served.text_of(edge.child) for edge in self.graph.edges.from_parent(served.relation, node)]
-                if links:
-                    node.set_fact(served.fact, [*links, *(written for written in node.get_fact(served.fact) or [] if _names_no_path(served.kind, written))])
+                # Given even when it shows none: a fact a control does not hold is read from its screen, so the control
+                # would show what its screen does, and the next write of the slice would keep those links as its own.
+                own = node.get_fact(served.fact) or [] if node.has_fact(served.fact) else []
+                node.set_fact(served.fact, [*links, *(written for written in own if _names_no_path(served.kind, written))])
             self._pair_written(node)
 
     def _pair_written(self, node: "Node") -> None:
@@ -301,7 +303,7 @@ class UxGraphSlice:
 
     def _check_pairs(self, file: str, saved: SavedPractice, links: SliceLinks) -> None:
         """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
-        a step of it that its link reaches no more, or steps re-linked by their places that are no When→Then pair any
+        a step of it that its link reaches no more, unless it waits for a file the graph has not read yet, or steps re-linked by their places that are no When→Then pair any
         more, such as a When written between the When and its Then (*NoStepPair*, kept as ``step_pair_broken``, which a
         rule reports), each edge of it the read held kept in the slice as it was (``SliceLinks.unpaired_edges``). A pair
         is never dropped or kept broken quietly, and never stops the whole read."""
@@ -315,7 +317,7 @@ class UxGraphSlice:
                 kept.setdefault(edge.parent, {}).setdefault(edge.type.kind, []).append(edge.child)
         for interaction_id, written in kept.items():
             interaction = self.graph.node(interaction_id)
-            if interaction is not None:
+            if interaction is not None and not links.waiting_of(interaction_id):
                 self._pair_checked(file, interaction, written, links, fit)
 
     def _pair_checked(self, file: str, interaction: "Node", written: dict[str, list[str]], links: SliceLinks, fit: PairFit) -> None:
