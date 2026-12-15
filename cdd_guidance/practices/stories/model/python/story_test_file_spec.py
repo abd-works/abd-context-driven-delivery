@@ -144,6 +144,33 @@ with description("a story's own story test in Python") as self:
             with it("should take the file away"):
                 expect((self.project.root / TEST).exists()).to(equal(False))
 
+    with context("made by the tool, then a step's code typed in an editor, removed"):
+        with before.all:
+            self.project = BoardsProject(FILES)
+            asked(self.project, "story.make_story_test")
+            self.typed = self.project.text_of(TEST).replace("            raise NotImplementedError\n", "            cart = Cart()\n", 1)
+            (self.project.root / TEST).write_text(self.typed, encoding="utf-8", newline="\n")
+            self.refused = refusal(self.project, "story.remove_story_test")
+            self.synch_failures = self.project.synch()
+
+        with it("should be refused, naming the step whose code would be lost"):
+            expect(self.refused).to(contain("the Person closes the board", "with_code"))
+
+        with it("should keep the file with the person's code once the formats are synched"):
+            expect(self.project.text_of(TEST) if (self.project.root / TEST).exists() else "").to(equal(self.typed))
+
+    with context("made, then removed from the story map, which shows no scenario"):
+        with before.all:
+            self.project = BoardsProject(FILES)
+            asked(self.project, "story.make_story_test")
+            self.from_the_map = refusal(self.project, "story.remove_story_test", file=MAP_FILE)
+
+        with it("should be refused, naming the file to open the story from"):
+            expect(self.from_the_map).to(contain("open it from its scenarios file"))
+
+        with it("should leave the file"):
+            expect((self.project.root / TEST).exists()).to(equal(True))
+
     with context("whose steps nobody has written, with lines of a person's beside them, removed"):
         with before.all:
             self.added = {
@@ -243,6 +270,23 @@ with description("a story's own story test in TypeScript") as self:
 
         with it("should stay on the disk"):
             expect((self.project.root / TYPESCRIPT).exists()).to(equal(True))
+
+    with context("made by the tool, then a step's code typed in an editor, removed"):
+        with before.all:
+            typed = BoardsProject(FILES)
+            typed.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+            asked(typed, "story.make_story_test", language="typescript")
+            self.typed = typed.text_of(TYPESCRIPT).replace('throw new Error("not implemented");', "const cart = new Cart();", 1)
+            (typed.root / TYPESCRIPT).write_text(self.typed, encoding="utf-8", newline="\n")
+            self.typed_refused = refusal(typed, "story.remove_story_test", language="typescript")
+            typed.synch()
+            self.typed_kept = typed.text_of(TYPESCRIPT) if (typed.root / TYPESCRIPT).exists() else ""
+
+        with it("should be refused, naming the step whose code would be lost"):
+            expect(self.typed_refused).to(contain("the Person closes the board", "with_code"))
+
+        with it("should keep the file with the person's code once the formats are synched"):
+            expect(self.typed_kept).to(equal(self.typed))
 
     with it("should be refused while the session has TypeScript switched off, saying so"):
         expect(self.switched_off).to(contain("typescript is switched off"))

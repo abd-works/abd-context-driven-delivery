@@ -2875,11 +2875,14 @@ class Scenario(Grounded):
     @agent_tool
     @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
-        """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
-        and return it. Every practice linking the scenario's steps is told (*LinksFollowed*), so a UX interaction
+        """Add a step saying text, of step_type (given, when or then, in any case), after this scenario's steps; save
+        its story map and return it. Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (*LinksFollowed*), so a UX interaction
         pairing the When a new Then answers takes it among its Thens."""
+        kinds = [kind.value for kind in StepType]
+        if step_type.strip().lower() not in kinds:
+            raise StoryMapEditRefused(self, "new_step", f"a step is a Given, When or Then, not {step_type}")
         followed = self.story_map.opened.links_followed()
-        added = type(self).step_class(text, StepType(step_type), len(self.steps) + 1)
+        added = type(self).step_class(text, StepType(step_type.strip().lower()), len(self.steps) + 1)
         self.steps.append(added)
         left = self.browser_tests_not_taking(added)
         return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self]), left)
@@ -3900,7 +3903,8 @@ class Story(Grounded):
         story map. Refused with StoryMapEditRefused when no story test in language writes the story, when the file
         writes another story too, and, unless with_code is true, when it holds anything a person wrote, which would be
         lost where no commit holds it: the code of a step, a helper, an import, a set-up outside the steps, a comment or a
-        test of their own. The refusal names the first such line."""
+        test of their own. The refusal names the first such line. Open the story from its scenarios file: the story map
+        shows none of its scenarios, so it is refused there."""
         return self.story_map.opened.story_test_removal_told(self, language, with_code)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
@@ -3932,7 +3936,9 @@ class Story(Grounded):
             opened = self.story_map.opened
             if format != change.arguments.get("language", "python"):
                 return True
-            return opened.story_test_made(self, format) if change.operation == "make_story_test" else opened.story_test_taken_away(self, format)
+            if change.operation == "make_story_test":
+                return opened.story_test_made(self, format)
+            return opened.story_test_taken_away(self, format, bool(change.arguments.get("with_code", False)))
         if change.operation in ("remove", "move_scenarios_to"):
             return True
         if change.operation == "rename":

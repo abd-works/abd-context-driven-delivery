@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
-from harness.graph.file_lines import long_path, searched_text, text_at
+from harness.graph.file_lines import bytes_on_disk, long_path, searched_text, text_at
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
@@ -881,28 +881,44 @@ class OpenedStoryMap(OpenedSections):
         files = sorted(self._story_tests_naming(story, format))
         if not files:
             raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
-        named = {block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
+        if not story.scenarios:
+            raise StoryMapEditRefused(story, "remove_story_test", f"{self.file} holds no scenario of {story.name}, so what its story test holds that no tool wrote cannot be told: open it from its scenarios file")
+        named ={block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
         if shared := sorted({*named, *(file for file in files if SHARED_STORY_FILE in file.rpartition("/")[2])}):
             raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")
+        self._story_tests_lose_nobody_s_lines(story, format, files, with_code)
+        return self._shown_as_held()
+
+    def _story_tests_lose_nobody_s_lines(self, story: StoryNode, format: str, files: list[str], with_code: bool) -> None:
+        """Refuse (*StoryMapEditRefused*) the removal of files, the story tests of format that write story, when one
+        writes another story too, or, without with_code, holds code or any other line a person wrote. Each is read as
+        the disk holds it, not as the graph kept it: a person types in an editor without the graph knowing, and the
+        removal takes away what the disk holds (card 4cfa9b32546a)."""
         own = self._own_story_test(story, format)
         for file in files:
             path = self._root_of_files / file
-            text = "".join(self._session.graph.file_texts.of(path))
+            if not long_path(path).exists():
+                continue
+            # The disk, not a text the file waits for nor one it is read as while an edit runs (*FilesWaiting*).
+            text = bytes_on_disk(path).decode("utf-8", "replace").replace("\r\n", "\n")
             if others := own.other_stories(path, text):
                 raise StoryMapEditRefused(story, "remove_story_test", f"{file} writes {', '.join(others)} too: remove each scenario of {story.name} instead (scenario.remove)")
-            if not with_code and (coded := own.steps_with_code(path, text)):
+            if with_code:
+                continue
+            if coded := own.steps_with_code(path, text):
                 raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds the code of {len(coded)} steps, the first '{coded[0]}', which would be lost: ask again with with_code true to remove it too")
-            if not with_code:
-                try:
-                    own.refuse_lines_lost(path, text)
-                except StoryTestLeft as held:
-                    where = f"line {held.line}, `{held.call}`, which no tool wrote and the removal would lose" if held.line else held.reason
-                    raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds {where}: move what you keep to another file, or ask again with with_code true to remove it too") from held
-        return self._shown_as_held()
+            try:
+                own.refuse_lines_lost(path, text)
+            except StoryTestLeft as held:
+                where = f"line {held.line}, `{held.call}`, which no tool wrote and the removal would lose" if held.line else held.reason
+                raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds {where}: move what you keep to another file, or ask again with with_code true to remove it too") from held
 
-    def story_test_taken_away(self, story: StoryNode, format: str) -> bool:
-        """Take each story test of format that writes story off the disk, and off the graph; nothing once none does."""
+    def story_test_taken_away(self, story: StoryNode, format: str, with_code: bool) -> bool:
+        """Take each story test of format that writes story off the disk, and off the graph; nothing once none does.
+        Refused, the files left, when one holds by now what a person wrote and with_code is not given, as the edit's
+        own check refuses it: a removal written later, as ``graph.synch`` writes it, never takes away code typed since."""
         files = sorted(self._story_tests_naming(story, format))
+        self._story_tests_lose_nobody_s_lines(story, format, files, with_code)
         texts = self._session.graph.file_texts
         # A write of one still held would put it back once the writes held are made.
         texts.write_held()
