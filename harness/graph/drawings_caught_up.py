@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.change_log import FidelityFormat, NodeChange
+from harness.graph.change_log import DrawingUndone, FidelityFormat, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_reads import GraphLetGo
@@ -29,7 +29,8 @@ class DrawingsCaughtUp:
     Every change the draw shows counts as written. One made while it is drawn comes after it, and its own write draws
     it. A drawing a person changed by hand is told and left as it is, and a draw that fails is told: the changes of that
     drawing wait, and every other drawing is drawn. A change no drawing shows, as a scenario's step, or one of a file that
-    has no drawing yet, has nothing to draw and passes."""
+    has no drawing yet, has nothing to draw and passes. A drawing that still shows an edit graph.discard undid
+    (*DrawingUndone*) is drawn the same way, first, with every change it waits for."""
 
     def __init__(self, graph: Graph, written: FidelityFormat, synch: GraphSynch) -> None:
         self._graph = graph
@@ -44,6 +45,8 @@ class DrawingsCaughtUp:
     def draw_next(self) -> bool:
         """Pass each change waiting that no drawing shows, then draw the first drawing waiting; whether another one
         waits. The changes are read from the log each time, so a change made since the last draw is drawn too."""
+        if self.draw_next_undone():
+            return bool(self._waiting or self._undone)
         log = self._graph.changes
         with log.passes_held(lambda passed, position: None):
             for change in self._waiting:
@@ -51,15 +54,44 @@ class DrawingsCaughtUp:
             waiting = self._waiting
             if not waiting:
                 return False
-            drawing, file = next(iter(self._left_to_draw(waiting[0]).items()))
-            shown = [change for change in waiting if drawing in self._left_to_draw(change)]
-            # The graph holds every change made before the draw, and none made after it begins.
-            at = log.last_position
-            if self._drawn_or_told(drawing, file, shown):
-                self._synch.drawn[drawing] = at
-                for change in shown:
-                    self._passed_once_drawn(change)
+            self._drawn_for_all(*next(iter(self._left_to_draw(waiting[0]).items())))
         return bool(self._waiting)
+
+    def draw_next_undone(self) -> bool:
+        """Draw the first drawing that still shows an edit undone, and that did not fail in this synch, as after the
+        answer to graph.discard; whether one did. One taken away since shows nothing any more."""
+        log, undone = self._graph.changes, self._undone
+        if not undone:
+            return False
+        drawing = (self._root / undone[0].drawing).resolve()
+        if not drawing.is_file():
+            log.drawn_without(undone[:1])
+            return True
+        with log.passes_held(lambda passed, position: None):
+            for change in self._waiting:
+                self._passed_once_drawn(change)
+            self._drawn_for_all(drawing, (self._root / str(undone[0].before["file"])).resolve())
+        return True
+
+    def _drawn_for_all(self, drawing: Path, file: Path) -> None:
+        """Draw drawing, from the model of file, for every change that waits for it and every edit undone it shows."""
+        log, shown = self._graph.changes, [change for change in self._waiting if drawing in self._left_to_draw(change)]
+        undone = [each for each in log.undone_drawings(self._written) if (self._root / each.drawing).resolve() == drawing]
+        # The graph holds every change made before the draw, and none made after it begins.
+        at = log.last_position
+        if not self._drawn_or_told(drawing, file, shown, undone):
+            return
+        self._synch.drawn[drawing] = at
+        if undone:
+            log.drawn_without(undone)
+            self._synch.moved_on()
+        for change in shown:
+            self._passed_once_drawn(change)
+
+    @property
+    def _undone(self) -> list[DrawingUndone]:
+        """Each drawing in the format that still shows an edit undone, whose draw did not fail in this synch."""
+        return [each for each in self._graph.changes.undone_drawings(self._written) if (self._written.key, each.change.position) not in self._synch.failed]
 
     @property
     def _waiting(self) -> list[NodeChange]:
@@ -136,34 +168,53 @@ class DrawingsCaughtUp:
 
         return PersistentNode.kinds.get(change.node_type)
 
-    def _drawn_or_told(self, drawing: Path, file: Path, shown: list[NodeChange]) -> bool:
-        """Draw drawing from the model the graph holds of file, once for shown, the changes it waits for; whether it was
-        drawn. A hand edit of it, or a draw that fails, is told once, at the first of them, and all of them wait."""
-        graph, first, format = self._graph, shown[0], self._written.format
+    def _drawn_or_told(self, drawing: Path, file: Path, shown: list[NodeChange], undone: list[DrawingUndone]) -> bool:
+        """Draw drawing from the model the graph holds of file, once for shown, the changes it waits for, and undone, the
+        edits undone it still shows; whether it was drawn. A hand edit of it, or a draw that fails, is told once, at the
+        first of them, and all of them wait."""
+        graph, format = self._graph, self._written.format
         try:
+            if undone:
+                graph.reads.open_files([file])
             for change in {(each.node_path, each.file): each for each in shown}.values():
                 graph.files_reached_by(change, self._written)
             again = DrawnAgain(graph.render_stamps, drawing, Format(format), self._drawings.rendered_by(drawing))
             missed = [kept for change in shown for kept in self._drawn_before(change, drawing)]
-            if len(missed) == len(shown) and all(change.operation == "remove" for change in shown) and all(kept.draws_its_node for kept in missed):
+            if not undone and len(missed) == len(shown) and all(change.operation == "remove" for change in shown) and all(kept.draws_its_node for kept in missed):
                 # Removals alone take their own cells off, every other line as it was, with nothing rendered.
                 for kept in missed:
                     again.taken_out(kept)
                 return True
+            missed = sorted([*missed, *(DrawnBefore.from_said(each.before) for each in undone)], key=lambda before: before.at)
             if again.caught_up(self._drawings.formats_of(drawing), graph, [file], missed):
                 return True
-            self._told_failed(first, drawing, f"the graph holds no model of {file.name} to draw")
+            self._told_not_drawn(drawing, f"the graph holds no model of {file.name} to draw", shown, undone)
         except GraphLetGo:
             # The graph's holder let go of it while the drawing rendered: the changes wait for the graph it makes next.
             raise
         except FileChangedOutside as refused:
-            edit = HandEdit.of(first, refused, format)
-            graph.changes.failed(format, edit.said, refused.path, first.position)
+            edit = HandEdit.of(shown[0] if shown else undone[0].change, refused, format)
+            if shown:
+                graph.changes.failed(format, edit.said, refused.path, shown[0].position)
+            for each in undone:
+                graph.changes.undone_not_drawn(each, edit.said)
             graph.failures_told.hand_edit(edit)
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so every other drawing is drawn
-            self._told_failed(first, drawing, f"{type(raised).__name__}: {raised}")
-        self._synch.failed.update((self._written.key, change.position) for change in shown)
+            self._told_not_drawn(drawing, f"{type(raised).__name__}: {raised}", shown, undone)
+        self._synch.failed.update((self._written.key, change.position) for change in (*shown, *(each.change for each in undone)))
         return False
+
+    def _told_not_drawn(self, drawing: Path, why: str, shown: list[NodeChange], undone: list[DrawingUndone]) -> None:
+        """Keep why drawing was not drawn, for the first change it waits for and each edit undone it shows, and tell it
+        once."""
+        for each in undone:
+            self._graph.changes.undone_not_drawn(each, why)
+        if not undone:
+            self._told_failed(shown[0], drawing, why)
+            return
+        if shown:
+            self._graph.changes.failed(self._written.format, why, drawing, shown[0].position)
+        self._graph.failures_told.failed(FailedWrite(undone[0].change, self._written.format, str(drawing), f"the change was discarded, and the drawing still shows it: {why}"))
 
     def _told_failed(self, change: NodeChange, file: Path | str, why: str) -> None:
         """Keep and tell that the format could not write change in file, and why."""

@@ -1,14 +1,8 @@
 """The imports of a Python file once the package a folder holds is moved to another folder."""
-
-import shutil
-from pathlib import Path
-
 from expects import equal, expect, raise_error
-from mamba import after, before, context, description, it
+from mamba import context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow, PackageImports
-from cdd_guidance.practices.source_code import ImportRoots
-from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _moved(text: str, file: str = "app.py", now: str = "app.py") -> str:
@@ -35,20 +29,19 @@ with description("the imports of a Python file once a package is moved"):
         with it("should be refused, naming the file and the line"):
             expect(lambda: _moved("import shop.ledger.page\n")).to(raise_error(ImportCannotFollow, "app.py line 1 imports shop.ledger.page by its whole name, which its other lines spell out; import the class from it first"))
 
-    with context("directly in the folder its imports are read from"):
-        with before.all:
-            self.root = Path(SPEC_FOLDERS.made())
-            for file in ("src/ledger/page.py", "src/ledger/book.py", "src/till.py", "src/desk.py"):
-                (self.root / file).parent.mkdir(parents=True, exist_ok=True)
-                (self.root / file).write_text("from ledger.page import Page\n" if file == "src/desk.py" else "", encoding="utf-8")
+    with context("that its project reads from a folder such as src"):
+        with it("should name it as the project does, the folder left out"):
+            rewritten = PackageImports("src/shop/ledger/book.py", "src/desk/ledger/book.py", "src/shop/ledger", "src/desk/ledger", ("src",)).rewritten("from shop.ledger.page import Page\nfrom ..till import Till\n")
+            expect(rewritten).to(equal("from desk.ledger.page import Page\nfrom shop.till import Till\n"))
 
-        with after.all:
-            shutil.rmtree(self.root, ignore_errors=True)
+        with it("should leave an import read from a folder inside the package as it is"):
+            inside = PackageImports("tools/ledger/src/book.py", "tools/books/src/book.py", "tools/ledger", "tools/books", ("tools/ledger/src",))
+            expect(inside.rewritten("from shop.page import Page\nfrom .till import Till\n")).to(equal("from shop.page import Page\nfrom .till import Till\n"))
 
-        with it("should name it as a file beside it and one outside that folder do"):
-            written = {file: PackageImports(file, file, "src/ledger", "src/books", ImportRoots(self.root)).rewritten("from ledger.page import Page\nfrom ledger import page\n") for file in ("src/desk.py", "tests/test_desk.py")}
-            expect(written).to(equal({file: "from books.page import Page\nfrom books import page\n" for file in written}))
+        with it("should be refused when the package leaves that folder"):
+            leaving = PackageImports("src/app.py", "src/app.py", "src/shop/ledger", "tools/ledger", ("src",))
+            expect(lambda: leaving.rewritten("from shop.ledger.page import Page\n")).to(raise_error(ImportCannotFollow, "src/app.py imports shop.ledger.page by its name under src, which it would leave, so the import would name nothing"))
 
-        with it("should have a file that moved name in full, from that folder, a module it left behind"):
-            moved = PackageImports("src/ledger/book.py", "src/books/book.py", "src/ledger", "src/books", ImportRoots(self.root))
-            expect(moved.rewritten("from ..till import Till\n")).to(equal("from till import Till\n"))
+    with context("read through an import of a package above it"):
+        with it("should be refused, naming the line that reads it"):
+            expect(lambda: _moved("import shop\n\nprint(shop.ledger)\n")).to(raise_error(ImportCannotFollow, "app.py line 3 reads shop.ledger through its import of shop; import what it reads from the module it is in first"))

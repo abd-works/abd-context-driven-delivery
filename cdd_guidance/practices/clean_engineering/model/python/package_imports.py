@@ -8,8 +8,6 @@ import ast
 import re
 from pathlib import PurePosixPath
 
-from cdd_guidance.practices.source_code import ImportRoots
-
 
 class ImportCannotFollow(ValueError):
     """An import cannot be written to name a package where it is moved to, or the file holding it is not valid Python,
@@ -18,25 +16,34 @@ class ImportCannotFollow(ValueError):
 
 class PackageImports:
     """The imports of one Python file as they read once the package a folder holds is moved from old to new, both
-    folders by their paths from the project, and the file itself from file to now. An import is read from the folder
-    roots reads it from, such as `src` (*ImportRoots*); one roots finds nowhere is known when both folders stand
-    under one root."""
+    folders by their paths from the project, and the file itself from file to now. An import under another root than the
+    project's, such as `src`, is known when both folders stand under that root. roots are the folders whose names the
+    code is known to leave out of its imports, such as `src` in `from shop.ledger import book`: a relative import that a
+    move has to name whole leaves it out too, and an import of the package under a root it leaves cannot follow. One
+    inside the package, such as its own `src`, goes along with it and changes no import."""
 
-    def __init__(self, file: str, now: str, old: str, new: str, roots: ImportRoots | None = None) -> None:
-        self._file, self._now, self._old, self._new = file, now, old, new
-        self._roots = roots
+    def __init__(self, file: str, now: str, old: str, new: str, roots: tuple[str, ...] = ()) -> None:
+        self._file, self._now = file, now
+        self._old, self._roots = old, sorted((each for each in roots if PurePosixPath(each) in PurePosixPath(old).parents), key=len, reverse=True)
         shared = [base for base in PurePosixPath(old).parents if base in PurePosixPath(new).parents and (base != PurePosixPath(old).parent or base == PurePosixPath("."))]
         # The package's name before and after the move, under each root it may be imported from.
         self._names = {_dotted(PurePosixPath(old).relative_to(base)): _dotted(PurePosixPath(new).relative_to(base)) for base in shared}
+        for root in self._roots:
+            if PurePosixPath(root) in PurePosixPath(new).parents:
+                self._names[_dotted(PurePosixPath(old).relative_to(root))] = _dotted(PurePosixPath(new).relative_to(root))
+        # The package's name under each root the move takes it out of, which names nothing after it.
+        self._left = {_dotted(PurePosixPath(old).relative_to(root)): root for root in self._roots if PurePosixPath(root) not in PurePosixPath(new).parents}
 
     def rewritten(self, text: str) -> str:
         """text with each import of the package, or of a module in it, naming it where it is now, and each relative
         import of a file that moved still reaching the module it reached; refused when an import names the package by
-        its whole dotted name with no `as`, since every line that reads it spells that name."""
+        its whole dotted name with no `as`, or a line reads it through a package above it, as `shop.ledger.page` after
+        `import shop`, since every line that reads it spells that name."""
         try:
             tree = ast.parse(text)
         except SyntaxError as error:
             raise ImportCannotFollow(f"{self._file} is not valid Python at line {error.lineno}, so its imports cannot follow") from error
+        self._refused_if_spelled_out(tree)
         lines = text.splitlines(keepends=True)
         for statement in sorted((each for each in ast.walk(tree) if isinstance(each, (ast.Import, ast.ImportFrom))), key=lambda each: each.lineno, reverse=True):
             if isinstance(statement, ast.Import):
@@ -44,6 +51,18 @@ class PackageImports:
             else:
                 self._from_rewritten(lines, statement)
         return "".join(lines)
+
+    def _refused_if_spelled_out(self, tree: ast.Module) -> None:
+        """Refuse a line that reads the package through the name an import of a package above it gives the file."""
+        bound = {alias.asname or alias.name.split(".")[0]: alias.name if alias.asname else alias.name.split(".")[0] for each in ast.walk(tree) if isinstance(each, ast.Import) for alias in each.names}
+        above = {name: module for name, module in bound.items() if any(old.startswith(f"{module}.") for old in self._names)}
+        if not above:
+            return
+        for each in ast.walk(tree):
+            spelled = _spelled(each) if isinstance(each, ast.Attribute) else ""
+            name, _, rest = spelled.partition(".")
+            if name in above and f"{above[name]}.{rest}" in self._names:
+                raise ImportCannotFollow(f"{self._file} line {each.lineno} reads {spelled} through its import of {above[name]}; import what it reads from the module it is in first")
 
     def _import_rewritten(self, lines: list[str], statement: ast.Import) -> None:
         for alias in statement.names:
@@ -57,23 +76,22 @@ class PackageImports:
 
     def _from_rewritten(self, lines: list[str], statement: ast.ImportFrom) -> None:
         module, at = self._absolute(statement), statement.lineno - 1
-        level = statement.level
-        package = next((alias for alias in statement.names if self._moved(f"{module}.{alias.name}" if module else alias.name, level) is not None and self._moved(module, level) is None), None)
+        moved = self._moved(module)
+        package = next((alias for alias in statement.names if moved is None and self._moved(f"{module}.{alias.name}") is not None), None)
         if package is not None:
             self._package_taken_apart(lines, statement, package, module)
             return
-        moved = self._moved(module, level)
         stays = statement.level and self._file != self._now and moved is not None
         if stays or (moved is None and not (statement.level and self._file != self._now)):
             return
-        lines[at] = re.sub(r"(\bfrom\s+)[.\w]+(\s+import\b)", rf"\g<1>{self._importable(moved or module) if level else moved}\g<2>", lines[at], count=1)
+        lines[at] = re.sub(r"(\bfrom\s+)[.\w]+(\s+import\b)", rf"\g<1>{moved or module}\g<2>", lines[at], count=1)
 
     def _package_taken_apart(self, lines: list[str], statement: ast.ImportFrom, package: ast.alias, module: str) -> None:
         """Write `from ordering import basket, other` as an import of the package where it is now, under the name the
         file reads it by, and one of the other names."""
         indent = lines[statement.lineno - 1][: statement.col_offset]
         ending = "\r\n" if lines[statement.lineno - 1].endswith("\r\n") else "\n"
-        holder, _, name = self._moved(f"{module}.{package.name}" if module else package.name, statement.level).rpartition(".")
+        holder, _, name = self._moved(f"{module}.{package.name}").rpartition(".")
         bound = package.asname or package.name
         spelled = name if name == bound else f"{name} as {bound}"
         written = [f"{indent}from {holder} import {spelled}{ending}" if holder else f"{indent}import {spelled}{ending}"]
@@ -82,49 +100,30 @@ class PackageImports:
             written.insert(0, f"{indent}from {module} import {', '.join(kept)}{ending}")
         lines[statement.lineno - 1: statement.end_lineno] = written
 
-    def _moved(self, module: str, level: int = 0) -> str | None:
-        """What module is imported as after the move; none for one outside the package. Refused for one read from a
-        folder the package leaves, or that two folders hold alike, the package's among them. A relative import of
-        level is read from the project's own folder."""
-        path = module.replace(".", "/")
-        if self._roots is not None and not level and path:
-            folder = self._roots.root_of(path, self._file)
-            if folder.startswith(f"{self._old}/"):
-                # Read from the package's own folder, which moves along with it.
-                return None
-            if f"{folder}{path}/".startswith(f"{self._old}/"):
-                there = f"{self._new}{f'{folder}{path}'[len(self._old):]}"
-                if not there.startswith(folder):
-                    raise ImportCannotFollow(f"{self._file} imports {module}, which it reads from {folder}, and {there} is in another folder; import it from where it is to be first")
-                return there[len(folder):].replace("/", ".")
-            if folder:
-                return None
-            if self._roots.is_in_two(path, self._file):
-                if self._may_name_it(path):
-                    raise ImportCannotFollow(f"{self._file} imports {module}, which more than one folder of the project holds, {self._old} among them, so nothing says which it reads")
-                return None
-            if self._roots.is_of_project(path, self._file):
-                return None
+    def _moved(self, module: str) -> str | None:
+        """What module is imported as after the move; none for one outside the package."""
         for old, new in self._names.items():
             if module == old or module.startswith(f"{old}."):
                 return f"{new}{module[len(old):]}"
+        for old, root in self._left.items():
+            if module == old or module.startswith(f"{old}."):
+                raise ImportCannotFollow(f"{self._file} imports {module} by its name under {root}, which it would leave, so the import would name nothing")
         return None
-
-    def _may_name_it(self, path: str) -> bool:
-        """Whether path, from some folder above the package, is the package or a module in it."""
-        package, named = self._old.split("/"), path.split("/")
-        return any(package[-count:] == named[:count] for count in range(1, len(package) + 1))
-
-    def _importable(self, module: str) -> str:
-        """module, named from the project's own folder, as a file beside this one imports it."""
-        root = self._roots.own_root_of(self._file).replace("/", ".") if self._roots is not None else ""
-        return module.removeprefix(root)
 
     def _absolute(self, statement: ast.ImportFrom) -> str:
         if not statement.level:
             return statement.module or ""
-        package = PurePosixPath(self._file).parent.parts
+        folder = PurePosixPath(self._file).parent
+        package = next((folder.relative_to(root) for root in self._roots if folder.is_relative_to(root)), folder).parts
         return ".".join([*package[: len(package) - statement.level + 1], *([statement.module] if statement.module else [])])
+
+
+def _spelled(node: ast.expr) -> str:
+    """What an expression of names and the attributes read of them spells, `shop.ledger`; empty for any other."""
+    if isinstance(node, ast.Name):
+        return node.id
+    above = _spelled(node.value) if isinstance(node, ast.Attribute) else ""
+    return f"{above}.{node.attr}" if above else ""
 
 
 def _dotted(path: PurePosixPath) -> str:

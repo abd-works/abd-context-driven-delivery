@@ -87,4 +87,4 @@ with description("an aggregate whose code is in a source folder") as self:
                 self.refused = str(refused)
 
         with it("should refuse a rename of it, naming the import that may read either"):
-            expect(self.refused).to(contain("tests/test_basket.py imports ordering.basket.basket, which more than one folder of the project holds, src/ordering/basket among them"))
+            expect(self.refused).to(contain("tests/test_basket.py imports ordering.basket, which more than one folder of the project holds, src/ordering/basket among them"))

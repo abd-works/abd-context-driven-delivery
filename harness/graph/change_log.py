@@ -211,6 +211,38 @@ class FidelityFormat:
         return not change.practice or change.practice == self.practice
 
 
+@dataclass(frozen=True)
+class DrawingUndone:
+    """*DrawingUndone* is one drawing that still shows an edit ``graph.discard`` undid, until it is drawn from the graph
+    again (*DrawingsCaughtUp*): the fidelity's format that draws it (written), the first change of the edit, by which a
+    draw that fails is told, and what the drawing drew while the graph held the edit, as *DrawnBefore* says it, each
+    cell keyed by the paths its nodes have without the edit. The undone edit is in the log no more, so the log keeps
+    this in its place: a discard whose drawing was held open, or whose server ended before it was drawn, left the undone
+    class on the drawing for good (card 9e638dacde0f)."""
+
+    written: FidelityFormat
+    change: NodeChange
+    before: dict
+
+    @property
+    def drawing(self) -> str:
+        """The drawing, by its path from the project's root."""
+        return str(self.before["drawing"])
+
+    @property
+    def said(self) -> str:
+        return f"{self.drawing} still shows {self.change.said}, which was discarded"
+
+    @property
+    def line(self) -> str:
+        """The line of the log that keeps it."""
+        return json.dumps({"undone_on": self.written.key, "change": json.loads(self.change.line), "before": self.before}, ensure_ascii=False)
+
+    @classmethod
+    def from_line(cls, said: dict) -> DrawingUndone:
+        return cls(FidelityFormat(*str(said["undone_on"]).split("/")), NodeChange.from_line(said["change"]), dict(said["before"]))
+
+
 class FormatState:
     """Where one format stands against the change log: whether it is active, how many changes it has not written, and
     what failed on its last write, which a page shows as one badge for the format."""
@@ -437,6 +469,10 @@ class ChangeLog:
         self._edits: dict[str, EditInLog] = {}
         # The lines each edit of the last day changed in each file, whose texts the log has let go of.
         self._lines_of_edits = LinesOfEdits()
+        # The drawings that still show an edit undone, the first undone first, and why each that could not be drawn
+        # without it was not, by the drawing.
+        self._undone_drawings: list[DrawingUndone] = []
+        self._undone_failures: dict[str, str] = {}
         # How much the lines of the edits answered since the last trim hold.
         self._spent = 0
         # The size and modification time of the file as this log last read or wrote it, so a file deleted or replaced
@@ -597,6 +633,44 @@ class ChangeLog:
         lines = [line for line in lines if line is not None]
         self._spent += sum(map(len, lines))
         self._written_lines(lines)
+
+    ## the drawings that still show an edit undone
+
+    def drawings_show_undone(self, drawings: list[DrawingUndone]) -> None:
+        """Keep that each of drawings shows the edit being undone, with the line that answers the discard, so the two
+        are on disk together."""
+        with self._lock:
+            self._read()
+            self._undone_drawings.extend(drawings)
+            lines = [each.line for each in drawings]
+            self._spent += sum(map(len, lines))
+            self._places_kept(lines)
+
+    def undone_drawings(self, written: FidelityFormat) -> list[DrawingUndone]:
+        """Each drawing of a fidelity's format (written) that still shows an edit undone, the first undone first."""
+        with self._lock:
+            self._read()
+            return [each for each in self._undone_drawings if each.written == written]
+
+    def undone_not_drawn(self, undone: DrawingUndone, why: str) -> None:
+        """Remember why the drawing could not be drawn without the edit undone, until it is."""
+        self._undone_failures[undone.drawing] = why
+
+    def why_not_drawn(self, undone: DrawingUndone) -> str:
+        """Why the drawing could not be drawn without the edit undone; empty while that was not tried."""
+        return self._undone_failures.get(undone.drawing, "")
+
+    def drawn_without(self, undone: list[DrawingUndone]) -> None:
+        """Keep that the drawing of each of undone shows its edit no more."""
+        with self._lock:
+            self._read()
+            for drawing in dict.fromkeys(each.drawing for each in undone):
+                self._written_line(json.dumps({"drawn_without_undone": drawing}))
+                self._taken_drawn(drawing)
+
+    def _taken_drawn(self, drawing: str) -> None:
+        self._undone_drawings = [each for each in self._undone_drawings if each.drawing != drawing]
+        self._undone_failures.pop(drawing, None)
 
     ## the files that wait to be written
 
@@ -941,8 +1015,9 @@ class ChangeLog:
             return [change for change in after if written.writes(change) and change.position not in taken]
 
     def behind(self, written: FidelityFormat) -> int:
-        """How many changes of its practice a fidelity's format (written) has not written."""
-        return len(self.waiting_for(written))
+        """How many changes of its practice a fidelity's format (written) has not written, with the drawings of it that
+        still show an edit undone."""
+        return len(self.waiting_for(written)) + len(self.undone_drawings(written))
 
     def state_of(self, written: FidelityFormat, active: bool) -> FormatState:
         """Where a fidelity's format (written) stands against the log, active for the fidelity or not."""
@@ -959,10 +1034,11 @@ class ChangeLog:
     @property
     def held_positions(self) -> list[int]:
         """Each position the log holds for a fidelity's format, which a trim keeps every change after, so a format a
-        fidelity switched off catches up on every change it missed once it is switched on again."""
+        fidelity switched off catches up on every change it missed once it is switched on again; and the last one given
+        when each drawing that still shows an edit undone was read, whose cells the changes after it move."""
         with self._lock:
             self._read()
-            return list(self._positions.values())
+            return [*self._positions.values(), *(int(each.before.get("at", 0)) for each in self._undone_drawings)]
 
     def failed(self, format: str, failure: str, file: Path, position: int, through: int | None = None) -> None:
         """Remember that a write of format failed on file, at the change at position, with what failed, until the format
@@ -1017,7 +1093,7 @@ class ChangeLog:
                 return
             made_by = {at: edit for edit in self._edits.values() for at in edit.positions}
             passed = [json.dumps({**json.loads(change.line), **edit.named, "passed_everywhere": True}, ensure_ascii=False) for edit in self._edits.values() for change in edit.changes if change.position <= position]
-            lines = [json.dumps({"last": self._last}), *passed, *(self._line_of(change, made_by.get(change.position)) for change in kept), *(edit.line_of(write) for edit in self._edits.values() for write in edit.writes), *(line for edit in self._edits.values() for line in edit.lines_of_state), *self._lines_of_edits.lines, *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
+            lines = [json.dumps({"last": self._last}), *passed, *(self._line_of(change, made_by.get(change.position)) for change in kept), *(edit.line_of(write) for edit in self._edits.values() for write in edit.writes), *(line for edit in self._edits.values() for line in edit.lines_of_state), *self._lines_of_edits.lines, *(each.line for each in self._undone_drawings), *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
             FileSwap(long_path(self._file)).write_through(lambda written: _on_disk_whole(written, "".join(f"{line}\n" for line in lines)))
             self._seen = self._on_disk()
 
@@ -1068,6 +1144,7 @@ class ChangeLog:
                 return
             self._positions, self._taken, self._last, self._failed = {}, {}, 0, {}
         self._changes, self._withdrawn, self._seen, self._lines_of_edits = [], set(), on_disk, LinesOfEdits()
+        self._undone_drawings = []
         here = {id: edit for id, edit in self._edits.items() if not edit.is_answered and edit.process == EditProcess.current()}
         self._edits = {}
         if self._seen is not None:
@@ -1110,6 +1187,10 @@ class ChangeLog:
     def _take_said(self, said: dict) -> None:
         if "lines_of" in said:
             self._lines_of_edits.take(said)
+        elif "undone_on" in said:
+            self._undone_drawings.append(DrawingUndone.from_line(said))
+        elif "drawn_without_undone" in said:
+            self._taken_drawn(str(said["drawn_without_undone"]))
         elif "edit" in said and "position" not in said:
             self._take_of_edit(said)
         elif "written" in said:

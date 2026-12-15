@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.clean_engineering.model import joined_module_path
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MODULE_LINE
 from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
-from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow, PackageImports
+from cdd_guidance.practices.clean_engineering.model.moved_folder import MovedFolder
+from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, ImportRoots, relative_imports_moved
 from cdd_guidance.practices.source_code.script_imports import ScriptImportClauses, path_aliases
@@ -100,6 +101,7 @@ class AggregateFolderMove:
         self._graph: Graph = code.aggregate.practice.reading.graph
         self._root = Path(code.aggregate.practice.reading.in_graph.source_root)
         self._roots = ImportRoots(self._root)
+        self._moved = MovedFolder(self._root, code.folder, to)
 
     def checked(self) -> AggregateFolderMove:
         """This move, once nothing refuses it before a line is written (*AggregateRuleBroken*): a folder already there,
@@ -146,8 +148,14 @@ class AggregateFolderMove:
     def _files_written(self) -> dict[str, str]:
         """The text of each file the move writes: those of the folder at their new places, and each other code file
         that imports one of them."""
+        naming = self._others_naming_it({_PYTHON, *SCRIPT_SUFFIXES})
+        texts = {file: self._text_of(file) for file in [*self._code.files, *naming] if file.endswith(_PYTHON)}
+        self._moved.roots_found(texts)
+        in_doubt = next(((file, module) for file, text in texts.items() for module in self._moved.imports_in_doubt(file, text)), None)
+        if in_doubt is not None:
+            raise AggregateRuleBroken("moving the code", f"{in_doubt[0]} imports {in_doubt[1]}, which more than one folder of the project holds, {self._left} among them, so nothing says which it reads")
         written = {self._there(file): self._text_at(file, self._there(file)) for file in self._code.files}
-        for file in self._others_naming_it({_PYTHON, *SCRIPT_SUFFIXES}):
+        for file in naming:
             moved = self._text_at(file, file)
             if moved != self._text_of(file):
                 written[file] = moved
@@ -160,7 +168,7 @@ class AggregateFolderMove:
         suffix = PurePosixPath(file).suffix
         if suffix == _PYTHON:
             try:
-                return PackageImports(file, now, old, new, self._roots).rewritten(text)
+                return self._moved.imports_rewritten(file, now, text)
             except ImportCannotFollow as refused:
                 raise AggregateRuleBroken("moving the code", str(refused)) from refused
         if suffix in SCRIPT_SUFFIXES:

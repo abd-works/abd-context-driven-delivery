@@ -342,14 +342,15 @@ Such a change was never written there: its format was off, or failed. Its file m
 - **All or none.** Each file the edit wrote is looked at before one is written. The discard is refused, naming the file, when a later edit wrote in it, when somebody outside the session did, or when the edit was made on another branch whose files did not come along. The files are then put back as one edit of its own (*FilesOfEdit*), so one the system refuses puts the others back as the edit left them, and a server killed in the middle is followed by one that does the same and tells the chat that the change was not discarded. A file another program holds open waits to be put back, as with any edit.
 - **A file that waits** with somebody else's words in it, or that was taken away, only stops waiting. Nothing the edit wrote is in it.
 - **The log.** The edit and its changes leave the log in the one line that answers the discard, so no read of the log finds the files put back and the change still there.
-- **Drawings.** Each drawing that shows the edit is drawn again after the answer. Its cells get back the ids they had before the edit, so a card a person placed stays there (`DrawnAgain.undone`). A card the edit took off is drawn anew, at a place of the layout's choosing. One changed by hand is left and told.
+- **Drawings.** Each drawing that shows the edit is drawn again after the answer. Its cells get back the ids they had before the edit, so a card a person placed stays there. A card the edit took off is drawn anew, at a place of the layout's choosing. The line that answers the discard also keeps each of these drawings, with the ids its cells had (*DrawingUndone*), until it is drawn without the edit. So a drawing held open or changed by hand is told once, `graph.synch` draws it and names it under `waiting` while it cannot, and a server that ended before it was drawn is followed by one that draws it as the graph loads (`DrawingsCaughtUp.draw_next_undone`).
 
 + ChangeDiscarded(graph: Graph, position: int)
 ------
 + whole(call: ToolCall): None
 	-> [ChangeLog](change-log-persistence-model.md#changelog).edit_held(position)
 	-> FileTexts.put_back(path, before, wrote, folder_made)
-	-> DrawnAgain.undone(formats, graph, files, before, path_before)
+	-> [ChangeLog](change-log-persistence-model.md#changelog).drawings_show_undone(drawings)
+	-> DrawingsCaughtUp.draw_next_undone()
 + in_format(format: str): None
 	-> [ChangeLog](change-log-persistence-model.md#changelog).wrote(written, position)
 
