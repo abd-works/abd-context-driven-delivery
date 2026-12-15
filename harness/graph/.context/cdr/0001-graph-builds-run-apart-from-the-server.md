@@ -1,5 +1,7 @@
 # A chat's graph build runs in a worker process
 
+**Superseded** by CDR 0008 (2026-12-15): every build runs in the process that holds the graph, and the worker process this record describes is deleted.
+
 The cdd server answers every chat from one Python interpreter. A graph build is minutes of CPU-bound Python, and run there it slowed the server's event loop until the operating system's queue of waiting connections filled and every chat's connect was refused (B10, round 6 R6-H2). Limiting the process to one build at a time did not help, since one build alone holds the interpreter. Each node and each rule also sent a progress report through the event loop: about 65,000 for one build of `cdd_guidance/practices`, which on its own doubled the build's time.
 
 So a build that a chat's call asks for runs in a worker process. The graph writes what it holds and what to do as a *BuildOrder* (`harness/graph/graph_build.py`), `python -m harness.graph.graph_worker` carries it out on a graph of its own, and the graph then holds the *SavedGraph* the worker built. The order and the answer are the shape `graph.json` keeps, so a graph the worker built is what the server would have read back from a saved graph: plain nodes with their facts, edges, and violations. A tool's progress reaches its chat at most four times a second (*ThrottledReporter*, harness/mcp), and `cdd.ping` answers on the event loop.

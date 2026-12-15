@@ -324,7 +324,7 @@ Passes a tool's progress on to its chat at most four times a second.
 
 ## ServerWatch
 
-Holds the cdd server's own work to the targets CDD writes for it: each chat's call by the size of its work, or by the time it takes and the seconds its thread runs Python, and the memory of the server and its worker processes. Tells each limit passed, with what slowed it.
+Holds the cdd server's own work to the targets CDD writes for it: each chat's call by the size of its work, or by the time it takes and the seconds its thread runs Python, and the memory of the server. Tells each limit passed, with what slowed it.
 
 ------
 + breaks: list[Break]

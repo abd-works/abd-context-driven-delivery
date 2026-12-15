@@ -19,7 +19,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 + scope: LoadScope
 	// the folder and files of the load or refresh it last made; each read makes its own
 + build: GraphBuild
-	// loads, refreshes, and rule runs, here or in a worker for a chat's call
+	// loads, refreshes, and rule runs, in the process that holds the graph (CDR 0008)
 + schema_edges: SchemaEdges
 + applied_patterns: PatternOverlays
 + overlays: list[str]
@@ -82,8 +82,8 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 ## GraphReads (graph_reads.py)
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
-a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a build runs in a
-worker process; the graph's tools work it out from the call they answer.
+a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a chat's call
+reads the views' practices first (*ViewsFirst*); the graph's tools work it out from the call they answer.
 
 + GraphReads(graph)
 ------
@@ -112,9 +112,9 @@ worker process; the graph's tools work it out from the call they answer.
 - _read_views_first(rebuilt, manifest): None
 	// for a chat's call that must read the graph whole, holding neither the graph's reads nor the Change Log's turn as an edit or a batch does (_reads_views_first): the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
 - _read_rest(manifest, since): None
-	// the whole read with the rules, saved, every practice from nothing of it (BuildTask beside_views), holding the reads only to make its order and take its answer; a call naming only the practices read first reads them as held meanwhile and an edit naming only their nodes is made on them (_taken_beside_views, unchanging and changed_in_place told its practices), every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
+	// the whole read with the rules, saved, every practice from nothing of it, holding the graph's reads for the whole read (_taken_beside_views); every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
 + refreshed(paths, checked, apart=False): None
-	// refresh, and write the nodes read from paths at checked, as one change; the worker writes them when apart
+	// refresh, and write the nodes read from paths at checked, as one change
 + apply_overlays(overlays, apart): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
 
@@ -170,9 +170,9 @@ The practices a whole read for a chat's call reads first, held while the rest is
 ## GraphBuild (graph_build.py)
 ------
 ----
-+ run(task: BuildTask, state=None), carry_out(order), changed()
-	// a task that runs apart (BuildTask(step, saves, checked, apart, rules_batch)) builds in a worker (WorkerBuild); rules_batch (RulesBatchNotYetRun) says what it runs of what the rules have not yet run (RulesNotRun): every rule not yet run, only the rules its own files have not yet run, as a check after an edit runs, or one batch a catch-up runs in the background (RulesBatchNotYetRun.from_rules_not_run: one check over the whole of a practice, or as many not yet run nodes as BatchSizes gives the practice: NODES_NOT_YET_RUN_A_BATCH first, then sized from the last batch's time to take about BATCH_SECONDS, between FEWEST_BATCH_NODES and MOST_BATCH_NODES, at most doubling; with either go the practice's rules not yet run by name that check no whole practice, such as a node rule, which run nothing as a batch of their own, GraphReads._whole_checks_opened naming each practice's checks over the whole practice), through GraphReads.run_rules_batch_not_yet_run, which a whole check (GraphReads.made_whole) runs a batch at a time, giving way between batches; the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
-	// a batch costs about what its rules cost (card 0a45fcb26c4c): an order that names its answer, holding no graph, is written with each part encoded whole (_NAMED_ORDER_DEPTH); a refresh of no file on a graph unchanged since its overlays read it reads only the overlays it never read (OverlaysRead, overlays_read.py); RulesNotRun keeps the ids not yet run sorted, so a batch takes the first ones (first_nodes) and run_for keeps the rest in order, sorting nothing; SettledHeap.settle_new counts what it freezes as the young objects it collected, never walking the frozen ones (get_freeze_count)
++ run(task: BuildTask, state=None), changed()
+	// a task (BuildTask(step, saves, checked, apart, rules_batch)) builds in this process; rules_batch (RulesBatchNotYetRun) says what it runs of what the rules have not yet run (RulesNotRun): every rule not yet run, only the rules its own files have not yet run, as a check after an edit runs, or one batch a catch-up runs in the background (RulesBatchNotYetRun.from_rules_not_run: one check over the whole of a practice, or as many not yet run nodes as BatchSizes gives the practice: NODES_NOT_YET_RUN_A_BATCH first, then sized from the last batch's time to take about BATCH_SECONDS, between FEWEST_BATCH_NODES and MOST_BATCH_NODES, at most doubling; with either go the practice's rules not yet run by name that check no whole practice, such as a node rule, which run nothing as a batch of their own, GraphReads._whole_checks_opened naming each practice's checks over the whole practice), through GraphReads.run_rules_batch_not_yet_run, which a whole check (GraphReads.made_whole) runs a batch at a time, giving way between batches; revision counts each change to what the graph holds
+	// a batch costs about what its rules cost (card 0a45fcb26c4c): a refresh of no file on a graph unchanged since its overlays read it reads only the overlays it never read (OverlaysRead, overlays_read.py); RulesNotRun keeps the ids not yet run sorted, so a batch takes the first ones (first_nodes) and run_for keeps the rest in order, sorting nothing; SettledHeap.settle_new counts what it freezes as the young objects it collected, never walking the frozen ones (get_freeze_count)
 + OverlaysRead: build_began(since, reads_files), left_to_read(overlays), read(overlays, revision)
 	// the overlays the last builds read and the revision once they had read: what they recorded holds for a build that reads no file while the graph has not changed since
 
@@ -192,7 +192,7 @@ The practices refreshes made for a chat's edits on a graph opened by names left 
 + loading: PracticeLoading
 	// open(root), close(), forget_files(files): what a load, a refresh, or a restore does to the nodes the practice holds
 + restore: PracticeRestore
-	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore and a worker's changes
+	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore
 
 ## Inventory
 ------
@@ -909,7 +909,7 @@ project, so a save with no manifest, as after the graph's overlays changed, keep
 them wherever it takes the saved graph as its graph's (cards 264a2f807953, 24d58cf0409a): each drawing is listed at the
 fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's size
 and time, then hash, so its next write is refused. What a save keeps of them is `RenderStamps.saved`: nothing from a
-graph whose stamps were neither restored nor written in its process, as a kept worker's, so *SavedGraphFile* keeps the
+graph whose stamps were neither restored nor written in its process, so *SavedGraphFile* keeps the
 record the file holds, never writing none over the server's; every stamp, whole, once the saved stamps are restored;
 and before that only those stamped in this process, which the save puts over the file's stamp of each other drawing
 (`SavedStamps.over`), from the file as *SavedGraphFile* last read or wrote it, or as it reads it for its practices, so
@@ -956,7 +956,7 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + changed_by_hand(file: Path): bool
 	// a file with no stamp is one git ignores or one made since the checkout was opened, so it is read over as it is
 + saved(project: Path): SavedStamps | None
-	// none when nothing is stamped or restored, as a kept worker's graph, so its save keeps the file's; whole once restored
+	// none when nothing is stamped or restored, so its save keeps the file's; whole once restored
 + kept(): dict[Path, RenderStamp]
 	// each stamp by the file's whole path
 + restored(stamps: dict[Path, RenderStamp])
