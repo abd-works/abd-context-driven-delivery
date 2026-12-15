@@ -4,6 +4,7 @@ body, its decorators and the comments above it are never written again by a rend
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
@@ -155,6 +156,47 @@ class MemberLines:
             lines[start:end] = []
         is_left_empty = len(members) == len([*self.read.properties, *self.read.operations])
         return [*lines, "    pass"] if is_left_empty and not self._closing else lines
+
+    def assigns(self, name: str) -> bool:
+        """Whether the constructor assigns a field called name on the object (`self.root = ""`), a field the class's
+        read declares on no line of its own."""
+        return bool(self._assigning(name))
+
+    def assignment_taken_out(self, name: str) -> List[str]:
+        """The class's lines without each statement of the constructor assigning the field called name, every other
+        statement as it was, and `pass` where a Python constructor is left with none."""
+        taken = self._assigning(name)
+        lines = [line for at, line in enumerate(self.lines) if at not in taken]
+        start, end = self._span(self.read.constructor())
+        end -= len(taken)
+        opened = next(at for at in range(start, end) if lines[at].rstrip().endswith((":", "{")))
+        if self._closing or any(line.strip() for line in lines[opened + 1:end]):
+            return lines
+        first = self.lines[min(taken)]
+        return [*lines[:opened + 1], f"{first[:len(first) - len(first.lstrip())]}pass", *lines[opened + 1:]]
+
+    def _assigning(self, name: str) -> set[int]:
+        """The lines, counted from the class's first, of each statement of the constructor assigning the field called
+        name, a statement over several lines with each of its lines; none when the class has no constructor."""
+        constructor = self.read.constructor()
+        if constructor is None:
+            return set()
+        assigning = re.compile(rf"^\s*(?:self|this)\.{re.escape(name)}\s*(?::[^=]*)?=(?!=)")
+        start, end = self._span(constructor)
+        taken: set[int] = set()
+        at = start
+        while at < end:
+            if not assigning.match(self.lines[at]):
+                at += 1
+                continue
+            opened = 0
+            while at < end:
+                taken.add(at)
+                opened += sum(self.lines[at].count(mark) for mark in "([{") - sum(self.lines[at].count(mark) for mark in ")]}")
+                at += 1
+                if opened <= 0:
+                    break
+        return taken
 
     def stands_before(self, name: str, other: str) -> bool:
         """Whether the member called name is written just before the one called other, as a move of it leaves them."""

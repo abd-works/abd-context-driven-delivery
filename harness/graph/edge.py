@@ -247,6 +247,8 @@ class Edge(Generic[End]):
 
 # The most edge changes a refresh's log holds; past it every edge is compared, as a whole read changes them all.
 _LOGGED_AT_MOST = 1_000_000
+# The displays of the edges that place a node in its tree, and so give it its path (``placing_edge``).
+_PLACING = ("direct", "grouped")
 # The changes a log of edges holds: an edge that came, as recorded or with new facts, and one that went.
 CAME = "came"
 WENT = "went"
@@ -315,7 +317,7 @@ class EdgeIndex:
         if added is None:
             return False
         self._changed()
-        if added and edge_type.display == "direct":
+        if added and edge_type.display in _PLACING:
             self._placed(child)
         return added
 
@@ -331,7 +333,7 @@ class EdgeIndex:
             added = self._added(edge_type, parent, child, facts)
             if added is not None:
                 changed = True
-                placed = placed or (added and edge_type.display == "direct")
+                placed = placed or (added and edge_type.display in _PLACING)
         if changed:
             self._changed()
         if placed:
@@ -482,6 +484,7 @@ class EdgeIndex:
         for child in direct_children.values():
             self._direct_edge_found_again(child)
         moved_places.update(direct_children)
+        moved_places.update({id(edge.child): edge.child for edge in removed if edge.display in _PLACING})
         for node in moved_places.values():
             self._placed(node)
 
@@ -580,6 +583,8 @@ class EdgeIndex:
             if self._direct_edges is not None:
                 self._direct_edges.setdefault(id(child), led)
             self._placed(child)
+        elif led.display in _PLACING:
+            self._placed(child)
         return led
 
     def move_before(self, kind: str, child: Node, other: Node) -> bool:
@@ -619,6 +624,8 @@ class EdgeIndex:
             self._direct_edge_found_again(child)
             for node in {id(node): node for node in [*changed, *(held.child for held in siblings)]}.values():
                 self._placed(node)
+        elif edge.display in _PLACING:
+            self._placed(child)
         self._changed()
 
     def _first_of_kind_to(self, kind: str, child: Node) -> Edge | None:
@@ -682,6 +689,17 @@ class EdgeIndex:
                 if edge.display == "direct":
                     self._direct_edges.setdefault(id(edge.child), edge)
         return self._direct_edges.get(id(child))
+
+    def placing_edge(self, child: Node) -> Edge[Node] | None:
+        """The edge that places child in its tree, and so gives it its path: its first direct edge, else the first
+        grouped edge reaching it, as a class's properties edge hangs a property under its class in a group of their
+        own; none when neither does, and none by a grouped edge from another practice's node, such as a class an
+        example demonstrates. A property placed by no edge had its bare name for its path, the same for every
+        class that had one, so no tool found it under its class (card 19075971dc24)."""
+        direct = self.direct_edge(child)
+        if direct is not None:
+            return direct
+        return next((edge for edge in self._to_child.get(id(child), []) if edge.display == "grouped" and edge.parent.practice is child.practice), None)
 
     def clear(self) -> None:
         """Forget every edge and every kind offered."""

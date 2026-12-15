@@ -49,6 +49,20 @@ _SECTION_TEXT = f"## {_SECTION}\n\nThe graph names no practice.\n\n- `types` —
 _FORMAT_SETTINGS = "The formats each fidelity of each practice is read and written in."
 
 
+# Card 19075971dc24: a class holding a property, on its card and in its code, which ooad-class.remove_member names by
+# its path under the class; every property's path was its bare name, the same for every class that had one.
+_WITH_ROOT = {
+    _MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n------\n+ root: str\n----\n+ show(): Queue\n",
+    _CODE: 'class Queue:\n    root: str\n\n    def show(self) -> "Queue":\n        return self\n',
+}
+# The same property assigned in the constructor, as space/session/practices/practice_session_output.py assigns its
+# fields: the code's own read of the class holds no line declaring it, only the statement assigning it.
+_ASSIGNING_ROOT = {
+    _MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n------\n+ root: str\n+ is_root_chosen: bool\n----\n+ show(): Queue\n",
+    _CODE: 'class Queue:\n    def __init__(self) -> None:\n        self.root = ""\n        self.is_root_chosen = False\n\n    def show(self) -> "Queue":\n        return self\n',
+}
+
+
 # A spec beside the code whose private helper class is at the path of the class Queue, since a path drops the underscore.
 _HELPER_SPEC = {"tools/prompt_queue/queue_page_spec.py": "class _Queue:\n    def show(self) -> None:\n        return None\n"}
 
@@ -138,6 +152,25 @@ with description("a class of a module's model markdown that code declares too, n
 
         with it("should write the member on the class's card"):
             expect(self.project.text(_MODEL)).to(contain("+ accept_reviews(): dict"))
+
+    with context("that has a property taken off, named by its path under the class"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files=_WITH_ROOT)
+            self.project.call("ooad-class.remove_member", file=_MODEL, read_path=_QUEUE, member=f"{_QUEUE}/root")
+
+        with it("should take the property off the card"):
+            expect(self.project.text(_MODEL)).to(contain("## Queue\n\nThe work a chat has queued.\n\n------\n----\n+ show(): Queue\n"))
+
+        with it("should take the property out of the code"):
+            expect(self.project.text(_CODE)).to(equal('class Queue:\n    def show(self) -> "Queue":\n        return self\n'))
+
+    with context("that has a property its constructor assigns taken off"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files=_ASSIGNING_ROOT)
+            self.project.call("ooad-class.remove_member", file=_MODEL, read_path=_QUEUE, member=f"{_QUEUE}/root")
+
+        with it("should take the statement assigning it out of the constructor, the other statements as they were"):
+            expect(self.project.text(_CODE)).to(equal('class Queue:\n    def __init__(self) -> None:\n        self.is_root_chosen = False\n\n    def show(self) -> "Queue":\n        return self\n'))
 
 
 with description("a member the code of a class already declares, added on the class's card with its code and drawing active"):

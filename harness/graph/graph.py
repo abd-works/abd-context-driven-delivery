@@ -568,10 +568,11 @@ class Node:
 
     def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
         """The node this one hangs under and the children that node holds by the same kind of edge, this one among
-        them: by the direct edge of its practice's graph; none and only itself for a node no practice holds."""
+        them: by the edge of its practice's graph that places it, its direct edge, else a grouped one, as a property is
+        grouped under its class (``EdgeIndex.placing_edge``); none and only itself for a node no practice holds."""
         if self.practice is None:
             return None, [self]
-        edge = self.graph.edges.direct_edge(self)
+        edge = self.graph.practices.part_of(self.practice).edge_index.placing_edge(self)
         if edge is None:
             return None, [self]
         return edge.parent, [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]

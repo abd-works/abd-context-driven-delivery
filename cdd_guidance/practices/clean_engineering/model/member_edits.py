@@ -4,7 +4,7 @@ the member's own lines, its body as a person wrote it."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
 from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration, default_apart
@@ -126,7 +126,7 @@ class MemberEdits:
         if operation == "new_member":
             written = members.added(self._class.member_of(arguments["declaration"]))
         elif operation == "remove_member":
-            written = members.removed(self._held_as(members, arguments))
+            written = self._taken_off(members, arguments)
         elif operation == "rename_member":
             written = members.renamed(self._held_as(members, arguments), arguments["name"])
         elif operation == "edit_member":
@@ -135,6 +135,14 @@ class MemberEdits:
         else:
             return self._moved_before_in_code(format, place, members, lines, arguments)
         return lines.rendered_over(lines.text, written)
+
+    def _taken_off(self, members: MemberLines, arguments: dict[str, Any]) -> List[str]:
+        """The class's lines without the member the edit names: a member its code declares, else a field only its
+        constructor assigns (``self.root = ""``), which the code's own read of the class holds no line of."""
+        named = arguments["named_before"]["member"]
+        if not members.holds(named) and members.assigns(named):
+            return members.assignment_taken_out(named)
+        return members.removed(self._held_as(members, arguments))
 
     def _moved_before_in_code(self, format: str, place: Optional["Location"], members: MemberLines, lines: Any, arguments: dict[str, Any]) -> bool:
         """Write the member just before the other: taken out first, then put in, each written by itself, so the place
