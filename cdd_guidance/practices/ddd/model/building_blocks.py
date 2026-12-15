@@ -38,6 +38,8 @@ from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChan
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
+from cdd_guidance.practices.ddd.model.event_in_code import EventInCode, EventMovedInCode, EventPayloadInCode, EventRemovedInCode, EventRenamedInCode
+from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
@@ -182,6 +184,12 @@ class DomainNode(PersistentNode):
         it (*DocumentMove*)."""
         return DocumentMove(self, parent, before).checked()
 
+    def parent_at(self, path: str) -> PersistentNode:
+        """The node at path this one is moved under, its code read first: a graph opened by names holds an
+        aggregate no tool named yet without its code (``GraphReads.open_path``), and the class of a block or an event goes there."""
+        self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
+        return super().parent_at(path)
+
     def removed(self) -> "DomainNode":
         """Take this node out of its file and off the knowledge graph as any node is, then have the graph hold what the
         document it was described in says now, such as the mappings that joined what is gone."""
@@ -198,7 +206,8 @@ class DomainNode(PersistentNode):
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a DDD node: an edit of the whole document is written there as it is made, whichever
         file its tools named the node by, drawn again in each drawing, and written in no code, which declares no
-        mapping, event or aggregate of its own; any other edit as its kind writes it."""
+        mapping or aggregate of its own and whose class of an event is written with the document (*EventInCode*); any
+        other edit as its kind writes it."""
         if edit not in self.document_edits:
             return super().writes_edit_in(format, edit)
         if format in DRAWN_FORMATS:
@@ -592,17 +601,14 @@ class DomainClass(DomainNode, OoadClass):
         """Write name as the building block's name on lines, its own lines in one of its files: the block rendered
         again with the new name by the adapter of the format that writes that file, its card in a DDD document or its
         declaration in code (``_span_rendered``), every line the rename does not change as it was. The class code
-        declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and on a
-        card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``); in
-        code, each class beside it names it name among its peers as its references are (``references_renamed``)."""
+        declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it. The other
+        cards and the code that name it are written as its references are (``references_renamed``)."""
         format = self._format_of(lines)
         if not self._span_rendered(format, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
         declared = self._declared_class
         if declared is not None:
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
-        if format == "markdown":
-            self._references_renamed_on_cards(name)
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old wherever format's code names the block, as any class does; in the code that
@@ -637,31 +643,9 @@ class DomainClass(DomainNode, OoadClass):
         file = lines.place.file if lines.place is not None else node.source.file
         return next((format for format, at in node.places.items() if at.file == file), self.lines_format)
 
-    def _references_renamed_on_cards(self, name: str) -> None:
-        """Have each block whose card types a member by this block, a property's type or an operation's return type, or
-        whose operation calls it, as the graph links the member to it (``hasType``, ``returnType``, ``invokes``), name it
-        name there: the card rendered again
-        through the markdown adapter with the member's type renamed, and the graph's member typed as a read of the card
-        now types it (``reference_renamed``)."""
-        node = self._graph_node
-        index = node.practice.reading.in_graph.edge_index
-        typed: dict[int, tuple[Node, list[str]]] = {}
-        for edge in (each for each in index.of() if each.child is node and each.kind in _REFERENCES):
-            owner = index.direct_parent(edge.parent)
-            if owner is not None and owner is not node and "markdown" in owner.places:
-                typed.setdefault(id(owner), (owner, []))[1].append(edge.parent.name)
-        for owner, members in typed.values():
-            place = owner.places["markdown"]
-            referring = DomainClass.from_graph_node(owner, owner.practice, place.file)
-            arguments = {"members": members, "old": self.name, "name": name}
-            if not referring._span_rendered("markdown", referring._own_place, "reference_renamed", arguments):
-                raise OwnLinesNotWritten(referring, "reference_renamed")
-            referring.span_taken(MovedInGraph(owner.practice.reading.in_graph, owner.source.file), "reference_renamed", arguments)
-
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration: what
-        it is written under its card's heading, or a member typed by a class renamed (``reference_renamed``); code
-        writes no description and takes no member a card declares, so its declaration is left as it was; every other
+        it is written under its card's heading; code writes no description and takes no member a card declares, so its declaration is left as it was; every other
         edit, its rename and a new member among them, as any class makes it. An edit the block cannot take is refused
         before any line is written (``_refused``)."""
         self._refused(operation)
@@ -669,8 +653,6 @@ class DomainClass(DomainNode, OoadClass):
             self.editable_links[arguments["relation"]].made_on(read, self._link_change(operation, arguments))
         elif operation == "set_identity":
             identity_set(read, read.member_of(arguments["declaration"]))
-        elif operation == "reference_renamed":
-            read.reference_renamed(arguments["members"], arguments["old"], arguments["name"])
         elif operation in ("set_stereotypes", "set_bases") and isinstance(read, DomainClass) and read.written_in_root:
             # Its line in the root's card says it is a repository and no more, so it would take the edit and lose it.
             raise OwnLinesNotWritten(self, operation)
@@ -681,12 +663,15 @@ class DomainClass(DomainNode, OoadClass):
         else:
             super().span_edited(read, operation, arguments)
 
-    def reference_renamed(self, members: list[str], old: str, name: str) -> None:
-        """Type each of its members named in members by name where its type named the class old, as its card writes it
-        once that class is renamed (``_retyped``)."""
-        for member in [*self.properties, *self.operations]:
-            if member.name in members:
-                _retyped(member, old, name)
+    def reference_renamed(self, old: str, name: str) -> None:
+        """Name name where a member of this card names the class old: a property's type, an operation's parameters, what
+        it answers and what it calls, as the card writes them once that class is renamed."""
+        word = re.compile(rf"\b{re.escape(old)}\b")
+        for member in (*self.properties, *(parameter for operation in self.operations for parameter in operation.parameters)):
+            member.type_hint = word.sub(name, member.type_hint or "")
+        for operation in self.operations:
+            operation.return_type = word.sub(name, operation.return_type or "")
+            operation.callees = [word.sub(name, callee) for callee in operation.callees]
 
     def _span_rendered(self, format: str, place: "Location | None", operation: str, arguments: dict, logged: bool = False) -> bool:
         """Write operation's edit in format, as any class's is; a link's or the identity's is written in code on the
@@ -732,9 +717,8 @@ class DomainClass(DomainNode, OoadClass):
             self._whole_edit_taken(self.change_file)
             return
         self._member_edit_taken(moved, operation, arguments)
-        # A member retyped by a rename is read again with every other card the rename changes (_renamed), and an edit
-        # named by the block's code has the document read again once the document takes it (rendered_at).
-        if operation != "reference_renamed" and self.span_is_card:
+        # An edit named by the block's code has the document read again once the document takes it (rendered_at).
+        if self.span_is_card:
             self._document_read_again({self._graph_node.path} if self._read_from_code else set())
 
     def _document_read_again(self, cards: set[str] = frozenset()) -> None:
@@ -749,12 +733,6 @@ class DomainClass(DomainNode, OoadClass):
         """Have the graph take an edit of the block's stereotypes, its bases, its description or one of its members."""
         node = self._graph_node
         declared = self._declared_class
-        if operation == "reference_renamed":
-            index = node.practice.reading.in_graph.edge_index
-            for member in (edge.child for edge in index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.name in arguments["members"]):
-                _retyped(member, arguments["old"], arguments["name"])
-                member.forget_rules()
-            return
         if self._card_of_code and operation in (*self._members_edits, "new_member"):
             # The document is read again for these (span_taken); the class the code declares takes them from its code.
             return
@@ -986,13 +964,6 @@ class DomainClass(DomainNode, OoadClass):
                 raise
             return cls._standing_on_held(moved, moved.source.file)
 
-    def parent_at(self, path: str) -> PersistentNode:
-        """The aggregate at path this block is moved under, its code read first: a graph opened by names holds an
-        aggregate no tool named yet without its code (``GraphReads.open_path``), and the block's class goes there."""
-        self.persisted_on.reads.open_path(self._graph_node.practice.key, path)
-        return super().parent_at(path)
-
-
 def identities_of(block: str, properties: "list[tuple[str, str]]") -> list[str]:
     """The properties, each a name and its type, that name the identity of the block called block: called `id`, or
     called or typed after the block (`orderId: OrderId`)."""
@@ -1077,52 +1048,61 @@ class DomainEvent(DomainNode, Property):
     def rename(self, name: str) -> "DomainEvent":
         """Call this event name, a fact in the past tense such as `OrderPlaced`, wherever its document names it: the
         aggregate that publishes it, each that reacts to it, the event map, its card, and the types and calls that name
-        it; answer it."""
+        it; the class code declares it as, and each import of that class, is called name too; answer it. A name that says
+        nothing that happened, or that another aggregate of the document publishes an event by, is refused
+        (*AggregateRuleBroken*)."""
         node = self._graph_node
+        EventName(name, self._publisher, f"renaming {node.path}").checked()
 
         def taken() -> None:
             NodeNames(node.practice.reading.in_graph).call(node, name)
 
-        return self.event_edited("rename", lambda event: event.renamed(name), taken)
+        return self.event_edited("rename", lambda event: event.renamed(name), taken, EventRenamedInCode(node, name))
 
     @mcp
     @agent_tool
     @persisted
     def remove(self) -> "DomainEvent":
         """Take this event, with its payload, out of its document and off the knowledge graph: the aggregate that
-        publishes it, each that reacts to it and the event map name it no more; answer it."""
-        return self.event_edited("remove", lambda event: event.removed())
+        publishes it, each that reacts to it and the event map name it no more, and the code that declared it declares it no
+        more; answer it. Refused while other code still reads its class (*AggregateRuleBroken*)."""
+        return self.event_edited("remove", lambda event: event.removed(), in_code=EventRemovedInCode(self._graph_node))
 
     @mcp
     @agent_tool
     @persisted
     def set_payload(self, payload: list[str]) -> "DomainEvent":
         """Have this event carry exactly the properties payload declares, such as `orderId: OrderId`, on its card under
-        the aggregate that publishes it, which is drawn when it has none; answer it."""
+        the aggregate that publishes it, which is drawn when it has none, and on the class the aggregate's code declares it
+        as, which is declared there when it has none; answer it."""
         declared = [member_declared(each) for each in payload]
         if any(not isinstance(each, Property) for each in declared):
             raise AggregateRuleBroken("set_payload", f"{payload} declares an operation, and an event carries properties only, such as `orderId: OrderId`")
 
-        def edit(event: PublishedEvent) -> None:
-            card = event.card
-            if card is None:
-                card = DomainClass.from_stereotypes(self.name, ["Domain Event"])
-                event.producer.put_card(card)
-            card.properties = declared
+        carried = DomainClass.from_stereotypes(self.name, ["Domain Event"])
+        carried.properties = declared
 
-        return self.event_edited("set_payload", edit)
+        def edit(event: PublishedEvent) -> None:
+            if event.card is None:
+                event.producer.put_card(carried)
+            event.card.properties = declared
+
+        return self.event_edited("set_payload", edit, in_code=EventPayloadInCode(self._graph_node, carried))
 
     def moved_under(self, parent: PersistentNode, before: str = "") -> "DomainEvent":
-        """Have parent, another aggregate of its document, publish this event, the base class's ``move_under`` tool."""
-        move = NodeMove(self, parent, before).checked()
+        """Have parent, another aggregate of its document, publish this event, the base class's ``move_under`` tool, and
+        the code that declares the classes of parent declare the event's."""
+        node = self._graph_node
+        place = node.practice.reading.document_place(node)
+        named_by_card = DomainEvent.from_graph_node(node, node.practice, place.file) if place is not None else self
+        move = NodeMove(named_by_card, parent, before).checked()
         if move.changes_nothing:
             return self
-        node = self._graph_node
 
         def taken() -> None:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
 
-        return self.event_edited("move_under", lambda event: event.published_by(event.aggregate_of(move.parent)), taken)
+        return self.event_edited("move_under", lambda event: event.published_by(event.aggregate_of(move.parent)), taken, EventMovedInCode(node, move.parent))
 
     def _link_edited(self, edit: str, **arguments: str) -> "DomainEvent":
         """Make edit, one of the link tools', on the aggregates that react to this event, once it is checked
@@ -1132,11 +1112,21 @@ class DomainEvent(DomainNode, Property):
         out, into = (links.target_of(self, LinkText(arguments[name]).path) if name else None for name in LINK_EDITS[edit])
         return self.event_edited(edit, lambda event: event.told_to(*(event.aggregate_of(each) if each is not None else None for each in (out, into))))
 
-    def event_edited(self, operation: str, edit: "Callable[[PublishedEvent], None]", taken: "Callable[[], None] | None" = None) -> "DomainEvent":
-        """Make operation by edit, a change of this event in every place its document writes it (*PublishedEvent*)."""
-        node, name = self._graph_node, self.name
-        producer = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        return self.document_edited(operation, lambda sections, _line: edit(PublishedEvent(sections, producer, name)), taken)
+    @property
+    def _publisher(self) -> "Node":
+        """The aggregate of the graph that publishes it."""
+        return self._graph_node.practice.reading.in_graph.edge_index.direct_parent(self._graph_node)
+
+    def event_edited(self, operation: str, edit: "Callable[[PublishedEvent], None]", taken: "Callable[[], None] | None" = None, in_code: EventInCode | None = None) -> "DomainEvent":
+        """Make operation by edit, a change of this event in every place its document writes it (*PublishedEvent*), and
+        in_code, the same change of the class code declares it as; an edit that fails partway puts the document and
+        each code file back (*FilesWrittenTogether*)."""
+        in_code = in_code or EventInCode(self._graph_node)
+        producer, name = self._publisher, self.name
+        with self.files_together(in_code.files).or_put_back():
+            self.document_edited(operation, lambda sections, _line: edit(PublishedEvent(sections, producer, name)), taken)
+            in_code.made()
+        return self
 
     def __init__(self, name: str = "", sequential_order: int = 0, **kwargs) -> None:
         super().__init__(name, sequential_order, kwargs.get("type_hint", ""))
@@ -1167,21 +1157,6 @@ class DomainEvent(DomainNode, Property):
 
 # The links from a member of one card to the class it names: its type, its return type, and the calls it makes on it.
 _REFERENCES = ("hasType", "returnType", "invokes")
-
-
-def _retyped(member: "Property | Operation | Node", old: str, new: str) -> None:
-    """member, a property or an operation, naming new where it named the class old, as its card writes it once that
-    class is renamed: a property's type, an operation's return type and the calls it makes on the class, or the facts
-    a saved graph keeps them in."""
-    word = re.compile(rf"\b{re.escape(old)}\b")
-    if isinstance(member, Property):
-        member.type_hint = word.sub(new, member.type_hint)
-    elif isinstance(member, Operation):
-        member.return_type = word.sub(new, member.return_type or "")
-        member.callees = [word.sub(new, callee) for callee in member.callees]
-    else:
-        member.set_fact("value_type", word.sub(new, str(member.get_fact("value_type") or "")))
-        member.set_fact("callees", [word.sub(new, callee) for callee in member.get_fact("callees") or []])
 
 
 def _card_of(callee: str, drawn_in: dict[str, str]) -> str:

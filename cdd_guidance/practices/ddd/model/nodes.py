@@ -46,6 +46,7 @@ from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
     DomainEvent,
@@ -632,11 +633,15 @@ class Aggregate(SectionNode, Module):
         """Write the new building block or event add puts in this aggregate in the document that describes it, and have
         the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
         repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*), and an
-        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*). A factory or a
-        specification there is declared in that code too, after the aggregate's classes (*BlockInCode*)."""
+        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*). A factory, a
+        specification or an event that carries something is declared in that code too, after the aggregate's classes
+        (*BlockInCode*). An event's name says what happened, and no other aggregate of the document publishes it
+        (*EventName*)."""
         parts = AggregateParts(self._graph_node)
         parts.let_in(f"adding {add.name}", add.kind)
         parts.let_in_code(f"adding {add.name}", add.kind)
+        if add.kind == "DomainEvent":
+            EventName(add.name, self._graph_node, f"adding {add.name}").checked()
         card = None if add.kind == "DomainEvent" and not add.fields.get("payload") else self._card_of(add)
         place: list[str] = []
 
@@ -649,7 +654,7 @@ class Aggregate(SectionNode, Module):
                 beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
                 described.put_card(card, beside)
 
-        code = parts.code_file if add.kind in DECLARED_BESIDE_THE_AGGREGATE else ""
+        code = parts.code_file if add.kind in DECLARED_BESIDE_THE_AGGREGATE and card is not None else ""
         in_code = BlockInCode(self._graph_node, code).checked() if code else None
         with self.files_together([code] if code else []).or_put_back():
             self.document_edited(f"new_{Name(add.kind).snake}", edit)

@@ -156,6 +156,8 @@ import catalogue.basket.basket as b
                 _EditedCode("ordering/basket", "rename", "Cart", beside={"ordering/cart/notes.txt": "kept"}),
                 _EditedCode("ordering/basket", "rename", "Cart", beside={"tools/report.py": "import ordering.basket.basket\n"}),
                 _EditedCode("ordering/basket", "move_under", "stock"),
+                _EditedCode("ordering/basket", "rename", "Class", beside={_USES: _USES_PY}),
+                _EditedCode("ordering", "rename", 'Order"""ing'),
             ]
             self.unremoved = [_EditedCode(path, "remove", unread=unread) for path in ("ordering/basket", "ordering") for unread in (False, True)]
             self.every = [*self.unmoved, *self.unremoved]
@@ -168,7 +170,11 @@ import catalogue.basket.basket as b
             expect(self.unmoved[0].refusal).to(contain("AggregateRuleBroken", "ordering/cart is there already"))
             expect(self.unmoved[1].refusal).to(contain("AggregateRuleBroken", "tools/report.py line 1 imports ordering.basket.basket by its whole name"))
             expect(self.unmoved[2].refusal).to(contain("AggregateRuleBroken", "stock has no folder of its own"))
-            expect([(each.wrote_nothing, each.unlike_a_fresh_read) for each in self.unmoved]).to(equal([(True, [])] * 3))
+            expect([(each.wrote_nothing, each.unlike_a_fresh_read) for each in self.unmoved]).to(equal([(True, [])] * 5))
+
+        with it("should refuse a name no import or doc comment of its code could be read with, showing the line"):
+            expect(self.unmoved[3].refusal).to(contain("AggregateRuleBroken", f"{_USES} would read `from ordering", "which its language cannot read"))
+            expect(self.unmoved[4].refusal).to(contain("AggregateRuleBroken", 'would read `"""Module: Order"""ing | custom'))
 
         with it("should refuse to remove an aggregate or a context whose classes code declares, code the graph had not read too"):
             for each in self.unremoved:

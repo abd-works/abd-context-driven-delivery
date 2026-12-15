@@ -84,24 +84,18 @@ with description("a new building block's card"):
         expect(MarkdownBoundedContextMap().card_rendered(MarkdownBoundedContextMap().card_read(lines))).to(equal(lines))
 
 
-with description("a building block's card typing a member by a class renamed"):
+with description("a building block's card naming an event renamed"):
     with before.each:
         model = (Path(__file__).resolve().parent / "_examples" / "trip" / "domain-model.md").read_text(encoding="utf-8").splitlines()
         start = model.index("#### Order <<Aggregate Root>> <<Entity>>")
         end = next(at for at in range(start + 1, len(model)) if model[at].startswith("####"))
-        self.card = DomainClass("Order", 1)
         self.read = MarkdownBoundedContextMap().card_read(model[start:end])
         self.before = MarkdownBoundedContextMap().card_rendered(self.read)
 
-    with it("should write the new name as the type of the member the graph links to the class, every other line as it was"):
-        self.card.span_edited(self.read, "reference_renamed", {"members": ["lines"], "old": "OrderLine", "name": "Line"})
+    with it("should write the new name in each type and call that names the class, every other line as it was"):
+        self.read.reference_renamed("OrderLine", "Line")
         changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
-        expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")]))
-
-    with it("should write the new name in the call of the operation the graph links to the class, every other line as it was"):
-        self.card.span_edited(self.read, "reference_renamed", {"members": ["total"], "old": "OrderLine", "name": "Line"})
-        changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
-        expect(changed).to(equal([("\t-> OrderLine.price", "\t-> Line.price")]))
+        expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line"), ("\t-> OrderLine.price", "\t-> Line.price")]))
 
 
 with description("a DDD class"):

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model import joined_module_path
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MODULE_LINE
+from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.stories.model.story_folder_moved import RELATIVE_LINK, SCRIPT_SUFFIXES, links_to_moved_files, relative_imports_moved, relative_links_moved
 from harness.annotations.name import Name
@@ -143,12 +144,14 @@ class AggregateCode:
 
     def place_written(self, left: list[str], joined: list[str]) -> None:
         """Write joined in place of left, the labels of the aggregate's contexts and its own name, on each line of its
-        code that names the place its classes are kept in."""
+        code that names the place its classes are kept in; refused when the file's language could not read it then
+        (*AggregateRuleBroken*)."""
         texts = self.aggregate.practice.reading.graph.file_texts
         for file in self.code_files:
             lines = texts.of(self._root / file)
             written = [placed_at(line, left, joined) for line in lines]
             if written != lines:
+                _refused_if_unreadable(f"naming its place {joined_module_path(joined)}", file, "".join(lines), "".join(written))
                 texts.write(self._root / file, written)
 
 
@@ -167,13 +170,17 @@ class AggregateFolderMove:
 
     def checked(self) -> AggregateFolderMove:
         """This move, once nothing refuses it before a line is written (*AggregateRuleBroken*): a folder already there,
-        a file that is not text, a language whose imports no move rewrites, or an import that cannot follow."""
+        a file that is not text, a language whose imports no move rewrites, an import that cannot follow, or one its language could not read
+        where it would lead, such as `from ordering.class.order import Order`."""
         if (self._root / self._to).exists():
             raise AggregateRuleBroken(self._edit, f"its code is in {self._code.folder}, and {self._to} is there already, so it has no folder to go to")
         for file in self._code.code_files:
             if PurePosixPath(file).suffix not in (_PYTHON, *SCRIPT_SUFFIXES):
                 raise AggregateRuleBroken(self._edit, f"its code holds {file}, whose imports no move writes yet; move the folder {self._code.folder} by hand first")
         self._written, self._linking = self._files_written(), self._documents_linking()
+        for file, text in self._written.items():
+            if PurePosixPath(file).suffix == _PYTHON:
+                _refused_if_unreadable(self._edit, file, "", text)
         return self
 
     @property
@@ -311,6 +318,21 @@ def placed_at(line: str, left: list[str], joined: list[str]) -> str:
     is."""
     named = rf"({re.escape(MODULE_LINE)}|{_HEADED})(\s+){re.escape(joined_module_path(left))}(?=\s*(?:$|{_HEADED}|\"\"\"|\*/))"
     return re.sub(named, lambda found: f"{found.group(1)}{found.group(2)}{joined_module_path(joined)}", line)
+
+
+def _refused_if_unreadable(edit: str, file: str, before: str, after: str) -> None:
+    """Refuse edit when it would leave file, a code file that reads before, as after, which its language could not read
+    (*AggregateRuleBroken*), showing the first line it could not."""
+    lines, at = after.splitlines(), 0
+    if PurePosixPath(file).suffix == _PYTHON:
+        try:
+            ast.parse(after)
+        except SyntaxError as error:
+            at = error.lineno or 1
+    elif PurePosixPath(file).suffix in SCRIPT_SUFFIXES and not unclosed_bracket(before.splitlines()):
+        at = unclosed_bracket(lines)
+    if at:
+        raise AggregateRuleBroken(edit, f"{file} would read `{lines[at - 1].strip()}` at line {at}, which its language cannot read; choose another name")
 
 
 def _dotted(path: PurePosixPath) -> str:

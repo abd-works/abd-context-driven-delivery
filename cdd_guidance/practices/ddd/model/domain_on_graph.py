@@ -187,9 +187,9 @@ class DomainOnGraph(FileOnGraph):
     formats chosen for each fidelity, as a session chooses them, when they are given (``BOTH_FILES``), each bounded
     context's own file as context_files gives it."""
 
-    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None, basket_code: str = "", context_files: dict[str, str] | None = None) -> None:
+    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None, basket_code: str = "", context_files: dict[str, str] | None = None, other_code: dict[str, str] | None = None) -> None:
         self._context_files = context_files or CONTEXT_FILES
-        self._code = {file: written for file, written in {CODE: code, BASKET_CODE: basket_code}.items() if written}
+        self._code = {file: written for file, written in {CODE: code, BASKET_CODE: basket_code, **(other_code or {})}.items() if written}
         self._formats = formats
         super().__init__("ddd", DOCUMENT, text)
 
@@ -220,7 +220,7 @@ class DomainOnGraph(FileOnGraph):
     @property
     def code_files(self) -> list[str]:
         """Each file of code in the shop now, by its path, wherever an edit moved it to."""
-        return sorted(file.relative_to(self.root).as_posix() for file in self.root.rglob("*.py"))
+        return sorted(file.relative_to(self.root).as_posix() for file in self.root.rglob("*") if file.suffix in (".py", ".ts"))
 
     @property
     def code(self) -> str:

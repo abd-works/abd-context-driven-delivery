@@ -48,7 +48,7 @@ class PublishedEvent:
         for aggregate in self._sections.map.every_aggregate:
             aggregate.consumed_events = [name if each == self._name else each for each in aggregate.consumed_events]
             for block in aggregate.classes:
-                block.reference_renamed([each.name for each in [*block.properties, *block.operations]], self._name, name)
+                block.reference_renamed(self._name, name)
         for each in (card, listed):
             if each is not None:
                 each.name = name
