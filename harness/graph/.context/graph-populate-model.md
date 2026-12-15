@@ -176,6 +176,10 @@ The practices a whole read for a chat's call reads first, held while the rest is
 + OverlaysRead: build_began(since, reads_files), left_to_read(overlays), read(overlays, revision)
 	// the overlays the last builds read and the revision once they had read: what they recorded holds for a build that reads no file while the graph has not changed since
 
+## LinksOwed (links_owed.py)
+
+The practices refreshes made for a chat's edits on a graph opened by names left unread, and the files those refreshes read: each would have been read again only to link its nodes to what a practice the refresh read holds, as DDD, Stories, UX and BDD link to a code file's classes. The graph reads them again over those files in one build (BuildStep.LINK) once the edit answered, in the background, giving way to every call; before a refresh that runs the rules, and before a call naming no practice (card 68a06042552d).
+
 ## PracticeNodes
 ------
 + root, source_root, nodes(type=None), nodes_read_now(type=None), node(node_id), holds(node_id), node_types, offer_node_types(types), add(...), add_file(type, relative, name=""), hold(node), release(node), drop(dropped), put_in_source_order(), unused_node_id(type, name)
