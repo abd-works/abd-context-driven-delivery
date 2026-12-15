@@ -8,6 +8,9 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - The first check of a whole repository takes about 3.5 minutes.
 - board.show took 40 and 68 seconds, at worst 245, while practices were loading. It is being checked whether this happens only after a restart; if it also happens on a running server, it is fixed now and leaves this list.
 
+**The board while a worktree is being removed**
+- board.show failed with PermissionError on a story test file of a worktree another chat was removing (2026-12-15, C:\dev\abd-cdd-kanban-planning-practice, read from space/kanban/ticket.py, _has_files). Opening the board again once the worktree is gone works. Wanted: the board opens anyway and leaves out the file it cannot read.
+
 **Calls over their limit but under 30 seconds** (server log, 2026-12-15)
 - graph.batch of 2 to 18 edits: 2 to 15 seconds, limits 1 and 3 seconds.
 - graph.refresh of 5 files: 28.8 seconds, limit 9 seconds.
