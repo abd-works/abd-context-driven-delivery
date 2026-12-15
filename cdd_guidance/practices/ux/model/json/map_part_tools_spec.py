@@ -523,6 +523,9 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should write its record with its hierarchy after the map's content types"):
             expect(self.shop.content_types[-1]).to(equal({"type": "ContentType", "name": "Author", "hierarchy": "Book > Author", "key_actions": []}))
 
+        with it("should hold it on the graph at the path of its name on the map"):
+            expect([node.path for node in self.shop.ux.nodes("ContentType")]).to(equal(["shop/book", "shop/review", "shop/author"]))
+
         with it("should hold on the graph what a read of the map again gives"):
             expect(self.shop.said).to(equal(self.shop.read_again().said))
 
@@ -532,6 +535,9 @@ with description("a UX map kept in its JSON document, edited through the tools o
             _call(self.shop.tool(JsonContentType, "ContentType", "Review"), "rename", "Book Review")
         with it("should write its new name in its record"):
             expect([each["name"] for each in self.shop.content_types]).to(equal(["Book", "Book Review"]))
+
+        with it("should hold it on the graph at the path of its new name"):
+            expect([node.path for node in self.shop.ux.nodes("ContentType")]).to(equal(["shop/book", "shop/book-review"]))
 
         with it("should hold on the graph what a read of the map again gives"):
             expect(self.shop.said).to(equal(self.shop.read_again().said))
@@ -573,6 +579,9 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should write its record with its type after the map's nav components"):
             expect(self.shop.nav_components[-1]).to(equal({"type": "NavComponent", "name": "Side Bar", "ux_type": "side nav", "destinations": []}))
 
+        with it("should hold it on the graph at the path of its name on the map"):
+            expect([node.path for node in self.shop.ux.nodes("NavComponent")]).to(equal(["shop/top-nav", "shop/footer", "shop/side-bar"]))
+
         with it("should hold on the graph what a read of the map again gives"):
             expect(self.shop.said).to(equal(self.shop.read_again().said))
 
@@ -582,6 +591,9 @@ with description("a UX map kept in its JSON document, edited through the tools o
             _call(self.shop.tool(JsonNavComponent, "NavComponent", "Footer"), "rename", "Page Footer")
         with it("should write its new name in its record"):
             expect([each["name"] for each in self.shop.nav_components]).to(equal(["Top Nav", "Page Footer"]))
+
+        with it("should hold it on the graph at the path of its new name"):
+            expect([node.path for node in self.shop.ux.nodes("NavComponent")]).to(equal(["shop/top-nav", "shop/page-footer"]))
 
         with it("should hold on the graph what a read of the map again gives"):
             expect(self.shop.said).to(equal(self.shop.read_again().said))
@@ -607,8 +619,22 @@ with description("a UX map kept in its JSON document, edited through the tools o
             expect(written).to(equal([[{"path": "book-details"}], [{"path": "book-list"}, {"path": "book-details"}]]))
 
         with it("should lead it to those screens on the graph"):
-            expect([self.shop.destinations(name) for name in ("Top Nav", "Footer")]).to(
-                equal([self.shop.read_again().destinations(name) for name in ("Top Nav", "Footer")]))
+            led = [["shop/book-details"], ["shop/book-list", "shop/book-details"]]
+            expect(([self.shop.destinations(name) for name in ("Top Nav", "Footer")],
+                    [self.shop.read_again().destinations(name) for name in ("Top Nav", "Footer")])).to(equal((led, led)))
+
+    with context("a nav component's destination linked again after the one it leads to"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"), "unlink", "destinations", "shop/book-list")
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"), "link", "destinations", "[Book List](#shop/book-list)")
+
+        with it("should write it after the screen it leads to in its record"):
+            expect(self.shop.nav_components[0]["destinations"]).to(equal([{"path": "book-details"}, {"path": "book-list"}]))
+
+        with it("should lead it to the screens in that order on the graph, as a read of the map again does"):
+            order = ["shop/book-details", "shop/book-list"]
+            expect((self.shop.destinations("Top Nav"), self.shop.read_again().destinations("Top Nav"))).to(equal((order, order)))
 
     with context("a nav component moved before another"):
         with before.all:
