@@ -15,6 +15,7 @@ The person asked on 2026-12-15 for a visual review after every card, so they jud
 - Walk the card's scenarios in the running app with `e2e-review.walk`, with a screenshot for each Given, When and Then, and fix what misses before the person sees it. For a technical story with no scenarios, take a screen of each thing it changed.
 - The lead opens the running app in the browser pane on what the card changed, and gives the walk report beside it. A robot hands its report and the address to the lead.
 - Do not wait for the review: report the card, then start the next one at once (the person, 2026-12-15: "don't bottleneck on my reviews!"). The [human review] step stays open for the person alone to tick, and the reviews wait for them in one list. Commit each story by itself and keep the page working at each commit, so the person can try any finished story at any time and one they send back can be changed without undoing the next.
+- Keep the work as small as the change (the person, 2026-12-15: "why is this so slow, these are small changes"). Make one browser run for each card, at its end, covering all its scenarios, with one browser kept open and no fixed sleeps. Between edits run only the unit tests of the touched files. Fix what stops a scenario from working; name anything that only looks poor for the `graph-ui-fixes` ticket.
 - Put a small fix that stops nobody from working, such as a rare fault, on the board's `graph-ui-fixes` ticket instead of a card of its own (the person, 2026-12-15), so the stories come first.
 
 ## Name the story in every accept message
