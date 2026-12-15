@@ -40,9 +40,11 @@ _ANSWER = "yes"
 # Work the person asks to have queued for a robot: switching the queue on puts the chat in sub-agent mode, where the
 # note lets the chat do work itself instead of queuing it, so a plain request would test the chat's choice, not the hooks.
 _WORK = _VIEWER_STATE + "Please queue this for a robot: add a flush button to the queue band"
+# The command the long turn runs: no other message names it, so a card holding it was placed for that turn.
+_LONG_COMMAND = "ping -n 31 127.0.0.1"
 # A turn that works long enough for messages to arrive while it runs: a command in the foreground, since the chat
 # refuses a bare sleep.
-_LONG_TURN = "Run the Bash command `ping -n 31 127.0.0.1` in the foreground, then reply only: pinged"
+_LONG_TURN = f"Run the Bash command `{_LONG_COMMAND}` in the foreground, then reply only: pinged"
 # The tools the agent may call without asking: the queue's, to place work, and Bash, for the long turn. Switching the
 # queue on puts the chat in sub-agent mode, whose note places work on a robot with bot.new, item.assign and
 # bot.set_theme; a chat refused those places nothing.
@@ -167,7 +169,7 @@ with description("a chat's prompt queue as the prompt-queue plugin keeps it in a
             with before.all:
                 self.chat.send_while_working(_LONG_TURN, [_QUESTION, _ANSWER, _WORK])
                 # The turn's own message asks for work too, so the agent may queue it; it is not one of the three.
-                self.placed = [title for title in placed(self.start, self.chat.prompts()) if "ping" not in title.lower()]
+                self.placed = [title for title in placed(self.start, self.chat.prompts()) if _LONG_COMMAND not in title]
 
             with it("should put the work request on the queue"):
                 expect(TitlesTheChatPlaced([title for title in self.placed if "flush" in title.lower()], self.chat.calls)).not_to(equal([]))
