@@ -63,6 +63,11 @@ _ASSIGNING_ROOT = {
 }
 
 
+# A class of the code no card of the model markdown declares, holding plain class attributes, as a rule class does.
+_LONE = '\n\nclass Lone:\n    slug = "lone"\n    node_types = ("Queue",)\n'
+_LONE_PATH = "tools/prompt-queue/lone"
+
+
 # A spec beside the code whose private helper class is at the path of the class Queue, since a path drops the underscore.
 _HELPER_SPEC = {"tools/prompt_queue/queue_page_spec.py": "class _Queue:\n    def show(self) -> None:\n        return None\n"}
 
@@ -106,6 +111,11 @@ class _ToolsProject:
 
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
+
+    def waiting(self, format: str) -> list[str]:
+        """The operation of each change still waiting for format in the session's change log."""
+        graph = ToolCall({}, self.root).session.session_graph.graph
+        return [change.operation for each in graph.active_fidelity_formats if each.format == format for change in graph.changes.waiting_for(each)]
 
     def drawn(self) -> None:
         """Draw the card's model beside it on one page named for the module, tools, as the project's own drawing is,
@@ -382,6 +392,20 @@ with description("a class added just after a class card of a module's model mark
         with it("should hold the new class at the path its code gives it, where its tools find it"):
             self.project.call("ooad-class.edit_description", file=_CODE, read_path="tools/prompt-queue/bot", description="A robot.")
             expect(self.project.text(_CODE)).to(contain('class Bot:\n    """A robot."""\n'))
+
+    # Card 1d714c1b67d9: ooad-class.new_class_after on cdd_guidance/practices/ddd/rules/tactical.py after ExactlyOneRoot,
+    # a class no model markdown has a card of, waited in the change log for markdown: "markdown cannot write one
+    # PythonClass's own lines yet".
+    with context("in the code that declares a class no card declares, named by that code, with markdown on"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files={_CODE: _FILES[_CODE] + _LONE})
+            self.project.call("ooad-class.new_class_after", file=_CODE, read_path=_LONE_PATH, name="Bot", description="A robot the chat hands cards to.")
+
+        with it("should declare the new class just after that class"):
+            expect(self.project.text(_CODE)).to(equal(_FILES[_CODE] + _LONE + '\n\nclass Bot:\n    """A robot the chat hands cards to."""\n\n    pass\n'))
+
+        with it("should leave no change waiting for markdown"):
+            expect(self.project.waiting("markdown")).to(equal([]))
 
     with description("held by the graph at a line that heads another card"):
         with before.all:

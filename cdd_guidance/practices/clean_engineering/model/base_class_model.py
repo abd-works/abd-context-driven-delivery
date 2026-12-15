@@ -11,7 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
 from harness.graph.location import Location
 from harness.markdown.format import Format
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.fidelities_disagree import FidelitiesDisagree
@@ -522,10 +522,14 @@ class OoadClass(OoadNode):
         the code that declares the class as the edit is made, the graph reading the class's members again from it
         (``_members_read_again``). Its description is written only in the file its tools named it by: its card's
         paragraphs and its code's doc comment are two texts, each written for its own reader, so an edit of one never
-        writes over the other (card 9b7ac53f1672)."""
+        writes over the other (card 9b7ac53f1672). A class added after it is written in the file its tools named it by
+        alone, and drawn again: a class code declares needs no card, so a model markdown has nothing to write for it,
+        and one left waiting there would hold back every later edit of markdown (card 1d714c1b67d9)."""
         if edit in _MEMBER_EDITS and Format(format).is_code:
             return EditWrite.RENDERED
         if edit == "edit_description" and format != self.lines_format:
+            return EditWrite.NOTHING
+        if edit == "new_class_after" and format != self.lines_format and format not in DRAWN_FORMATS:
             return EditWrite.NOTHING
         if edit in _CLASS_EDITS_RENDERED or edit in PART_EDITS:
             return self._renders_in(format, edit)
