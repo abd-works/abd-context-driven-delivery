@@ -3,6 +3,7 @@ the session's last validate saved its graph before the file's lines moved (ember
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -121,6 +122,16 @@ with description("a session's file opened in the viewer with its folds, once the
 
     with it("should find them by the file, never reading every node the graph holds"):
         expect(self.every_node_read).to(equal(0))
+
+    # Card 0bcd3fe6578c: a file of no class was looked for in what the last validate saved as well, a graph of 250 MB
+    # on this repository, over two seconds each time such a file was opened.
+    with context("that holds no class"):
+        with it("should answer no fold without reading what the session's last validate saved"):
+            graph = self.session.session_graph
+            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph).document)
+            (Path(self.session.checkout.root) / "work" / "code" / "constants.py").write_text("LIMIT = 3\n", encoding="utf-8")
+            with patch.object(SavedGraph, "from_file", side_effect=AssertionError("read what the last validate saved")):
+                expect(self.session.file("work/code/constants.py", folds=True).folds).to(equal([]))
 
 
 # Card ff6d88a35590: a session's graph opens by names (card baf9af6cecfc), so a file shown with the rules only the whole

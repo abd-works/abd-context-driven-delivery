@@ -446,10 +446,12 @@ class SessionFile:
         return Range.of_text(self._path, self.text, LineSpan(start_line, end_line))
 
     def _nodes(self) -> list:
-        """This file's nodes: with folds alone, as the session's knowledge graph holds them; with rules, as the file's
-        own read found them; else as the session's last validate saved them."""
+        """This file's nodes: with folds alone, as the session's knowledge graph holds them once it has read the file,
+        none when the file holds none, since what the last validate saved is a graph of hundreds of megabytes that took
+        seconds to read for every file without a class; with rules, as the file's own read found them; else as the
+        session's last validate saved them."""
         if not (self._reads_rules or self._cross_file):
-            return self._in_session_graph() or self._in_this_file(self._last_validate)
+            return self._in_session_graph()
         return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._last_validate)
 
     def _in_session_graph(self) -> list[SavedNode]:
