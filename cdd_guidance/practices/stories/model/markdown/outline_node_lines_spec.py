@@ -104,6 +104,27 @@ with description("the heading and description an outline story map writes a node
         with it("should change only the actor in its heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Board Pane --> Draw Columns", "Person --> Draw Columns")))
 
+    with context("linked to its scenarios file, rendered pointing from another actor"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_actor", {"actor": "Board Pane"})
+
+        with it("should change only the actor in its heading, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S) Board Pane --> [Open Board]")))
+
+    with context("linked to its scenarios file, rendered as another kind of story"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_kind", {"kind": "system"})
+
+        with it("should change only the mark in its heading, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S:system) Person --> [Open Board]")))
+
+    with context("linked to its scenarios file, rendered pointing from no one"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_actor", {"actor": ""})
+
+        with it("should write its heading with no actor before the arrow, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S) --> [Open Board]")))
+
     with context("rendered pointing from no one"):
         with before.each:
             Story("Close Board").rendered_on(self.nodes["Close Board"], None, "change_actor", {"actor": ""})

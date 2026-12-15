@@ -1,4 +1,5 @@
-"""NotesListing. A list a story's notes hold under a heading of its own, such as its Domain terms or its Evidence.
+"""NotesListing. A list a story's notes hold under a heading of its own, such as its Domain terms or its Evidence, as a
+list, a table or lines of text.
 DescribedNotes. The notes under a heading of a scenarios file with a description written in, every other section kept."""
 
 from __future__ import annotations
@@ -6,10 +7,14 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Tuple
 
+from harness.graph.heading_node_lines import without_blank_end
 from harness.markdown.markdown import link_words
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 _ITEM = re.compile(r"^\s*[-*]\s+(.*)$")
+# A row of a table, the cells between its outer bars; the rule under its heading row.
+_ROW = re.compile(r"^\s*\|(.*)\|\s*$")
+_RULE_ROW = re.compile(r"^\s*\|[\s:|-]+\|\s*$")
 # The marks around a term, and what its line says of it after a dash.
 _TERM = re.compile(r"^\W*(?P<term>.*?)\W*(?:\s[-–—:]\s.*)?$")
 
@@ -20,8 +25,10 @@ def term_said(item: str) -> str:
 
 
 class NotesListing:
-    """*NotesListing* is the list notes, a story's, hold under the heading called heading; ``written`` answers the notes
-    with other items in its place."""
+    """*NotesListing* is the list notes, a story's, hold under the heading called heading, in the form the notes hold it:
+    the items of a list, the rows of a table under its heading row, or else each line of text; ``written`` answers the
+    notes with other items in its place, in the same form, the words above and below them kept. An Evidence table read
+    as no items was replaced by a list, and the words above a list were lost, at the first edit (card 9d08cfbe8d98)."""
 
     def __init__(self, notes: str, heading: str) -> None:
         self._lines = notes.splitlines()
@@ -29,23 +36,47 @@ class NotesListing:
 
     @property
     def items(self) -> List[str]:
-        """What each line of the list says, in order."""
-        place = self._place
-        return [found.group(1).strip() for line in self._lines[place[0] + 1:place[1]] if (found := _ITEM.match(line))] if place else []
+        """What each item of the list says, in order."""
+        return [self._form.said(self._section[at]) for at in self._form.places]
 
     def written(self, items: List[str]) -> str:
         """The notes with items as the list: an item that names only a term the list holds already keeps that term's line,
         with its link and what is said of it. A list the notes hold left with no items is written as its heading alone,
         which the notes' description reads as the list taken out (*DescribedNotes*); none is written for notes with no
-        such list."""
+        such list, and a list the notes have no heading for is added after them under one."""
         held = {term_said(item): item for item in self.items}
-        lines = [f"- {held.get(item.strip().casefold(), item.strip())}" for item in items]
+        kept = [held.get(item.strip().casefold(), item.strip()) for item in items]
         place = self._place
         first, last = place if place else (len(self._lines), len(self._lines))
-        heading = self._lines[first] if place else f"### {self._heading}"
-        block = [heading, "", *lines] if lines else [heading] * bool(place)
+        if not kept:
+            block = [self._lines[first]] if place else []
+        elif place:
+            block = [self._lines[first], *self._section_with(kept)]
+        else:
+            block = [f"### {self._heading}", "", *_ListForm().lines(kept)]
         parts = ["\n".join(part).strip("\n") for part in (self._lines[:first], block, self._lines[last:])]
         return "\n\n".join(part for part in parts if part)
+
+    def _section_with(self, items: List[str]) -> List[str]:
+        """The lines under its heading with items in place of the items it holds, the lines above and below them kept;
+        after the lines it holds when it holds no item yet."""
+        section, form = self._section, self._form
+        if not form.places:
+            return [*without_blank_end(section), *form.gap_above, *form.lines(items)]
+        return [*section[:form.places[0]], *form.lines(items), *section[form.places[-1] + 1:]]
+
+    @property
+    def _section(self) -> List[str]:
+        """The lines under its heading, up to the next heading as high or higher; none when the notes have no such heading."""
+        place = self._place
+        return self._lines[place[0] + 1:place[1]] if place else []
+
+    @property
+    def _form(self) -> "_ListForm":
+        """How its section holds its items: as a list when any line is an item of one, else as a table when any line is
+        a row of one, else as lines of text; as a list when it holds nothing."""
+        section = self._section
+        return next((form for form in (_ListForm(), _TableForm(), _TextForm()) if form.read_from(section)), _ListForm())
 
     @property
     def _place(self) -> Optional[Tuple[int, int]]:
@@ -56,6 +87,62 @@ class NotesListing:
             return None
         level = len(headed[at][1].group(1))
         return headed[at][0], next((line for line, found in headed[at + 1:] if len(found.group(1)) <= level), len(self._lines))
+
+
+class _ListForm:
+    """Items as the items of a list, ``- item``: ``places`` are the lines of a section that hold one."""
+
+    # What stands between the lines above and the first item written where it held none: a blank line, or none for
+    # the rows of a table, which run on from its heading row.
+    gap_above = [""]
+
+    def __init__(self) -> None:
+        self.places: List[int] = []
+
+    def read_from(self, section: List[str]) -> bool:
+        """Find the lines of section holding an item; whether there are any."""
+        self.places = [at for at, line in enumerate(section) if self._holds(line)]
+        return bool(self.places)
+
+    def _holds(self, line: str) -> bool:
+        return _ITEM.match(line) is not None
+
+    def said(self, line: str) -> str:
+        return _ITEM.match(line).group(1).strip()
+
+    def lines(self, items: List[str]) -> List[str]:
+        return [f"- {item}" for item in items]
+
+
+class _TableForm(_ListForm):
+    """Items as the rows of a table, ``| cell | cell |``, each item the cells of its row between its outer bars: its
+    heading row and the rule under it are the table's own, kept above its rows."""
+
+    gap_above: List[str] = []
+
+    def read_from(self, section: List[str]) -> bool:
+        rows = [at for at, line in enumerate(section) if _ROW.match(line)]
+        self.places = [at for at in rows[1:] if not _RULE_ROW.match(section[at])]
+        return bool(rows)
+
+    def said(self, line: str) -> str:
+        return _ROW.match(line).group(1).strip()
+
+    def lines(self, items: List[str]) -> List[str]:
+        return [f"| {item} |" for item in items]
+
+
+class _TextForm(_ListForm):
+    """Items as lines of text, each a paragraph of its own."""
+
+    def _holds(self, line: str) -> bool:
+        return bool(line.strip())
+
+    def said(self, line: str) -> str:
+        return line.strip()
+
+    def lines(self, items: List[str]) -> List[str]:
+        return [line for item in items for line in ("", item)][1:]
 
 
 class DescribedNotes:

@@ -163,6 +163,20 @@ with description("the lines a scenarios file writes a node on, rendered through 
         with it("should change only that heading"):
             expect(self.text()).to(equal(_with_line(_SCENARIOS, "## Story: Gift Order\n", "## Story: Wrap Order\n")))
 
+    # Card 9d08cfbe8d98: fourteen Story headings of this repository's scenarios files link to the story map's entry; a
+    # rename wrote the heading anew without its link.
+    with context("of a story whose heading carries a link, rendered with a new name at that heading"):
+        with before.each:
+            linked = _with_line(_SCENARIOS, "## Story: Gift Order\n", "## Story: [Gift Order](#story-gift-order)\n")
+            (self.root / _SCENARIOS_FILE).write_text(linked, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE, _SCENARIOS_FILE, _THIN_SLICE_FILE])
+            self.stories = self.graph.practices.named("stories").reading.in_graph
+            Story("Gift Order").rendered_on(self.node("Story", "Gift Order"), Location(_SCENARIOS_FILE, 3, 3), "rename", {"name": "Wrap Order"})
+
+        with it("should change only the name in that heading, its link kept and leading to the heading's new words"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "## Story: Gift Order\n", "## Story: [Wrap Order](#story-wrap-order)\n")))
+
     with context("of a story, rendered with a description under the heading its scenarios file names it under"):
         with before.each:
             Story("Gift Order").rendered_on(self.node("Story", "Gift Order"), Location(_SCENARIOS_FILE, 3, 3), "edit_description", {"description": "A gift is wrapped."})

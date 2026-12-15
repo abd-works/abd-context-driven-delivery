@@ -30,7 +30,7 @@ from cdd_guidance.practices.stories.model.story_map import Background, Examples,
 from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
-from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
+from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, linked_as_read, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import described, described_under, has_map_structure, is_outline, outline_level, OutlineLines, read_at, read_map, read_node, ReplacedOutline
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup, table_line
@@ -150,10 +150,11 @@ class MarkdownScenario(Scenario):
         return [heading, *(KeptLine(line + ending) for line in written), *self.read_lines[1 + len(under):]]
 
     def heading_written(self, read: HeadingLine) -> str:
-        """Its heading as read while it says the same name and kind, else written anew at the level read."""
+        """Its heading as read while it says the same name and kind, else written anew at the level read, with the link
+        the heading read carried around its name (``linked_as_read``)."""
         if read.said == (self.name, self.is_outline):
             return read.text
-        return f"{self.heading(read.text.split(' ', 1)[0])}\n"
+        return linked_as_read(read.text, f"{self.heading(read.text.split(' ', 1)[0])}\n")
 
     def span_lines(self, texts: FileTexts, place: Optional[Location]) -> ScenarioNodeLines:
         """Its heading and every line of it in its scenarios file, at place, else where it is read from."""
@@ -363,8 +364,9 @@ class MarkdownStory(OutlinedNode, Story):
         return "".join(out)
 
     def heading_written(self, read: HeadingLine) -> str:
-        """Its heading as read while it says the same name, else written anew at the level read."""
-        return read.text if read.said == self.name else f"{self._story_heading(read.text.split(' ', 1)[0])}\n"
+        """Its heading as read while it says the same name, else written anew at the level read, with the link the
+        heading read carried around its name (``linked_as_read``)."""
+        return read.text if read.said == self.name else linked_as_read(read.text, f"{self._story_heading(read.text.split(' ', 1)[0])}\n")
 
     def _story_heading(self, marks: str) -> str:
         """`# Story: name` at the heading level marks gives."""
@@ -517,9 +519,10 @@ class MarkdownEpic(OutlinedNode, Epic):
         self.outline: Optional[OutlineLines] = None
 
     def heading_written(self, read: HeadingLine) -> str:
-        """The heading of the scenarios document that names this epic, as read while it names it, else anew."""
+        """The heading of the scenarios document that names this epic, as read while it names it, else anew, with the
+        link the heading read carried around its name (``linked_as_read``)."""
         level, name = read.said
-        return read.text if name == self.name else f"# {level}: {self.name}\n"
+        return read.text if name == self.name else linked_as_read(read.text, f"# {level}: {self.name}\n")
 
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This epic as outline headings at level, every heading at column 0 so it has an anchor to link to: its
