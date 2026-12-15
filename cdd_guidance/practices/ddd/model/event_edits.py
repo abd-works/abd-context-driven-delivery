@@ -36,8 +36,15 @@ class PublishedEvent:
         self.producer = self.aggregate_of(producer)
 
     def aggregate_of(self, node: Node) -> Aggregate:
-        """The document's aggregate that node, one of the graph's, is."""
-        return self._sections.aggregate(node.practice.reading.document_place(node).line)
+        """The document's aggregate that node, one of the graph's, is. One another document describes first is found by
+        the path its heading stands at here; one this document does not head is refused (*AggregateRuleBroken*)."""
+        place = node.practice.reading.document_place(node)
+        if place.file.replace("\\", "/") == self._sections.file:
+            return self._sections.aggregate(place.line)
+        found = next((each for each in self._sections.map.every_aggregate if self._sections.path_of(each) == node.path), None)
+        if found is None:
+            raise AggregateRuleBroken(f"editing {self._name}", f"{self._sections.file} describes the event and heads no section for {node.path}, which {place.file} describes; write its section there first")
+        return found
 
     @property
     def card(self) -> Any:

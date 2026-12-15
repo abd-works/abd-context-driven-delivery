@@ -304,12 +304,21 @@ class SectionNode(DomainNode):
         move = self.move_checked(parent, before)
         if move.changes_nothing:
             return self
-        node = self._graph_node
+        node, reading = self._graph_node, self._graph_node.practice.reading
+        others: list[str] = []
 
         def taken() -> None:
-            MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
+            # Another document that heads it heads it where it was, so what that one says stays there.
+            others.extend(reading.leaving_document(self._aggregates_at_or_under(node.path), reading.document_place(node).file))
+            MovedInGraph(reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
 
-        return self.document_edited("move_under", lambda sections, line: self._section_moved(sections, line, move), taken)
+        self.document_edited("move_under", lambda sections, line: self._section_moved(sections, line, move), taken)
+        for other in others:
+            reading.sections_read_again(other)
+        return self
+
+    def _aggregates_at_or_under(self, path: str) -> list[Any]:
+        return [each for each in self._graph_node.practice.reading.in_graph.nodes("Aggregate") if each.path == path or each.path.startswith(f"{path}/")]
 
     def _section_moved(self, sections: DescribedSections, line: int, move: NodeMove) -> None:
         """Move what sections describes on line under the parent move names, just before the sibling it names."""
@@ -323,16 +332,18 @@ class SectionNode(DomainNode):
         self._code_gone_first()
         place = self._graph_node.practice.reading.document_place(self._graph_node)
         if place is not None and self.change_file == place.file:
-            in_graph = self._graph_node.practice.reading.in_graph
-            gone = [each for each in in_graph.nodes("Aggregate") if each.path == path or each.path.startswith(f"{path}/")]
-            lines = [self._line_of(each) for each in gone if in_graph.practice.reading.document_place(each) is not None]
             reading = self._graph_node.practice.reading
+            gone = self._aggregates_at_or_under(path)
+            lines = [self._line_of(each) for each in gone if reading.document_place(each) is not None]
             with reading.sections_edited(place.file):
                 self.document_edited("remove", lambda sections, line: sections.map.let_go([sections.aggregate(each) for each in lines]))
                 anchors = reading.anchors_in(place.file)
+                others = reading.leaving_document(gone, place.file)
                 super().removed()
                 reading.links_renumbered(place.file, anchors)
             reading.ids_as_read(place.file)
+            for other in others:
+                reading.sections_read_again(other)
             return self
         return super().removed()
 
