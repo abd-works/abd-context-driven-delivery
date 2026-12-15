@@ -334,9 +334,9 @@ node.persist(change)
 | Clean Engineering | gives base classes to | class *NodeChange* | ChangeLog | `harness/graph/.context/change-log-persistence-model.md` | `## NodeChange <<Value Object>> : ChangeLog` |
 | DDD | makes a domain service of | repository *OrderRepository* | Domain Service | `.context/domain-model.md` | `#### OrderRepository <<Domain Service>>` |
 
-#### Scenario: A rename markdown cannot write yet fails for markdown alone and keeps the change
+#### Scenario: A rename markdown cannot write fails for markdown alone and keeps the change
 
-*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md` writes the repository *OrderRepository* as a block inside the card of its root *Order*, which markdown cannot rename yet  
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only  
 *When* the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`  
 *Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes  
   *And* `.context/domain-model.md` is as it was  
