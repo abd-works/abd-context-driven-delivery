@@ -37,7 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
-from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
+from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule, why_no_folder
@@ -745,15 +745,15 @@ class OoadClass(OoadNode):
         part of its responsibility they serve: a `// Name` line above them on the card, and a `concept: Name` comment in
         code; answer the class. A class writes its concepts once its members serve two, so on one that has none yet,
         rest names the concept its other members serve; left out there, the edit is refused before any line is written
-        (*ClassPartNotEditable*)."""
+        (*ClassPartNotEditable*). Code that names none of the concepts its card has is left as it is."""
         return self._part_rendered("new_concept", name=name, members=members, rest=rest)
 
     @mcp
     @agent_tool
     @persisted
     def rename_concept(self, concept: str, name: str) -> OoadClass:
-        """Call concept, a concept of this class by its path or its name, name, over the members it gathers; answer the
-        class (``new_concept``)."""
+        """Call concept, a concept of this class by its path or its name, name, over the members it gathers and in the
+        responsibility bullet of its description that opens with the old name; answer the class (``new_concept``)."""
         return self._part_rendered("rename_concept", concept=concept, name=name)
 
     @mcp
@@ -777,7 +777,9 @@ class OoadClass(OoadNode):
         its own file writes takes it."""
         arguments["named_before"] = self.names_before_edit(operation, arguments)
         self._refused_in_a_body(operation, arguments)
-        ClassParts(self.as_written()).made(operation, arguments)
+        read = self.as_written()
+        card = self.on_its_card() if operation in CONCEPT_EDITS and not self.span_is_card and not read.concepts else None
+        ClassParts(card.as_written() if card is not None else read).made(operation, arguments)
         return self.rendered(operation, **arguments)
 
     def _refused_in_a_body(self, operation: str, arguments: dict[str, Any]) -> None:
@@ -949,7 +951,11 @@ class OoadClass(OoadNode):
         name alone (``names_written``). A member is found by the
         local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
-        has nothing of it to write (``span_is_card``), and by no code, which should declare the member."""
+        has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
+        no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
+        class, which name the concept of every member (``new_concept`` with rest), are written there."""
+        if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
+            return not arguments.get("rest", "").strip()
         if operation == "new_member":
             return bool(self.member_edits.held_name(read, arguments["declaration"])) or bool(getattr(read, "members_above_divider", ()))
         if operation not in ("remove_member", *_MEMBER_RENAMES):
