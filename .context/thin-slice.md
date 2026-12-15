@@ -930,3 +930,13 @@ section: body
 - *Set Operation Target From Fixed Figure*
 - *Profile Release On Throwaway Copy*
 - *Measure Memory Growth Over Many Edits*
+
+### Increment 17: Plan Queue With Strategy
+
+**Stories in this increment:**
+
+- *List Strategies*
+- *Read Strategy*
+- *Suggest Strategy For Goal*
+- *Apply Agreed Strategy*
+- *List Next Strategies*

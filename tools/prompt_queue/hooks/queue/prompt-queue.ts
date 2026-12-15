@@ -1770,7 +1770,7 @@ function sentNoteOf(words: QueueInstructions, isRulesGiven: boolean, chat: strin
     ...standingWords(words),
     chat,
     'goal being worked': working ? words.of('Goal being worked', { card: working }) : '',
-    goals: goals.map(goalLineOf).join('\n'),
+    goals: goals.map(goalLineOf).join('\n') || '- none yet',
   })
 }
 

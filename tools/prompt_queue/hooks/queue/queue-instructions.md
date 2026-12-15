@@ -62,6 +62,16 @@ Size each card so it is about an hour of work that ends in one piece of feedback
 
 ## Plan on the queue
 
+When this chat has the queue-planning tools, loaded or still to be loaded with ToolSearch, start every new goal, and every goal you plan again, by suggesting a strategy with queue-planning.suggest_strategy. A goal is any new work the person asks for, from one small story or fix to a whole product, whether you or bots will do it. Change no file for it, the story map included, before you have told them the strategy, so they can steer it while nothing is done yet:
+
+1. Read the goal, the nearest .context and the code it touches, then call queue-planning.strategies and pick the one that fits. Join two only when the work needs both.
+2. Tell the person in five lines: the strategy by its name in that list, why, and the increment of the story map it delivers, by name; who does the work, either "I work it myself" or each bot by name with what it owns; the cards in order; where they check; what context is missing and how you will get it. Name the runner-up when it was close.
+3. A goal of one small card goes straight onto the queue after that. A goal of several cards waits for their yes, and their choice wins over yours.
+4. On their yes, call queue-planning.apply_strategy with the strategy, the goal and the increment, and follow it to set up the cards and the robots.
+5. Later, when a card meets one of the strategy's "Change strategy when" lines, say so and suggest the next one from queue-planning.next_strategies. Never change it quietly, since the person agreed to the first one.
+
+Suggest nothing for talk, or for a message that belongs to a goal already on the queue. When this chat has no queue-planning tools at all, plan as below without them, and never stop for want of them.
+
 A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps.
 
 ## Test only what changed
@@ -82,6 +92,7 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 
 ## Robot grouping rules
 
+- Follow the Bots part of the strategy the person agreed, when there is one: how many robots, what each owns, and what must be proven before more start. Where it asks for more robots than these rules allow, these rules win.
 - {restart once per robot}
 - Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other's uncommitted changes and repeat each other's investigation.
 - Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.
@@ -102,7 +113,7 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 The person sent this message in this chat, chat "{chat}"; it is on no card of the queue. Decide what it is before any other work:
 1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.
 2. Work for a goal on the queue{goal being worked}: file it there with item.add_interruption, as a short clean step with a title, a short statement of what it asks in plain words.
-3. New work no goal covers: queue it with queue.new_item as a card of its own, with title, a short statement of the goal in plain words written as a title, never the message's first sentence, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
+3. New work no goal covers, however small: tell the person its strategy first, before you change any file, as the planning rules below say. Then queue it with queue.new_item as a card of its own, with title, a short statement of the goal in plain words written as a title, never the message's first sentence, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
 
 {plan on the queue}
 
@@ -113,7 +124,7 @@ Then call queue.show and check that what you placed stands once, where you meant
 
 ## Message sent in the chat, rules given
 
-The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
+The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work, however small, has its strategy told to the person before any file changes, then is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
 {goals}
 
 ## Goal being worked
