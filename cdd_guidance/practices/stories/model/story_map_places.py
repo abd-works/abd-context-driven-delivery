@@ -233,14 +233,20 @@ class StoryMapDrawnAgain:
     def _covers_others(self, others: FrozenSet[str]) -> bool:
         """Whether a card or bar the layout puts where the drawing had none stands over one of others, what the drawing
         holds that is none of the map's, or over the words of one drawn round a card."""
-        if not others:
-            return False
-        frames, bars = self._held.frames, {name for name, cell in self._held.cells.items() if cell.role in ("epic", "subepic")}
-        taken = [self._held.boxes[name] for name in others if name not in frames and name not in bars] + self._held.words_framed
+        taken = self._taken_by(others)
         epics = [epic for top in self._map.drawn_epics if isinstance(top, LaidOutEpic) for epic in [top, *top.descendants.epics()]]
-        cards = [part for epic in epics for part in MapPart.every(epic) if not part.is_bar]
-        moved = [part.reach for part in cards if (held := self._held.boxes.get(part.drawn_id)) is None or (held.x, held.y) != (part.laid.x, part.laid.y)]
+        moved = [part.reach for epic in epics for part in MapPart.every(epic) if not part.is_bar and not self._stands_as_laid(part)]
         return any(reach.overlaps(box) for reach in moved for box in taken)
+
+    def _taken_by(self, others: FrozenSet[str]) -> List[Box]:
+        """The room others take from a card: a bar the map no longer has takes none, and one drawn round a card only where
+        its words are."""
+        bars = {name for name, cell in self._held.cells.items() if cell.role in ("epic", "subepic")}
+        return [self._held.boxes[name] for name in others - self._held.frames - bars] + self._held.words_framed
+
+    def _stands_as_laid(self, part: MapPart) -> bool:
+        held = self._held.boxes.get(part.drawn_id)
+        return held is not None and (held.x, held.y) == (part.laid.x, part.laid.y)
 
     def _refuse_room_beside(self, room: RoomMade) -> None:
         """Refuse to draw one epic alone when the room made in it moves what is beside it (*PartDrawnWhole*)."""
@@ -540,13 +546,17 @@ class RoomForBar:
         for name in self._own:
             box = self._boxes[self._card_of(name)]
             if box.x < self._edge < _right(box):
-                moves, stays = self._sides_held(name)
-                if (moves and stays) or any(holder in self._contents[name] for holder in self._holders):
-                    self._growing.append(name)
-                elif moves:
-                    self._moving.add(name)
+                self._side_across(name)
             elif box.x >= self._edge and (name in self._old or not self._keeps_to_what_stays(name)):
                 self._moving.add(name)
+
+    def _side_across(self, name: str) -> None:
+        """Say whether the element called name, which reaches across the place, grows over it or moves."""
+        moves, stays = self._sides_held(name)
+        if (moves and stays) or any(holder in self._contents[name] for holder in self._holders):
+            self._growing.append(name)
+        elif moves:
+            self._moving.add(name)
 
     def _card_of(self, name: str) -> str:
         """The card the element called name goes with, when it is the actor of one the map no longer has; else itself."""

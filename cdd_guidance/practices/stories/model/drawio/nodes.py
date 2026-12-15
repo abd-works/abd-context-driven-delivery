@@ -13,7 +13,7 @@ from collections.abc import Collection
 from html import unescape
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from typing import Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
+from typing import Dict, FrozenSet, Iterable, Iterator, List, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -39,7 +39,7 @@ from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, 
 from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
-from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.drawio import CellStyle, DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.kept_drawing import is_drawn_by_a_person
 from harness.guidance.practice_formats import Written
 from harness.guidance.rewritten_lines import RewrittenLines
@@ -460,8 +460,24 @@ def _words_drawn(cell: DrawioCell) -> Optional[WordsDrawn]:
     if not lines or beside:
         return None
     size = style.number("fontSize") or _FONT_SIZE
-    at = "top" if style.role == "swimlane" else style.value("verticalAlign") or "middle"
-    return WordsDrawn(len(lines) * size * _LINE_HEIGHT, max(map(len, lines)) * size * _LETTER_WIDTH, (at if at in ("top", "bottom") else "middle",))
+    return WordsDrawn(len(lines) * size * _LINE_HEIGHT, max(map(len, lines)) * size * _LETTER_WIDTH, (_words_set_at(style),))
+
+
+def _cells_of_map(vertices: Dict[str, DrawioCell]) -> "Dict[str, _PlacedCell]":
+    """Those of vertices that are drawn as a bar, a card, an actor or an estimate is, by their ids."""
+    placed = {name: _PlacedCell(cell) for name, cell in vertices.items()}
+    return {name: cell for name, cell in placed.items() if cell.role in _PlacedCell.DRAWN_ROLES}
+
+
+def _words_of(cells: Iterable[DrawioCell]) -> Dict[str, WordsDrawn]:
+    """How the words of each of cells that has some on it are set, by its id."""
+    return {cell.id: said for cell in cells if (said := _words_drawn(cell)) is not None}
+
+
+def _words_set_at(style: CellStyle) -> str:
+    """Whether a cell of this style sets its words at its top, its middle or its bottom."""
+    at = "top" if style.role == "swimlane" else style.value("verticalAlign")
+    return at if at in ("top", "bottom") else "middle"
 
 
 def story_map_page(drawing: DrawioFile) -> DrawioPage:
@@ -605,9 +621,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         except UnreadableDrawio:
             return HeldStoryMap({}, {}, lambda: cls.held_in(cls().save()))
         vertices = {cell.id: cell for cell in page.cells if cell.is_vertex and cell.box is not None}
-        cells = {name: placed for name, cell in vertices.items() if (placed := _PlacedCell(cell)).role in _PlacedCell.DRAWN_ROLES}
-        arrows = any(cell.is_edge for cell in page.cells)
-        words = {name: said for name, cell in vertices.items() if name not in cells and (said := _words_drawn(cell)) is not None}
+        cells = _cells_of_map(vertices)
+        words = _words_of(cell for name, cell in vertices.items() if name not in cells)
         containers = {name: cell.parent for name, cell in vertices.items() if name not in cells and cell.parent in vertices}
         boxes = {name: cell.box for name, cell in vertices.items()}
         for name in containers:
@@ -615,7 +630,7 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             while holder:
                 boxes[name] = boxes[name].shifted(vertices[holder].box.x, vertices[holder].box.y)
                 holder = containers.get(holder, "")
-        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers, words, arrows)
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers, words, any(cell.is_edge for cell in page.cells))
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.
     kept_places: Optional[_KeptPlaces] = None

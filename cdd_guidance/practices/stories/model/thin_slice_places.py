@@ -8,7 +8,7 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, KeptSlice, ThinSliceColumn, ThinSliceLayout, ThinSliceSurface
 from cdd_guidance.practices.stories.model.places_put_back import DrawnCell, PlacesPutBack
-from cdd_guidance.practices.stories.model.story_map import Increment, Story
+from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.put_back_places import PutBackPlaces
 from harness.whiteboard import Box
@@ -64,11 +64,19 @@ class ThinSlicePlaces:
 
     def cells_drawn(self) -> List[DrawnCell]:
         """Its headers, lanes and cards, each card in the column of its own sub-epic's header."""
-        headers = [DrawnCell(cell, epic.name, self.header(columns, top), cell, f"headers at {top}") for epic, columns, top in self._layout.headers if columns for cell in [self._surface.header_cell(epic)]]
-        lanes = [DrawnCell(cell, lane.increment.name, Box(box.x, box.y, self.right - box.x, box.h), "lanes", cell) for lane, box in zip(self._layout.lanes, self.lanes) for cell in [self._surface.lane_cell(lane.increment)]]
+        headers = [self._header_drawn(epic, columns, top) for epic, columns, top in self._layout.headers if columns]
+        lanes = [self._lane_drawn(lane.increment, box) for lane, box in zip(self._layout.lanes, self.lanes)]
         column_of = {cell_id: self._surface.header_cell(column.node) for column, named in zip(self._layout.columns, self._named) for cards in named for cell_id, _ in cards}
         cards = [DrawnCell(cell_id, story.name, box, column_of[cell_id], lane.cell_id, True) for lane, held in zip(lanes, self.cards) for cell_id, story, box in held]
         return [*headers, *lanes, *cards]
+
+    def _header_drawn(self, epic: Epic, columns: List[ThinSliceColumn], top: float) -> DrawnCell:
+        cell = self._surface.header_cell(epic)
+        return DrawnCell(cell, epic.name, self.header(columns, top), cell, f"headers at {top}")
+
+    def _lane_drawn(self, increment: Increment, box: Box) -> DrawnCell:
+        cell = self._surface.lane_cell(increment)
+        return DrawnCell(cell, increment.name, Box(box.x, box.y, self.right - box.x, box.h), "lanes", cell)
 
     def note_put_back(self, laid_out: "Callable[[], ThinSlicePlaces]") -> None:
         """Note (*PutBackPlaces*) each header, lane and card of the drawing a person moved or sized that this does not
