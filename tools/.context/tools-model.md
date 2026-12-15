@@ -385,6 +385,8 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + step_pointer: int
 + human_steps: list[int]
 	// the number, from 1, of each step whose text starts with [human review] or [review summary]
++ about: str
+	// what it is the one open card for, slow-calls or server-memory (CARD_SUBJECTS), by which the cdd server's watch finds it, whoever made it; empty for any other card
 + attachments: list[str]
 + is_done: bool
 + robot: str

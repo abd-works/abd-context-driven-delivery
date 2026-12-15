@@ -2650,6 +2650,7 @@ class Graph(GraphExplorer):
                 fidelity.session_output.choose_format(format, True)
         self.synch()
 
+    @long_call
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
@@ -3181,6 +3182,7 @@ class Graph(GraphExplorer):
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
         return self.reads.practice_roots(_builds_apart(call))
 
+    @long_call
     @mcp
     @command(name="load-files")
     @agent_tool
@@ -3228,6 +3230,7 @@ class Graph(GraphExplorer):
         after (``GraphReads.current``, ``shows_first``)."""
         return self.reads.load_saved(Path(folder), _builds_apart(call), None, None, drawn)
 
+    @long_call
     @mcp
     @agent_tool
     def refresh(self, paths: list[str], call: ToolCall | None = None) -> GraphLoaded:

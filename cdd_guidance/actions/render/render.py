@@ -23,7 +23,7 @@ from pathlib import Path
 from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset, instructions, noSessionLog, tools
 from harness.installation.files import skill
 from harness.markdown.format import Format
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.design_canvas.versions import CanvasVersion
 from harness.whiteboard import Whiteboard
 
@@ -77,6 +77,7 @@ class Render(GuidanceAction):
     """Render already-generated output for the listed guidance."""
 
     @on_stage(5, TAKES_FORMATS, CONVERTS)
+    @long_call
     @mcp
     @skill
     @agent_tool

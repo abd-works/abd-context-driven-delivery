@@ -34,8 +34,9 @@ _SECONDS_AWAY = 24 * 3600
 _STOPS_WORK_SECONDS = 30
 # With less than this left to give, less than one more repository takes, the machine is out of memory.
 _OUT_OF_MEMORY_MEGABYTES = 500
-# The title each card is made with, one open card for each kind of break.
-_CARD_TITLES = {SPEED.name: "Calls that take 30 seconds or more", MEMORY.name: "The cdd server has no memory left"}
+# The title each card is made with and what it is marked as about, as the prompt queue names it (CARD_SUBJECTS): one open
+# card for each kind of break.
+_CARDS = {SPEED.name: ("Calls that take 30 seconds or more", "slow-calls"), MEMORY.name: ("The cdd server has no memory left", "server-memory")}
 
 
 class BreaksToldUnreadable(JsonFileUnreadable):
@@ -47,8 +48,8 @@ class BreaksTold:
     """Tells each break that stops work (``told_from``) once to the chat whose call it was, or, once that
     chat is closed and for the server's own memory, to another live chat, one working on CDD's checkout first. The chat
     bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a step of the one open
-    card about calls that are too slow, or about the server's memory, whichever live chat's queue holds it. With none
-    open, a card at the bottom of the chat's queue, for its performance robot, or the chat's own fix when its queue has
+    card marked as about slow calls, or about the server's memory (*Item* ``about``), whichever live chat's queue holds
+    it and whoever made it. With none open, a card at the bottom of the chat's queue, for its performance robot, or the chat's own fix when its queue has
     none. A cause told stays told, however much worse it gets and when the server starts again, until it is fixed or
     has stayed away a day. folder keeps what was told, the CDD home by default; clock reads the time of day, and free_megabytes the
     memory the machine can still give."""
@@ -100,7 +101,7 @@ class BreaksTold:
         from tools.error_display.failure_fix import FIXING, FailureFixes
 
         if kept.get("card"):
-            card = self._open_card({kept["card"]})
+            card = self._open_card(told.target.type.name)
             return card is None or not self._has_open_step(card, told)
         return FailureFixes().of(kept["failure"]).get("state", FIXING) != FIXING
 
@@ -108,20 +109,20 @@ class BreaksTold:
         return any(step.get("title") == self._title(told) and step["state"] != "done" for step in card.steps.listed)
 
     @staticmethod
-    def _open_card(ids: set[str]) -> Item | None:
-        """The first card of those ids on a live chat's queue that is not done; none when every one is done or gone."""
+    def _open_card(measures: str) -> Item | None:
+        """The first card on a live chat's queue marked as about breaks of measures that is not done; none when every
+        one is done or gone."""
         from harness.chat.chat import Chats
         from tools.prompt_queue.prompt_queue import Queue
 
-        if not ids:
-            return None
+        _, about = _CARDS[measures]
         queues = (Queue.of_chat(chat.id) for chat in Chats.load().list())
-        return next((queue.item(item.id) for queue in queues for item in queue.prompts if item.id in ids and not item.is_done), None)
+        return next((queue.item(item.id) for queue in queues for item in queue.prompts if item.about == about and not item.is_done), None)
 
     def _keep_told(self, told: Break, failure: str, card: str) -> None:
         file = self._told_file
         with file.held():
-            file.write({**file.read(), self._title(told): {"failure": failure, "at": self._clock(), "measures": told.target.type.name, "card": card}})
+            file.write({**file.read(), self._title(told): {"failure": failure, "at": self._clock(), "card": card}})
 
     @property
     def _told_file(self) -> JsonFile:
@@ -157,7 +158,7 @@ class BreaksTold:
             "Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): "
             + ("count what the server process above holds, by kind of object. Never raise the limit." if told.target.type is MEMORY
                else "py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry."),
-            "" if told.target.type is MEMORY else "When the queue has an open card about slow calls, add this to it; make a card only when there is none.",
+            "" if told.target.type is MEMORY else "When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
         ) if part)
 
     def _carded(self, chat: str, told: Break, failure: str, context: str) -> Item | None:
@@ -168,7 +169,7 @@ class BreaksTold:
 
         measures = told.target.type.name
         step = f"Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: {failure}. {context}"
-        card = self._open_card({kept.get("card", "") for kept in self._told_file.read().values() if kept.get("measures") == measures} - {""})
+        card = self._open_card(measures)
         if card is None:
             card = self._made_card(Queue.of_chat(chat), measures, f"{failure}. {context}")
         if card is not None and not self._has_open_step(card, told):
@@ -186,13 +187,15 @@ class BreaksTold:
         robot = next((bot.name for said in ("name", "theme") for bot in robots if _PERFORMANCE in getattr(bot, said).casefold()), "")
         if not robot:
             return None
-        made = queue.new_bot(robot, "", [{"text": text, "title": _CARD_TITLES[measures]}])
+        title, about = _CARDS[measures]
+        made = queue.new_bot(robot, "", [{"text": text, "title": title, "about": about}])
         return queue.item(made["ids"][0])
 
     @staticmethod
     def _title(told: Break) -> str:
-        """The same for each break of one cause in one area, so one step stands for them all."""
-        return f"Over the limit in {told.area}: {told.cause or 'find the cause'}"
+        """The same for each break of one cause, whichever calls it slowed, so one step stands for them all; by its
+        area for one whose cause is not known."""
+        return f"Over the limit: {told.cause}" if told.cause else f"Over the limit in {told.area}: find the cause"
 
     @staticmethod
     def _report_fixing(failure: str, told: Break, note: str) -> None:

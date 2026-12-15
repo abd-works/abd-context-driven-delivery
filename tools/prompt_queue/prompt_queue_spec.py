@@ -28,7 +28,7 @@ def put_text(path, text: str) -> None:
     InMemoryJsonFile.put_text(path, text)
 
 
-from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import AnswerEmpty, CardSubjectUnknown, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -271,6 +271,20 @@ with describe(Queue):
 
             with it("refuses opening a decision that does not wait"):
                 expect(lambda: self.queue.item(self.goal).set_decision_open(1, True)).to(raise_error(DecisionNotWaiting))
+
+    with context("with a card that is the one open card for slow calls"):
+        with it("should keep what it is about, and say so when the queue is checked"):
+            made = self.queue.new_item("Edits wait behind a read", title="Find why edits wait", about="slow-calls")
+            expect([self.queue.item(made["id"]).about, self.queue.show().count("Find why edits wait (about slow-calls)")]).to(equal(["slow-calls", 1]))
+
+        with it("should keep it on a card given to a bot, and take it off again"):
+            made = self.queue.new_bot("Bolt", "", [{"text": "Edits wait", "title": "Edits wait", "about": "slow-calls"}])["ids"][0]
+            before = self.queue.item(made).about
+            self.queue.item(made).set_about("")
+            expect([before, self.queue.item(made).about]).to(equal(["slow-calls", ""]))
+
+        with it("should refuse a card about anything no card is found by"):
+            expect(lambda: self.queue.new_item("Edits wait", title="Edits wait", about="slow edits")).to(raise_error(CardSubjectUnknown, contain("slow-calls or server-memory")))
 
     with context("that the agent checks the queue with queue.show, its first card done"):
         with before.each:

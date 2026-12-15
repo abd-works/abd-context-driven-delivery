@@ -222,7 +222,8 @@ class ServerWatch:
 
     def _found(self, run: RunOnServer, seconds: float) -> FoundCause:
         """What made run slow as it stands now, seconds in: its own work, when it ran Python most of that time; else
-        what it waited beside; else the place in the code it waits in."""
+        the work of what it waited beside, named as that run's own is, so every call behind one long call is one cause
+        with it; else the place in the code it waits in."""
         held, beside, places = run.seconds_held, run.beside, _places_of(run.thread)
         running = ", ".join(f"{other.name} (ran Python for {other.seconds_held:.1f} s)" for other in beside) or "nothing else"
         stood = " < ".join(f"{place.operation} ({place.file}:{place.line})" for place in places) or "no operation of CDD, or it was over by then"
@@ -231,10 +232,10 @@ class ServerWatch:
 
     def _cause(self, run: RunOnServer, seconds: float, held: float, beside: list[RunBeside], places: list[_Place]) -> str:
         if held >= seconds * _OWN_WORK_SHARE:
-            return f"the work of {run.call.request.tool} itself"
+            return f"the work of {run.call.request.tool}"
         waited_beside = [other for other in beside if other.is_held_to_target or other.seconds_held >= seconds * _BESIDE_SHARE]
         if waited_beside:
-            return f"it waited beside {max(waited_beside, key=lambda other: other.seconds_held).name}"
+            return f"the work of {max(waited_beside, key=lambda other: other.seconds_held).name}"
         waits_in = next((place for place in places if place.file != _MARKS_WAITS), None)
         return f"it waited in {waits_in.operation}" if waits_in is not None else f"{run.call.request.tool} waited, with nothing else running"
 

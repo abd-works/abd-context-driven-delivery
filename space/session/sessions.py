@@ -13,7 +13,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.name import Name
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
@@ -196,6 +196,7 @@ class Sessions:
         """The open session of this chat; the main session, which works on the whole repository, when none is named."""
         return self.opened.current(call.chat_id if call is not None else "")
 
+    @long_call
     @mcp
     @command(name="switch-session")
     @agent_tool

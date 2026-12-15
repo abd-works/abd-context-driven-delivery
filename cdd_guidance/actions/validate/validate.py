@@ -12,7 +12,7 @@ from harness.agent_tools import agent_instructions, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import noDeploy
 from harness.installation.files import skill
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.guidance.rule import Rule
 
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
@@ -51,6 +51,7 @@ class Validate(GuidanceAction):
         self._rule: Rule | None = None
 
     @on_stage(2, STEP, CHECKS)
+    @long_call
     @mcp
     @skill
     @agent_instructions
