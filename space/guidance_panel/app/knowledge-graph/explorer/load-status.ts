@@ -13,6 +13,8 @@ interface LoadStatusState {
   label: Held<string>;
   log: Held<string[]>;
   error: Held<string>;
+  // What the last load said it did.
+  said: Held<string>;
   // Whether a load runs now, read by the progress loop, which outlives the render that started it.
   loadingNow: { current: boolean };
 }
@@ -38,6 +40,11 @@ export class LoadStatus {
     return this.state.error[0];
   }
 
+  // What the last load said it did, such as which files are not read yet; empty until a load ends.
+  get said(): string {
+    return this.state.said[0];
+  }
+
   // Whether a load runs now, read by code that outlives the render that made this status.
   get loadingNow(): boolean {
     return this.state.loadingNow.current;
@@ -48,6 +55,10 @@ export class LoadStatus {
     this.state.loading[1](true);
     this.state.label[1](label);
     this.state.error[1]('');
+  }
+
+  say(message: string): void {
+    this.state.said[1](message);
   }
 
   end(): void {
@@ -75,7 +86,7 @@ export function useLoadStatus(): LoadStatus {
   const loadingNow = useRef(false);
   const loading = useState(false);
   loadingNow.current = loading[0];
-  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), loadingNow });
+  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), said: useState(''), loadingNow });
 }
 
 // Read the cdd server's progress every PROGRESS_READ_MS while the page shows, into status's log.

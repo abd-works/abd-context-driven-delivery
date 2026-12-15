@@ -35,8 +35,10 @@ export class GraphLoad {
     status.clearLog();
     try {
       this.state.practices[1]((await graphs.practiceNames()) ?? []);
-      await graphs.loadPracticeRoots();
-      if (generation === this.state.generation.current) await this.showLoaded(generation);
+      const loaded = await graphs.loadPracticeRoots();
+      if (generation !== this.state.generation.current) return;
+      status.say(loaded?.message ?? '');
+      await this.showLoaded(generation);
     } catch (cause) {
       this.failed(cause, generation);
     } finally {

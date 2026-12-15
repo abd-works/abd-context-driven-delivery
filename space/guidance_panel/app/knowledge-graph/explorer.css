@@ -89,7 +89,7 @@ body {
 
 .knowledge-graph-explorer {
   display: grid;
-  grid-template-rows: auto auto minmax(0, auto) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, auto) auto minmax(0, 1fr);
 }
 
 .site-nav {
@@ -605,7 +605,11 @@ html[data-theme="engineering"] .site-nav {
   padding: var(--space-2xs) var(--space-xs);
 }
 
+/* What the last load said it did, on a line of its own above the tree. */
+.load-said { grid-row: 4; margin: 0; padding: var(--space-xs) var(--space-lg) 0; color: var(--muted); font-size: var(--text-sm); }
+
 .split {
+  grid-row: 5;
   display: grid;
   grid-template-columns: minmax(18rem, 2fr) 3fr;
   gap: var(--space-md);

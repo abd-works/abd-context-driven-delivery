@@ -37,6 +37,7 @@ export function KnowledgeGraphPane({ practicesOn }: { practicesOn: string | null
         <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
         <WindowSyncBar sync={sync} />
         <ExplorerToolbar filter={filter} overlays={overlays} graph={graph} following={following} />
+        {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         <ExplorerSplit status={status} filter={filter} pane={pane} following={following} editing={{ views: NODE_VIEWS, api, onEdited: () => filter.apply(filter.selection) }} />
       </div>
     </div>
