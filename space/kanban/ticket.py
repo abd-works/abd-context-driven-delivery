@@ -687,8 +687,8 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
 
     @property
     def last_activity(self) -> str:
-        entries = self._session.log.entries
-        return entries[-1].time if entries else ""
+        """The time of the last line of its session's log, as the board's reading of it keeps it."""
+        return self._session.log.reading.last_time
 
     @property
     @data_field

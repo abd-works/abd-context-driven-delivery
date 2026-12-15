@@ -213,15 +213,24 @@ class InjectedRules:
             self._path.unlink(missing_ok=True)
 
 
+# The verbs of the lines a board never reads, a tool call and a failure: 40,872 of the 41,312 lines of the logs on disk
+# on 2026-12-14, none naming a fidelity, which the cdd server kept parsed, about 90 MB (card 8b800c87c21c).
+_LINES_NO_BOARD_READS = frozenset({_TOOL_VERB, "error"})
+
+
 class KeptLines:
-    """The lines of one session log parsed so far, oldest first, which only grow, and where each verb and each word
-    stands among them: a verb's places worked out the first time it is asked about, every word's in one pass through
-    the lines the first time any word is, and both kept up with each line appended after. A board asks every ticket's
-    log for its moves and for the lines naming each fidelity on each read, and main's log holds tens of thousands of
-    lines."""
+    """The lines of one session log a board reads, parsed so far, oldest first, which only grow, and where each verb and
+    each word stands among them: a verb's places worked out the first time it is asked about, every word's in one pass
+    through the lines the first time any word is, and both kept up with each line appended after. A board asks every
+    ticket's log for its moves and for the lines naming each fidelity on each read. A tool call's line and a failure's
+    are counted, and the last line's time kept, but not the lines: main's log holds tens of thousands of them, which a
+    board never reads."""
 
     def __init__(self) -> None:
         self._lines: list[LogLine] = []
+        # How many lines the log holds, those not kept included, and the time of its last line.
+        self.count = 0
+        self.last_time = ""
         # For each verb asked about: how many lines were looked through, and the places of those whose verb it is.
         self._places: dict[str, tuple[int, list[int]]] = {}
         # The places of the lines holding each word after its verb, and how many lines were looked through for them.
@@ -233,9 +242,12 @@ class KeptLines:
         return len(self._lines)
 
     def append(self, lines: list[LogLine]) -> None:
-        """Add lines after those kept."""
+        """Add lines after those kept, keeping only those a board reads, and count them all."""
         with self._lock:
-            self._lines.extend(lines)
+            self._lines.extend(line for line in lines if line.verb not in _LINES_NO_BOARD_READS)
+            self.count += len(lines)
+            if lines:
+                self.last_time = lines[-1].time
 
     def first(self, count: int) -> list[LogLine]:
         """The first count lines."""
@@ -273,13 +285,16 @@ class LogReading:
     """One session log as one read found it: its lines, and where a verb or a word stands among them. Lines appended
     to the log after the read are not in it, so what an answer reads from it agrees with itself."""
 
-    def __init__(self, kept: KeptLines, count: int) -> None:
+    def __init__(self, kept: KeptLines, count: int, lines_in_log: int = 0, last_time: str = "") -> None:
         self._kept = kept
         self._count = count
+        # How many lines the log held when it was read, tool calls and failures included, and its last line's time.
+        self.count = lines_in_log
+        self.last_time = last_time
 
     @property
     def lines(self) -> list[LogLine]:
-        """Every line the read found, oldest first."""
+        """Every line the read found that a board reads, oldest first: no tool call's and no failure's."""
         return self._kept.first(self._count)
 
     def places_of_verb(self, verb: str) -> list[int]:
@@ -328,7 +343,7 @@ class ParsedLog:
             if stamp != self._status:
                 self._read_since(status.st_size)
                 self._status = stamp
-            return LogReading(self._kept, len(self._kept))
+            return LogReading(self._kept, len(self._kept), self._kept.count, self._kept.last_time)
 
     def _read_since(self, size: int) -> None:
         with self._path.open("rb") as log:
@@ -413,8 +428,14 @@ class SessionLog:
 
     @property
     def entries(self) -> list[LogLine]:
-        """Every line of session.log, oldest first; none before anything is logged."""
-        return self.reading.lines
+        """Every line of session.log, oldest first, parsed for this ask and kept by nothing; none before anything is
+        logged. A board reads ``reading``, which keeps only the lines it reads (card 8b800c87c21c)."""
+        path = self.path
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace") if path is not None else ""
+        except FileNotFoundError:
+            return []
+        return [LogLine.read(line) for line in text.splitlines() if line.strip()]
 
     @property
     def reading(self) -> LogReading:
@@ -433,8 +454,9 @@ class SessionLog:
 
     def latest(self, *verbs: str, stage: str = "") -> LogLine | None:
         """The latest line recording one of verbs, such as a ticket's latest move; with stage, the latest of them that
-        names stage. None when the log has no such line."""
-        return next((entry for entry in reversed(self.entries) if entry.verb in verbs and entry.stage == (stage or entry.stage)), None)
+        names stage. None when the log has no such line. Read from the lines a board reads (``reading``), so never a tool
+        call's or a failure's."""
+        return next((entry for entry in reversed(self.reading.lines) if entry.verb in verbs and entry.stage == (stage or entry.stage)), None)
 
 
     @property

@@ -118,23 +118,23 @@ with description("a session loop"):
             self.answers = sessions.answers
             self.answers.begin()
             self.session.log.record(LogLine("generate", subject="first"))
-            self.session.log.entries
+            self.session.log.reading.lines
 
         with after.each:
             shutil.rmtree(self.repo, ignore_errors=True)
 
         with it("should read the lines the answer first read, once for it"):
             _append_as_another_process(self.session.log.path)
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("generate"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("generate"))
 
         with it("should read what another process appended in the next answer"):
             _append_as_another_process(self.session.log.path)
             self.answers.begin()
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("validate"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("validate"))
 
         with it("should read a line it wrote itself in the same answer"):
             self.session.log.record(LogLine("render", subject="third"))
-            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("render"))
+            expect([entry.verb for entry in self.session.log.reading.lines][-1]).to(equal("render"))
 
     with context("read by two calls from two chats"):
         with it("should be one session object, which holds no chat of either"):
@@ -462,6 +462,23 @@ with description("a session log read again"):
 
         with it("should find nothing appended after an earlier read in that read"):
             expect(self.first.places_of_verb("generate")).to(equal([]))
+
+    # Card 8b800c87c21c: the cdd server kept every session's log parsed line by line, about 90 MB, though a board reads
+    # only its moves, marks and the lines naming a fidelity: 265 of the 41,312 lines on disk on 2026-12-14, the rest
+    # tool calls and errors.
+    with context("with tool calls and errors appended since it was read"):
+        with before.each:
+            _append_to_log(self.path, "2026-12-12T00:00:03Z tool item.set_steps no-chat\n2026-12-12T00:00:04Z error session.err 3 no-chat\n2026-12-12T00:00:05Z tool board.show no-chat\n")
+            self.again = self.parsed.read()
+
+        with it("should keep none of them, since a board never reads them"):
+            expect([line.verb for line in self.again.lines]).to(equal(["---", "move"]))
+
+        with it("should count every line of the log"):
+            expect(self.again.count).to(equal(5))
+
+        with it("should give the time of the log's last line"):
+            expect(self.again.last_time).to(equal("2026-12-12T00:00:05Z"))
 
     with context("whose last line was read before its end was written"):
         with before.each:
