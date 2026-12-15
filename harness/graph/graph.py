@@ -2886,7 +2886,7 @@ class Graph(GraphExplorer):
         except GraphLetGo:
             raise
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
-            return self._failed_to_write(written, change, FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}"), synch)
+            return self._failed_to_write(written, change, self._failed_by(raised, change, format), synch)
         try:
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
@@ -2899,7 +2899,7 @@ class Graph(GraphExplorer):
                 # The change waits for the graph its holder makes next, as ``_written_or_told`` has it wait.
                 raise
             except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
-                failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
+                failed = self._failed_by(raised, change, format)
             return self._failed_to_write(written, change, failed, synch)
         # A change logged before changes named their practice may have been made on another practice's node.
         if written not in node.fidelity_formats_of(format) or self._held_by_own_file(node, format, change, moved_on):
@@ -3032,11 +3032,19 @@ class Graph(GraphExplorer):
             # The graph's holder let go of it while a drawing rendered: the change waits for the graph it makes next.
             raise
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
-            failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
-            self.changes.failed(format, failed.said, Path(change.file), change.position)
+            failed = self._failed_by(raised, change, format)
+            self.changes.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
             self.failures_told.failed(failed)
             return False
         return True
+
+    @staticmethod
+    def _failed_by(raised: Exception, change: NodeChange, format: str) -> FailedWrite:
+        """The failed write of change in format that raised: of the file raised is about (``file``), such as the story
+        test that was left, which the next synch reads again once it is changed by hand, told in raised's own words;
+        else of the file change was made in (card 934afc5ccc2b)."""
+        file = getattr(raised, "file", "")
+        return FailedWrite(change, format, file, str(raised)) if file else FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
 
     def _removal_written(self, change: NodeChange, format: str, call: ToolCall) -> bool:
         """Write change in format when it removed a node the graph no longer holds, as the node's kind writes a removal

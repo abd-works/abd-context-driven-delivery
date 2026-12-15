@@ -356,6 +356,29 @@ with description("a Background") as self:
             expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces, where the scenarios file said 'a Clerk': write 'two Clerks' there"))
             expect(self.changed.failed[1]).to(contain(f"{TYPESCRIPT}: line 20, `given(CLERK, () => {{`"))
 
+    with context("taken out with it by hand, in a story test whose Background holds code that is no given"):
+        with before.all:
+            files = _with_backgrounds()
+            block = PYTHON_SHARED.rstrip("\n") + "\n        open_late = True\n\n"
+            files[PYTHON] = files[PYTHON].replace(PYTHON_SHARED, block)
+            shop = Shop(files)
+            shop.call("background.remove", file=SCENARIOS, read_path=SHARED)
+            self.left = shop.graph.changes.failure_of("python")
+            self.synched = [shop.call("graph.synch")]
+            self.by_hand = files[PYTHON].replace(block, "")
+            (shop.root / PYTHON).write_text(self.by_hand, encoding="utf-8")
+            self.synched.append(shop.call("graph.synch"))
+            shop.call("step.rename", file=SCENARIOS, read_path=f"{ONE_BOOK}/step-3", name="the Cart total is 6")
+            self.text = shop.text(PYTHON)
+
+        with it("should be told with the story test and the line of that code, by each synch until it is"):
+            said = f"{PYTHON}: line 16, `open_late = True`, is in the Background taken out"
+            expect([told for told in (self.left, self.synched[0]["waiting"][0]["failure"]) if said not in told]).to(be_empty)
+
+        with it("should count as written, and the next edit be written in that story test"):
+            expect(self.synched[1]["waiting"]).to(be_empty)
+            expect(self.text).to(equal(self.by_hand.replace("the Cart total is 5", "the Cart total is 6", 1)))
+
     with context("that lost one a comment about the next one stands under"):
         with before.all:
             files = _with_backgrounds()

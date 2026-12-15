@@ -620,7 +620,7 @@ How the story tests of one code format name the stories of a story map where the
 
 ## SectionInCode
 
-A story's or a scenario's Background on the lines of its block in a story test, in any language: given words, put in, or taken out, its givens found by *GivensInCode*. A Background is its givens and nothing else of its block. Where its scenarios stand in that block, as the scenario templates write them, taking it out leaves them, one level further out. A scenario's own Background is never taken for the story's: which one a given stands in is read from the code's structure (*StoryCall*). Code a person wrote beside the givens keeps the Background in the file, and the chat is told its line (*StoryTestLeft*).
+A story's or a scenario's Background on the lines of its block in a story test, in any language: given words, put in, or taken out, its givens found by *GivensInCode*. A Background is its givens and nothing else of its block. Where its scenarios stand in that block, as the scenario templates write them, taking it out leaves them, one level further out. A scenario's own Background is never taken for the story's: which one a given stands in is read from the code's structure (*StoryCall*). A story test that writes a Background as two blocks, its `all` and its `each`, where the scenarios file says one, has a given edited in the block that says it, and both blocks taken out together. Code a person wrote beside the givens keeps the Background in the file, and the chat is told its line (*StoryTestLeft*).
 
 ------
 ----
@@ -628,6 +628,16 @@ A story's or a scenario's Background on the lines of its block in a story test, 
 	// the block's lines as the edit leaves them
 + code_taken(operation, arguments): list[tuple[int, str]]
 	// the code people wrote that the edit would take out, each line with its place
+
+## CodeTaken
+
+What an edit takes out of story tests, read before it is made: each story test with the lines of code it would lose. The answer is asked for it once every story test is written, so a story test the edit could not be written in is never named as having lost code.
+
++ CodeTaken(texts, root, losing)
+------
+----
++ told_by(saved: StoryMap): StoryMap
++ said: str
 
 ## GivensInCode
 
