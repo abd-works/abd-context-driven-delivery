@@ -69,7 +69,7 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     _read_again(graph, list(dict.fromkeys([*waiting.joined_since(edit), *waiting.edit_over()])))
     waiting.tell_those_of(edit)
     if call is not None:
-        call.files_not_written += waiting.said_of(edit)
+        call.files_not_written += waiting.not_written_of(edit)
     graph.edits_taken_out.told()
 
 

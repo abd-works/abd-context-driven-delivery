@@ -311,6 +311,9 @@ Such a change was never written there: its format was off, or failed. Its file m
 + changes_since(position: int): ChangesSince
 + path_since(path: str, position: int): str | None
 + turn_let_go(): Iterator[None]
++ taken_out_of(file: str, now: str, branch: str): list[LinesOfEdit]
+	// what somebody saved as file, read while branch is checked out
++ told_taken_out(edits: list[LinesOfEdit]): None
 
 ## FilesOfEdit
 
@@ -443,6 +446,12 @@ This takes the place of two things: making a tool's edit again on the file as a 
 + joined_since(edit: EditInLog): list[Path]
 	// writes each file the edit changed that was changed outside too, where the two texts join
 	-> tried(files)
++ held_for_edit(path: Path): bool
+	// a code file's new text is in the log alone until the edit is over
++ written_together(noted: FilesNoted | None = None): None
+	// all of the edit's code files are written, or all wait; with noted, an edit that cannot wait fails (*CodeFilesInConflict*)
++ not_written_of(edit: EditInLog): list[str]
+	// what the edit's own answer says, each time
 
 ## HandEdit
 
@@ -477,6 +486,39 @@ A *JoinChecked* is a joined text checked as far as its own format tells, before 
 ------
 + why_not: str
 	// why the text is not to be written; empty when it is
+
+## LinesOfEdits
+
+*LinesOfEdits* are the lines each edit of the last day changed, by file, the first made first (`lines_of_edits.py`). The change log keeps them, so an old copy saved over the edits is known for what it is.
+
+------
+----
++ wrote(edit: str, file: str, said: str, branch: str, before: str | None, after: str | None): str | None
+	// answers the log's line; an edit this one undid leaves with it
++ taken_out(file: str, now: str, branch: str): list[LinesOfEdit]
+	// one that is undone in now, and each later one now has nothing of
++ let_go(file: str, edits: list[LinesOfEdit]): str
+
+## LinesOfEdit
+
+A *LinesOfEdit* is what one edit changed in one file: the lines only the text after has, those only the text before had, and the same of two lines that follow each other, by which a line put in or moved is told too.
+
+------
+----
++ is_in(text: TextLines): bool
++ is_undone_in(text: TextLines): bool
+	// text has none of what the edit brought and something of what it took away
+
+## EditsTakenOut
+
+*EditsTakenOut* looks at each file the graph reads again for edits that somebody's save took out of it, and tells the chat of all of them in one message (`edits_taken_out.py`). The file stays as it was saved.
+
+------
+----
++ were_read(files: Iterable[Path]): None
++ every_file_told(): None
+	// as the graph opens: files saved while no server ran
++ told(): None
 
 ## WriteFailuresTold <<Interface>>
 
