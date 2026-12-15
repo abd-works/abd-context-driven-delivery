@@ -107,6 +107,11 @@ class PracticeReading:
     facts_naming_lines: tuple[str, ...] = (WRITTEN_IN_FACT,)
     """The facts that name lines of files besides the one a node is read from, each place a file and its lines: an edit
     that moves a file's lines asks only the nodes read from it or named in one of these (*NodesByFile*)."""
+
+    facts_of_the_reading: frozenset[str] = frozenset()
+    """The facts the practice's own reading keeps for its next read and no rule reads, such as the digest of each file's
+    text a folder keeps: a refresh that changes one of them alone changes nothing a rule sees, so no rule runs again."""
+
     types: PracticeNodeTypes = PracticeNodeTypes()
     """What the practice says of its node types to the graph's shared tables (``NODE_TYPE_TABLES``): its schema keys,
     child lists and edge order, the relationships its nodes' evidence decides, and the types a session's stories

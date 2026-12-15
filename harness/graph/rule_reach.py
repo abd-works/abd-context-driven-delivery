@@ -398,9 +398,11 @@ class RuleReach:
         return {fact for fact in held.keys() | now_held.keys() if held.get(fact) != now_held.get(fact)}
 
     def _record(self, node: Node) -> str:
-        """What a rule reads of the node itself: its place and its facts, as text."""
-        source = node.source
-        return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, node.facts])
+        """What a rule reads of the node itself: its place and its facts, as text, without those only the practice's own
+        reading reads (``PracticeReading.facts_of_the_reading``)."""
+        source, unread = node.source, node.practice.reading.facts_of_the_reading
+        facts = {name: fact for name, fact in node.facts.items() if name not in unread} if unread else node.facts
+        return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, facts])
 
 
 class ChangeSoFar:
