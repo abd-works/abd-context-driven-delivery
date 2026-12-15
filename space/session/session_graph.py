@@ -9,11 +9,12 @@ import shutil
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterator
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS, WaitedTurn
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, FIRST_READS, THREAD_WAITS, WAIT_REPORT_SECONDS, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
@@ -133,6 +134,8 @@ class SessionGraph(WriteFailuresTold):
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
+        # Whether the graph held now was made current once (``_first_read_marked``).
+        self._was_current = False
         # The turn the graph is made under, one call at a time, whose wait counts as waiting: a restore of a saved graph
         # takes seconds, and made under the practices' lock it held every call asking for the session's practices, as
         # board.overview does for each ticket's column, for the whole restore, read as running Python (#214).
@@ -166,7 +169,7 @@ class SessionGraph(WriteFailuresTold):
                 made = self._graph_made()
                 with self._practices.lock:
                     if forgotten == self._forgotten:
-                        self._graph = made
+                        self._graph, self._was_current = made, False
                         return made
                 made.build.stop_worker()
 
@@ -316,7 +319,8 @@ class SessionGraph(WriteFailuresTold):
         holds them. Whether the graph holds the rest as well; when it does not, ``after_rest`` calls the view back once it
         does."""
         self._waited_for_warming()
-        self._logged(call, self.graph.load_drawing(self._session.work_root, practices, call))
+        with self._first_read_marked():
+            self._logged(call, self.graph.load_drawing(self._session.work_root, practices, call))
         return not self.graph.reads.shows_first(practices)
 
     def after_rest(self, then: Callable[[], None]) -> None:
@@ -358,7 +362,7 @@ class SessionGraph(WriteFailuresTold):
         warm mostly waits on the worker process (card b14fc4051d25). The graph takes each of the worker's answers holding
         the trees' lock (``GraphPractices.take``), so no tree is placed from nodes half changed. Then every file changed
         since the graph was saved is read, in the background, and the graph saved again (``_caught_up``)."""
-        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
+        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"), self._first_read_marked():
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
                 worker = threading.Thread(target=self._worker_warmed, args=(call,), name=f"warm-worker-{self._session.name}", daemon=True)
@@ -458,7 +462,22 @@ class SessionGraph(WriteFailuresTold):
 
     def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None) -> GraphRebuilt | None:
         self._waited_for_warming()
-        return self._logged(call, self.graph.load_json(self._session.work_root, call, practices, files))
+        with self._first_read_marked():
+            return self._logged(call, self.graph.load_json(self._session.work_root, call, practices, files))
+
+    @contextmanager
+    def _first_read_marked(self) -> Iterator[None]:
+        """Mark what is done inside as a first read (``FIRST_READS``) when the graph held now was never made current: the
+        server watch then tells no call as slow for having waited for it."""
+        if self._graph is not None and self._was_current:
+            yield
+            return
+        forgotten = self._forgotten
+        with FIRST_READS.reading():
+            yield
+        with self._practices.lock:
+            # One forgotten meanwhile was made current for nothing: the graph made in its place never was.
+            self._was_current = self._was_current or forgotten == self._forgotten
 
     def _logged(self, call: ToolCall | None, rebuilt: GraphRebuilt | None) -> GraphRebuilt | None:
         """rebuilt, written to the session log as a ``graph`` line pointing at call's chat when the whole graph was read."""
