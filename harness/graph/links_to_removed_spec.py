@@ -62,8 +62,8 @@ _FILES = {
     ),
     _UX_FILE: json.dumps({"name": "shop", "screens": [{
         "type": "Screen", "name": "Cart", "slug": "cart", "regions": [],
-        "story_keys": [f"[Add Book To Cart](#{_STORY})"],
-        "scenario_keys": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
+        "shows": [f"[Add Book To Cart](#{_STORY})"],
+        "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
     }]}, indent=2),
 }
 _TOOLSETS = (

@@ -30,7 +30,7 @@ def _interaction(name: str, scenario: str, act: str, example_states: dict = None
 
 
 _UX_MAP = {"name": "shop", "screens": [
-    {"type": "Screen", "name": "Cart", "slug": "cart", "scenario_keys": [f"[Add Book To Cart › Add one book](#{_SCENARIO})"],
+    {"type": "Screen", "name": "Cart", "slug": "cart", "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_SCENARIO})"],
      "regions": [{"type": "Region", "name": "Book", "controls": [
          {"type": "Control", "name": "Add", "interactions": [_interaction("the Customer adds two", _OTHER, "add-two")]}]}],
      "interactions": [_interaction("the Customer adds a book", _SCENARIO, "add-one", {"row-1": {"act": "add-one-row"}})]},

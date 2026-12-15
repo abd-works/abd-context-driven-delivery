@@ -31,7 +31,7 @@ _SCENARIOS = (
 _PATH = "sell-books/browse-book-list"
 _KEY = "Browse Book List › List every book › "
 _UX_MAP = {"name": "Shelf", "screens": [{
-    "name": "Book Shelf", "story_keys": [f"[Browse Book List](#{_PATH})"], "state": {"page": "shelf"},
+    "name": "Book Shelf", "shows": [f"[Browse Book List](#{_PATH})"], "state": {"page": "shelf"},
     "interactions": [{"type": "Interaction", "name": "open the list", "trigger": "", "effect": "", "destination": None,
                       "pair": {"when": f"[{_KEY}the Customer opens the book list](#{_PATH}/list-every-book/step-2)",
                                "thens": [f"[{_KEY}every book is listed](#{_PATH}/list-every-book/step-3)"]},

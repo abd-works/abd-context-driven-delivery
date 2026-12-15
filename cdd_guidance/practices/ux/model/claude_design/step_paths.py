@@ -42,7 +42,7 @@ class StepPaths(ScriptLine):
             for act in _acts_of(interaction):
                 steps.setdefault(act, interaction.pair.when.path)
         linked = [link.path for interaction in interactions for link in interaction.pair.links]
-        served = [StoryLink.from_shown("Scenario", key).path for holder in holders for key in holder.scenario_keys]
+        served = [StoryLink.from_shown("Scenario", key).path for holder in holders for key in holder.shows_scenarios]
         return cls(steps, [_STEP_PLACE.sub("", path) for path in [*linked, *served] if path])
 
     def line(self, text: str) -> str:

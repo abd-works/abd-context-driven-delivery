@@ -24,10 +24,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Display Plans](#choose-lines/display-plans)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -52,10 +52,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Add Line To Cart](#choose-lines/add-line-to-cart)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -79,10 +79,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[View Cart](#choose-lines/view-cart)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -104,10 +104,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Remove Line From Cart](#choose-lines/remove-line-from-cart)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -132,10 +132,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Apply Family Discount](#choose-lines/apply-family-discount)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -158,10 +158,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Apply Voucher](#choose-lines/apply-voucher)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -184,10 +184,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Unlock Promo Plan](#choose-lines/unlock-promo-plan)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -212,10 +212,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Create Credentials](#create-account/create-credentials)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -237,10 +237,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Enter Validation Code](#create-account/enter-validation-code)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -263,10 +263,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Resend Validation Code](#create-account/resend-validation-code)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -288,10 +288,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Create Customer](#create-account/create-customer)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -317,10 +317,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Check Order](#finish-order/check-order)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -345,10 +345,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Change Line Plan](#finish-order/change-line-plan)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -371,10 +371,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Return To Order Review](#finish-order/return-to-order-review)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -398,10 +398,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Save And Exit Order](#finish-order/save-and-exit-order)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -424,10 +424,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Name Line](#set-up-lines/name-line)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -450,10 +450,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Pick Number](#set-up-lines/pick-number)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -478,10 +478,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Enter Porting Number](#set-up-lines/enter-porting-number)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -504,10 +504,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Verify Ported Number](#set-up-lines/verify-ported-number)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -529,10 +529,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Defer Port Verification](#set-up-lines/defer-port-verification)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -554,10 +554,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Select Sim](#set-up-lines/select-sim)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -580,10 +580,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Enter Existing Sim](#set-up-lines/enter-existing-sim)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -607,10 +607,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Request Paradise Sim Card](#set-up-lines/request-paradise-sim-card)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -633,10 +633,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Activate Sim](#set-up-lines/activate-sim)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -660,10 +660,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Verify Id With Persona](#verify-identity/verify-id-with-persona)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -686,10 +686,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Enter Id Details Manually](#verify-identity/enter-id-details-manually)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -712,10 +712,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Confirm Details](#verify-identity/confirm-details)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -739,10 +739,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Record Kyc Inquiry](#verify-identity/record-kyc-inquiry)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -765,10 +765,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Reload Card Form](#place-order/reload-card-form)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -793,10 +793,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Enter Payment](#place-order/enter-payment)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -819,10 +819,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Authorize Card](#place-order/authorize-card)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -846,10 +846,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Create Billing Account](#place-order/create-billing-account)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -872,10 +872,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Pay And Subscribe](#place-order/pay-and-subscribe)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -902,10 +902,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Create Order Ticket](#place-order/create-order-ticket)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -929,10 +929,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[View Order Result](#place-order/view-order-result)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -955,10 +955,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Sign In With Existing Account](#manage-credentials/sign-in-with-existing-account)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -983,10 +983,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Reset Password](#manage-credentials/reset-password)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -1010,10 +1010,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Set New Password](#manage-credentials/set-new-password)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -1036,10 +1036,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Sign Out](#manage-credentials/sign-out)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [
@@ -1061,10 +1061,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Create Customer With Temporary Password](#manage-credentials/create-customer-with-temporary-password)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [],
@@ -1084,10 +1084,10 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Force Password Reset](#manage-credentials/force-password-reset)"
       ],
-      "scenario_keys": [],
+      "shows_scenarios": [],
       "step_keys": [],
       "step_states": [],
       "domain_terms": [],

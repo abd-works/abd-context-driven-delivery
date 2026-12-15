@@ -89,7 +89,7 @@ with description("UX's formats") as self:
             self.rendered = WhiteboardUxMap.create().parse(self.formats.at("ia").render(request).content)
 
         with it("should keep the story the person wrote on a card, read from the board"):
-            expect(self.rendered.find_screen("Book Details").regions[0].controls[0].story_keys).to(equal([_PERSONS_LINK]))
+            expect(self.rendered.find_screen("Book Details").regions[0].controls[0].shows).to(equal([_PERSONS_LINK]))
 
     with context("rendering onto a UX context with no knowledge graph"):
         with it("should read the file written over itself"):

@@ -22,7 +22,7 @@ with description("what a screen serves"):
             self.screen.served.read_lines([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Scenarios: {_PAY}", "Domain terms: Cart"])
 
         with it("should serve each thing listed under each kind's heading"):
-            expect((self.screen.story_keys, self.screen.scenario_keys)).to(equal(([_BROWSE, _CHECK_OUT], [_PAY])))
+            expect((self.screen.shows, self.screen.shows_scenarios)).to(equal(([_BROWSE, _CHECK_OUT], [_PAY])))
 
         with it("should write the same lines back, a line for each kind it serves any of"):
             expect(self.screen.served.as_lines(lambda link: link.written)).to(
@@ -38,7 +38,7 @@ with description("what a screen serves"):
             expect(self.screen.steps_served_alone).to(equal({"step_keys": [_PAID, f"{_PAY}/step-2"]}))
 
         with it("should serve none of them"):
-            expect(self.screen.story_keys + self.screen.scenario_keys).to(equal([]))
+            expect(self.screen.shows + self.screen.shows_scenarios).to(equal([]))
 
     with context("that holds fields of steps served alone, one of them a mapping"):
         with before.each:
@@ -61,7 +61,7 @@ with description("what a screen serves"):
             self.screen.served.read_lines([f"Scenarios: {_PAY} · Cart › Pay later"])
 
         with it("should keep the key alone as written, after the links it serves"):
-            expect(self.screen.scenario_keys).to(equal([_PAY, "Cart › Pay later"]))
+            expect(self.screen.shows_scenarios).to(equal([_PAY, "Cart › Pay later"]))
 
         with it("should write it back on the same line"):
             expect(self.screen.served.as_lines(lambda link: link.written)).to(equal([f"Scenarios: {_PAY} · Cart › Pay later"]))
@@ -69,12 +69,12 @@ with description("what a screen serves"):
         with it("should be copied with the links it serves"):
             copy = Screen("Cart", 1)
             copy.show_what(self.screen)
-            expect(copy.scenario_keys).to(equal([_PAY, "Cart › Pay later"]))
+            expect(copy.shows_scenarios).to(equal([_PAY, "Cart › Pay later"]))
 
     with context("served by a callout line's heading in any case"):
         with it("should name the kind the heading lists"):
             self.screen.served.serve(self.screen.served.kind_headed("scenarios"), _PAY)
-            expect(self.screen.scenario_keys).to(equal([_PAY]))
+            expect(self.screen.shows_scenarios).to(equal([_PAY]))
 
 with description("a transition's kind of navigation"):
     with it("should be an action when it is made"):

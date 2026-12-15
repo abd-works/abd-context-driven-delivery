@@ -76,7 +76,7 @@ ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
 UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -720,7 +720,7 @@ _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_sto
 # opens the order with its cart; the outline's pair opens the order, and its unsold row stays on the plans with an error.
 # The scenario no interaction carries out keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "state": {"page": "plans"},
      "interactions": [
          {"name": "order Ace", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2),
                                         "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3)]},
@@ -731,7 +731,7 @@ PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)",
          {"name": "order a plan", "pair": {"when": _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
                                            "thens": [_step_link(_A_PLAN + "the cart shows {outcome}", 3)]},
           "state": {"page": "order"}, "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
-    {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
+    {"name": "browse-plans", "slug": "browse-plans", "shows": []}]}
 
 
 with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
@@ -983,7 +983,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-orde
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_keys": [ORDER_PLAN], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "shows": [ORDER_PLAN], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 

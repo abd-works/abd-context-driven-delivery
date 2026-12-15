@@ -81,7 +81,7 @@ class ScreenFollowsScenario(PracticeGraphRule):
 class EveryScenarioHasAState(PracticeGraphRule):
     """Every When of each scenario a screen shows sets off an interaction that keeps where the screen is while its pair
     runs (its state, or an outline example's own). The scenarios are reached through the graph's links: those the
-    screen shows itself (``showsScenarios``), and those of each story it shows (the story's ``scenarios`` edges), so a
+    screen shows itself (``shows_scenarios``), and those of each story it shows (the story's ``scenarios`` edges), so a
     graph opened from its save, whose story nodes are plain nodes, reaches them too. The When is followed to its
     interaction by the pair's path (the interaction's ``whenStep`` edge), never by the scenario's name, so words on the
     screen never stand for a state; each scenario with a When that no interaction carries, or whose interaction keeps no
@@ -122,7 +122,7 @@ class EveryScenarioHasAState(PracticeGraphRule):
     def _scenarios(node: Node, context: RuleCheckContext, tree: StoryTree) -> list[Node]:
         """Each scenario the screen shows: those it shows itself, and those of the stories it shows that no other screen
         shows."""
-        shown = list(context.targets(node, "showsScenarios"))
+        shown = list(context.targets(node, "shows_scenarios"))
         for story in context.targets(node, "shows"):
             for scenario in tree.scenarios(story):
                 elsewhere = [screen for screen in context.targets(scenario, "shownOn") if screen is not node]
@@ -151,7 +151,7 @@ def _keeps_an_example_state(example_states: object) -> bool:
 class EveryScenarioOfAShownStoryReachesAScreen(PracticeGraphRule):
     """A screen that shows only some scenarios of a story no screen shows whole leaves the story's other scenarios on no
     screen unless another screen shows them: each scenario of that story shows on a screen, through a screen's
-    ``showsScenarios`` edge or its story's ``shows`` edge, so no scenario of a story on the canvas is left without one."""
+    ``shows_scenarios`` edge or its story's ``shows`` edge, so no scenario of a story on the canvas is left without one."""
 
     slug = "every-scenario-of-a-shown-story-reaches-a-screen"
     node_types = ("Screen",)
@@ -161,7 +161,7 @@ class EveryScenarioOfAShownStoryReachesAScreen(PracticeGraphRule):
         if tree is None:
             return []
         stories: list[Node] = []
-        for scenario in context.targets(node, "showsScenarios"):
+        for scenario in context.targets(node, "shows_scenarios"):
             story = tree.story_of(scenario)
             if story is not None and not context.targets(story, "shownOn") and not any(story is held for held in stories):
                 stories.append(story)

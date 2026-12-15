@@ -70,14 +70,14 @@ class LinkedProject:
         self.write(SCENARIOS_FILE, SCENARIOS)
         self.write(UX_FILE, json.dumps({"name": "shop", "screens": [{
             "type": "Screen", "name": "Book list", "slug": "book-list", "regions": [],
-            "story_keys": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
-            "scenario_keys": [f"[Browse Book List › List every book](#{SCENARIO})"],
+            "shows": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
+            "shows_scenarios": [f"[Browse Book List › List every book](#{SCENARIO})"],
             "interactions": [{"type": "Interaction", "name": "open the list", "pair": {
                 "when": f"[Browse Book List › List every book › the **Customer** opens the book list](#{SCENARIO}/step-2)",
                 "thens": [f"[Browse Book List › List every book › the list shows two books](#{SCENARIO}/step-3)"]}}],
         }, {
             "type": "Screen", "name": "Shelf", "slug": "shelf", "regions": [],
-            "scenario_keys": [f"[Shelf › Every book listed](#{SCENARIO})"],
+            "shows_scenarios": [f"[Shelf › Every book listed](#{SCENARIO})"],
         }]}, indent=2))
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
@@ -252,7 +252,7 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.refreshed).to(equal([]))
 
         with it("should have the graph's screen name the story's new path"):
-            expect(self.project.ux_facts("Screen")[0]["story_keys"][0]).to(equal(f"[List Books](#{self.renamed})"))
+            expect(self.project.ux_facts("Screen")[0]["shows"][0]).to(equal(f"[List Books](#{self.renamed})"))
 
         with it("should have the graph's interaction name its steps at their new paths"):
             expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))

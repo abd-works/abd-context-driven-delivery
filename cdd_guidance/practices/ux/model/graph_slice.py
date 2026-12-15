@@ -3,7 +3,7 @@ the UX practice alone, with the map's nodes and the edges that leave them.
 
 A screen, region, control and interaction is a node with its facts; the edges that hold them (``screens``, ``regions``,
 ``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``
-and ``showsScenarios``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at the Stories
+and ``shows_scenarios``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at the Stories
 nodes by node id, never by their text, each id naming its node's file from the folder the project's config names for
 that practice (*LinkForm*), whichever folder this graph reads it from; where the screen is while the pair runs is the
 interaction's own ``state`` fact.
@@ -45,11 +45,11 @@ PRACTICES = "practices"
 # The edges that hold a map's parts, whose order is the order a person sees them in.
 _PARTS_IN_ORDER = frozenset({"screens", "regions", "controls", "interactions"})
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
-_NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_pair")
+_NAMED_BY_TEXT = ("shows", "shows_scenarios", "step_pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
 _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
-_BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
+_BACK = {"shows": "shownOn", "shows_scenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
@@ -173,7 +173,7 @@ class UxGraphSlice:
         record = dict(SavedNode.from_node(node).record)
         record["facts"] = {name: value for name, value in record["facts"].items() if name not in _NAMED_BY_TEXT}
         # A link that names no path makes no edge, so the slice keeps it as written, for the rule to report.
-        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+        for kind, fact in (("Story", "shows"), ("Scenario", "shows_scenarios")):
             without_path = [written for written in node.get_fact(fact) or [] if _names_no_path(kind, written)]
             if without_path:
                 record["facts"][fact] = without_path
@@ -278,7 +278,7 @@ class UxGraphSlice:
 
     def _written_links_given(self, saved: SavedPractice) -> None:
         """Give each node of the slice the stories and scenarios it shows and the pair it carries out as the formats
-        write them (``story_keys``, ``scenario_keys``, ``step_pair``), from the edges just recorded, beside each link it
+        write them (``shows``, ``shows_scenarios``, ``step_pair``), from the edges just recorded, beside each link it
         keeps that names no path: so an edit that reads them, such as a shown story pointed at another, finds on a node
         of a slice what it finds on a node of the nested map, and a link the read relinks from them is the edge it has."""
         for kept in saved.nodes:
@@ -474,11 +474,11 @@ class FollowedMap:
         served.steps_served_alone = dict(node.get_fact("steps_served_alone") or {})
         for edge in self.graph.edges.from_parent("shows", node):
             served.show_story(edge.child)
-        for edge in self.graph.edges.from_parent("showsScenarios", node):
+        for edge in self.graph.edges.from_parent("shows_scenarios", node):
             served.show_scenario(edge.child)
         served.unwritten_links += [f"Left out the step {step} {node.name} shows: no interaction of it carries the step out, and a map "
                                    "that is no slice of the knowledge graph holds a step only in an interaction's pair" for step in ShownSteps(node).unpaired]
-        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+        for kind, fact in (("Story", "shows"), ("Scenario", "shows_scenarios")):
             for written in node.get_fact(fact) or []:
                 if _names_no_path(kind, written):
                     served.keep_without_path(kind, written)

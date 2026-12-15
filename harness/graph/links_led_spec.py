@@ -60,8 +60,8 @@ _FILES = {
     ),
     _UX_FILE: json.dumps({"name": "shop", "screens": [{
         "type": "Screen", "name": "Cart", "slug": "cart", "regions": [],
-        "story_keys": [f"[Add Book To Cart](#{_STORY})"],
-        "scenario_keys": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
+        "shows": [f"[Add Book To Cart](#{_STORY})"],
+        "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
     }]}, indent=2),
 }
 _TOOLSETS = (
@@ -95,7 +95,7 @@ with description("a node a node tool renames or moves") as self:
             expect(_paths_linked(self.ux)).to(equal([_PUT, f"{_PUT}/add-one-book", f"{_PUT}/add-two-books"]))
 
         with it("should give each link the story's new name"):
-            expect(json.loads(self.ux)["screens"][0]["scenario_keys"][1]).to(equal(f"[Put Book In Cart › Add two books](#{_PUT}/add-two-books)"))
+            expect(json.loads(self.ux)["screens"][0]["shows_scenarios"][1]).to(equal(f"[Put Book In Cart › Add two books](#{_PUT}/add-two-books)"))
 
     with description("a scenario a UX screen links, renamed in its scenarios file"):
         with before.all:

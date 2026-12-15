@@ -181,7 +181,7 @@ with description("a mockup rendered to its board and back"):
         self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="claude_artifact").content)
 
     with it("should keep the scenario a control serves, with the place it is written at"):
-        expect(self.back.screens[0].regions[0].controls[0].scenario_keys).to(equal([self.link]))
+        expect(self.back.screens[0].regions[0].controls[0].shows_scenarios).to(equal([self.link]))
 
 
 with description("a front-end view rendered to another format"):

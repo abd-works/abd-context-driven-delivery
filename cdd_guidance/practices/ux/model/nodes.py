@@ -295,8 +295,8 @@ class ServesStories(UxNode):
 
     It serves stories and scenarios through one StoryLink each: the Stories node once it is on the node's graph, else
     what the formats store, the key and the link target the association was written with. ``shows`` and
-    ``shows_scenarios`` are the nodes the graph records as its edges of those names, and each of those nodes records
-    ``shownOn`` this node. It serves no step on its own: a scenario's steps reach a screen through the When→Then pairs
+    ``shows_scenarios`` are those links as every format writes them, and the graph records an edge of each name to the
+    node each link names, which records ``shownOn`` this node. It serves no step on its own: a scenario's steps reach a screen through the When→Then pairs
     its interactions carry out (*Interaction*); a map kept as the knowledge graph's slice says besides which steps of those
     pairs it shows itself (*ShownSteps*).
     """
@@ -336,31 +336,26 @@ class ServesStories(UxNode):
         """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](#epic/story/scenario)``."""
         self.show("Scenario", scenario)
 
-    @property
-    def shows(self) -> List[Node]:
-        """The stories on this node's graph that it serves."""
-        return self._shown_nodes("Story")
+    def _links_followed(self) -> None:
+        """Lead this node to each story and scenario it shows on its graph, as a read of its file does."""
+        self.practice.reading.served_linked(self)
 
     @property
-    def shows_scenarios(self) -> List[Node]:
-        return self._shown_nodes("Scenario")
-
-    @property
-    def story_keys(self) -> List[str]:
+    def shows(self) -> List[str]:
         """The stories this node serves, as the formats write them: each a markdown link to the story's path,
         ``[Browse Books](#shop/browse-books)``."""
         return self._keys("Story")
 
-    @story_keys.setter
-    def story_keys(self, written: Iterable[str]) -> None:
+    @shows.setter
+    def shows(self, written: Iterable[str]) -> None:
         self._serve_only("Story", written)
 
     @property
-    def scenario_keys(self) -> List[str]:
+    def shows_scenarios(self) -> List[str]:
         return self._keys("Scenario")
 
-    @scenario_keys.setter
-    def scenario_keys(self, written: Iterable[str]) -> None:
+    @shows_scenarios.setter
+    def shows_scenarios(self, written: Iterable[str]) -> None:
         self._serve_only("Scenario", written)
 
     def _serve_only(self, kind: str, written: Iterable[str]) -> None:
@@ -572,10 +567,6 @@ class ServesStories(UxNode):
         graph has it, else only the name the formats write."""
         return self._links("Story")
 
-    def _shown_nodes(self, kind: str) -> List[Node]:
-        """The Stories nodes this node's links of kind name on its graph."""
-        return [link.node for link in self._links(kind) if link.node is not None]
-
     def _links(self, kind: str) -> List[StoryLink]:
         """This node's links of kind, each holding the node it names on the node's graph. While no practice holds
         the node, each holds the node it already held, as a copy keeps the nodes its source found."""
@@ -602,7 +593,7 @@ class Control(ServesStories):
     heading whose term is the property's name), and the stories, scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
+    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "shows", "shows_scenarios", "steps_served_alone")
     schema_types = ("control", "storyDemoControl")
     # The fields a Story Demo control holds besides, which a plain control refuses.
     STORY_DEMO_FIELDS = ("set_input", "item_value", "item_label")
@@ -810,7 +801,7 @@ class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
-    graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "state",
+    graph_facts = ("slug", "layout", "description", "shows", "shows_scenarios", "state",
                    "domain_terms", "domain_concepts", "inactive_tabs", "image", "prototype", "view", "steps_served_alone")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:

@@ -44,7 +44,7 @@ _FILES = {
     _STORY_FILE: _SCENARIOS,
 }
 _MAP = {"name": "Shop", "screens": [
-    {"name": "pay-and-subscribe", "story_keys": [f"[Pay And Subscribe](#{_STORY})"], "state": {"page": "pay"}, "regions": [
+    {"name": "pay-and-subscribe", "shows": [f"[Pay And Subscribe](#{_STORY})"], "state": {"page": "pay"}, "regions": [
         {"name": "pay now", "controls": [{"name": "Pay and subscribe", "control_type": "button", "interactions": [
             {"name": "pays again", "trigger": "", "effect": "", "destination": None, "pair": {"when": _PAYS, "thens": [_REJECTED, _STAYS]}}]}]}]},
     {"name": "plans", "state": {"page": "plans"}, "regions": []},
@@ -225,14 +225,14 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
     with context("given its story's scenario and then the Then"):
         with before.all:
             self.shop = _Shop()
-            self.shop.call(JsonScreen, _SCREEN, "link", "showsScenarios", _DONE)
+            self.shop.call(JsonScreen, _SCREEN, "link", "shows_scenarios", _DONE)
             self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
 
         with after.all:
             self.shop.close()
 
         with it("should show the scenario"):
-            expect([edge.child.name for edge in self.shop.graph.edges.from_parent("showsScenarios", self.shop.node(_SCREEN))]).to(equal(["Onboarding is already done"]))
+            expect([edge.child.name for edge in self.shop.graph.edges.from_parent("shows_scenarios", self.shop.node(_SCREEN))]).to(equal(["Onboarding is already done"]))
 
         with it("should show the Then"):
             expect(self.shop.shown_steps()).to(contain("step-3"))
@@ -328,7 +328,7 @@ with description("a step added to a screen of a map kept as the graph's slice, i
         expect([self.screen.edit_left_out_by(format, added) for format in ("drawio", "claude_artifact", "html")]).to(equal([True, True, True]))
 
     with it("should not be left out when it is a scenario, which they draw"):
-        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "showsScenarios", "target": _DONE}, node_name=_SCREEN)
+        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "shows_scenarios", "target": _DONE}, node_name=_SCREEN)
         expect(self.screen.edit_left_out_by("drawio", added)).to(equal(False))
 
 with description("a map kept as the graph's slice, drawn as the nested map every other format is written from"):

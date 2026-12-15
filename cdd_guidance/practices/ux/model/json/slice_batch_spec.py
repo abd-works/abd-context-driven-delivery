@@ -31,10 +31,10 @@ def _edit(tool: str, path: str, **arguments: object) -> dict:
 
 _SORT = f"{shop.BROWSE}/sort-the-books"
 _EDITS = [
-    _edit("screen.link", shop.DETAILS, relation="showsScenarios", target=_SORT),
+    _edit("screen.link", shop.DETAILS, relation="shows_scenarios", target=_SORT),
     _edit("screen.new_region", shop.DETAILS, name="Reviews"),
     _edit("region.new_control", f"{shop.DETAILS}/reviews", name="Rate", control_type="button"),
-    _edit("control.link", f"{shop.BOOKS}/sort", relation="showsScenarios", target=_SORT),
+    _edit("control.link", f"{shop.BOOKS}/sort", relation="shows_scenarios", target=_SORT),
     _edit("screen.rename", shop.LIST, name="Book Shelf"),
 ]
 

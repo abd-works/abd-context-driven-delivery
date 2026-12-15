@@ -30,10 +30,10 @@
       "description": "Browse products",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Browse Product Catalog](#place-new-order/browse-product-catalog)"
       ],
-      "scenario_keys": [
+      "shows_scenarios": [
         "[Browse Product Catalog \u203a Products are listed](#place-new-order/browse-product-catalog/products-are-listed)"
       ],
       "domain_terms": [
@@ -61,8 +61,8 @@
               "states": [
                 "primary"
               ],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": [
                 {
                   "type": "Interaction",
@@ -82,8 +82,8 @@
               "label": "Products",
               "bound_field": "catalog.products",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": [
                 {
                   "type": "Interaction",
@@ -133,8 +133,8 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [],
-      "scenario_keys": [],
+      "shows": [],
+      "shows_scenarios": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",
@@ -155,8 +155,8 @@
       "inactive_tabs": [
         "Current"
       ],
-      "story_keys": [],
-      "scenario_keys": [],
+      "shows": [],
+      "shows_scenarios": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",

@@ -38,7 +38,7 @@ with description("a UX map written as JSON"):
             expect([self.catalog["type"], controls[0]["type"], controls[1]["type"]]).to(equal(["Screen", "Control", "StoryDemoControl"]))
 
         with it("should write what a screen shows under the model's names"):
-            expect([self.catalog["story_keys"], self.catalog["scenario_keys"]]).to(equal([
+            expect([self.catalog["shows"], self.catalog["shows_scenarios"]]).to(equal([
                 [BROWSE_STORY], [BROWSE_SCENARIO]]))
             expect("step_keys" in self.catalog).to(equal(False))
 
@@ -148,14 +148,14 @@ with description("a UX map written as JSON"):
     with context("whose screen shows a scenario by its key alone"):
         with before.each:
             data = json.loads(self.rendered)
-            data["screens"][0]["scenario_keys"] = ["Browse › List"]
+            data["screens"][0]["shows_scenarios"] = ["Browse › List"]
             self.parsed = JsonUxMap.create().parse(json.dumps(data))
 
         with it("should read the rest of the map"):
             expect([screen.name for screen in self.parsed.screens]).to(equal([screen.name for screen in self.source.screens]))
 
         with it("should write the key back as it was, for shown-links-name-a-node to report"):
-            expect(json.loads(self.parsed.save())["screens"][0]["scenario_keys"]).to(equal(["Browse › List"]))
+            expect(json.loads(self.parsed.save())["screens"][0]["shows_scenarios"]).to(equal(["Browse › List"]))
 
     # Card a9b751363a0e: a control holds the old fields as a screen does, and step_states maps each step to a state.
     with context("whose control still keeps a state for each step on its own"):

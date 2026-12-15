@@ -76,8 +76,9 @@ class UxNodeTypes(PracticeNodeTypes):
 
     schema_node_types = {"map": "UxMap"}
     child_lists = frozenset({"screens", "ands"})
-    # An interaction's pair is followed by the reading from the links its file writes (*_InteractionPairLinks*).
-    read_kinds = frozenset({WHEN_STEP, THEN_STEPS})
+    # An interaction's pair, and the stories and scenarios a screen or a control shows, are followed by the reading from
+    # the links its file writes (*_InteractionPairLinks*, *_ServedStoryLinks*).
+    read_kinds = frozenset({WHEN_STEP, THEN_STEPS, *(links.relation for links in SERVED_LINKS)})
     edge_order = {"screens": 1, "ands": 9}
 
 
@@ -209,6 +210,10 @@ class UxReading(PracticeReading):
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
         _InteractionPairLinks(self).link()
+
+    def served_linked(self, node: Node) -> None:
+        """Lead node, a screen or a control, to each story and scenario its links name, as a read of its file does."""
+        _ServedStoryLinks(self).link_served(node)
 
     def files_toward(self, node: Node, below: str) -> list[Path]:
         """What holds what lies at below, and, of a screen, a control or an interaction itself, the story files that hold
@@ -680,9 +685,9 @@ class _ServedStoryLinks(_LinksAcrossPractices):
     def link(self) -> None:
         for node_type in SERVING_TYPES:
             for node in self._reading.in_graph.nodes(node_type):
-                self._link_served(node)
+                self.link_served(node)
 
-    def _link_served(self, node: Node) -> None:
+    def link_served(self, node: Node) -> None:
         for links in SERVED_LINKS:
             for written in node.get_fact(links.fact) or []:
                 if not LinkText(written).is_link:

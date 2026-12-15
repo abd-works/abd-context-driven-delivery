@@ -341,13 +341,15 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
             node._record_held_edges()
 
     def _record_held_edges(self) -> None:
-        """Record the edge to each part and each reference this object's lists hold."""
+        """Record the edge to each part and each reference this object's lists hold, and to each node the links it
+        writes as text name."""
         for children in self._child_lists:
             for child in children:
                 if isinstance(child, ModelNode) and child is not self:
                     self._record_child_edge(child, children.kind)
         for references in self._reference_lists:
             references.record_all()
+        self._links_followed()
 
     def _move_to(self, practice: PracticeGuidance) -> None:
         if self.practice is practice:
@@ -394,6 +396,11 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
         graph = practice.reading.graph if practice is not None else None
         if graph is not None:
             graph.schema_edges.sync()
+            self._links_followed()
+
+    def _links_followed(self) -> None:
+        """Have the practice's reading follow the links this object writes as text, the relationships it reads itself
+        (``PracticeNodeTypes.read_kinds``), as a read of its file does; an object that writes none follows none."""
 
 
 # How many schema_sync_paused blocks are open; rebuilds resume when the outermost one closes.

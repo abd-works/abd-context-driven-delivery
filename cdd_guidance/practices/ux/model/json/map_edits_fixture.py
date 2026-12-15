@@ -38,7 +38,7 @@ _MAP = {
     "name": "Shop", "scope": "[Sell Books](#sell-books)", "position_settings": ["line"], "story_references": ["stories/browse.js"],
     "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]},
     "screens": [
-        _screen("Book List", story_keys=[f"[Browse Book List](#{shop.BROWSE})"], scenario_keys=[shop.SCENARIO_LINK], inactive_tabs=["Basket"],
+        _screen("Book List", shows=[f"[Browse Book List](#{shop.BROWSE})"], shows_scenarios=[shop.SCENARIO_LINK], inactive_tabs=["Basket"],
                 domain_terms=[BOOK_TERM], state={"page": "home"},
                 interactions=[{"name": OPENS_LIST, "trigger": "open", "pair": {"when": shop.OPENS, "thens": [shop.LISTED, shop.SORTED]}, "state": {"page": "list"}}],
                 regions=[

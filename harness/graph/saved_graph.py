@@ -52,9 +52,11 @@ WRITTEN_IN_FACT = "written_in"
 # and which a graph of shape 10 lacks for every member; shape 12 keeps the types a member answers whatever member a read
 # asked first (*AnswerGroups*) and the edges a refresh carried to the nodes it read again, where a graph of shape 11 may
 # keep an answer read in another order; shape 13 keeps a node of its own for each source file that does not parse
-# (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``). A node is named by its path, so an ``identity`` key an older
-# graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 13
+# (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``); shape 14 names what a UX screen or
+# control shows ``shows`` and ``shows_scenarios``, its facts and its edges alike, where shape 13 kept the facts as
+# ``story_keys`` and ``scenario_keys`` and the scenarios' edges as ``showsScenarios``. A node is named by its path, so an
+# ``identity`` key an older graph.json still writes on a node is not read.
+SAVED_SHAPE_VERSION = 14
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.

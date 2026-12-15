@@ -50,7 +50,7 @@ with description("a relationship a practice's schema declares between its nodes 
             expect(self.links.how_kept(self.practices["ux"], "screen", _relationship(self.practices["ux"], "screen", "regions"))).to(equal(PLACING))
 
         with it("should be written for the scenarios a screen shows"):
-            expect(self.links.how_kept(self.practices["ux"], "screen", _relationship(self.practices["ux"], "screen", "showsScenarios"))).to(equal(WRITTEN))
+            expect(self.links.how_kept(self.practices["ux"], "screen", _relationship(self.practices["ux"], "screen", "shows_scenarios"))).to(equal(WRITTEN))
 
         with it("should be the back record of the screens showing a story"):
             expect(self.links.how_kept(self.practices["stories"], "story", _relationship(self.practices["stories"], "story", "shownOn"))).to(equal(BACK))

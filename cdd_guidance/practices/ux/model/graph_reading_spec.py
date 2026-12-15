@@ -71,7 +71,7 @@ _UX_MAP = {
         {
             "name": "Book List",
             "layout": "list",
-            "story_keys": [_STORY_LINK],
+            "shows": [_STORY_LINK],
             "domain_terms": [_BOOK_TERM],
             "regions": [
                 {
@@ -82,8 +82,8 @@ _UX_MAP = {
                             "name": "Open book",
                             "control_type": "button",
                             "label": "Open",
-                            "story_keys": [_STORY_LINK],
-                            "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
+                            "shows": [_STORY_LINK],
+                            "shows_scenarios": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
                             "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}, "pair": _OPEN_PAIR}],
                         },
                         {
@@ -98,8 +98,8 @@ _UX_MAP = {
                 }
             ],
         },
-        {"name": "Home", "layout": "stack", "story_keys": [_VIEW_BOOK, _WISH_FOR_BOOK], "domain_terms": ["Book"], "regions": []},
-        {"name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_SCENARIO_FROM_PROJECT], "regions": []},
+        {"name": "Home", "layout": "stack", "shows": [_VIEW_BOOK, _WISH_FOR_BOOK], "domain_terms": ["Book"], "regions": []},
+        {"name": "Book Details", "layout": "stack", "shows": [_LINK_FROM_PROJECT], "shows_scenarios": [_SCENARIO_FROM_PROJECT], "regions": []},
     ],
     "transitions": [{"name": "Open book", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-details"}, "trigger": "Open book", "nav_type": "action"}],
     "content_types": [{"name": "Book Card", "hierarchy": "Book List > Book"}],
@@ -164,7 +164,7 @@ _STATES_MAP = {
     "name": "Shelf",
     "screens": [{
         "name": "Book Shelf",
-        "story_keys": [_STORY_LINK],
+        "shows": [_STORY_LINK],
         "state": {"page": "shelf"},
         "interactions": [{"name": "open the list", "pair": {"when": _OPENS_LIST, "thens": [_STEP_LINK]},
                           "state": {"page": "list", "sheetOpen": True}}],
@@ -191,8 +191,8 @@ _NOT_MAPS = {
 # kept as written for shown-links-name-a-node to report (card 24442dc53aa9), as a refused read hid them from every rule.
 _HEADLESS_LINK = f"[Browse Book List › List every book](../{_STORY_FILE})"
 _PATHLESS_MAPS = {
-    "keyed/ux.json": json.dumps({"name": "Keyed", "screens": [{"name": "Shelf", "story_keys": ["Browse Book List"]}]}),
-    "headless/ux.json": json.dumps({"name": "Headless", "screens": [{"name": "Shelf", "scenario_keys": [_HEADLESS_LINK]}]}),
+    "keyed/ux.json": json.dumps({"name": "Keyed", "screens": [{"name": "Shelf", "shows": ["Browse Book List"]}]}),
+    "headless/ux.json": json.dumps({"name": "Headless", "screens": [{"name": "Shelf", "shows_scenarios": [_HEADLESS_LINK]}]}),
 }
 
 
@@ -275,10 +275,10 @@ with description("a UX map read into the graph") as self:
             expect(files & {_BOARD_FILE, _SAVED_BOARD_FILE, "bookshop/.context/information-architecture.drawio", "bookshop/.context/ux-context.md"}).to(equal(set()))
 
         with it("should keep what a control serves as the file writes it"):
-            expect(self.shop.node("Control", "Open book").get_fact("scenario_keys")).to(equal([_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING]))
+            expect(self.shop.node("Control", "Open book").get_fact("shows_scenarios")).to(equal([_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING]))
 
         with it("should join a control to no scenario while the graph reads no Stories"):
-            expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Open book"))).to(equal([]))
+            expect(self.shop.linked("shows_scenarios", self.shop.node("Control", "Open book"))).to(equal([]))
 
         with it("should read no map from a drawing or a JSON file of another kind"):
             files = {node.source.file for node in self.shop.ux.nodes()}
@@ -348,7 +348,7 @@ with description("a UX map read into the graph") as self:
             expect(self.shop.linked("shows", self.shop.node("Control", "Open book"))).to(equal([("Story", "Browse Book List")]))
 
         with it("should join a control to the scenario its link's path names, and to none for a path no node is at"):
-            expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Open book"))).to(equal([("Scenario", "List every book")]))
+            expect(self.shop.linked("shows_scenarios", self.shop.node("Control", "Open book"))).to(equal([("Scenario", "List every book")]))
 
         with it("should join each scenario to the controls and screens it is shown on"):
             scenario = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Scenario") if node.name == "List every book")
@@ -503,7 +503,7 @@ with description("a UX map read into the graph") as self:
 
         with it("should name no story, scenario or step by its text"):
             facts = {node["type"]: node["facts"] for node in self.slice["practices"]["ux"]["nodes"] if node["type"] in ("Screen", "Interaction")}
-            expect([(kind, name) for kind, held in facts.items() for name in ("story_keys", "scenario_keys", "step_pair") if name in held]).to(equal([]))
+            expect([(kind, name) for kind, held in facts.items() for name in ("shows", "shows_scenarios", "step_pair") if name in held]).to(equal([]))
 
         with it("should read the state back at the step's node"):
             expect(ShownPlaces(self.shop.graph).state_at(self.when, self.screen)).to(equal({"page": "list", "sheetOpen": True}))
@@ -562,7 +562,7 @@ with description("a UX map read into the graph") as self:
             nested = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(_UX_MAP, indent=2) + "\n"})
             sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
             home = next(node for node in sliced["practices"]["ux"]["nodes"] if node["type"] == "Screen" and node["name"] == "Home")
-            home.setdefault("facts", {})["story_keys"] = [_LINK_WITHOUT_PATH]
+            home.setdefault("facts", {})["shows"] = [_LINK_WITHOUT_PATH]
             self.shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
 
         with it("should still read every other map, joining its screens to the stories they show"):
@@ -579,7 +579,7 @@ with description("a UX map read into the graph") as self:
             nested = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(_UX_MAP, indent=2) + "\n"})
             sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
             home = next(node for node in sliced["practices"]["ux"]["nodes"] if node["type"] == "Screen" and node["name"] == "Home")
-            home.setdefault("facts", {})["story_keys"] = [_LINK_WITHOUT_PATH]
+            home.setdefault("facts", {})["shows"] = [_LINK_WITHOUT_PATH]
             self.shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
 
         with it("should still read every other map, joining its screens to the stories they show"):
@@ -592,7 +592,7 @@ with description("a UX map read into the graph") as self:
     with context("from a project of which only the map's file is read again"):
         with before.all:
             self.shop = Bookshop(("ux", "stories"))
-            changed = dict(_UX_MAP, screens=[*_UX_MAP["screens"], {"name": "Cart", "story_keys": [_VIEW_BOOK], "regions": []}])
+            changed = dict(_UX_MAP, screens=[*_UX_MAP["screens"], {"name": "Cart", "shows": [_VIEW_BOOK], "regions": []}])
             (self.shop.root / _MAP_FILE).write_text(json.dumps(changed, indent=2) + "\n", encoding="utf-8")
             self.shop.graph.refresh([_MAP_FILE])
 
@@ -654,6 +654,6 @@ with description("a UX map read into the graph") as self:
         with it("should report each link against shown-links-name-a-node as naming no path"):
             expect(sorted(hit for hit in self.shop.hits("shown-links-name-a-node") if "'Shelf'" in hit)).to(equal(sorted([
                 f"Screen 'Shelf' shows {_HEADLESS_LINK}, which names no path: write it as a markdown link to the scenario's path, "
-                "[key](#epic/story/scenario) (screen.relink, relation showsScenarios), or take it out (screen.unlink).",
+                "[key](#epic/story/scenario) (screen.relink, relation shows_scenarios), or take it out (screen.unlink).",
                 "Screen 'Shelf' shows Browse Book List, which names no path: write it as a markdown link to the story's path, "
                 "[key](#epic/story) (screen.relink, relation shows), or take it out (screen.unlink)."])))

@@ -52,11 +52,11 @@ _FILES = {
 }
 _MAP_FILE = "shop/ux.json"
 _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
-    {"name": "Book List", "story_keys": [_STORY_LINK], "scenario_keys": [_PICK_LINK], "state": {"page": "home"},
+    {"name": "Book List", "shows": [_STORY_LINK], "shows_scenarios": [_PICK_LINK], "state": {"page": "home"},
      "interactions": [{"name": "open the list", "pair": {"when": _OPENS, "thens": [_LISTED]}, "state": {"page": "list"}}],
      "regions": [
          {"name": "Books", "area": "main", "controls": [
-             {"name": "Open", "control_type": "button", "scenario_keys": [_PICK_LINK],
+             {"name": "Open", "control_type": "button", "shows_scenarios": [_PICK_LINK],
               "interactions": [{"name": "pick Dune", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "book"}}]},
              {"name": "Sort", "control_type": "button"}]},
          {"name": "Filters"}]},
@@ -263,12 +263,12 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("story and scenario links added to a control"):
         with before.all:
             self.shop = _Shop()
-            for relation, target in (("showsScenarios", _SORT_LINK), ("shows", _STORY_LINK), ("showsScenarios", _SORT_LINK)):
+            for relation, target in (("shows_scenarios", _SORT_LINK), ("shows", _STORY_LINK), ("shows_scenarios", _SORT_LINK)):
                 _call(self.shop.tool(JsonControl, "Control", "Sort"), "link", relation, target)
 
         with it("should write each once on the control's record"):
             written = self.shop.record("Book List", "Books", "Sort")
-            expect((written["story_keys"], written["scenario_keys"])).to(equal(([_STORY_LINK], [_SORT_LINK])))
+            expect((written["shows"], written["shows_scenarios"])).to(equal(([_STORY_LINK], [_SORT_LINK])))
 
         with it("should show the scenario on the control on the graph"):
             expect(self.shop.shown_on(_SORT)).to(equal(["Sort"]))
@@ -301,7 +301,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should write its controls, with their links and interactions, under it"):
             written = self.shop.record("Book Details", "Books", "Open")
-            expect((written["scenario_keys"], written["interactions"][0]["pair"]["when"])).to(equal(([_PICK_LINK], _PICKS)))
+            expect((written["shows_scenarios"], written["interactions"][0]["pair"]["when"])).to(equal(([_PICK_LINK], _PICKS)))
 
         with it("should hold it under the other screen on the graph"):
             expect(self.shop.node("Region", "Books").path).to(equal("shop/book-details/books"))
@@ -347,7 +347,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should write it, with its links and interactions, last among the other region's controls"):
             written = self.shop.record("Book Details", "Details")["controls"]
-            expect([(each["name"], each.get("scenario_keys"), len(each.get("interactions", []))) for each in written]).to(
+            expect([(each["name"], each.get("shows_scenarios"), len(each.get("interactions", []))) for each in written]).to(
                 equal([("Back", [], 0), ("Open", [_PICK_LINK], 1)]))
 
         with it("should hold it under the other region on the graph, its interaction paired"):
@@ -445,7 +445,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should keep every link on the screen"):
             written = self.shop.record("Book List")
-            expect((written["story_keys"], written["scenario_keys"])).to(equal(([_STORY_LINK], [_PICK_LINK])))
+            expect((written["shows"], written["shows_scenarios"])).to(equal(([_STORY_LINK], [_PICK_LINK])))
 
     with context("a transition added to the map"):
         with before.all:

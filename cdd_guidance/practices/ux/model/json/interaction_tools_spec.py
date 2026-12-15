@@ -46,7 +46,7 @@ _FILES = {
 }
 _MAP_FILE = "shop/ux.json"
 _MAP = {"name": "Shop", "screens": [{
-    "name": "Book List", "story_keys": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
+    "name": "Book List", "shows": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
     "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button"}]}],
 }]}
 
@@ -55,7 +55,7 @@ _MAP = {"name": "Shop", "screens": [{
 _MAP_WRITTEN = JsonUxMap().parse(json.dumps(_MAP)).save()
 # The map with a second screen, Book Details, which shows nothing yet.
 _TWO_SCREENS_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
-    {**_MAP["screens"][0], "scenario_keys": [f"[Browse Book List › Pick a book](#{_SCENARIO})"]},
+    {**_MAP["screens"][0], "shows_scenarios": [f"[Browse Book List › Pick a book](#{_SCENARIO})"]},
     {"name": "Book Details", "state": {"page": "book"}}]})).save()
 # The map whose screen carries out both of the scenario's pairs under one name, as a hand or a regeneration wrote it.
 _SHARED_NAME_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{**_MAP["screens"][0], "interactions": [
@@ -301,10 +301,10 @@ with description("an interaction given its When→Then pair through a node tool"
             self.screens = json.loads(self.shop.text)["screens"]
 
         with it("should take the links off the screen's record"):
-            expect((self.screens[0]["story_keys"], self.screens[0]["scenario_keys"])).to(equal(([], [])))
+            expect((self.screens[0]["shows"], self.screens[0]["shows_scenarios"])).to(equal(([], [])))
 
         with it("should write them on the other screen's record"):
-            expect((self.screens[1]["story_keys"], self.screens[1]["scenario_keys"])).to(equal((
+            expect((self.screens[1]["shows"], self.screens[1]["shows_scenarios"])).to(equal((
                 [f"[Browse Book List](#{_BROWSE})"], [f"[Browse Book List › Pick a book](#{_SCENARIO})"])))
 
         with it("should show the story and the scenario on the other screen on the graph, and on it alone"):
@@ -358,11 +358,11 @@ _PICK = f"[Browse Book List › Pick a book](#{_SCENARIO})"
 _SORT = f"[Browse Book List › Sort the books](#{_BROWSE}/sort-the-books)"
 _STALE = f"[Browse Book List › Pick the book](#{_BROWSE}/pick-the-book)"
 _STALE_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
-    {**_MAP["screens"][0], "scenario_keys": [_PICK, _STALE], "step_keys": [_OPENS]}]})).save()
+    {**_MAP["screens"][0], "shows_scenarios": [_PICK, _STALE], "step_keys": [_OPENS]}]})).save()
 
 
 def _shows_scenarios(shop) -> list[str]:
-    return sorted(edge.child.name for edge in shop.graph.edges.from_parent("showsScenarios", shop.node("Screen", "Book List")))
+    return sorted(edge.child.name for edge in shop.graph.edges.from_parent("shows_scenarios", shop.node("Screen", "Book List")))
 
 
 with description("a screen's shows links changed through its tools"):
@@ -374,15 +374,15 @@ with description("a screen's shows links changed through its tools"):
             found = BY_SLUG["shown-links-name-a-node"].check(self.shop.node("Screen", "Book List"), None)
             expect([finding.message for finding in found]).to(equal([
                 f"Screen 'Book List' shows {_STALE}, whose path names no scenario on the story map: point it at the scenario's "
-                "path (screen.relink, relation showsScenarios), or take it out (screen.unlink)."]))
+                "path (screen.relink, relation shows_scenarios), or take it out (screen.unlink)."]))
 
     with context("a link taken out"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_WRITTEN)
-            inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE)
+            inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _STALE)
 
         with it("should take it off the screen's record, keeping the others"):
-            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+            expect(json.loads(self.shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK]))
 
         with it("should leave the screen showing the scenarios it showed on the graph"):
             expect(_shows_scenarios(self.shop)).to(equal(["Pick a book"]))
@@ -396,7 +396,7 @@ with description("a screen's shows links changed through its tools"):
             self.text = self.shop.text
 
         with it("should refuse it, naming what the screen shows"):
-            expect(lambda: inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "showsScenarios", _SORT)).to(raise_error(LinkNotHeld))
+            expect(lambda: inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _SORT)).to(raise_error(LinkNotHeld))
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))
@@ -404,10 +404,10 @@ with description("a screen's shows links changed through its tools"):
     with context("a link pointed at the path of another scenario"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_WRITTEN)
-            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _SORT)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _STALE, _SORT)
 
         with it("should write the new link in the old one's place on the screen's record"):
-            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
+            expect(json.loads(self.shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK, _SORT]))
 
         with it("should show the scenario it names on the graph"):
             expect(_shows_scenarios(self.shop)).to(equal(["Pick a book", "Sort the books"]))
@@ -418,7 +418,7 @@ with description("a screen's shows links changed through its tools"):
             self.text = self.shop.text
 
         with it("should refuse it, naming the path"):
-            expect(lambda: inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))).to(
+            expect(lambda: inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))).to(
                 raise_error(LinkNotWritable, contain(f"{_BROWSE}/pick-it")))
 
         with it("should leave the file as it was"):
@@ -451,24 +451,24 @@ with description("a screen's shows links changed through its tools"):
 # Card 24442dc53aa9: relinking to a path the node already shows later in its list left a duplicate.
 _PICK_RETITLED = f"[Pick a book](#{_SCENARIO})"
 _STALE_FIRST_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
-    {**_MAP["screens"][0], "scenario_keys": [_STALE, _PICK]}]})).save()
+    {**_MAP["screens"][0], "shows_scenarios": [_STALE, _PICK]}]})).save()
 
 with description("a screen's shows link pointed at a path it already shows later in its list"):
     with context("written as the screen holds it"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
-            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _PICK)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _STALE, _PICK)
 
         with it("should write the link once, in the old one's place"):
-            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+            expect(json.loads(self.shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK]))
 
     with context("written with other words for the same path"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
-            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _PICK_RETITLED)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "shows_scenarios", _STALE, _PICK_RETITLED)
 
         with it("should keep one link to the path, the one it was pointed at, matched by its path and not its words"):
-            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK_RETITLED]))
+            expect(json.loads(self.shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK_RETITLED]))
 
 
 # Card 24442dc53aa9: a link that names no path at all was skipped by shown-links-name-a-node, so nothing reported it.
@@ -476,19 +476,19 @@ _BARE_KEY = "Browse Book List › Pick a book"
 _NO_PATH = "[Browse Book List › Pick a book](browse_books_story.test.md)"
 _ANCHORED = f"[Browse Book List › Pick a book](#{_SCENARIO}#then)"
 _MALFORMED_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
-    {**_MAP["screens"][0], "scenario_keys": [_PICK]}]})).save()
+    {**_MAP["screens"][0], "shows_scenarios": [_PICK]}]})).save()
 
 
 def _with_scenario_links(*links: str) -> str:
     """The map whose screen shows links, written into its JSON document as a hand or an old map wrote them."""
     data = json.loads(_MALFORMED_WRITTEN)
-    data["screens"][0]["scenario_keys"] = [_PICK, *links]
+    data["screens"][0]["shows_scenarios"] = [_PICK, *links]
     return json.dumps(data, indent=2) + "\n"
 
 
 def _names_no_path(link: str) -> str:
     return (f"Screen 'Book List' shows {link}, which names no path: write it as a markdown link to the scenario's path, "
-            "[key](#epic/story/scenario) (screen.relink, relation showsScenarios), or take it out (screen.unlink).")
+            "[key](#epic/story/scenario) (screen.relink, relation shows_scenarios), or take it out (screen.unlink).")
 
 
 with description("a screen's shows links that name no path"):
@@ -510,13 +510,13 @@ with description("a screen's shows links that name no path"):
 
     with it("should take out a link that names no path, matched as it is written"):
         shop = _Shop(map_written=_with_scenario_links(_BARE_KEY))
-        inspect.unwrap(Screen.unlink)(shop.node("Screen", "Book List"), "showsScenarios", _BARE_KEY)
-        expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+        inspect.unwrap(Screen.unlink)(shop.node("Screen", "Book List"), "shows_scenarios", _BARE_KEY)
+        expect(json.loads(shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK]))
 
     with it("should point a link that names no path at a scenario's path"):
         shop = _Shop(map_written=_with_scenario_links(_ANCHORED))
-        inspect.unwrap(Screen.relink)(shop.node("Screen", "Book List"), "showsScenarios", _ANCHORED, _SORT)
-        expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
+        inspect.unwrap(Screen.relink)(shop.node("Screen", "Book List"), "shows_scenarios", _ANCHORED, _SORT)
+        expect(json.loads(shop.text)["screens"][0]["shows_scenarios"]).to(equal([_PICK, _SORT]))
 
 
 # Card 24442dc53aa9: no screen of the canvas's ux.json links an outline's example (checked against the real graph), so a
@@ -535,7 +535,7 @@ with description("a screen's scenario link written to the path of an outline's e
         self.text = self.shop.text
 
     with it("should be refused by link, as no scenario is at that path"):
-        expect(lambda: inspect.unwrap(Screen.link)(self.shop.node("Screen", "Book List"), "showsScenarios", self.example_link)).to(
+        expect(lambda: inspect.unwrap(Screen.link)(self.shop.node("Screen", "Book List"), "shows_scenarios", self.example_link)).to(
             raise_error(LinkNotWritable))
 
     with it("should leave the file as it was"):
@@ -551,7 +551,7 @@ with description("a screen's scenario link written to the path of an outline's e
 _STALE_STEP = _step("step-7", "a step the scenario lost")
 _STEPS_ALONE_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{
     **_MAP["screens"][0], "step_keys": [_OPENS, _STALE_STEP], "step_states": {_OPENS: {"page": "list"}},
-    "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "scenario_keys": [_PICK, _STALE],
+    "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "shows_scenarios": [_PICK, _STALE],
                                                 "step_keys": [_PICKS, _STALE_STEP]}]}]}]})).save()
 
 
@@ -630,15 +630,15 @@ def _refused(call, *arguments):
 # Card 24442dc53aa9: each tool's refusals on a control, as on a screen.
 with description("a control's shows and steps-alone tools refusing an edit"):
     with it("should refuse to take out a link it does not show, leaving the file as it was"):
-        refused, _, kept = _refused(Control.unlink, "showsScenarios", _SORT)
+        refused, _, kept = _refused(Control.unlink, "shows_scenarios", _SORT)
         expect((refused, kept)).to(equal((LinkNotHeld, True)))
 
     with it("should refuse to relink a link it does not show"):
-        refused, _, kept = _refused(Control.relink, "showsScenarios", _SORT, _PICK)
+        refused, _, kept = _refused(Control.relink, "shows_scenarios", _SORT, _PICK)
         expect((refused, kept)).to(equal((LinkNotHeld, True)))
 
     with it("should refuse to point a link at a path that names no scenario, naming the path"):
-        refused, said, kept = _refused(Control.relink, "showsScenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))
+        refused, said, kept = _refused(Control.relink, "shows_scenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))
         expect((refused, f"{_BROWSE}/pick-it" in said, kept)).to(equal((LinkNotWritable, True, True)))
 
     with it("should refuse to take out a field of steps served alone it does not hold, naming those it holds"):

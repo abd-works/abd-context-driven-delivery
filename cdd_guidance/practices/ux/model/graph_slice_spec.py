@@ -35,7 +35,7 @@ _BROWSE = f"[Browse Book List](#{_BROWSE_PATH})"
 _WHEN = f"[{_KEY}the Customer opens the book list](#{_BROWSE_PATH}/list-every-book/step-2)"
 _THEN = f"[{_KEY}every book is listed](#{_BROWSE_PATH}/list-every-book/step-3)"
 _UX_MAP = {"name": "Shelf", "screens": [{
-    "name": "Book Shelf", "story_keys": [_BROWSE], "state": {"page": "shelf"},
+    "name": "Book Shelf", "shows": [_BROWSE], "state": {"page": "shelf"},
     "interactions": [{"type": "Interaction", "name": "open the list", "trigger": "", "effect": "", "destination": None,
                       "pair": {"when": _WHEN, "thens": [_THEN]}, "state": {"page": "list"}}],
     "regions": [],
@@ -180,7 +180,7 @@ with description("a UX map kept as the graph's slice, after a refresh of the sto
 # them and as the map followed from the graph writes them back, so the rule reports them until a tool takes them out.
 _LONE_STATES = {_WHEN: {"page": "list"}, _THEN: {"page": "list", "sheetOpen": True}}
 _ALONE_MAP = {"name": "Shelf", "screens": [{
-    "name": "Book Shelf", "story_keys": [_BROWSE], "step_keys": [_WHEN],
+    "name": "Book Shelf", "shows": [_BROWSE], "step_keys": [_WHEN],
     "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "step_states": _LONE_STATES}]}],
 }]}
 
