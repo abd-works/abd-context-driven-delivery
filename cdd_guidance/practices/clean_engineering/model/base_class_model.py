@@ -1099,7 +1099,9 @@ class OoadClass(OoadNode):
         elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
         calls = KeptCalls(self.persisted_on, self._code_members())
         if not moved.parts_read_again(node, _MEMBER_KINDS):
-            raise OwnLinesNotWritten(self, "read_again")
+            # A person changed the code since the edit wrote it, so the class begins elsewhere: the whole file is read.
+            self._read_from_files_again([node.source.file])
+            return
         for member in self._code_members():
             for place in elsewhere.get(member.name, []):
                 member.written_at(place)

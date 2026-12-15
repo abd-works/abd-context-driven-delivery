@@ -22,6 +22,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import Memb
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
+from harness.graph.file_texts import FileTexts
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.markdown.format import Format
@@ -113,6 +114,29 @@ def _held_by_another_call(reads):
         holder.join(_HELD_SECONDS)
 
 
+# What a person writes at the top of the code while a tool edits it.
+_BY_HAND = "import os\nimport re\n"
+
+
+@contextmanager
+def _written_above_by_hand(file):
+    """A person writing lines at the top of file just after the first write a tool makes of it while the block runs,
+    before the graph reads what the tool wrote."""
+    write, waiting = FileTexts.write, [file.resolve()]
+
+    def written(texts, path, lines):
+        write(texts, path, lines)
+        if path.resolve() in waiting:
+            waiting.clear()
+            file.write_text(_BY_HAND + file.read_text(encoding="utf-8"), encoding="utf-8")
+
+    FileTexts.write = written
+    try:
+        yield
+    finally:
+        FileTexts.write = write
+
+
 def _projects_closed() -> None:
     """Close every project open, each once the writes waiting after its edits' answers are made: a project whose folder
     went first left them failing on files that were gone, printed beside the examples as if one had failed."""
@@ -176,6 +200,13 @@ class _ToolsProject:
         """Have the graph read file, then write new in place of old in it, as a person's editor does, the graph not told."""
         self.read(file)
         (self.root / file).write_text(self.text(file).replace(old, new), encoding="utf-8")
+
+    def members_held(self, path: str) -> list[tuple[str, int]]:
+        """The name and first line of each member the session's graph holds under the class at path, by name."""
+        graph = ToolCall({}, self.root).session.session_graph.graph
+        in_graph = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering").reading.in_graph
+        held = next(each for each in in_graph.nodes("OoadClass") if each.path == path)
+        return sorted((child.name, child.source.start_line) for child in in_graph.edge_index.direct_children(held))
 
     def waiting(self, format: str) -> list[str]:
         """The operation of each change still waiting for format in the session's change log."""
@@ -301,6 +332,17 @@ with description("a class of a module's model markdown that code declares too, n
 
         with it("should declare the member in the code"):
             expect(self.added.count("def close(")).to(equal(1))
+
+        with context("then another, while a person writes lines above the class"):
+            with before.all:
+                self.written = _ToolsProject(("markdown", "python"), files=_DECORATED)
+                self.written.read(_CODE)
+                with _written_above_by_hand(self.written.root / _CODE):
+                    self.written.call("ooad-class.new_member", file=_CODE, read_path=_QUEUE, declaration="close(): None")
+                    self.written.settled()
+
+            with it("should hold the class as a read of the file does, the person's lines kept"):
+                expect((self.written.text(_CODE).startswith(_BY_HAND), self.written.members_held(_QUEUE))).to(equal((True, [("close", 11), ("show", 8)])))
 
         with context("then that member taken off"):
             with before.all:

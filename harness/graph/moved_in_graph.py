@@ -215,9 +215,11 @@ class MovedInGraph:
         with what is under it, as a removal drops it, and each part the file as it now reads begins within node's lines
         where the graph holds no node read from this file taken under node, as an addition takes it, in the order of
         their lines, before the parts another file gives node that followed them; node itself, and what the graph holds
-        of it from other files, kept. Whether the practice reads additions, and so took it."""
+        of it from other files, kept. Whether the practice reads additions and the file still begins node where the
+        graph holds it, and so took it: in a file a person wrote lines above node in meanwhile, node's own first line
+        stands among its lines, and node taken as a part of itself is a walk up its parents that never ends."""
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
-        if parts is None:
+        if parts is None or getattr(parts.part_at_line(node.source.start_line), "name", None) != node.name:
             return False
         dropped = [edge.child for edge in self._parts_of(node) if edge.child.type in kinds and self._is_read_here(edge.child)]
         following = self._following(node, dropped)
