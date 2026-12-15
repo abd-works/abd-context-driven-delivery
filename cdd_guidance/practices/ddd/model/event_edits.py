@@ -49,9 +49,10 @@ class PublishedEvent:
             aggregate.consumed_events = [name if each == self._name else each for each in aggregate.consumed_events]
             for block in aggregate.classes:
                 block.reference_renamed(self._name, name)
-        for each in (card, listed):
-            if each is not None:
-                each.name = name
+        if card is not None:
+            card.called(name)
+        if listed is not None:
+            listed.name = name
 
     @property
     def reacting(self) -> list[str]:
