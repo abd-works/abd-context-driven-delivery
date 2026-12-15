@@ -114,8 +114,8 @@ class HeadingNodeLines(NodeLines):
         """Move its heading, the lines under it and every epic or story under it to just before other's heading, each
         heading among them raised or lowered by as many levels as other's heading stands above or below its own; whether
         it moved, which it does not when other is under it, when either is written as indented lines with no heading
-        marks, or when its heading and description end the file or meet the next heading without a blank line, which a
-        move puts before another node."""
+        marks, or when its heading and description meet the next heading without a blank line, which a move puts before
+        another node."""
         lines = self._stripped
         start, end = self._span_with_under
         target = self.start_of(other)
@@ -133,7 +133,7 @@ class HeadingNodeLines(NodeLines):
             # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
             # move.
             end = own
-        elif lines[end - 1].strip() and not (end == len(lines) and start > 1 and not self._listed_above(lines, target)):
+        elif lines[end - 1].strip() and not (end == len(lines) and start > 1):
             return False
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]

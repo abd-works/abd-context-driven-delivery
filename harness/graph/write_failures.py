@@ -124,7 +124,7 @@ class PutBackOn:
 
     @property
     def said(self) -> str:
-        return f"{self.drawing} was drawn again for an edit, which did not keep every place a person gave on it. {' '.join(self.places)}"
+        return f"{self.drawing} was drawn again for an edit. {' '.join(self.places)}"
 
 
 class WriteFailuresTold(ABC):

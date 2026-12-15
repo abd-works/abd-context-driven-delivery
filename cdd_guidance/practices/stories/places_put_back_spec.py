@@ -15,7 +15,9 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 from harness.installation.data_class import data_of
 from harness.drawio import DrawioFile
+from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_places import MAY_HAVE_BEEN_PUT_BACK, DrawnPlaces
+from harness.graph.render_stamps import RenderStamps
 from harness.guidance.cells_placed import CellsPlaced, PlacedCell
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
@@ -200,6 +202,26 @@ with description("a story map or thin slice rendered over a drawing a person cha
         with it("should say so at the first render that moves them, when an earlier one moved nothing"):
             held = [drawn.changed("Pay For Cart", down=down).with_no_record().drawn_again() for drawn, down in zip(self.maps, (120, 360))]
             expect([(drawn.put_back, drawn.drawn_again(_CHECK_OUT_FIRST).put_back) for drawn in held]).to(equal([([], [MAY_HAVE_BEEN_PUT_BACK])] * 2))
+
+
+with description("a story map's drawing an edit draws again") as self:
+    with before.all:
+        made = SPEC_FOLDERS.since()
+        self.told = {}
+        formats = Stories("story_map").formats
+        for format in _FORMATS:
+            drawing = (Path(SPEC_FOLDERS.made(prefix="edit-put-back-")) / "story-map").with_suffix(Format(format).extension)
+            told = self.told[format] = []
+            stamps = RenderStamps(put_back=lambda put_back, told=told: told.append(put_back.said))
+            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_STORY_MAP), None)
+            dragged = _Drawing(format, False, drawing.read_text(encoding="utf-8")).changed("Add Book", right=2700).text
+            drawing.write_bytes(dragged.encode("utf-8"))
+            stamps.stamp(drawing, dragged)
+            DrawnAgain(stamps, drawing, Format(format)).drawn(formats, MarkdownStoryMap().parse(_NEW_SUB_EPIC), None)
+        made.remove()
+
+    with it("should tell the card the edit's draw put back"):
+        expect([(len(told), "'Add Book'" in told[0]) for told in self.told.values()]).to(equal([(1, True)] * 2))
 
 
 with description("a render that put back a card a person moved") as self:

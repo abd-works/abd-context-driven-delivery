@@ -248,7 +248,7 @@ class SessionGraph(WriteFailuresTold):
     def places_put_back(self, put_back: PutBackOn) -> None:
         """Tell the chat which places a person gave the cards of a drawing an edit's draw did not keep, so the person
         puts back by hand those they want."""
-        self._told(put_back.said, "Tell the person each place named. Nothing is lost but the places; a card moved by hand again stays where the map has it under its own sub-epic.")
+        self._told(put_back.said, "Tell the person: nothing is lost but the places, and nothing needs fixing. A card dragged again stays while it is under its own sub-epic's bar.")
 
     def no_space(self, said: str) -> None:
         """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the

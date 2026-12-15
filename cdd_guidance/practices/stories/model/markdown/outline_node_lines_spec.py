@@ -303,3 +303,25 @@ with description("an epic just added on the last line of an outline story map, a
 
         with it("should give its heading's new line as where it is read from"):
             expect(self.nodes["Manage Comments"].source.start_line).to(equal(9))
+
+
+with description("an epic added with a story of its own, ending an outline story map that lists every other heading on the line after another's"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text("# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n\n## (E) Gift Wrap\n\n### (S) Clerk --> Wrap Book\n", encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("moved before an epic listed on the line after a story of the epic above it (card 9b99bbcde8f2)"):
+        with before.each:
+            OutlineNodeLines(self.nodes["Gift Wrap"], self.graph.file_texts).moved_before(self.nodes["Pay"])
+
+        with it("should put it and its story before that epic, every other line as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(
+                "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n\n## (E) Gift Wrap\n\n### (S) Clerk --> Wrap Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n"))
