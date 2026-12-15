@@ -45,18 +45,20 @@ export class ExplorerFilter {
     return this.state.panelFilter.current === 'null';
   }
 
-  // Reads the trees the filter keeps, again when it changed while they were read.
+  // Reads the trees the filter keeps, again when it changed while they were read, then the connectors they offer, which
+  // the trees never wait for.
   async show(): Promise<void> {
     for (;;) {
       const asked = this.asked;
       const panelFilter = JSON.parse(this.state.panelFilter.current) as PanelFilter;
       const wanted = panelFilter && { ...panelFilter, ...connectorFilter(this.state.latestChosen.current) };
       const trees = wanted ? ((await graphs.explorerTrees(wanted)) ?? []) : [];
-      const choices = panelFilter ? await graphs.filterChoices([], panelFilter.types ?? []) : null;
       if (asked !== this.asked) continue;
       this.state.shown.current = wanted;
-      this.state.offered[1](choices?.relationships ?? []);
-      return this.state.trees[1](new ExplorerTrees(trees));
+      this.state.trees[1](new ExplorerTrees(trees));
+      const choices = panelFilter ? await graphs.filterChoices([], panelFilter.types ?? []) : null;
+      if (asked !== this.asked) continue;
+      return this.state.offered[1](choices?.relationships ?? []);
     }
   }
 
@@ -79,18 +81,13 @@ export class ExplorerFilter {
     await this.showAgain();
   }
 
-  // The entries a closed entry left out, read with the filter the trees were read with, put in its place. Trees read
-  // with another filter meanwhile leave the same entry out, so it is read again for them.
+  // The entries a closed entry left out, read with the filter the trees were read with, put in its place. An answer for
+  // trees read with another filter since is dropped: the tree asks again for each open entry of the new ones.
   async openBranch(nodeId: string): Promise<void> {
     try {
-      for (;;) {
-        const { current } = this.state.shown;
-        if (!current) return;
-        const branch = await graphs.explorerBranch(nodeId, current);
-        if (current !== this.state.shown.current) continue;
-        if (branch) this.state.trees[1]((trees) => trees.withBranch(branch));
-        return;
-      }
+      const { current } = this.state.shown;
+      const branch = current && (await graphs.explorerBranch(nodeId, current));
+      if (branch && current === this.state.shown.current) this.state.trees[1]((trees) => trees.withBranch(branch));
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
     }

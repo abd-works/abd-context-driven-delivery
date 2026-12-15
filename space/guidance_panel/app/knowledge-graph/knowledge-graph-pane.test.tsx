@@ -1338,6 +1338,41 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(screen.getByText('AccountCredentials')).toBeTruthy();
   });
 
+  it('should read an entry opened as the filter changes with the new filter, its first answer arriving with the new trees', async () => {
+    const user = userEvent.setup();
+    const held: Record<string, () => void> = {};
+    const hold = (name: string) => new Promise<void>((resolve) => (held[name] = resolve));
+    answeredInstead.set('explorer_branch', async (body) => {
+      if (body.node_id === 'module-1' && !held.branch) await hold('branch');
+      return answer('explorer_branch', body);
+    });
+    answeredInstead.set('explorer_trees', async (body) => {
+      if (filters().length === 2) await hold('trees');
+      return answer('explorer_trees', body);
+    });
+    const CLASSES = { types: ['Module', 'OoadClass'] };
+    const WITH_OPERATIONS = { types: ['Module', 'OoadClass', 'Operation'] };
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(CLASSES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(WITH_OPERATIONS)} />);
+    await waitFor(() => expect(held.trees).toBeTruthy());
+    await expand(user, 'account');
+    await act(async () => {
+      held.branch!();
+      held.trees!();
+    });
+    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+    expect(calls.filter((call) => call.operation === 'explorer_branch').at(-1)?.body.filter).toEqual(WITH_OPERATIONS);
+    expect(screen.queryByTestId('tree-opening')).toBeNull();
+  });
+
+  it('should show the trees before the connectors they offer arrive', async () => {
+    answeredInstead.set('filter_choices', () => new Promise(() => undefined));
+    render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
+    expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
+  });
+
   it('should show no tree, say why, and ask for none while nothing is in what the panel has chosen', async () => {
     render(<PanesOfPage practicesOn="stories" nodeFilter="null" />);
     expect(await screen.findByText('Nothing is in the chosen stages, practices and formats.')).toBeTruthy();

@@ -56,16 +56,17 @@ type TreeRowProps = {
 function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
   const { trees, selectedIds, onSelect, onOpenBranch, editing } = row;
   const [open, setOpen] = useState(false);
-  const [opening, setOpening] = useState(false);
+  // The trees the entry's children were last asked for and answered, or failed to be.
+  const [answeredFor, setAnsweredFor] = useState<object | null>(null);
   const shown = entry.node;
   const leftOut = entry.children_left_out;
+  const opening = open && leftOut > 0 && answeredFor !== trees.firstRead;
   // An open entry whose answer left its children out reads them: when a person opens it, and when new trees, after a
   // change of filter, arrive under an entry already open. Until they answer, the entry says it is opening.
   useEffect(() => {
     if (!open || leftOut === 0) return;
-    setOpening(true);
-    void onOpenBranch(shown.node_id).finally(() => setOpening(false));
-  }, [open, leftOut, shown.node_id]);
+    void onOpenBranch(shown.node_id).finally(() => setAnsweredFor(trees.firstRead));
+  }, [open, leftOut, shown.node_id, trees.firstRead]);
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || entry.rules.length > 0 || leftOut > 0;
   const violating = trees.isViolating(entry);
   const isSelected = selectedIds.includes(shown.node_id);

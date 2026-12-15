@@ -36,11 +36,15 @@ export function rowsBelow(entry: ExplorerEntryData): BelowRow[] {
 export class ExplorerTrees {
   static readonly NONE = new ExplorerTrees([]);
 
-  constructor(readonly entries: ExplorerEntryData[]) {}
+  // firstRead is the same for trees a branch was put in as for those they came from, and another for trees read again.
+  constructor(
+    readonly entries: ExplorerEntryData[],
+    readonly firstRead: object = {},
+  ) {}
 
   // These trees with branch in place of the closed entry it opens: the one that left its children out, its home place.
   withBranch(branch: ExplorerEntryData): ExplorerTrees {
-    return new ExplorerTrees(this.entries.map((entry) => opening(entry, branch)));
+    return new ExplorerTrees(this.entries.map((entry) => opening(entry, branch)), this.firstRead);
   }
 
   // The rules the node nodeId runs, as its entry sends them; none for a node the trees do not hold.
