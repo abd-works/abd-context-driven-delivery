@@ -83,6 +83,22 @@ with description("a render's result") as self:
     with it("should name the member each migration is about"):
         expect([KeptMember(_FILE, "Cart").member, SignatureDiffers(_FILE, "Cart.add", "x").member]).to(equal(["Cart", "Cart.add"]))
 
+    # Card 8171655e763e: a story map drawn again answered 1.25 MB, 75 cells kept each listing the same 105 cells the
+    # render added. Each cell kept lists only the few added cells that share the most words with it.
+    with context("that kept a cell of a drawing after the render added many"):
+        with before.all:
+            added = [f"add-story-{each} 'Add Story {each} To Board'" for each in range(20)]
+            self.kept = KeptMember.from_added(_FILE, "add-file-to-practice 'Add File Or Folder To Practice'", [*added, "add-file-to-area 'Add File Or Folder To Area'"])
+
+        with it("should name first the added cell that shares the most words with it"):
+            expect(self.kept.may_have_replaced_it[0]).to(equal("add-file-to-area 'Add File Or Folder To Area'"))
+
+        with it("should name at most five of the cells added"):
+            expect(len(self.kept.may_have_replaced_it)).to(equal(5))
+
+    with it("should name no added cell that shares no word with the cell kept"):
+        expect(KeptMember.from_added(_FILE, "cart 'Cart'", ["order 'Order'"]).may_have_replaced_it).to(equal([]))
+
     # The person's ruling, 2026-11-22: what the source no longer holds is handed to an AI pass that decides by reading;
     # no rule tells what a render drew from what a person added, and who added or removed it plays no part.
     with it("should hand nothing to decide when it kept nothing"):

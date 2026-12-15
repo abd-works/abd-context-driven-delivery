@@ -79,7 +79,7 @@ class RenderedSections:
             kept = KeptDocument(self._format).onto(self._before.get(file, ""), "\n".join(texts))
             file.parent.mkdir(parents=True, exist_ok=True)
             write_keeping_line_ending(file, kept.text)
-            migrate += [KeptMember(file, each, kept.added) for each in kept.kept]
+            migrate += [KeptMember.from_added(file, each, kept.added) for each in kept.kept]
         return SavedFiles(rendered, list(placed), migrate)
 
     def _is_declared(self, file: Path) -> bool:
@@ -190,7 +190,7 @@ class RenderedFile:
         text = Whiteboard.published_to(text, board) if on_a_board else text
         self.path.parent.mkdir(parents=True, exist_ok=True)
         write_keeping_line_ending(self.path, text)
-        migrate: list[Migration] = [*(KeptMember(self.path, each, kept.added) for each in kept.kept), *(DroppedCell(self.path, each) for each in kept.dropped), *(UnjoinedNode(self.path, name) for name in rendered.unjoined)]
+        migrate: list[Migration] = [*(KeptMember.from_added(self.path, each, kept.added) for each in kept.kept), *(DroppedCell(self.path, each) for each in kept.dropped), *(UnjoinedNode(self.path, name) for name in rendered.unjoined)]
         if not on_a_board:
             return SavedFile(rendered, self.path, migrate)
         return SavedBoard(rendered, self.path, migrate, board, self._board_writes(board, text), Whiteboard.title_of(self.path))
