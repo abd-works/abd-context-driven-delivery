@@ -16,6 +16,10 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - An old draw.io drawing saved over CDD's edits: the edits leave the drawing and nobody is told. The markdown keeps them, and rendering the drawing again should put it right (not run). tools/drawio_viewer/drawio_viewer.py line 160 writes the file without checking whether it changed since it was opened. 115 drawings could meet it; no record of it happening.
 - After a hand save of a code file, domain-class.new_member on its classes is refused until graph.refresh, and the message does not say so.
 - ooad-class.remove through the code file also takes out words a person just wrote in that class, without saying so. No record of it happening.
+- A shared example is refused when a story test has a scenario its scenarios file lacks: 2 stories (2ddc36cd2d89).
+- scenario.rename_column where an outline has two example groups with the same columns, and `{held}` in a step's own table: no outline has either (874de10e2837).
+- story.write_missing_scenarios in TypeScript for a scenario with a Background of its own: no scenario has one (ff425e327432).
+- A step a person reworded by hand in a scenarios file the server has not read yet, then renamed by step.rename: the new words replace theirs with nothing said. Catching it means comparing with git's copy.
 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
