@@ -255,12 +255,15 @@ class MemberCallers:
         declaring = [each for each in map(self.code_index.class_declaring, self.overrides.members) if each is not None]
         built = dict.fromkeys(each for declared in declaring for each in (declared, *self.code_index.subclasses_of(declared)))
         named = re.compile(rf"""["'.]{re.escape(self._member.name)}["'.]""")
-        files = [path for path, text in self._references.code_texts() if path.suffix == ".py" and named.search(text)]
-        for declared in built if files else ():
+        files = [path for path, text in self._references.code_texts() if path.suffix == ".py" and self._member.name in text and named.search(text)]
+        for declared in built:
+            naming = re.compile(rf"\b{re.escape(declared.name)}\b")
+            beside = [file for file in files if declared.name in (text := self._references.text_of(file)) and naming.search(text) and file not in self._unread]
+            if not beside:
+                continue
             _importers, passing = self._references.importers_of(declared.name, declared.source.file)
-            for file in files:
-                if re.search(rf"\b{re.escape(declared.name)}\b", self._references.text_of(file)) and file not in self._unread:
-                    self.places.setdefault(file, set()).update(self._names_in(file).members_as_text(declared.name, passing, self._member.name))
+            for file in beside:
+                self.places.setdefault(file, set()).update(self._names_in(file).members_as_text(declared.name, passing, self._member.name))
 
     def _is_constructed(self, declared: "Node") -> bool:
         """Whether declared, a class of the code, writes a constructor or extends a class that does."""
