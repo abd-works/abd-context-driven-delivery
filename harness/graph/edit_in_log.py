@@ -4,6 +4,7 @@ of them is written: each file's text before and after, and which process makes t
 from __future__ import annotations
 
 import base64
+import hashlib
 import functools
 import json
 import os
@@ -11,8 +12,12 @@ import uuid
 import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from harness.process.process import RunningProcess
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
 
 # How a file's bytes are read as text and written again as they were, also those of a file that is not UTF-8.
 LOSSLESS = "surrogateescape"
@@ -31,6 +36,12 @@ def with_endings_of(text: str, held: str) -> str:
     """text with the line endings and the byte-order mark of held, the file's text now."""
     marked = _BYTE_ORDER_MARK if held.startswith(_BYTE_ORDER_MARK) else ""
     return marked + (_plain(text).replace("\n", "\r\n") if "\r\n" in held else _plain(text))
+
+
+def text_mark(text: str | None) -> str:
+    """What tells one text of a file from another, the same for two that are the same text (``same_text``); empty for
+    None."""
+    return "" if text is None else hashlib.blake2b(_plain(text).encode("utf-8", LOSSLESS), digest_size=16).hexdigest()
 
 
 def _plain(text: str) -> str:
@@ -128,27 +139,55 @@ def _this_process() -> EditProcess:
 @dataclass
 class EditInLog:
     """One edit the log holds the files of until it is answered: the process making it, the chat that asked for it, the
-    changes it appended, by their positions, and each write of a file in the order made. The formats' places it moves are
+    changes it appended, and each write of a file in the order made. The formats' places it moves are
     kept on disk with the line that says it is answered (places), so no format has passed a change whose files are taken
-    back."""
+    back. Once answered it is held while one of its files waits to be written (waits, each with why), with the branch
+    checked out as it was made and what later edits wrote in its files (later, ``text_mark``)."""
 
     process: EditProcess
     chat: str = ""
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
-    positions: list[int] = field(default_factory=list)
+    branch: str = ""
+    changes: list[NodeChange] = field(default_factory=list)
     writes: list[FileWrite] = field(default_factory=list)
     places: list[str] = field(default_factory=list)
+    waits: dict[str, str] = field(default_factory=dict)
+    later: dict[str, str] = field(default_factory=dict)
+    is_answered: bool = False
+
+    @property
+    def positions(self) -> list[int]:
+        """The position of each change the edit appended."""
+        return [change.position for change in self.changes]
 
     @property
     def named(self) -> dict:
-        """What each line of the log about the edit says of it: its id, whose it is, and the chat that asked."""
-        return {"edit": self.id, "process": [self.process.pid, self.process.started], "chat": self.chat}
+        """What each line of the log about the edit says of it: its id, whose it is, the chat that asked, and the branch."""
+        return {"edit": self.id, "process": [self.process.pid, self.process.started], "chat": self.chat, "branch": self.branch}
 
     @classmethod
     def from_named(cls, said: dict) -> EditInLog:
         """The edit a line of the log names, holding none of its changes or writes yet."""
         pid, started = said["process"]
-        return cls(EditProcess(int(pid), str(started)), str(said.get("chat", "")), str(said["edit"]))
+        return cls(EditProcess(int(pid), str(started)), str(said.get("chat", "")), str(said["edit"]), str(said.get("branch", "")))
+
+    @property
+    def lines(self) -> Iterator[str]:
+        """Each line of the log a trim keeps of the edit, but those of the changes the log holds still."""
+        yield from map(self.line_of, self.writes)
+        yield from (json.dumps({**self.named, "waits": file, "why": why}) for file, why in self.waits.items())
+        yield from (json.dumps({**self.named, "later": file, "mark": mark}) for file, mark in self.later.items())
+        if self.is_answered:
+            yield json.dumps({**self.named, "answered": []})
+
+    def text_left(self, file: str) -> str | None:
+        """The text the edit left in file, which it wrote."""
+        return next(write.after for write in reversed(self.writes) if write.file == file)
+
+    def leaves(self, file: str, text: str | None) -> bool:
+        """Whether text, what file holds, is what the edit left there, or what a later edit wrote in it."""
+        mark = text_mark(text)
+        return mark in (self.later.get(file), text_mark(self.text_left(file)))
 
     def line_of(self, write: FileWrite) -> str:
         """The line of the log that keeps write."""

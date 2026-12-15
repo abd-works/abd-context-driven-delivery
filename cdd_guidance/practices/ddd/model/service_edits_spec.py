@@ -85,6 +85,13 @@ export class Basket {
 }
 """
 _IMPORTING_BASKET_TS = "import type { Basket } from '../basket/basket';\n\n"
+# What the operation of Checkout takes in TypeScript that its card does not show, each used by its body, with what the
+# operation takes once Basket is handed to it too.
+_UNSHOWN_TS = {
+    "{ code, loud }: Till": "order: Order, { code, loud }: Till, basket: Basket",
+    "{ code = 'x' }: { code?: string } = {}": "order: Order, basket: Basket, { code = 'x' }: { code?: string } = {}",
+    "...codes: string[]": "order: Order, basket: Basket, ...codes: string[]",
+}
 # What the operation of Checkout may take, besides or in place of the order alone.
 _TAKING = {"both": "order: Order, basket: Basket", "a caller's choice": "order: Order, *, loud: bool = False", "another basket": "order: Order, basket: list[str]"}
 # Each edit of a service but its add, made on a bookshop of its own.
@@ -383,6 +390,32 @@ with description("the domain services of an aggregate") as self:
         with it("should refuse moving it to another aggregate, saying why and what to do, writing no line"):
             said = [each in self.move_refused for each in (f"{_ORDER_TS} is written in typescript", f"Move its code to {_BASKET_TS} and its card by hand")]
             expect((*said, self.is_as_it_was)).to(equal((True, True, True)))
+
+    with context("whose operation takes what its card does not show"):
+        with before.all:
+            self.linked, self.unlinked, self.told, self.unlike_a_read = {}, {}, [], []
+            for unshown in _UNSHOWN_TS:
+                code = _ORDER_TS_WITH_SERVICE.replace("order: Order)", f"order: Order, {unshown})")
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    for said, taken in (("linked", self.linked), ("unlinked", self.unlinked)):
+                        shop = kind(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: code, _BASKET_TS: _BASKET_TS_CODE})
+                        self.told.append(shop.edited(*_EDITS[said]).told_with_answer["code_left_alone"][0].partition(": ")[2])
+                        taken[unshown, kind.__name__] = _text_of(shop, _ORDER_TS).partition("  checkOut(")[2].partition("): void")[0]
+                        if not _is_as_read(shop.opened() if isinstance(shop, DomainOpenedByNames) else shop):
+                            self.unlike_a_read.append((said, unshown, kind.__name__))
+                        shop.removed()
+
+        with it("should keep it where a caller gives it, once the service works on one more aggregate"):
+            expect(self.linked).to(equal({(unshown, kind): _UNSHOWN_TS[unshown] for unshown, kind in self.linked}))
+
+        with it("should keep it alone, once the service works on no aggregate"):
+            expect(self.unlinked).to(equal({(unshown, kind): unshown for unshown, kind in self.unlinked}))
+
+        with it("should answer the line that takes it"):
+            expect(self.told).to(equal([f"checkOut keeps `{unshown}`, which its card does not show" for unshown in _UNSHOWN_TS for _each in range(4)]))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.unlike_a_read).to(be_empty)
 
     with context("whose operation takes more than the aggregates it works on"):
         with before.all:

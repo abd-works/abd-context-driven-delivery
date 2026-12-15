@@ -3662,9 +3662,9 @@ class StoryMap(StoryNode, FormatAdapter):
         last write; the Story UI shows one badge for each."""
         if not self.opened.file:
             return []
-        fidelity, log = self.opened.fidelity, self.opened.graph.changes
+        fidelity, graph = self.opened.fidelity, self.opened.graph
         chosen = self.formats.chosen_formats
-        return [log.state_of(FidelityFormat.of(fidelity, format), format in chosen) for format in self.formats.offered_formats]
+        return [graph.format_state(FidelityFormat.of(fidelity, format), format in chosen) for format in self.formats.offered_formats]
 
     @property
     @data_field

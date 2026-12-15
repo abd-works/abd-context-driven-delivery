@@ -51,6 +51,16 @@ class MemberLines:
         """The member called name."""
         return members_called(self.read, name)[0]
 
+    def unshown_parameters(self, name: str) -> dict[str, int]:
+        """Each parameter of the operation called name that a class card does not show, as written
+        (``MemberHead.unshown_parameters``), with the line the operation is declared on, counted from the class's first."""
+        unshown = {}
+        for member in (each for each in members_called(self.read, name) if isinstance(each, Operation)):
+            start, end = self._span(member)
+            head = self.read.member_head(member, self.lines[start:end], member.line - 1 - start)
+            unshown.update(dict.fromkeys(head.unshown_parameters, member.line))
+        return unshown
+
     def renamed(self, name: str, renamed: str) -> List[str]:
         """The class's lines with the member called name called renamed, declared as it is."""
         member = members_called(self.read, name)[0]

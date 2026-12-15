@@ -6,7 +6,7 @@ and e8ba6f4fecb3), as when the server is killed in the middle of it
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,16 +36,23 @@ class EditPartlyTakenBack(RuntimeError):
         self.files = list(files)
 
 
-def edit_whole(graph: Graph) -> AbstractContextManager[EditInLog]:
+@contextmanager
+def edit_whole(graph: Graph) -> Iterator[EditInLog]:
     """Keep what this thread writes while the block runs as one edit's in graph's change log (``ChangeLog.edit_whole``),
     asked for by the chat of the call being answered. An edit another server was killed in the middle of since the graph
-    opened, as one still ending while this one started, is taken back first."""
-    if graph.changes.edit_made_here is None:
-        put_back = EditsLeftHalfway(graph).taken_back()
-        if put_back:
-            graph.reads.refresh([str(path) for path in put_back], apart=False, checks=False)
+    opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
+    can be (*FilesWaiting*); the chat is told each file that waits since this edit."""
+    log, waiting = graph.changes, graph.files_waiting
+    if log.edit_made_here is not None:
+        yield log.edit_made_here
+        return
+    read_again = [*EditsLeftHalfway(graph).taken_back(), *waiting.tried()]
+    if read_again:
+        graph.reads.refresh([str(path) for path in read_again], apart=False, checks=False)
     call = CALLS_BEING_ANSWERED.current
-    return graph.changes.edit_whole(call.chat_id if call is not None else "")
+    with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:
+        yield edit
+    waiting.tell_those_of(edit)
 
 
 class FilesOfEdit:

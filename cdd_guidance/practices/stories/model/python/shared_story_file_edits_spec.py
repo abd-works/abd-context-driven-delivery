@@ -273,15 +273,27 @@ with description("a shared story file left naming a story by its old name, the s
         OPEN_PROJECTS.close_all()
 
 
+def _removed(shared: str | None) -> BoardsProject:
+    """The project whose scenario was removed from its scenarios file, its shared story file holding shared, or gone."""
+    files = {**RENAMED_FILES, SCENARIOS_FILE: "# Sub-epic: Open Boards\n\n## Story: Open Every Board\n", SHARED_FILE: shared or ""}
+    project = BoardsProject(files, (scenario_removed(),), python_passed=1)
+    if shared is None:
+        (project.root / SHARED_FILE).unlink()
+    return project
+
+
 with description("the removal of a scenario its shared story file declares at no path of it") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-        files = {**RENAMED_FILES, SCENARIOS_FILE: "# Sub-epic: Open Boards\n\n## Story: Open Every Board\n", SHARED_FILE: f'shared_stories = SharedStories("Open Boards")\n{OTHER_SCENARIO}'}
-        self.project = BoardsProject(files, (scenario_removed(),), python_passed=1)
-        self.failures = self.project.synch()
+        self.others_alone = f'shared_stories = SharedStories("Open Boards")\n{OTHER_SCENARIO}'
+        self.failures = {name: _removed(shared).synch() for name, shared in (
+            ("gone from the file", self.others_alone), ("its file gone", None), ("still named", f"{self.others_alone}\n# Open a board\n"))}
 
-    with it("should wait in Python, naming the story test and the path it looked for, not the scenarios file"):
-        expect(self.failures).to(equal([f"python could not write change 2 (remove on {RENAMED_STORY}/open-a-board) to {SHARED_FILE}: {SHARED_FILE} declares no Scenario at {RENAMED_STORY}/open-a-board, so there is no declaration there to take out"]))
+    with it("should count as written once the file does not name it, or is gone"):
+        expect((self.failures["gone from the file"], self.failures["its file gone"])).to(equal(([], [])))
+
+    with it("should wait in Python while the file names it, naming the story test and the path it looked for, not the scenarios file"):
+        expect(self.failures["still named"]).to(equal([f"python could not write change 2 (remove on {RENAMED_STORY}/open-a-board) to {SHARED_FILE}: {SHARED_FILE} declares no Scenario at {RENAMED_STORY}/open-a-board and still names Open a board, so look at what it declares under that name"]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

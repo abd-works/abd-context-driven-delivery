@@ -13,6 +13,7 @@ from mamba import after, before, context, description, it
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.files_of_edit import EditPartlyTakenBack, FilesOfEdit
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from harness.graph.refused_writes_spec_support import NoFilesWait
 from harness.graph.write_failures import EditWaitsInChangeLog
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -31,7 +32,7 @@ class _Files:
         self.changed_by_hand: set[Path] = set()
         self.texts = FileTexts(as_read=lambda path: path not in self.changed_by_hand)
         self.read_again: list[str] = []
-        self.graph = SimpleNamespace(file_texts=self.texts, changes=ChangeLog(None), reads=SimpleNamespace(opened_by_names=False, refresh=lambda files, **_: self.read_again.extend(files)))
+        self.graph = SimpleNamespace(file_texts=self.texts, changes=ChangeLog(None), files_waiting=NoFilesWait(), reads=SimpleNamespace(opened_by_names=False, refresh=lambda files, **_: self.read_again.extend(files)))
         self.together = FilesOfEdit(self.graph, list(self.paths.values()))
 
     def failing_edit(self, *then: object) -> Exception | None:

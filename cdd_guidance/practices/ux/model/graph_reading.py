@@ -18,6 +18,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts, EdgeType
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
@@ -285,7 +286,7 @@ class UxReading(PracticeReading):
             if relative in read or Path(relative).name not in _SLICE_FILE_NAMES:
                 continue
             try:
-                text = (self.root / relative).read_text(encoding="utf-8")
+                text = text_at(self.root / relative)
                 slice_held = is_graph_slice(json.loads(text))
             except (OSError, ValueError):
                 continue
@@ -391,7 +392,7 @@ class _UxMapFiles:
             if path.name not in _SLICE_FILE_NAMES:
                 continue
             try:
-                text = path.read_text(encoding="utf-8")
+                text = text_at(path)
                 if is_graph_slice(json.loads(text)):
                     found.append((path.relative_to(root).as_posix(), text))
             except (OSError, ValueError):
@@ -436,7 +437,7 @@ class _UxMapFiles:
         character, so a map saved in another code page is still read, or kept among the files that could not be; none
         for a file no format reads, or one gone since the scan listed it."""
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = text_at(path, errors="replace")
         except OSError:
             return None
         reader = self._reader_of(path, text)

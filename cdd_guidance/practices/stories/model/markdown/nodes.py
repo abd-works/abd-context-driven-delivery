@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -574,7 +574,7 @@ class MarkdownStoryMap(StoryMap):
         story map, the increments of the thin slice beside it: the map an edit writes back to path. A scenarios file
         keeps its own lines and no increments."""
         path = Path(path).resolve()
-        story_map = self._parsed_file(long_path(path).read_text(encoding="utf-8"), path_from(Path(project).resolve(), path))
+        story_map = self._parsed_file(text_at(path), path_from(Path(project).resolve(), path))
         if story_map.scenario_document is None:
             story_map.slicing = ThinSlice.from_folder(path.parent, story_map, project)
         return story_map
@@ -599,7 +599,7 @@ class MarkdownStoryMap(StoryMap):
         sections = [
             section
             for file in written
-            for section in ScenarioFileReading(long_path(file).read_text(encoding="utf-8"), path_from(base, file), MarkdownScenario).read()
+            for section in ScenarioFileReading(text_at(file), path_from(base, file), MarkdownScenario).read()
         ]
         story_map._give_scenarios(sections)
         story_map._keep_tree_headings(sections)
@@ -624,7 +624,7 @@ class MarkdownStoryMap(StoryMap):
             rel = path_from(base, md_path)
             if on_file is not None:
                 on_file(rel)
-            self._take_map(self._parsed_file(long_path(md_path).read_text(encoding="utf-8"), rel), rel)
+            self._take_map(self._parsed_file(text_at(md_path), rel), rel)
         if not self.epics:
             return
         workspace = root.parent if long_path(root).is_file() else root

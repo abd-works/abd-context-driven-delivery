@@ -25,6 +25,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
+from harness.graph.file_lines import text_at
 from harness.installation.context_config import ContextConfig
 
 # A test function pytest collects, at the top of a file or in a test class.
@@ -183,7 +184,7 @@ class ProjectTestCode:
             return False
         if path not in self._declares_tests:
             source = self._root / path
-            text = source.read_text(encoding="utf-8", errors="replace") if source.is_file() else ""
+            text = text_at(source, errors="replace") if source.is_file() else ""
             self._declares_tests[path] = _declares_tests(text)
         return self._declares_tests[path]
 

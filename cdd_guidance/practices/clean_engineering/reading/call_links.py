@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.edge import NAMED_ON_FACT
+from harness.graph.file_lines import text_at
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.markdown.markdown import MarkdownText
 
@@ -382,5 +383,5 @@ class ModelHeadings:
         """The model document at document, from the practice's root, read once; none when it is not there."""
         if document not in self._texts:
             path = self._root / document
-            self._texts[document] = MarkdownText(path.read_text(encoding="utf-8")) if path.is_file() else None
+            self._texts[document] = MarkdownText(text_at(path)) if path.is_file() else None
         return self._texts[document]

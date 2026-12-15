@@ -579,7 +579,8 @@ class DomainClass(DomainNode, OoadClass):
     def code_left_alone(self) -> list[str]:
         """After what a factory, a specification or a domain service is linked to is edited, each line of code that calls
         an operation of it that takes something else now, such as `ordering/basket/basket.py line 21:
-        till.checkOut(self)`: hand it what the operation takes. Empty after any other edit."""
+        till.checkOut(self)`: hand it what the operation takes; and each parameter of that operation its card does not
+        show, such as `...codes: string[]`, which stays as it was. Empty after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
     @property

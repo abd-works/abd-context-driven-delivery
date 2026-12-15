@@ -27,10 +27,14 @@ class EditsLeftHalfway:
         for the edit, or in the server's log: nothing here keeps a server from starting. Changes a synch was writing as
         its server was killed wait in the log as before it, so nobody is told of those but for a file left."""
         files: list[Path] = []
-        for edit in self._graph.changes.left_halfway:
+        log = self._graph.changes
+        for edit in log.left_halfway:
             files.extend(self._on_disk(file) for file, _ in edit.files)
-            left = self._files_taken_back(edit)
-            self._graph.changes.taken_back(edit)
+            # What is put back is an edit of its own, so a server killed in the middle of that puts the rest back too, and
+            # a file the system will not write waits to be put back.
+            with log.edit_whole(edit.chat, edit.branch):
+                left = self._files_taken_back(edit)
+            log.taken_back(edit)
             if edit.positions or left:
                 self._graph.failures_told.taken_back(self._said(edit, left), edit.chat)
         return files

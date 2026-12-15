@@ -9,6 +9,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from harness.graph.file_lines import text_at
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
@@ -68,7 +69,7 @@ class GraphClassModel:
         for card in cards:
             folder = described.get(card)
             place = LinkTarget(self._root / card) if folder is not None else None
-            for module in self._reading.practice.model_document_format().parse((self._root / card).read_text(encoding="utf-8")).modules:
+            for module in self._reading.practice.model_document_format().parse(text_at(self._root / card)).modules:
                 module.sequential_order = len(modules) + 1
                 module.node_place = place
                 module.node_path = folder.path if folder is not None else ""

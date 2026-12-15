@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
+from harness.graph.file_lines import text_at
 
 
 class PythonLoads:
@@ -45,7 +46,7 @@ class PythonLoads:
     def _loaded_by(self, file: str, under_way: set[str]) -> Iterator[str]:
         lines = self._written.get(file)
         if lines is None:
-            lines = (self._root / file).read_text(encoding="utf-8-sig").splitlines()
+            lines = text_at(self._root / file, encoding="utf-8-sig").splitlines()
         for module in PythonImports(lines, file).modules_loaded():
             path = PurePosixPath(*module.split("."))
             packages = [f"{package}/__init__.py" for package in reversed(path.parents) if package.parts]

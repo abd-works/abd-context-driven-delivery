@@ -19,6 +19,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_folder_moved import links_to_moved_files
 from harness.annotations.name import Name
+from harness.graph.file_lines import bytes_at
 from harness.markdown.format import Format
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 
@@ -186,7 +187,7 @@ class AggregateFolderMove:
         named = re.compile(rf"\b{re.escape(PurePosixPath(self._left).name)}\b".encode())
         read = {path if path.is_absolute() else self._root / path for practice in self._graph.practices.opened.values() for path in practice.reading.files_read(self._root)}
         beside = {path.relative_to(self._root).as_posix(): path for path in read if path.suffix in suffixes and path.is_relative_to(self._root) and path.is_file()}
-        return sorted(file for file, path in beside.items() if not file.startswith(f"{self._left}/") and named.search(path.read_bytes()))
+        return sorted(file for file, path in beside.items() if not file.startswith(f"{self._left}/") and named.search(bytes_at(path)))
 
     def _text_of(self, file: str) -> str:
         try:

@@ -51,7 +51,6 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 + text_read(path: Path): str | None
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
-	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
 
 // Keeping Changes
@@ -68,7 +67,7 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 	-> synch()
 + synch(): int
 	// each file that waits is written first; then each format makes the changes it has not worked out, in order, one whole change at a time
-	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).tried()
 	-> [ChangeLog](change-log-persistence-model.md#changelog).position_of(fidelity, format)
 	-> [ChangeLog](change-log-persistence-model.md#changelog).after(position)
 	-> [NodeChange](change-log-persistence-model.md#nodechange-value-object).write_on(graph, format)
@@ -136,7 +135,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	-> [NodeLines](graph-populate-model.md#nodelines).write_over(lines)
 	// the log keeps each file's text before and after it is swapped in, and the format passes the change, whatever file still waits
 	-> [ChangeLog](change-log-persistence-model.md#changelog).write_kept(write)
-	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).refused(path, why)
 	// a drawing changed by hand is joined with its render element by element
 	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).DrawingMerge(last_drawn, on_disk, rendered)
 	-> _tell_failed(format, change, error)
@@ -291,9 +290,11 @@ Such a change was never written there: its format was off, or failed. Its file m
 	// each edit no line says was answered, whose process is gone, the last begun first
 + taken_back(edit: EditInLog): None
 	// its changes leave the log in the same line
-+ written(file: str): None
-+ texts_waiting: dict[str, FileText]
-	// for each file that waits, the text before the first change it waits for, and the text after the last
++ waits(edit: EditInLog, file: str, why: str): None
++ written(file: str, edits: list[EditInLog]): None
+	// each edit that waits for no other file is let go of
++ files_waiting: dict[str, list[EditInLog]]
+	// each file that waits, with the edits that wait for it, the last made last
 + texts_of(change: NodeChange): dict[str, FileText]
 	// every file the change was worked out for, written or not, until its last file is written
 + took(written: FidelityFormat, position: int): None
@@ -367,7 +368,7 @@ It is told once, when the conflict begins. The badge goes on showing it while th
 What a write of such a file does follows from the text on disk:
 
 - **The text after** is there: the file is written already.
-- **No file** is there, though the tool did not make it: somebody deleted it. That is a conflict; a file is never made again behind a person's back.
+- **No file** is there, though the tool did not make it: somebody deleted it. That is a conflict, and every screen shows the file gone; a file is never made again behind a person's back. Once it is put back it is written.
 - **The text before** is there, or any other text the log keeps for the file, such as the one after the first of three edits: the last text is swapped in.
 - **Any other text** came from outside this session. The two are joined against the text before, as git merges a file (`git merge-file`), by lines. Where both added lines at the same place, both stay, the file's first, when each side added whole nodes; git itself makes that a conflict. The joined text is written and read into the graph. Where both changed the same line nothing is written, the file goes on waiting, and the chat is told once (*HandEditConflict*). Two changes on one line, such as a new name and a new actor, are a conflict too.
 
@@ -379,24 +380,32 @@ What a write of such a file does follows from the text on disk:
 
 **A Written Edit Taken Out.** An editor that was open before tools wrote the file can save its old copy over their edits. When a file changes outside the session, the log looks at each edit written there within a day: where the edit changed lines, the file again holds the lines before. Each such edit is one the save took out. Nobody can tell that from a person who undid the edit on purpose, so the file is left as it was saved, the graph reads it, and the chat is told once, in one message for all the files saved together, naming every edit taken out. Making one again is the same tool call.
 
-A file is tried when its text is worked out, each time it changes on disk, when the server starts and at `graph.synch`; one the system refuses to write is told as a *FailedWrite*, which says under which name the file waits. An edit that names a node of a waiting file by a name only the disk holds is refused saying the same: that the file waits, and the name its node has there. A conflict so ends when the person puts the words back, writes the tool's version, or the change is discarded.
+A file is tried when its text is worked out, each time it changes on disk, when the server starts and at `graph.synch`; one the system refuses to write is told once as a *FileWaits*, a *FailedWrite* that names the change it waits with, why, and what ends the wait, and the format's badge shows it (`Graph.format_state`). A batch names such a file in `files_waiting`, not in `files_written`. An edit that names a node of a waiting file by a name only the disk holds is refused saying the same: that the file waits, and the name its node has there. A conflict so ends when the person puts the words back, writes the tool's version, or the change is discarded.
 
 While a file waits its whole text is the one the graph goes by, so what the person changes elsewhere in a file in conflict shows once the conflict ends. A validate that checks such a file says so in its answer: the line numbers are those of the text with the tool's edits, not of the file on disk. The graph of the whole checks (*WholeCheck*) goes by the same texts, so a validate judges what the screens show.
 
-A practice's reader, *FileLines* and `Source.whole_file` each read a file's text through one function beside `long_path` in `file_lines.py`, which asks the files waiting of the graph that is reading on this thread (*BuildReads*) and else reads the disk. One map for the whole process would be wrong, since two sessions working in one checkout can each keep a text of their own for the same file. 21 places in the practices open a file themselves today, and about 9 more on the same paths: each calls that function. A spec opens, refreshes, views and edits a small shop with one file kept apart, and fails when that file is read from disk.
+A practice's reader, *FileLines* and `Source.whole_file` each read a file's text through `text_at`, or its bytes through `bytes_at`, beside `long_path` in `file_lines.py`. Both ask the files waiting of the graph that is reading on this thread (`TextsWaiting.read_here`, in `harness/process/texts_waiting.py`, below the practices' formats, which read files too) and else read the disk. One map for the whole process would be wrong, since two sessions working in one checkout can each keep a text of their own for the same file. A reader that keeps a file by its time and size keeps `mark_waiting` beside them, since neither changes as the file comes to wait. `files_waiting_spec.py` views and edits a small shop with one file held open, and fails when that file is read from disk meanwhile.
+
+**What Waits and What Fails.** Only a write of a file that is there, which the system refuses as held open or read-only (*PermissionError*), waits. Such a refusal of a file the edit makes, moves or takes away fails the edit, and so does a full drive, whatever the file: the edit is then taken back whole, since nothing says when it could be written. A drawing never waits: it is drawn from the graph again.
 
 This takes the place of two things: making a tool's edit again on the file as a person left it, and holding later edits back behind a file that waits (`EditWaitsInChangeLog`).
 
 ------
-+ paths: list[Path]
++ failures: list[FileWaits]
+	// each file that waits, with the change it waits with and why
 ----
 + text_of(path: Path): str | None
 	// the text the graph goes by; none for a file that does not wait, which is read from disk
-	-> [ChangeLog](change-log-persistence-model.md#changelog).texts_waiting
-+ write(path: Path): bool
-	// whether the file holds its text now
+	-> [ChangeLog](change-log-persistence-model.md#changelog).files_waiting
++ tried(): list[Path]
+	// writes each file that waits and can be written now, before each edit, as the graph opens and at graph.synch; answers those the graph reads again, as their branch was checked out or left
 	-> [HandEdit](change-log-persistence-model.md#handedit).joined(before, after)
-	-> [ChangeLog](change-log-persistence-model.md#changelog).written(file)
+	-> [ChangeLog](change-log-persistence-model.md#changelog).written(file, edits)
++ refused(path: Path, why: str): bool
+	// the write just kept in the log waits
+	-> [ChangeLog](change-log-persistence-model.md#changelog).waits(edit, file, why)
++ tell_those_of(edit: EditInLog): None
+	// tells each file that waits since edit, once the edit is answered
 
 ## HandEdit
 

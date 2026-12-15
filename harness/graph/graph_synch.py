@@ -96,6 +96,7 @@ class GraphSynch:
         log = self._graph.changes
         behind = [(each, log.waiting_for(each)) for each in self._graph.active_fidelity_formats]
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
+        waiting += [{"format": each.format, "position": each.change.position if each.change is not None else 0, "failure": each.said} for each in self._graph.files_waiting.failures]
         return FormatsSynched(self.written, log.last_position, waiting)
 
     def _names_left_written(self) -> None:

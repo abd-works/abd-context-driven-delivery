@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
@@ -1547,13 +1547,13 @@ class OpenedStoryMap(OpenedSections):
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""
         found = StoryMapFiles(self._path.parent).thin_slicing()
-        return long_path(found).read_text(encoding="utf-8") if found is not None and long_path(found).is_file() else None
+        return text_at(found) if found is not None and long_path(found).is_file() else None
 
     def _slice_merged(self, path: Path, sliced: str) -> str:
         """The thin slice at path once the edit is written: sliced, when the file still holds the text the map was shown
         with; else the lines the edit changed merged into the file as another call left it (*MergedLineEdits*), so
         neither edit is lost. Refused when both changed the same lines."""
-        now = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
+        now = text_at(path) if long_path(path).is_file() else ""
         if self._shown_slice is None or now == self._shown_slice:
             return sliced
         merged = MergedLineEdits(self._shown_slice, sliced).applied_to(now)

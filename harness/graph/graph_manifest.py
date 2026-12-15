@@ -29,12 +29,15 @@ from harness.git.git import Git, RepoConnectError
 from harness.git.git_facts import GitFolder
 from harness.graph.file_lines import long_path
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
+from harness.process.texts_waiting import text_waiting
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
 _HASH_DIGEST_BYTES = 16
 # A file whose modification time falls within this of the last check is hashed again whatever its size and time say:
 # it may have changed again within the same clock tick the check read it in.
 RACY_WINDOW_NS = 2_000_000_000
+# The size a file that waits to be written is kept with, which no file has.
+_WAITS = -1
 
 
 class GraphManifestUnreadable(ValueError):
@@ -46,7 +49,11 @@ class GraphManifestUnreadable(ValueError):
 
 
 def content_hash(path: Path) -> str:
-    """The blake2b-128 hash of the bytes of the file at path, as hex."""
+    """The blake2b-128 hash of the bytes of the file at path, as hex, or of those it waits to be written with, which the
+    graph reads (``text_waiting``): one that waits has changed, and has not once it is written."""
+    waiting = text_waiting(path)
+    if waiting is not None:
+        return hashlib.blake2b(waiting.encode("utf-8", "surrogateescape"), digest_size=_HASH_DIGEST_BYTES).hexdigest()
     with long_path(path).open("rb") as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
 
@@ -63,7 +70,8 @@ class FileState:
     @classmethod
     def from_file(cls, path: Path, stat: os.stat_result) -> FileState:
         """The file at path, whose stat is given, with its content hashed now."""
-        return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+        # The stat of a file that waits says nothing of the text it waits for, so it is hashed at each check.
+        return cls(_WAITS if text_waiting(path) is not None else stat.st_size, stat.st_mtime_ns, content_hash(path))
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> FileState:
@@ -258,7 +266,7 @@ class FileKey:
         """The file at path as it is now, hashed unless kept and its stat say it is unchanged; none when it is gone."""
         try:
             stat = long_path(path).stat()
-            if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns):
+            if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns) and text_waiting(path) is None:
                 return kept
             return FileState.from_file(path, stat)
         except FileNotFoundError:

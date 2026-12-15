@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
 from harness.annotations.name import Name
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
@@ -280,7 +280,7 @@ class StoriesReadAgain:
         type, a scenarios file in markdown by its story sections, which the story map those stories are on takes."""
         names: set[str] = set()
         for path in files:
-            text = long_path(path).read_text(encoding="utf-8")
+            text = text_at(path)
             reader = story_files.reader_of(path)
             if reader is not None:
                 names.update(story.name for story in reader.story_file(self._relative(path), text, story_files.project).stories)

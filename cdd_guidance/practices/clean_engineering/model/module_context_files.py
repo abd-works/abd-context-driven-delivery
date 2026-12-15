@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Dict, List
+from harness.graph.file_lines import text_at
 
 _MODULES_HEADING = re.compile(r"^\s*#{1,6}\s+Modules\b", re.MULTILINE | re.IGNORECASE)
 _SIX_DASHES = re.compile(r"^------\s*$", re.MULTILINE)
@@ -111,7 +112,7 @@ class ModuleContext:
         """The card's text, without the comments it carries, which say how to write a card and are not what this one
         says; empty when the folder has no card."""
         if self._text is None:
-            self._text = _COMMENT.sub("", self.path.read_text(encoding="utf-8")) if self.exists() else ""
+            self._text = _COMMENT.sub("", text_at(self.path)) if self.exists() else ""
         return self._text
 
     @property
@@ -125,7 +126,7 @@ class ModuleContext:
     @property
     def line_count(self) -> int:
         """How many lines the card is written on, which is the module's place in the markdown format."""
-        return len(self.path.read_text(encoding="utf-8").splitlines()) if self.exists() else 0
+        return len(text_at(self.path).splitlines()) if self.exists() else 0
 
     def bullets(self) -> ModuleMeta:
         """What the card's Purpose, Seam, and Dependencies bullets say."""

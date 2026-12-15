@@ -18,6 +18,7 @@ from harness.guidance.unjoined_nodes import UnjoinedNodes
 from harness.guidance.worked_session import NamedPaths, WorkedSession
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format, SourceDocument
+from harness.process.texts_waiting import read_as_text, text_waiting
 
 if TYPE_CHECKING:
     from harness.guidance.declared_outputs import DeclaredOutputs
@@ -115,7 +116,8 @@ class FormatAdapter:
         file = named_from(project, path)
         if on_file is not None:
             on_file(file)
-        text = Path(path).read_text(encoding="utf-8")
+        waiting = text_waiting(Path(path))
+        text = Path(path).read_text(encoding="utf-8") if waiting is None else read_as_text(waiting)
         return self.parse(text, file).placed_in(file, text)
 
     def reads_file(self, file: Path, text: str) -> bool:

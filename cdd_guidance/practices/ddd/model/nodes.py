@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
+from harness.graph.file_lines import text_at
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd, NodeNotAddable
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
@@ -1495,7 +1496,7 @@ class BoundedContext(SectionNode, Module):
         """Read the folder that holds this context in code: its name is the title of `.context/bounded-context.md`,
         else the folder's own name, its context mappings are the `Local → Remote` lines that file lists, and it owns
         the facts every code folder carries."""
-        file = ContextFile((folder / ".context" / "bounded-context.md").read_text(encoding="utf-8"))
+        file = ContextFile(text_at(folder / ".context" / "bounded-context.md"))
         self.name = file.title or folder.name
         self.context_file_lines = file.line_count
         self.mappings = file.mappings

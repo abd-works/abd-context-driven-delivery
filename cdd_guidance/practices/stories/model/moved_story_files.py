@@ -8,7 +8,7 @@ import posixpath
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
@@ -74,7 +74,7 @@ class MovedStoryFiles:
 
     def _linked_from(self, part: StoryNode) -> list[str]:
         """The files the heading the map writes part on links to, each named from the project."""
-        lines = long_path(self._root / self._file).read_text(encoding="utf-8").splitlines()
+        lines = text_at(self._root / self._file).splitlines()
         line = lines[part.source.start_line - 1] if 0 < part.source.start_line <= len(lines) else ""
         folder = posixpath.dirname(self._file)
         return [posixpath.normpath(posixpath.join(folder, link.file)) for link in MarkdownText(line).links()]

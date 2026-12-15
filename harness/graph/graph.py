@@ -29,14 +29,15 @@ from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
-from harness.graph.file_lines import FileLines, PathKind
-from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
+from harness.graph.file_lines import FileLines, PathKind, text_at
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, FormatState, NodeChange
 from harness.graph.edit_in_log import FileWrite
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.files_of_change import held_back
 from harness.graph.files_of_edit import edit_whole
+from harness.graph.files_waiting import FilesWaiting
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -176,7 +177,7 @@ class Source:
     def whole_file(cls, relative: str, root: str) -> Source:
         """Every line of the file at relative under root; one line when it is empty or not there."""
         path = Path(root, relative) if root else None
-        text = path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
+        text = text_at(path) if path is not None and path.is_file() else ""
         end = text.count("\n") + (0 if not text or text.endswith("\n") else 1)
         return cls.from_root(root, Location(relative, 1, max(1, end)))
 
@@ -2578,7 +2579,8 @@ class Graph(GraphExplorer):
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
-        self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write)
+        self.files_waiting = FilesWaiting(self)
+        self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write, waiting=self.files_waiting)
         # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
         # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
         self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in, put_back=lambda put_back: self.failures_told.places_put_back(put_back))
@@ -2622,9 +2624,9 @@ class Graph(GraphExplorer):
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it
         (``ChangeLog.write_kept``), so an edit a server is killed in the middle of is taken back (*EditsLeftHalfway*)."""
         if self.changes.edit_made_here is not None:
-            self.changes.write_kept(FileWrite(self._from_folder(path), before, after, self._from_folder(folder_made) if folder_made is not None else ""))
+            self.changes.write_kept(FileWrite(self.file_in_log(path), before, after, self.file_in_log(folder_made) if folder_made is not None else ""))
 
-    def _from_folder(self, path: Path) -> str:
+    def file_in_log(self, path: Path) -> str:
         """path as the change log names a file: from the graph's folder, so a project that was moved finds it; whole for
         one on another drive."""
         folder = self.scope.folder
@@ -2632,6 +2634,11 @@ class Graph(GraphExplorer):
             return Path(os.path.relpath(path, Path(folder).resolve())).as_posix() if folder is not None else path.as_posix()
         except ValueError:
             return path.as_posix()
+
+    @property
+    def change_log_opened(self) -> ChangeLog | None:
+        """The change log once something asked for it (``changes``); none before, when nothing of it was read."""
+        return self._changes
 
     @property
     def changes(self) -> ChangeLog:
@@ -2652,6 +2659,13 @@ class Graph(GraphExplorer):
         """Each format chosen in the session for a fidelity of a practice the graph holds, as that fidelity writes it:
         the change log keeps a position for each, which a synch catches up and a trim keeps."""
         return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats]
+
+    def format_state(self, written: FidelityFormat, active: bool) -> FormatState:
+        """Where a fidelity's format (written) stands against the change log (``ChangeLog.state_of``), and what failed on
+        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*)."""
+        state = self.changes.state_of(written, active)
+        waits = [each.said for each in self.files_waiting.failures if each.format == written.format and (each.change is None or written.writes(each.change))]
+        return FormatState(state.format, active, state.behind, state.failure or next(iter(waits), ""))
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """format as each fidelity of a practice the graph holds writes it, of those whose declared outputs name path in
@@ -2716,7 +2730,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def batch(self, edits: list[dict[str, Any]], call: ToolCall | None = None) -> BatchAnswered:
-        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
+        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it; a file another program holds open is named there too, and written once it can be. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
@@ -2857,7 +2871,7 @@ class Graph(GraphExplorer):
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
             try:
-                if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
+                if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._declaration_gone(change, format) or self._removed_later(change):
                     log.wrote(written, change.position)
                     return True
                 failed = self._not_found(change, format, gone, synch)
@@ -2946,7 +2960,8 @@ class Graph(GraphExplorer):
         after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
         renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
         removal no format can write once its node is gone is no such conflict: nothing put back would write it; one a
-        code format cannot write says which code files it looked in and the path it looked for (issue #231). Nor is a
+        code format cannot write, whose code still names the node, says which code files it looked in and the path it
+        looked for (issue #231). Nor is a
         node the replay as the graph loads did not find (``GraphSynch.is_replay_at_load``): the replay reads no file again, so it cannot
         know the file was changed by hand, and the change waits for graph.synch, which reads it again (issue #218).
         Nor is one whose file sits in a folder its path no longer leads to, which the refusal names (``astray``), with
@@ -2957,7 +2972,7 @@ class Graph(GraphExplorer):
         declared_in = change.written_at.code.get(format, []) if change.operation == "remove" else []
         if declared_in and not isinstance(gone, NodeNotReplayable):
             looked_in = declared_in[0] if len(declared_in) == 1 else f"one of {', '.join(declared_in)}"
-            return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path}, so there is no declaration there to take out")
+            return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path} and still names {change.node_name or change.node_path}, so look at what it declares under that name")
         if isinstance(gone, NodeNotReplayable) or change.operation == "remove" or getattr(gone, "astray", None):
             return FailedWrite(change, format, change.file, str(gone))
         if synch.is_replay_at_load:
@@ -3015,6 +3030,21 @@ class Graph(GraphExplorer):
         if written:
             self._taken_in_files(change, format, change.written_at.code.get(format, []))
         return written
+
+    def _declaration_gone(self, change: NodeChange, format: str) -> bool:
+        """Whether change removed a node that no file of format, a code format, declares any more, as once a person or
+        another tool deleted its file: the code holds the removal already, so it counts as written rather than being told
+        at each start. A file that declared it still does while it holds the node's name, or a node at a path the node
+        held before a rename the log keeps, as one whose new name the code was never given (issue #231)."""
+        declared_in = change.written_at.code.get(format, [])
+        if change.operation != "remove" or not declared_in or change.practice not in self.practices.roots_by_key:
+            return False
+        for path in dict.fromkeys((change.node_path, *self.changes.former_paths(change.practice, change.node_path))):
+            self.reads.open_path(change.practice, path)
+            if self.left_in(replace(change, node_path=path), format) is not None:
+                return False
+        there = [file for each in declared_in if (file := self.file_on_disk(replace(change, file=each))).is_file()]
+        return not any(change.node_name and change.node_name in text_at(file, errors="replace") for file in there)
 
     def _taken_in_files(self, change: NodeChange, format: str, files: Iterable[str]) -> None:
         """Record that each fidelity writing one of files, those of format change was just written in, holds it

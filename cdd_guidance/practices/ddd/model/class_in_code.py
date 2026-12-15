@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, annotations_of
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
@@ -214,9 +215,24 @@ class ClassLinkedInCode(ClassInCode):
 
     @property
     def left_alone(self) -> list[str]:
-        """Each line of code that calls an operation the edit declared again, with what it took before."""
+        """Each parameter of an operation the edit declared again that its card does not show, with the line it is kept
+        on, and each line of code that calls such an operation with what it took before."""
         if not self._declared_again:
             return []
+        return [*self._kept_unshown, *self._still_calling]
+
+    @property
+    def _kept_unshown(self) -> list[str]:
+        place = self._declared_now().source
+        lines = [line.rstrip("\r\n") for line in self._lines_at(place)]
+        members = MemberLines(self._read(lines), lines)
+        return [
+            f"{place.file} line {place.start_line + line - 1}: {name} keeps `{' '.join(unshown.split())}`, which its card does not show"
+            for name in self._declared_again for unshown, line in members.unshown_parameters(name).items()
+        ]
+
+    @property
+    def _still_calling(self) -> list[str]:
         in_graph, declared = self._declared.practice.reading.in_graph, self._declared_now()
         references = OoadClass.from_graph_node(declared, declared.practice).references
         operations = [each for each in in_graph.edge_index.direct_children(declared) if each.type == "Operation" and each.name in self._declared_again]

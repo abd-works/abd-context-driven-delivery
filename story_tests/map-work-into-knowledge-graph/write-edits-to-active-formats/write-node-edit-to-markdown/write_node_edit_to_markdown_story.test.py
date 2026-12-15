@@ -1013,15 +1013,16 @@ with story("Write Node Edit To Markdown"):
             self.failures = FailuresTold()
         with when("the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`"):
             # Agent -> domain-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
-            #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> FileSwap.swap_in -> PermissionError -> WriteFailuresTold.failed(FailedWrite)
+            #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> FileTexts.write -> PermissionError
+            #   -> FilesWaiting.refused -> WriteFailuresTold.failed(FileWaits)
             self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
         with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes"):
-            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {(self.project.root / DOMAIN_MODEL).resolve()}:")]).not_to(be_empty)
+            expect([told for told in self.failures.told if told.startswith(f"{(self.project.root / DOMAIN_MODEL).resolve()} waits to be written with change 1 (rename on ordering/order/order-repository):")]).not_to(be_empty)
         with and_("`.context/domain-model.md` is as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT))
         with and_("the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it"):
             log = ToolCall({}, self.project.root).session.graph.changes
-            expect((log.position_of(FidelityFormat("ddd", "model", "markdown")), log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal((0, 1)))
+            expect(([(file, [edit.positions for edit in edits]) for file, edits in log.files_waiting.items()], log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal(([(DOMAIN_MODEL, [[1]])], 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
             (self.project.root / DOMAIN_MODEL).chmod(stat.S_IREAD | stat.S_IWRITE)
     with scenario("A story renamed on the story map warns on every read while the folder of its old path keeps its story files"):

@@ -34,7 +34,7 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.edited_nodes import EditedNodes, EditedNodesDocument
-from harness.graph.file_lines import BuildReads, FileNotUtf8, long_path
+from harness.graph.file_lines import BuildReads, FileNotUtf8, bytes_at, long_path
 from harness.graph.files_touched import FilesTouched
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
@@ -1438,7 +1438,7 @@ class GraphBuild:
         return files
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
-        with BuildReads():
+        with self.graph.files_waiting.read_here(), BuildReads():
             self._build(task, state)
 
     def carry_out(self, order: BuildOrder) -> SavedGraph:
@@ -1505,7 +1505,7 @@ class GraphBuild:
         Python raises names no file, and each practice reads its files itself. None when no file holds them."""
         named = self.graph.scope.edited_files
         files = GraphSources(self.graph).files if named is None else named
-        return next((file for file in files if long_path(file).is_file() and long_path(file).read_bytes() == content), None)
+        return next((file for file in files if long_path(file).is_file() and bytes_at(file) == content), None)
 
     def _reach_let_go(self) -> None:
         """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps

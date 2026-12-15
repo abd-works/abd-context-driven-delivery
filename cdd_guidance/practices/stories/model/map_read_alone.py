@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import READ_AT_FIDELITY, WRITTEN_IN_FACT
 
@@ -66,7 +66,7 @@ class MapsParsed:
 
     def _texts(self, path: Path) -> list[str]:
         beside = [path.parent / name for name in THIN_SLICING_FILES]
-        return [long_path(file).read_text(encoding="utf-8") for file in (path, *beside) if file == path or long_path(file).is_file()]
+        return [text_at(file) for file in (path, *beside) if file == path or long_path(file).is_file()]
 
 
 class MapReadAlone:

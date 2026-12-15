@@ -16,6 +16,7 @@ from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Node
 from harness.graph.graph_sources import GraphSources
 from harness.graph.kept_scans import KeptScans
@@ -707,7 +708,7 @@ class CodeFileAsRead:
         reading.graph.file_texts.write_held()
         root = Path(reading.in_graph.source_root)
         file = root / relative
-        module = reading.practice.formats.for_file(file).parse(file.read_text(encoding=SOURCE_ENCODING)).file_module()
+        module = reading.practice.formats.for_file(file).parse(text_at(file, encoding=SOURCE_ENCODING)).file_module()
         module.source_facts.load(file, root)
         self._relative = relative
         self._classes = module.classes
@@ -761,7 +762,7 @@ class ClassModelAsRead:
         # The document is read from disk, so a batch of edits holding its writes writes them first.
         reading.graph.file_texts.write_held()
         self._relative = relative
-        model = reading.model_documents.model_described_by((Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8"))
+        model = reading.model_documents.model_described_by(text_at(Path(reading.in_graph.source_root) / relative))
         self._classes = [oclass for module in model.modules for oclass in module.classes]
         self._nodes = ClassNodes(reading)
         self._described = DescribedClasses(reading, self._nodes)
@@ -880,7 +881,7 @@ class ModelDocuments:
 
     def _text_of(self, file: Path) -> str:
         """The text of one model document, as it is on disk now."""
-        return file.read_text(encoding="utf-8")
+        return text_at(file)
 
     def model_described_by(self, text: str) -> CleanEngineeringModel:
         """The class model a document's text describes, read in the practice's model document format, each class at its

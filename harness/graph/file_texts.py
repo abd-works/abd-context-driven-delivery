@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from harness.graph.edit_in_log import LOSSLESS, same_text, with_endings_of
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import bytes_at, long_path
 from harness.process.file_swap import FileSwap, take_away
 
 # The line ending a file that ends no line yet is written with.
@@ -46,6 +46,26 @@ class FileChangedOutside(Exception):
         super().__init__(f"{path} changed by hand since it was read; the hand edit is kept and the file was not written")
 
 
+class WritesWaiting:
+    """What keeps a write the system refuses until it can be made (*FilesWaiting*); this one keeps none, so the write
+    fails."""
+
+    def is_waiting(self, path: Path) -> bool:
+        """Whether a text waits already to be written to the file at path."""
+        return False
+
+    def wrote(self, path: Path) -> None:
+        """Keep that the file at path holds the text it waited for."""
+
+    def may_write(self, path: Path) -> bool:
+        """Whether nobody else's words are on disk at path, where a file waits."""
+        return True
+
+    def refused(self, path: Path, why: str) -> bool:
+        """Keep that the write just told (``about_to_write``) of the file at path waits, and why; whether it does."""
+        return False
+
+
 class FilesNoted:
     """What each file an edit writes held before its first write of it, and what the edit last wrote there, by its
     resolved path: None for a file that is not there; and the topmost folder made for a file the edit makes. Kept apart
@@ -74,7 +94,10 @@ class FileTexts:
     an entry of its index racily clean and checks it the same way."""
 
     def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns,
-                 about_to_write: Callable[[Path, str | None, str | None, Path | None], None] = lambda path, before, after, folder_made: None) -> None:
+                 about_to_write: Callable[[Path, str | None, str | None, Path | None], None] = lambda path, before, after, folder_made: None,
+                 waiting: WritesWaiting | None = None) -> None:
+        # What keeps a write the system refuses.
+        self._waiting = waiting or WritesWaiting()
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
         self._clock = clock
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
@@ -199,8 +222,12 @@ class FileTexts:
             for held in (self._held.before, self._held.drawn):
                 held.pop(resolved, None)
         if _stamp(resolved) is not None:
+            if not self._waiting.may_write(resolved):
+                raise FileChangedOutside(resolved, _read(resolved), long_path(resolved).read_text(encoding="utf-8", errors="replace").splitlines(keepends=True))
             self._about_to_write(resolved, _whole(resolved), None, None)
             take_away(long_path(resolved))
+            if self._waiting.is_waiting(resolved):
+                self._waiting.wrote(resolved)
         self._lines[resolved] = []
         self._stamps[resolved] = None
         self._note_wrote(resolved, None)
@@ -256,15 +283,47 @@ class FileTexts:
     def _written_once(self, resolved: Path, lines: list[str]) -> None:
         """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since. The
         file is staged beside and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff``
-        does, never refuses the write and leaves an edit half written across its files."""
+        does, never refuses the write and leaves an edit half written across its files. A file that is there and the
+        system will not write, as one another program holds open, waits with the text where something keeps it
+        (*WritesWaiting*): its text is then the one kept here, and the write did not fail."""
         self._refused_if_changed(resolved)
         self._note_before(resolved)
         text, before = "".join(lines), _whole(resolved) if _stamp(resolved) is not None else None
+        waits = self._waiting.is_waiting(resolved)
         self._about_to_write(resolved, before, text, _folder_missing(resolved) if before is None else None)
-        FileSwap(long_path(resolved)).write_bytes(text.encode("utf-8", LOSSLESS))
+        if waits and not self._waiting.may_write(resolved):
+            self._waiting.refused(resolved, "")
+        else:
+            self._swapped_or_waiting(resolved, before, text, waits)
         self._lines[resolved] = list(lines)
         self._note_wrote(resolved, text)
         self._kept_stamp(resolved, _stamp(resolved))
+        self._written(resolved)
+
+    def _swapped_or_waiting(self, resolved: Path, before: str | None, text: str, waits: bool) -> None:
+        """Swap text in as the file at resolved, tried once for one that waits already (waits), or have it wait."""
+        try:
+            self._swapped_in(resolved, text, tried_once=waits)
+        except PermissionError as refused:
+            if before is None or not self._waiting.refused(resolved, refused.strerror or str(refused)):
+                raise
+            return
+        if waits:
+            self._waiting.wrote(resolved)
+
+    def _swapped_in(self, resolved: Path, text: str, tried_once: bool) -> None:
+        swap = FileSwap(long_path(resolved), seconds=0) if tried_once else FileSwap(long_path(resolved))
+        data = text.encode("utf-8", LOSSLESS)
+        if not tried_once or _stamp(resolved) is None or long_path(resolved).read_bytes() != data:
+            swap.write_bytes(data)
+
+    def write_waiting(self, path: Path, text: str) -> None:
+        """Write text, which the file at path waited for, now, tried once; fails as the system refuses it."""
+        resolved = Path(path).resolve()
+        self._swapped_in(resolved, text, tried_once=True)
+        self._lines[resolved] = text.splitlines(keepends=True)
+        self._kept_stamp(resolved, _stamp(resolved))
+        self._waiting.wrote(resolved)
         self._written(resolved)
 
     ## what an edit wrote, and puts back when it fails
@@ -420,13 +479,12 @@ def _stamp(path: Path) -> tuple[int, int] | None:
 
 
 def _read(path: Path) -> list[str]:
-    with open(long_path(path), encoding="utf-8", newline="") as file:
-        return file.read().splitlines(keepends=True)
+    return bytes_at(path).decode("utf-8").splitlines(keepends=True)
 
 
 def _whole(path: Path) -> str:
     """The file's text with its line endings, its bytes as they are also where they are not UTF-8."""
-    return long_path(path).read_bytes().decode("utf-8", LOSSLESS)
+    return bytes_at(path).decode("utf-8", LOSSLESS)
 
 
 def _folder_missing(path: Path) -> Path | None:
