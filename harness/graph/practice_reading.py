@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.earlier_reads import EarlierReads
-from harness.graph.load_scope import LoadScope, lies_under
+from harness.graph.load_scope import LoadScope, lies_under, those_under
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
@@ -432,9 +432,10 @@ class PracticeReading:
     def files_read(self, root: Path) -> list[Path]:
         """The candidate files of a read from root (``candidate_files``), each absolute, that lie under the folders the
         practice takes files from: what a graph's manifest keys, and what a refresh asks about."""
-        folders = self.folders_taken_from
         candidates = self.candidate_files(root)
-        return [path for path in candidates if lies_under(_absolute(path), folders)] if folders else candidates
+        if all(path.is_absolute() for path in candidates):
+            return those_under(candidates, self.folders_taken_from)
+        return [path for path in candidates if lies_under(_absolute(path), self.folders_taken_from)]
 
     def reads_apart(self, files: list[Path]) -> list[Path]:
         """Those of files a refresh of them all reads first, in a refresh of their own, because this practice reads
