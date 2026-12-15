@@ -304,10 +304,14 @@ class MarkdownBoundedContextMap(BoundedContextMap):
     def card_read(self, lines: list[str]) -> DomainClass | None:
         """The building block its card, lines, writes, a `####` card or a repository inside its root's, read as a read of
         the whole document reads each card under an aggregate (``cards_of``, ``card_in_root``); none when the first line
-        heads no card."""
+        heads no card. An edit renders it again over those lines, so it keeps a constructor's line a person wrote and the
+        order of the rules and calls under each member."""
         if not lines:
             return None
-        return cards_of(lines)[0] if lines[0].startswith(CARD) else card_in_root(lines)
+        card = cards_of(lines)[0] if lines[0].startswith(CARD) else card_in_root(lines)
+        if card is not None:
+            card.keeps_constructors = True
+        return card
 
     def card_rendered(self, card: DomainClass) -> list[str]:
         """card's `####` section as a whole render of the document writes it (*CardSection*)."""
