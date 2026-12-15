@@ -29,6 +29,9 @@ class _Practice:
         self.times_read += 1
         return list(self.held)
 
+    def named_only(self) -> list[SimpleNamespace]:
+        return []
+
     def holds_this(self, node: SimpleNamespace) -> bool:
         return any(each is node for each in self.held)
 

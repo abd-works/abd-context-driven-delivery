@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Callable, Iterable
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.file_node import FILE_NODE_TYPE
+from harness.graph.names_in_text import NameInText, NamesInText, NamesListed
 from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
@@ -265,6 +266,49 @@ class PracticeReading:
         practice's names: a read of the working copy kept to them, unless the practice has a shorter way."""
         if self.files_of_names():
             self.read_working_copy()
+
+    @functools.cached_property
+    def names_in_text(self) -> NamesInText:
+        """The names found in the text of each file of ``files_named_in_text``, kept for as long as the file stays as it was."""
+        return NamesInText(self.names_found_in)
+
+    def names_found_in(self, file: Path, text: str) -> list[NameInText]:
+        """The names text, the text of file, gives nodes of the practice; none unless the practice finds them."""
+        return []
+
+    def files_named_in_text(self) -> list[Path]:
+        """Every file, each absolute, whose names a graph opened by names can hold before it reads it, as the text gives
+        them (``names_found_in``): code and specs, too many to read before anything shows. None unless the practice says."""
+        return []
+
+    def folders_listed_by(self, node: Node) -> list[Path]:
+        """The folders, each absolute, whose names a view opening node lists; none unless the practice says."""
+        return []
+
+    def files_listed_in(self, folder: Path) -> list[Path]:
+        """The files whose names are listed with folder, each absolute, of ``files_named_in_text``."""
+        return []
+
+    @functools.cached_property
+    def names_listed(self) -> NamesListed:
+        """Which of the names the practice's files give in their text the graph holds."""
+        return NamesListed(self)
+
+    def hold_names(self, files: list[Path]) -> None:
+        """Hold a node at each name the text of files, which the graph has not read, gives now (``nodes_named``); one held
+        before at a name the text no longer gives goes, with its edges."""
+        relative = self.in_graph.loading.from_root(files)
+        before = [node for file in relative for node in self.in_graph.naming_lines_of(file) if node.source.file == file and node.type != FILE_NODE_TYPE]
+        held = {id(node) for node in self.nodes_named(files)}
+        gone = [node for node in before if id(node) not in held]
+        self.in_graph.drop(gone)
+        for practice in self.graph.practices.opened.values() if gone else ():
+            practice.reading.in_graph.edge_index.drop_touching(gone)
+
+    def nodes_named(self, files: list[Path]) -> list[Node]:
+        """The node of each name the text of files gives (``names_in_text``), held under the node a read of the file puts
+        it under and with the id that read gives it, so it is the same node to a reader before and after the read."""
+        return []
 
     def files_behind(self, node: Node) -> list[Path]:
         """The files that hold what node holds, each absolute: read when the node is opened (``GraphReads.open_node``). The

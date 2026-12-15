@@ -24,11 +24,14 @@ class _Practice:
         self.by_file = NodesByFile(self)
 
     def node(self, file: str, **facts) -> SimpleNamespace:
-        return SimpleNamespace(source=SimpleNamespace(file=file), data=facts)
+        return SimpleNamespace(source=SimpleNamespace(file=file), data=facts, is_named_only=False)
 
     def nodes(self) -> list[SimpleNamespace]:
         self.times_read += 1
         return list(self.held)
+
+    def named_only(self) -> list[SimpleNamespace]:
+        return []
 
     def holds_this(self, node: SimpleNamespace) -> bool:
         return any(each is node for each in self.held)
