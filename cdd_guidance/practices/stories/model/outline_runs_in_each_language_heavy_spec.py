@@ -1,5 +1,9 @@
 """An outline whose rows the story tests of Python, TypeScript and JavaScript each write as scenarios of their own,
-edited: each language's story test says what the others say (cards 874de10e2837 and ff425e327432)."""
+edited: each language's story test says what the others say (cards 874de10e2837 and ff425e327432).
+
+Heavy: each context builds the Bookshop on a server of its own with three languages' story tests chosen, then reads
+it again whole, about 2.6 s a context. The column edits and an outline made plain run in one language in the unit tier, in
+example_columns_spec.py and made_plain_spec.py."""
 
 import re
 
