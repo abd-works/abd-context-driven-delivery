@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -19,13 +19,35 @@ _WORD = re.compile(r"\w+")
 
 
 class TextLines:
-    """The lines of one text that are not blank, and each two that follow each other, the start and the end of the text
-    counted as empty lines."""
+    """The lines of one text that are not blank, and each run of lines that follow each other, the start and the end of
+    the text counted as empty lines."""
 
     def __init__(self, text: str) -> None:
-        lines = [line for line in map(str.rstrip, plain_text(text).split("\n")) if line]
-        self.lines = frozenset(lines)
-        self.pairs = frozenset(zip(["", *lines], [*lines, ""]))
+        self._in_order = [line for line in map(str.rstrip, plain_text(text).split("\n")) if line]
+        self.lines = frozenset(self._in_order)
+        self._runs: dict[int, frozenset[tuple[str, ...]]] = {}
+
+    def _runs_of(self, length: int) -> frozenset[tuple[str, ...]]:
+        """Each run of length lines."""
+        runs = self._runs.get(length)
+        if runs is None:
+            bounded = ["", *self._in_order, ""]
+            runs = self._runs[length] = frozenset(zip(*(bounded[at:] for at in range(length))))
+        return runs
+
+    def has_any(self, runs: Iterable[tuple[str, ...]]) -> bool:
+        return any(run in self._runs_of(len(run)) for run in runs)
+
+    def runs_not_in(self, other: TextLines) -> frozenset[tuple[str, ...]]:
+        """The runs of two lines other does not have, or of as few more as it takes for other to lack one: a method added
+        after another parts no two lines when both end in the same one, as each does in TypeScript, and only the line
+        above those says where it was put. None when the two texts have the same lines in the same order."""
+        if self._in_order == other._in_order:
+            return frozenset()
+        length = 2
+        while not (runs := self._runs_of(length) - other._runs_of(length)) and length < len(self._in_order) + 2:
+            length += 1
+        return runs
 
     @cached_property
     def words(self) -> frozenset[str]:
@@ -35,7 +57,7 @@ class TextLines:
 @dataclass
 class LinesOfEdit:
     """What one edit changed in one file: the lines the file had only after it (new) and only before it (gone), and the
-    same of two lines that follow each other, by which lines put in, taken out or moved are told too; whether it took the
+    same of lines that follow each other (``TextLines.runs_not_in``), by which lines put in, taken out or moved are told too; whether it took the
     file itself away. It names the changes it was made for in words (said), the branch checked out, and the later edit
     that wrote over the last of its lines (over), empty while the file still has one."""
 
@@ -46,8 +68,8 @@ class LinesOfEdit:
     at: float
     new: frozenset[str] = frozenset()
     gone: frozenset[str] = frozenset()
-    new_pairs: frozenset[tuple[str, str]] = frozenset()
-    gone_pairs: frozenset[tuple[str, str]] = frozenset()
+    new_runs: frozenset[tuple[str, ...]] = frozenset()
+    gone_runs: frozenset[tuple[str, ...]] = frozenset()
     took_file: bool = False
     over: str = ""
     # The words only the edit brought, kept of one that put lines in and took none out.
@@ -57,12 +79,12 @@ class LinesOfEdit:
     def between(cls, edit: str, file: str, said: str, branch: str, before: TextLines, after: TextLines | None) -> LinesOfEdit:
         if after is None:
             return cls(edit, file, said, branch, time.time(), took_file=True)
-        return cls(edit, file, said, branch, time.time(), after.lines - before.lines, before.lines - after.lines, after.pairs - before.pairs, before.pairs - after.pairs,
+        return cls(edit, file, said, branch, time.time(), after.lines - before.lines, before.lines - after.lines, after.runs_not_in(before), before.runs_not_in(after),
                    words=after.words - before.words if before.lines <= after.lines else frozenset())
 
     @property
     def is_empty(self) -> bool:
-        return not (self.took_file or self.new_pairs or self.gone_pairs)
+        return not (self.took_file or self.new_runs or self.gone_runs)
 
     @property
     def is_kept(self) -> bool:
@@ -70,30 +92,30 @@ class LinesOfEdit:
 
     def is_in(self, text: TextLines) -> bool:
         """Whether text has any of what the edit brought."""
-        return not self.took_file and not (self.new.isdisjoint(text.lines) and self.new_pairs.isdisjoint(text.pairs))
+        return not self.took_file and (not self.new.isdisjoint(text.lines) or text.has_any(self.new_runs))
 
     def is_undone_in(self, text: TextLines) -> bool:
-        """Whether text has none of what the edit brought and is as it was before it again: two lines follow each other
+        """Whether text has none of what the edit brought and is as it was before it again: lines follow each other
         that the edit parted, or a line it took away is back. Of lines it put at the start or the end of the file, where
         somebody else's may stand in text, none of the words they brought are left."""
         if self.is_in(text):
             return False
-        if self.took_file or not (self.gone.isdisjoint(text.lines) and self.gone_pairs.isdisjoint(text.pairs)):
+        if self.took_file or not self.gone.isdisjoint(text.lines) or text.has_any(self.gone_runs):
             return True
-        return bool(self.words) and self.words.isdisjoint(text.words) and any("" in pair and not text.lines.isdisjoint(pair) for pair in self.gone_pairs)
+        return bool(self.words) and self.words.isdisjoint(text.words) and any("" in run and not text.lines.isdisjoint(run) for run in self.gone_runs)
 
     ## as the log keeps it
 
     @property
     def record(self) -> dict:
-        lines = json.dumps([sorted(self.new), sorted(self.gone), sorted(self.new_pairs), sorted(self.gone_pairs), sorted(self.words)], ensure_ascii=False)
+        lines = json.dumps([sorted(self.new), sorted(self.gone), sorted(self.new_runs), sorted(self.gone_runs), sorted(self.words)], ensure_ascii=False)
         return {"said": self.said, "branch": self.branch, "at": self.at, "lines": packed(lines), **({"took_file": True} if self.took_file else {}), **({"written_over_by": self.over} if self.over else {})}
 
     @classmethod
     def from_record(cls, edit: str, file: str, record: dict) -> LinesOfEdit:
-        new, gone, new_pairs, gone_pairs, *words = json.loads(unpacked(record["lines"]))
+        new, gone, new_runs, gone_runs, *words = json.loads(unpacked(record["lines"]))
         return cls(edit, file, str(record["said"]), str(record["branch"]), float(record["at"]), frozenset(new), frozenset(gone),
-                   frozenset(map(tuple, new_pairs)), frozenset(map(tuple, gone_pairs)), bool(record.get("took_file")), str(record.get("written_over_by", "")),
+                   frozenset(map(tuple, new_runs)), frozenset(map(tuple, gone_runs)), bool(record.get("took_file")), str(record.get("written_over_by", "")),
                    frozenset(words[0] if words else ()))
 
 
