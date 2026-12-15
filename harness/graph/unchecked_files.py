@@ -7,7 +7,9 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
+from harness.graph.files_naming import FilesNaming
 from harness.graph.graph_sources import GraphSources
+from harness.installation.context_config import CONFIG_NAME
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -56,8 +58,10 @@ class FilesNotRead:
         return self._is_any[practice.key]
 
     def _unread(self, practice: PracticeGuidance) -> Iterator[Path]:
+        """Those that may hold a node of practice: the project's config, which chooses its tools and limits, holds none."""
         reads = self._graph.reads
-        return (file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self.is_read_by(practice, file))
+        files = (file for file in GraphSources(self._graph).files_of([practice.key]) if file.name != CONFIG_NAME)
+        return (file for file in files if not reads.has_read(file) and self.is_read_by(practice, file))
 
     def is_read_by(self, practice: PracticeGuidance, file: Path) -> bool:
         """Whether practice reads the file at file, read by the graph or not."""
@@ -119,12 +123,43 @@ class UncheckedFiles:
             sorted(self._without_nodes(practice)),
         )
 
+    def not_read(self, practice: PracticeGuidance) -> str:
+        """The files of practice that may hold a node the filter asks for and that the graph has not read, counted, the
+        first few named, and how to have them read; empty when the filter finds every node it asks for."""
+        files = self._may_hold_more(practice)
+        if not files:
+            return ""
+        return f"{_counted(files, _UNREAD)} yet: {_first_of(files)}. A node of theirs may be missing here: name the file in paths, or ask for the same paths again to read more of them."
+
     def _not_searched(self, practice: PracticeGuidance) -> list[str]:
         """The files of practice a filter by name, relationship or metric reaches that the graph has not read."""
+        return self._may_hold_more(practice) if self._wanted.name or self._wanted.relationships else []
+
+    def _may_hold_more(self, practice: PracticeGuidance) -> list[str]:
+        """The files of practice the graph has not read that the filter reaches and that may hold a node it asks for: none
+        where it asks for node types the graph holds by their names alone, such as a class."""
         wanted, reads = self._wanted, self._graph.reads
-        if not (wanted.name or wanted.relationships) or not reads.opened_by_names or (wanted.practices and practice.key not in wanted.practices):
+        if not reads.opened_by_names or (wanted.practices and practice.key not in wanted.practices):
             return []
-        return [named for file in reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))]
+        reading = practice.reading
+        types = [node_type for node_type in reading.in_graph.node_types if wanted.is_of_chosen_type(node_type)] if wanted.node_types else []
+        if wanted.node_types and not wanted.relationships and all(node_type in reading.types_held_by_name for node_type in types):
+            return []
+        return sorted(named for file in reads.files_not_read.of(practice) if self._is_reached(named := self._named(file)))
+
+    def files_to_read(self) -> list[Path]:
+        """The files the graph has not read that the filter looks for a node in: those its paths name, or hold below them,
+        the ones named outright first, and for a filter by name, of those that may hold the node, the ones whose text
+        gives something that name."""
+        wanted, reads = self._wanted, self._graph.reads
+        if not (wanted.paths or wanted.name) or not reads.opened_by_names:
+            return []
+        practices = [practice for key, practice in self._graph.practices.opened.items() if not wanted.practices or key in wanted.practices]
+        if not wanted.paths:
+            practices = [practice for practice in practices if self._may_hold_more(practice)]
+        unread = {file: named for practice in practices for file in reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))}
+        files = sorted(unread, key=lambda file: (not wanted.names_file(unread[file]), file))
+        return FilesNaming(files, wanted.name).best_first if wanted.name else files
 
     def _changed_since(self, practice: PracticeGuidance) -> list[str]:
         """The files changed since the whole check that a rule of practice over the whole working copy reads, wherever the

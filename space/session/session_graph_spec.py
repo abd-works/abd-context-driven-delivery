@@ -282,7 +282,7 @@ def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
 
     def answer_taken(practices, changed=None) -> None:
         taking.set()
-        reader = threading.Thread(target=lambda: session.graph.return_nodes({"name": "Ticket"}), daemon=True)
+        reader = threading.Thread(target=lambda: session.graph.return_nodes({"types": ["Story"], "name": "Ticket"}), daemon=True)
         reader.start()
         until = time.monotonic() + SIDE_BY_SIDE_WAIT_SECONDS
         while not THREAD_WAITS.is_waiting(reader.ident) and reader.is_alive() and time.monotonic() < until:
@@ -457,7 +457,7 @@ with description("a session's graph"):
                     session.session_graph.warm()
                     session.session_graph._warming.join(10)
                     read_on = len(placed_on)
-                    session.graph.return_nodes({"name": "Ticket"})
+                    session.graph.return_nodes({"types": ["Story"], "name": "Ticket"})
                 return placed_on[:read_on], placed_on[read_on:]
 
             self.by_the_warm_read, self.by_the_call = _read_once(warmed_then_read)
