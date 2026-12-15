@@ -28,6 +28,7 @@ from harness.guidance.practice_formats import FormatAdapter
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
+from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
@@ -278,9 +279,22 @@ class OoadClass(OoadNode):
     @persisted
     def rename_member(self, member: str, name: str) -> OoadClass:
         """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
-        declaration rendered again with the member's new name by each format's adapter, and answer the class
-        (``PersistentNode.rendered``)."""
-        return self._member_rendered("rename_member", member=member, name=name)
+        declaration rendered again with the member's new name by each format's adapter, and each line of code that calls
+        or reads it, in its own class or any other file, as the graph's edges to it keep them (*ClassReferences*
+        ``callers_of``), written with name; answer the class (``PersistentNode.rendered``)."""
+        held = self._member_at(member)
+        references = ClassReferences(self)
+        callers, old = references.callers_of(held), held.name
+        renamed = self._member_rendered("rename_member", member=member, name=name)
+        references.callers_renamed(callers, old, name)
+        return renamed
+
+    def references_renamed(self, format: str, old: str, new: str) -> None:
+        """Write new in place of old on each line of format's code that names the class, as the base node does, on
+        each import of it in every file that imports it, so no file is left importing a name its module no longer
+        declares, and have the graph read each other file written again (*ClassReferences* ``renamed``)."""
+        if Format(format).is_code:
+            ClassReferences(self).renamed(format, old, new)
 
     @mcp
     @agent_tool

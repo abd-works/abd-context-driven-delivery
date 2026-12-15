@@ -259,7 +259,9 @@ class ShopOnGraph(FileOnGraph):
         change.named_before.update(node.names_before_edit(tool, change.arguments) if hasattr(node, "names_before_edit") else {})
         answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
         others = [format for format, place in node._graph_node.places.items() if format != node.lines_format]
-        for format in [*([node.lines_format] if Format(node.lines_format).is_code else []), *others]:
+        # A code file that writes the edit on its own lines as it is made, as it does a rename, has it written already.
+        written_after = Format(node.lines_format).is_code and not node._writes_own_lines(tool)
+        for format in [*([node.lines_format] if written_after else []), *others]:
             assert node.lines_written_in(format, change), f"{format} was not written"
         return answered
 

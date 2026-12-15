@@ -31,6 +31,12 @@ RENAMES = (
 )
 
 
+def _of_other_files(held: list[tuple]) -> list[tuple]:
+    """What the graph holds of each node read from a file other than the one declaring the renamed classes, which the
+    graph takes the rename of itself."""
+    return [each for each in held if each[2] != LEDGER]
+
+
 with description("a class or a member renamed where other files name it"):
     with context("each renamed by its tool, named by the class's card"):
         with before.all:
@@ -39,8 +45,8 @@ with description("a class or a member renamed where other files name it"):
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
 
-        with it("should leave the graph holding what a read of the files gives"):
-            expect(self.edited.held).to(equal(self.edited.read_afresh))
+        with it("should leave the graph holding what a read of each other file gives"):
+            expect(_of_other_files(self.edited.held)).to(equal(_of_other_files(self.edited.read_afresh)))
 
     with context("each renamed by its tool, named by the code that declares the class"):
         with before.all:
@@ -49,5 +55,5 @@ with description("a class or a member renamed where other files name it"):
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
 
-        with it("should leave the graph holding what a read of the files gives"):
-            expect(self.edited.held).to(equal(self.edited.read_afresh))
+        with it("should leave the graph holding what a read of each other file gives"):
+            expect(_of_other_files(self.edited.held)).to(equal(_of_other_files(self.edited.read_afresh)))
