@@ -82,8 +82,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 ## GraphReads (graph_reads.py)
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
-a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a chat's call
-reads the views' practices first (*ViewsFirst*); the graph's tools work it out from the call they answer.
+a refresh, and a write alone (`changing`), since calls in one session can arrive at once.
 
 + GraphReads(graph)
 ------
@@ -93,29 +92,19 @@ reads the views' practices first (*ViewsFirst*); the graph's tools work it out f
 	// every practice rooted on folder, holding its root node alone
 + open_saved(folder): None
 	// open, then hold the saved graph's practices on their saved roots
-+ load(force, apart): GraphLoaded
++ load(force): GraphLoaded
 	// the chosen practices from the saved graph when it holds them, else read and saved
-+ edited_files(apart): GraphLoaded
++ edited_files(): GraphLoaded
 	// build from only the edited files the scope names
-+ practice_roots(apart): GraphLoaded
++ practice_roots(): GraphLoaded
 	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
-+ refresh(paths, apart): GraphLoaded
-+ hold_whole(apart=False): None
++ refresh(paths): GraphLoaded
++ hold_whole(): None
 	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
-+ current(apart, practices=None, files=None, drawn=None): GraphRebuilt
-	// drawn: the practices a view draws with what they link to of the rest (the design canvas: Stories, UX and the classes its steps name); made current as for no practice named, but answered once those are held while a whole read reads them first
-+ reads_some_first: bool
-+ shows_first(practices): bool
-	// whether the graph holds practices, read first, while the rest is read
-+ after_rest(then): None
-	// then called once the rest is read, on the thread that read it; at once on a thread of its own when no such read is under way; never when the read fails
-- _read_views_first(rebuilt, manifest): None
-	// for a chat's call that must read the graph whole, holding neither the graph's reads nor the Change Log's turn as an edit or a batch does (_reads_views_first): the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
-- _read_rest(manifest, since): None
-	// the whole read with the rules, saved, every practice from nothing of it, holding the graph's reads for the whole read (_taken_beside_views); every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
-+ refreshed(paths, checked, apart=False): None
++ current(practices=None, files=None): GraphRebuilt
++ refreshed(paths, checked): None
 	// refresh, and write the nodes read from paths at checked, as one change
-+ apply_overlays(overlays, apart): Graph
++ apply_overlays(overlays): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
 
 ## GraphPractices (graph_practices.py)
