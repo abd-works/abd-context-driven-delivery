@@ -1901,6 +1901,14 @@ class Module(OoadNode):
             raise ModuleNotMovable(self._folder, named, why)
         return f"{held.pop()}/{name}"
 
+    def _path_at(self, folder: str) -> str:
+        """The path the graph gives this module once its folder is at folder: under the nearest folder above it that the
+        graph holds."""
+        in_graph = self._graph_node.practice.reading.in_graph
+        held = {node.source.file: node.path for kind in ("Module", "Package") for node in in_graph.nodes(kind)}
+        above = next((held[each.as_posix()] for each in PurePosixPath(folder).parents if each.as_posix() in held), "")
+        return "/".join(each for each in (above, self._graph_node.path.rpartition("/")[2]) if each)
+
     def _standing_in(self, folder: str) -> Module:
         """The module the graph now reads from folder, which the edit just made or moved."""
         node = next(node for node in self._graph_node.practice.reading.in_graph.nodes("Module") if node.source.file == folder)
@@ -1969,9 +1977,12 @@ class Module(OoadNode):
 
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does. A move is kept with the folder it names its parent by, so a change
-        found again after the parent's path changed finds the module, and answers the path the graph read there."""
+        found again after the parent's path changed finds the module, and with the path the graph gives the module
+        there, which is not its folder's where the project keeps its code in `src/`: the change log follows the modules in
+        it by that path. It answers the path the graph read there."""
         if change.operation == _MOVE_UNDER and self._moves_folder(_MOVE_UNDER) and not replaying:
-            change = replace(change, arguments={**change.arguments, "parent": self._folder_under(change.arguments["parent"]).rpartition("/")[0]})
+            to = self._folder_under(change.arguments["parent"])
+            change = replace(change, arguments={**change.arguments, "parent": to.rpartition("/")[0]}, new_path=self._path_at(to))
         self._mentions_left = self._files_left = []
         answer = super().persist(change, made, replaying)
         edited = self._edited

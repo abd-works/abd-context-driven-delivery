@@ -21,6 +21,9 @@ with description("the imports of a Python file once a package is moved"):
         with it("should import each from where it is"):
             expect(_moved("from shop import ledger, till\n")).to(equal("from shop import till\nfrom shop.books import ledger\n"))
 
+        with it("should import it under both names a statement gives it"):
+            expect(_moved("from shop import ledger, till, ledger as books\n")).to(equal("from shop import till\nfrom shop.books import ledger, ledger as books\n"))
+
         with it("should keep the comment a person wrote after it"):
             expect(_moved("from shop import ledger, till  # mine\n")).to(equal("from shop import till\nfrom shop.books import ledger  # mine\n"))
 

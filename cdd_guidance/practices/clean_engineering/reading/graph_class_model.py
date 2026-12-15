@@ -27,8 +27,6 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 _CLASS = "OoadClass"
-# The nodes a folder is read as: a module, which has a module card, or a package.
-_FOLDER_KINDS = ("Module", "Package")
 _OPERATION = "Operation"
 # A call code writes on a class, `Ledger.record` or `Ledger.record(entry)`: the class's name, then the member's.
 _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<member>[A-Za-z_$][\w$]*)")
@@ -65,8 +63,9 @@ class GraphClassModel:
     def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
         """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied
         to the folder node described in that card, by the card's place, never by the module's name; a module of a card
-        no folder node is described in carries no place."""
-        described = {_posix(node.get_fact(CARD_FACT)): node for kind in _FOLDER_KINDS for node in self._reading.in_graph.nodes(kind)}
+        no folder node is described in carries no place. A folder with no card of its own answers the card of the module
+        it is in, which draws that module alone."""
+        described = {_posix(node.get_fact(CARD_FACT)): node for node in self._reading.in_graph.nodes("Module")}
         modules: list[Module] = []
         for card in cards:
             folder = described.get(card)
