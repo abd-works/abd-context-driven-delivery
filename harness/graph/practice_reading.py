@@ -119,7 +119,7 @@ class PracticeReading:
         self.graph: Graph | None = None
         self.in_graph: PracticeNodes | None = None
         # Whether each node is not read yet, by its id, as the graph's manifest it was asked of says (``not_read_yet``).
-        self._not_read: tuple[object, dict[int, bool]] | None = None
+        self._not_read: tuple[object, frozenset[str], dict[int, bool]] | None = None
         # The practice's files last worked out, with the revision of the graph's nodes they were worked out at.
         self._files: tuple[int | None, PracticeFiles] | None = None
 
@@ -277,13 +277,16 @@ class PracticeReading:
     def not_read_yet(self, node: Node) -> bool:
         """Whether a file behind node is one the graph has not read, so what the graph holds under node is not all the
         files write: a view says so of it, and never that it holds none. Kept for each node while the graph reads no
-        file, since a read of UX asks it of every story each of its links leads into."""
+        file, since a read of UX asks it of every story each of its links leads into, and kept while the graph keeps the
+        same files: an edit reads its own file again, which gives the graph a new manifest, and listing the folders of
+        every story UX links into again took 0.7 s of a 1 s edit (card d28752e68380)."""
         manifest = self.graph.manifest
         if manifest is None:
             return False
         if self._not_read is None or self._not_read[0] is not manifest:
-            self._not_read = (manifest, {})
-        held = self._not_read[1]
+            names = manifest.file_key.names
+            self._not_read = (manifest, names, {} if self._not_read is None or self._not_read[1] != names else self._not_read[2])
+        held = self._not_read[2]
         if id(node) not in held:
             held[id(node)] = any(not manifest.file_key.keeps(file) for file in self.files_behind(node))
         return held[id(node)]

@@ -14,6 +14,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import GraphBuild
+from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -180,3 +181,26 @@ with description("a graph of named files read for a chat's call") as self:
 
     with it("should hold what they declare"):
         expect(self.classes).to(contain("Cart"))
+
+
+# Card d28752e68380: every edit reads its file again, which gives the graph a new manifest, and UX asks of each story a
+# link leads into whether it is not read yet; each answer listed the story's folders again, 0.7 s of a 1 s edit.
+with description("a story asked whether it is not read yet, after an edit read a file the graph keeps again") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        self.shop.not_read_yet("stories", "Story", "Empty Cart")
+        graph = self.shop.graph
+        graph.manifest = graph.manifest.read_again([self.shop.root / ".context" / "story-map.md"])
+        self.listed: list[object] = []
+        behind = StoriesReading.files_behind
+        with patch.object(StoriesReading, "files_behind", side_effect=lambda reading, node: self.listed.append(node) or behind(reading, node), autospec=True):
+            self.answer = self.shop.not_read_yet("stories", "Story", "Empty Cart")
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should list no folder of the story again"):
+        expect(self.listed).to(be_empty)
+
+    with it("should still answer that the story is not read yet"):
+        expect(self.answer).to(be_true)
