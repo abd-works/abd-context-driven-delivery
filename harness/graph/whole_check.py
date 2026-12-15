@@ -4,6 +4,7 @@ no rule run, so it answers no violation wherever nothing looked for one."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, NamedTuple, TypeVar
 
@@ -56,6 +57,29 @@ class FoundByCheck(NamedTuple):
     is_older: bool = False
 
 
+def files_left_said(left: int) -> str:
+    """What a check of named files says of the left files, changed since the last whole check, it left out; nothing
+    for none."""
+    if not left:
+        return ""
+    files = "1 other file changed and was" if left == 1 else f"{left} other files changed and were"
+    return f"{files} not checked. None of them uses what the checked files declare, or declares what they use."
+
+
+class BrokenInFile(NamedTuple):
+    """Each rule, of every practice and across files, a graph with every rule run finds broken in one file, with how many
+    files changed since it was last read whole were left out."""
+
+    violations: list[Violation]
+    files_left: int
+
+    @classmethod
+    def in_graph(cls, graph: Graph, file: Path, files_left: int = 0) -> BrokenInFile:
+        practices = [practice.reading.in_graph for practice in graph.practices.opened.values()]
+        nodes = [node for in_graph in practices for named in in_graph.loading.from_root([file]) for node in in_graph.naming_lines_of(named)]
+        return cls([violation for node in nodes for violation in node.violations], files_left)
+
+
 class WholeCheck:
     """The whole checks of a graph opened by names. "Names read" and "rules run" are two facts:
     ``GraphReads.holds_whole_read`` tells the first, so a tool finds any node by its path, and only this class the second,
@@ -104,19 +128,32 @@ class WholeCheck:
 
     def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path, apart: bool) -> int:
         """Check the files and folders at paths by the rules of practices, or of every practice, and write their nodes at
-        checked, as ``GraphReads.checked_at`` says; how many files changed since the check before are left to be read
-        after the call. What it found is kept for the filter for broken rules, which then says what the report says, whatever
-        the files read after the call leave for the rules to run again."""
+        checked, as ``GraphReads.checked_at`` says; how many files changed since the check before are left out.
+        What it found is kept for the filter for broken rules, which then says what the report says, whatever the files read
+        for the next check leave for the rules to run again."""
         with self._reading:
-            self._graph = graph = self._graph or self._opened()
-            left = graph.reads.checked_at(paths, practices, checked, apart)
-            with graph.reads.taken():
-                files = graph.reads.files_at(paths)
-                for key in graph.practices.opened:
-                    if practices is None or key in practices:
-                        self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
-                        self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
-            return left
+            return self._checked(paths, practices, checked, apart)
+
+    def broken_in(self, file: Path, apart: bool) -> BrokenInFile:
+        """What the rules find broken in file as it reads now, for a view of it, with the changed files that bear on it read
+        first and the others left out, as a check that names it does (``checked_at``)."""
+        path = Path(os.path.relpath(file, self._names.folder)).as_posix()
+        with self._reading:
+            left = self._checked([path], None, None, apart)
+            with self._graph.reads.taken():
+                return BrokenInFile.in_graph(self._graph, file, left)
+
+    def _checked(self, paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
+        """Run the rules of practices on what is at paths, as ``GraphReads.checked_at`` does, and keep what they found."""
+        self._graph = graph = self._graph or self._opened()
+        left = graph.reads.checked_at(paths, practices, checked, apart)
+        with graph.reads.taken():
+            files = graph.reads.files_at(paths)
+            for key in graph.practices.opened:
+                if practices is None or key in practices:
+                    self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
+                    self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
+        return left
 
     def _judged_now(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
         """What the rules of practice found in each of files, as the whole holds them."""
@@ -360,7 +397,6 @@ class WholeCheck:
         graph = type(names)([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in names.practices.held])
         graph.kept_in = self._folder
         graph.failures_told = names.failures_told
-        graph.reads.gives_way_to = names.reads
         # A check judges what the screens show: the files that wait are those of the graph whose edits wrote them.
         graph.files_waiting = names.files_waiting
         if names.patterns_project is not None:

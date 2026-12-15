@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import contain, contain_exactly, equal, expect
+from expects import be_below, contain, contain_exactly, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -37,6 +37,9 @@ _HTML = FidelityFormat("shop", "map", "html")
 _DRAWING = FidelityFormat("shop", "map", "drawio")
 _PYTHON = FidelityFormat("shop", "tests", "python")
 _CHANGES = 40
+# A change log of a project worked on for weeks, and how long a synch may take to go over it when none can be written.
+_WEEKS_OF_CHANGES = 3000
+_WEEKS_HELD_SECONDS = 5
 
 
 class _GoneNode(PersistentNode):
@@ -257,6 +260,42 @@ class _Syncs:
     def _counted(self, descriptor: int) -> None:
         self.count += 1
         self._sync(descriptor)
+
+
+class _HeldOnlyGraph(_FiledGraph):
+    """The shop map's graph, whose one active format is its markdown, and whose first change no format can write."""
+
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [_MARKDOWN]
+
+    def synch_turn(self) -> AbstractContextManager:
+        return nullcontext()
+
+
+# GitHub #249: the files of every earlier waiting change were worked out again for each change, each from the whole log:
+# a synch of 4,184 changes stood at 2,145 after 27 minutes.
+with description("graph.synch over weeks of changes that wait behind the first, of their own file"):
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.graph = _HeldOnlyGraph(self.folder)
+        lines = [_removal(_UnwrittenNode, at).at(at).line for at in range(1, _WEEKS_OF_CHANGES + 1)]
+        (self.folder / "change-log.jsonl").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        began = time.perf_counter()
+        self.graph.replayed_from_log()
+        self.seconds = time.perf_counter() - began
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should hold them all in seconds"):
+        expect(self.seconds).to(be_below(_WEEKS_HELD_SECONDS))
+
+    with it("should try the first alone"):
+        expect(len(self.graph.failures_told.told)).to(equal(1))
+
+    with it("should keep them all waiting"):
+        expect(self.graph.changes.behind(_MARKDOWN)).to(equal(_WEEKS_OF_CHANGES))
 
 
 with description("graph.synch over many changes of its change log"):

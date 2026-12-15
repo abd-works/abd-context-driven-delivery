@@ -11,6 +11,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import CanvasVersions
+from harness.graph.change_log import FidelityFormat
 from harness.guidance.declared_outputs import DeclaredFile, DeclaredOutputs
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
@@ -307,9 +308,15 @@ class FidelitySessionOutput:
     def choose_formats(self, names: list[str], is_chosen: bool) -> FidelitySessionOutput:
         """Choose each of names, formats this fidelity writes, or leave out each one, in one change of session.json.
         Refused when leaving them out would leave the fidelity no format chosen (*LastFormatLeftOut*), so it always writes
-        in at least one."""
+        in at least one. One newly chosen whose files are there already starts where the change log stands
+        (``_started_in_log``), and one left out keeps its place there, so it is owed what is edited until it is chosen
+        again."""
         if not names:
             return self
+        changed = [name for name in names if (name in self.chosen_formats) != is_chosen]
+        if is_chosen and changed:
+            # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
+            self._started_in_log(changed)
         defaults = self.formats.switched_on
 
         def chosen(fields: FidelityFields) -> None:
@@ -322,8 +329,25 @@ class FidelitySessionOutput:
             fields.formats = held + [name for name in names if name not in held] if is_chosen else others
 
         self._change(chosen, f"format {', '.join(names)} {'chosen' if is_chosen else 'left out'}")
+        if not is_chosen:
+            for name in changed:
+                self._session.session_graph.changes.keep_following(FidelityFormat.of(self._fidelity, name))
         self._session.guidance.changed()
         return self
+
+    def _started_in_log(self, names: list[str]) -> None:
+        """Have each format of names, newly chosen, start where the session's change log stands when its practice has a
+        file in it already, whichever fidelity declares it, since every fidelity writes a node in the files it is in: those are today's files, and an old change written over them would undo what was done since.
+        A format the log followed until it was left out goes on from its place, since its files lack each change made
+        meanwhile. One with no file yet goes on from its place too, and so does a drawing, which is drawn whole from
+        the graph as it is now, never change by change."""
+        log = self._session.session_graph.changes
+        for name in names:
+            written = FidelityFormat.of(self._fidelity, name)
+            if Format(name).is_written_with_its_group or not log.waiting_for(written) or log.follows_after(written) is not None:
+                continue
+            if any(self._practice.of_fidelity(each).written.has_any(name) for each in self._practice.fidelities if name in each.outputs):
+                log.follow_from_now(written)
 
     @property
     def _session(self) -> Session:
@@ -502,6 +526,17 @@ class WrittenFiles:
             named = [repo.root / declared.glob] if declared.names_one_path else self._found(label, declared, searched)
             found += [file for file in named if file.is_file()]
         return found
+
+    def has_any(self, format: str) -> bool:
+        """Whether a file of this fidelity's in format is in the session's checkout: one its outputs declare, or, for a
+        code format it writes as a folder for each module, any file of that code under its roots."""
+        if self.every_file(format):
+            return True
+        if format not in self._fidelity.declared.code_folders():
+            return False
+        roots = [self._session.repo.path_from_top(root.as_posix()) for root in self._output.roots]
+        patterns = ["/".join(part for part in (root.strip("/."), "**", f"*{extension}") if part) for root in roots for extension in code_extensions(format)]
+        return any(self._session.session_files.find_each(patterns).values())
 
     def saved_beside(self, source: Path, format: str) -> Path | None:
         """Where a render of the file at source into format is saved in the session: the file the fidelity's declared

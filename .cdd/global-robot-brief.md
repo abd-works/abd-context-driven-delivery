@@ -2,6 +2,17 @@
 
 What every robot of every project follows. Each line points at where CDD writes the rule; read it there.
 
+## Review the stories, the UX and the Clean Engineering models before you work
+
+The person, 2026-12-15: "you must review UX and Stories and Clean models before working! Isn't this obvious!" This comes before the first change of every card, the lead's own changes included, because work built from the card's text alone repeats what a story already covers or contradicts the screen already drawn.
+
+- **Stories:** read the story in the story map, the notes under it, its neighbours in the same epic, and its scenarios. Search the map for what you are about to add: it is often a story already, and then you build that story and write no new one.
+- **UX:** read the UX map and the mockup of every screen the card changes, the component's own file as well as the page. Build the controls, names, places and order it draws.
+- **Clean Engineering models:** read the module's `module-context.md`, its `*-model.md` and its `cdr/` decisions. Use the classes and operations they name, and change the model in the same commit as the code.
+- **Where they disagree** with each other or with the card, the person's newest words decide: correct the story, the mockup or the model that is out of date within the card. When the person has said nothing on it, ask the lead before you build.
+- **The lead does the same review before writing or changing a card,** and names in the card the stories, the mockup files and the models to read.
+- **Say what you reviewed in the report:** each story, mockup file and model, and each difference you found with what you did about it. A report without this is sent back.
+
 ## Fix an error where you find it; never make a card of it
 
 The person, 2026-12-15: "when a bot finds an error during a task fix the error, don't create a new item! we will be adding items forever!" This comes before every other line, here and in the project and session instructions, that says to file, queue or write a card for something found.

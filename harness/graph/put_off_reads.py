@@ -136,12 +136,6 @@ class PutOffReads:
             self._saved_at = time.monotonic()
         self._start()
 
-    def drop(self, paths: list[str]) -> None:
-        """Leave paths out of what is put off, since a call is about to read them itself."""
-        with self._guard:
-            for path in paths:
-                self._waiting.pop(path, None)
-
     def halt(self) -> None:
         """Take no file again, as a server about to be stopped asks: the read under way ends as it ends, or as its
         stopped worker ends it, and the files not read stay put off, for no read of this process."""

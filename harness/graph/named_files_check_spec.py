@@ -32,7 +32,7 @@ def shelf(at: int) -> str:
 
 class CheckedShop:
     """A shop of a cart, a desk that uses it and other files, with a graph opened on it by names, whose whole check is
-    asked of named files as a chat's validate asks it, what it leaves for after the answer left unread."""
+    asked of named files as a chat's validate asks it, with what it has read after its answer kept in ``waiting``."""
 
     def __init__(self, files: dict[str, str]) -> None:
         self._folder = SPEC_FOLDERS.temporary()
@@ -80,7 +80,7 @@ class CheckedShop:
 
     @property
     def waiting(self) -> list[str]:
-        """The files the last check left to be read after its answer."""
+        """The files the last check had read after its answer."""
         return sorted(Path(file).name for file in self._put_off.waiting) if self._put_off is not None else []
 
     def _left_unread(self, put_off: PutOffReads) -> None:
@@ -118,8 +118,10 @@ with description("a chat's check of named files, with other files changed since 
         with it("should read again that one alone before it answers"):
             expect(self.read).to(equal(["desk.py"]))
 
-        with it("should say how many files are left, and read them after"):
-            expect((self.left, self.waiting)).to(equal((1, ["shelf3.py"])))
+        # Read after the answer, the files changed since kept the cdd server at work for half an hour after each validate,
+        # in the interpreter every call shares, and an edit beside them took 22 s (card 33c0429ed024).
+        with it("should say how many files are left, and read none of them after it answered"):
+            expect((self.left, self.waiting)).to(equal((1, [])))
 
         with it("should have the filter say the same of the named file"):
             expect(self.shown["shop/cart.py"]).to(equal(self.found["shop/cart.py"]))
@@ -139,6 +141,19 @@ with description("a chat's check of named files, with other files changed since 
 
         with it("should read the one left as it is now, once a check names it"):
             expect(self.newest["shop/shelf3.py"]).to(contain(NO_TYPE, TOO_MANY))
+
+    # Reading the whole again was as quick then, but this repository changes that much in a day, and the read held the cdd
+    # server for over four minutes in the middle of a validate of one file (card 5596f56e27ef).
+    with context("that are more than a quarter of the project's"):
+        with before.all:
+            for at in range(4, 12):
+                self.shop.written(f"shop/shelf{at}.py", OVER_LIMIT.replace("Shelf3", f"Shelf{at}"))
+            self.found = self.shop.validated("shop/shelf4.py")
+            self.read, self.left = list(self.shop.parsed), self.shop.left
+
+        with it("should read the named one alone before it answers, and leave the others"):
+            expect((set(self.read), self.left)).to(equal(({"shelf4.py"}, 7)))
+            expect(self.found["shop/shelf4.py"]).to(contain(TOO_MANY))
 
 
 class Remade:

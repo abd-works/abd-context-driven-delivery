@@ -16,6 +16,7 @@ from types import TracebackType
 from typing import BinaryIO, Callable, Iterator
 
 from harness.markdown.markdown import MarkdownText
+from harness.process.file_calls import bytes_read
 from harness.process.file_swap import FileSwap
 from harness.process.texts_waiting import read_as_text, tell_read, text_waiting
 
@@ -294,6 +295,9 @@ def _read_from_disk(path: Path) -> bytes:
 def bytes_on_disk(path: Path) -> bytes:
     """The bytes of the file at path as the disk holds them, read though a save puts a new file in its place that moment
     (``opened_on_disk``)."""
+    data = bytes_read(long_path(path))
+    if data is not None:
+        return data
     try:
         return long_path(path).read_bytes()
     except PermissionError:

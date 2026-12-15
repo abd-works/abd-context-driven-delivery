@@ -29,7 +29,7 @@ _RULE_CODE = ("cdd_guidance/", "harness/graph/")
 
 
 class ChecksAfterManyChanges:
-    """The time each check of one named file takes in the worktree, and how many files each left for after its answer."""
+    """The time each check of one named file takes in the worktree, and how many changed files each left out."""
 
     def __init__(self) -> None:
         self._folder = Path(SPEC_FOLDERS.made(prefix="cdd-named-check-"))
@@ -80,5 +80,5 @@ with description("a check of one named file after a start, with 250 files change
     with it("should answer within the time a person waits"):
         expect(max(self.checks.seconds)).to(be_below(_CHECK_BUDGET_SECONDS))
 
-    with it("should leave the changed files that do not bear on it for after the answer"):
+    with it("should leave out the changed files that do not bear on it"):
         expect(min(self.checks.left)).to(be_above(_CHANGED // 2))
