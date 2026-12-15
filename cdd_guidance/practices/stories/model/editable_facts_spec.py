@@ -30,6 +30,8 @@ with description("the values of a story map's nodes, each given back to the tool
     with before.all:
         self.made = SPEC_FOLDERS.since()
         files = {file: FILES[file] for file in (MAP, SLICE, MODEL, SCENARIOS)}
+        # A heading edit links a story to the scenarios file it heads, so the map starts with that link made.
+        files[MAP] = files[MAP].replace("--> Add Book To Cart", f"--> [Add Book To Cart](../{SCENARIOS}#story-add-book-to-cart)")
         shop = Shop(files)
         shop.graph.reads.open_files([shop.root / file for file in files])
         held = {node.path: node.node_id for node in shop.graph.practices.named("stories").reading.in_graph.nodes()}
