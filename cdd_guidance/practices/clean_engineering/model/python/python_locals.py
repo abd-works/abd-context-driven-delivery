@@ -457,8 +457,10 @@ class PythonLocals:
         if isinstance(target, ast.Starred):
             target = target.value
         if isinstance(target, (ast.Tuple, ast.List)):
-            for each in target.elts:
-                self._assign(each, given_by, values, is_part=True)
+            for each, given in _given_one_by_one(target, given_by) if not is_part else [(each, None) for each in target.elts]:
+                # The other functions of its class read what a field is given from the statement itself.
+                is_told_apart = given is not None and not isinstance(each, ast.Attribute)
+                self._assign(each, given if is_told_apart else given_by, values, is_part=not is_told_apart, is_read=False)
             return
         key = self._key_of(target)
         if key is None:
@@ -641,6 +643,16 @@ def _one_of(expression: ast.expr) -> list[ast.expr]:
         parts = expression.values if isinstance(expression.op, ast.Or) else expression.values[-1:]
         return [each for part in parts for each in _one_of(part)]
     return [expression]
+
+
+def _given_one_by_one(target: ast.Tuple | ast.List, given_by: ast.expr) -> list[tuple[ast.expr, ast.expr | None]]:
+    """Each of the several target names with the expression that gives it its value, as `a, b = one, other` writes one
+    for each; with none where the statement does not tell them apart, as for a call that answers them together."""
+    if not isinstance(given_by, (ast.Tuple, ast.List)) or any(isinstance(each, ast.Starred) for each in given_by.elts):
+        return [(each, None) for each in target.elts]
+    rest = next((at for at, each in enumerate(target.elts) if isinstance(each, ast.Starred)), len(target.elts))
+    after = len(target.elts) - rest - 1
+    return [(each, given_by.elts[at] if at < rest else None if at == rest else given_by.elts[at - rest - 1 - after]) for at, each in enumerate(target.elts)]
 
 
 def _given_several(tree: ast.Module) -> set[str]:
