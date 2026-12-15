@@ -276,6 +276,7 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 ----
 + move_before(other: Transition): Transition
 + remove(): Transition
++ kind_written_by(adapter: Any): type
 
 ## NavType : str
 
@@ -311,6 +312,7 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ----
 + move_before(other: ContentType): ContentType
 + remove(): ContentType
++ kind_written_by(adapter: Any): type
 
 ## NavComponent : UxComponent
 
@@ -321,6 +323,7 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ----
 + move_before(other: NavComponent): NavComponent
 + remove(): NavComponent
++ kind_written_by(adapter: Any): type
 
 ## UxContext : UxNode
 
@@ -457,6 +460,7 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 - _read_context(content: str): None
 	// any line outside the scope, or a bullet under any other heading, is a note
 + render(canonical: UxMap): str
++ context_written(text: str, invariants: list[str], notes: list[str]): str
 
 ## ClaudeDesignUxMap : UxMap
 

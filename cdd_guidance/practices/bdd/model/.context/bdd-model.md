@@ -156,6 +156,7 @@ A spec written as code. The walk and the rule for each body live here; a languag
 + empty_block(): list[str]
 + marker_line(): str
 	// a line that holds the comment "BDD: SIGNATURE" and is valid as the whole body of an it
++ blocks_imported(text: str): str
 
 ## PythonBddModel : CodeBddModel
 
@@ -169,6 +170,7 @@ The `python` format: Mamba `with description(...)`, `with context(...)`, `with i
 + parse_code(text: str): PythonBddModel
 + default_imports, top_level_gap, block_open, empty_block, marker_line
 	// Python spelling only. The marker is `pass  # BDD: SIGNATURE`
++ blocks_imported(text: str): str
 
 ## TypeScriptBddModel : CodeBddModel
 
