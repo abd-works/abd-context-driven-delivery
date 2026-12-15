@@ -15,7 +15,6 @@ from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLin
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
-from cdd_guidance.practices.stories.model.term_links import documents_linked_in
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
@@ -29,7 +28,6 @@ SHOWN_ON = "shownOn"
 """The edge a story, scenario or step records to each screen or control it is shown on."""
 _SCREEN = "Screen"
 _ACTORS = "actors"
-_MARKDOWN = ".md"
 # An epic or increment the UX map's scope links: a markdown link whose target is ``#`` and its path (``Node.path``).
 _SCOPE_LINK = re.compile(r"\[[^\]]+\]\(#(?P<path>[^)\s#]+)\)")
 
@@ -76,7 +74,7 @@ class StoryCanvasGraph:
             return
         written = self.tree.stories.files_toward_each(story.path for story in self.stories_in_scope)
         reads.open_files(written)
-        reads.open_files(list(dict.fromkeys(document for file in written if file.suffix == _MARKDOWN for document in documents_linked_in(file))))
+        reads.open_files(self.tree.stories.files_linked_in(written))
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""

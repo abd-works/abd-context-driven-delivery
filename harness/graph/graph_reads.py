@@ -175,7 +175,7 @@ class GraphReads:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
-        # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
+        # A call waiting here for another call's build holds no interpreter, so the server watch does not count it.
         self.changing = WaitedLock()
         # Whether the changes its Change Log keeps were replayed once the graph held the files as they are (``current``).
         self._replayed = False

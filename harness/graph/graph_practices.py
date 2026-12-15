@@ -70,7 +70,7 @@ class GraphPractices:
         # How many placements are under way, one inside another when a tree placed reads a node of another practice.
         self._placing_trees = 0
         # A call waiting here for a tree another thread places, such as the warm read in the background, holds no
-        # interpreter, so the slow-call watch counts the wait as waiting (#216).
+        # interpreter, so the server watch counts the wait as waiting (#216).
         self._trees_lock = WaitedLock()
         # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
         # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).

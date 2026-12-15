@@ -191,7 +191,7 @@ class PutOffReads:
         call that puts one off. A save or a worker's order the disk refuses for lack of space neither ends the thread nor
         leaves the graph stale: it is told, and tried again every ``retry_seconds`` (``_refused_for_space``). A refresh
         the server's stop cut off is put back, and the reads halt. It is a run in the
-        background (``BACKGROUND_RUNS``), so a save gives way to the calls beside it and the slow-call watch names it, and
+        background (``BACKGROUND_RUNS``), so a save gives way to the calls beside it and the server watch names it, and
         each batch, save and running of the rules not yet run takes the background's turn (``BACKGROUND_RUNS.one_at_a_time``):
         right after a restart every open session catches up, and three sessions' catch-ups taking their workers' answers
         and saving their graphs at once in the server's interpreter held board.overview 3 s, and over 10 s on main (#217)."""

@@ -332,6 +332,11 @@ class PracticeReading:
         an edit may need more files than a view shows, as one of an aggregate does its code."""
         return self.files_behind(node) if node.type in self.types_viewed_whole else self.own_file(node)
 
+    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+        """The files that the links in files, of this practice, lead to, each once, which a view that shows what its nodes
+        link reads after them (``GraphReads.open_files``); none, as here, for a practice whose files link none."""
+        return []
+
     def is_unread(self, node: Node) -> bool:
         """Whether a view showing what node holds reads a file the graph has not read yet (``files_viewed``). A node read
         from its own file is told by the file's name alone, since a view asks it of every node it shows."""

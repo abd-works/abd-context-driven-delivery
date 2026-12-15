@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.graph.held_still import HeldStill
-from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, TextOrData, Written
 from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
@@ -89,6 +89,11 @@ class StoriesFormats(PracticeFormats):
     def _drawn_maps(self, files: list[Path]) -> bool:
         """Whether files are story maps in a format other than markdown, drawings the graph reads no story from."""
         return bool(files) and all(is_story_map_file(file) and Path(file).suffix.lower() != ".md" for file in files)
+
+    @property
+    def no_code(self) -> TextOrData:
+        """No story file: a story map's code format reads its files by their paths."""
+        return {}
 
     def drawn_in(self, graph: Any, files: list[Path]) -> StoryMap | None:
         """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it

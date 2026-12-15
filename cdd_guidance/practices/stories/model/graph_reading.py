@@ -46,7 +46,7 @@ from cdd_guidance.practices.stories.model.story_folder import StoryFolder
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
-from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks, documents_linked_in
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
@@ -464,6 +464,10 @@ class StoriesReading(PracticeReading):
         return [nearest, *(path for name in THIN_SLICING_FILES if (path := nearest.parent / name).is_file())]
 
     types_viewed_whole = ("Story",)
+
+    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+        """The model documents the terms of each scenarios file among files link (``documents_linked_in``)."""
+        return list(dict.fromkeys(document for file in files if file.suffix == ".md" for document in documents_linked_in(file)))
 
     def files_behind(self, node: Node) -> list[Path]:
         """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``), or
