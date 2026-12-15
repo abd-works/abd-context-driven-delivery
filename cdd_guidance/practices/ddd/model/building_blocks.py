@@ -46,7 +46,9 @@ from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent, refused_when_twice
 from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, EventPayloadInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
+from cdd_guidance.practices.ddd.model.event_mentions import EventMentions
 from cdd_guidance.practices.ddd.model.one_name import is_one_name
+from cdd_guidance.practices.ddd.model.persons_words import PersonsWords, retyped
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
@@ -156,17 +158,20 @@ class DomainNode(PersistentNode):
     def edited_with_code(self, operation: str, edit: "Callable[[DescribedSections, int], None]", in_code: ClassInCode, taken: "Callable[[], None] | None" = None) -> None:
         """Make operation by edit in the document that describes this node (``document_edited``) and by in_code in the
         code that declares it; when one of the files cannot be written, each is put back (*FilesOfEdit*). An edit that
-        takes its card out, or to another aggregate, takes along every word a person wrote on it (*WholeCard*)."""
+        takes its card out, or to another aggregate, takes along every word a person wrote on it (*WholeCard*); each line
+        whose words the document says no more is then told (``words_taken_out``)."""
         with self.files_together(in_code.files).or_taken_back():
-            place = self._graph_node.practice.reading.document_place(self._graph_node) if operation in ("remove", "move_under") else None
-            card = WholeCard(self._graph_node, place.file.replace("\\", "/")) if place is not None else None
+            reading = self._graph_node.practice.reading
+            place = reading.document_place(self._graph_node)
+            file = place.file.replace("\\", "/") if place is not None else ""
+            words = PersonsWords(reading.lines_of(file)) if file else None
+            card = WholeCard(self._graph_node, file) if file and operation in ("remove", "move_under") else None
             if card is not None:
                 card.written_plain()
             self.document_edited(operation, edit, taken)
-            if card is not None and operation == "remove":
-                self._words_taken_out = card.words
-            elif card is not None:
+            if card is not None and operation == "move_under":
                 card.words_put_back()
+            self._words_taken_out = words.told_gone(file, reading.lines_of(file)) if words is not None else []
             in_code.made()
 
     @contextmanager
@@ -196,9 +201,10 @@ class DomainNode(PersistentNode):
     @property
     @data_field
     def words_taken_out(self) -> list[str]:
-        """After a block whose whole card an edit takes out, or an event, is removed, each line a person wrote on its card
-        that no part of the block says, such as a note, a to-do list or a code block, with the line it was on:
-        `.context/domain-model.md line 57: Note from Ana: never split twice.` Empty after any other edit."""
+        """After an edit of a domain event, or of a factory, a specification or a domain service, each line of the document
+        whose words of a person's went with what the edit took out, as it was and with the line it was on: what the block
+        is, a note on a property, a to-do list, the words on a list's entry, a cell of the event map's Notes, such as
+        `.context/domain-model.md line 57: Note from Ana: never split twice.` Empty after an edit that took none out."""
         return self.__dict__.get("_words_taken_out", [])
 
     @property
@@ -910,8 +916,19 @@ class DomainClass(DomainNode, OoadClass):
 
     def given_payload(self, carried: list[Property]) -> None:
         """Have this card, an event's, hold exactly the properties carried, and each constructor it writes take each one
-        added, no more each one taken off, and each other as its type is now."""
-        held, self.properties = self.plain_properties, carried
+        added, no more each one taken off, and each other as its type is now. A property it holds already stays the one a
+        person wrote, in its place and with every word on it, whose type alone changes; one added goes after the one
+        before it in carried."""
+        held = self.plain_properties
+        holds = [each for each in held if any(is_one_name(each.name, prop.name) for prop in carried)]
+        for at, prop in enumerate(carried):
+            kept = next((each for each in holds if is_one_name(each.name, prop.name)), None)
+            if kept is not None:
+                kept.name, kept.type_hint = prop.name, retyped(kept.type_hint, prop.type_hint)
+                continue
+            above = next((place for place, each in enumerate(holds, 1) if at and is_one_name(each.name, carried[at - 1].name)), 0)
+            holds.insert(above, prop)
+        self.properties = holds
         for constructor in self.constructors:
             off = [each for each in held if not any(is_one_name(each.name, kept.name) for kept in carried)]
             constructor.parameters = [each for each in constructor.parameters if not any(is_one_name(each.name.rstrip("?"), gone.name) for gone in off)]
@@ -1316,7 +1333,8 @@ class DomainEvent(DomainNode, Property):
         aggregate that publishes it, each that reacts to it, the event map, its card, and the types and calls that name
         it; the class code declares it as, and each import of that class, is called name too; answer it. A name that says
         nothing that happened, or that another aggregate of the document publishes an event by, is refused
-        (*AggregateRuleBroken*)."""
+        (*AggregateRuleBroken*). Each line that still writes the old name, such as another document's, is named in the
+        answer (``mentions_left``): look at each."""
         node = self._graph_node
         EventName(name, self._publisher, f"renaming {node.path}").checked()
 
@@ -1331,7 +1349,8 @@ class DomainEvent(DomainNode, Property):
     def remove(self) -> "DomainEvent":
         """Take this event, with its payload, out of its document and off the knowledge graph: the aggregate that
         publishes it, each that reacts to it and the event map name it no more, and the code that declared it declares it no
-        more; answer it, with each aggregate that reacted to it (``reactions_taken_out``). Refused while other code still
+        more; answer it, with each aggregate that reacted to it (``reactions_taken_out``), each line that still names it
+        (``mentions_left``) and each line whose words of a person's went with it (``words_taken_out``). Refused while other code still
         reads its class (*AggregateRuleBroken*)."""
 
         def edit(event: PublishedEvent) -> None:
@@ -1347,8 +1366,9 @@ class DomainEvent(DomainNode, Property):
         """Have this event carry exactly the properties payload declares, such as `orderId: OrderId`, on its card under
         the aggregate that publishes it, which is drawn when it has none, and on the class the aggregate's code declares it
         as, which is declared there when it has none. A field the class has of its own, a private one, a constant or one
-        its card never named, stays; answer the event, with each line of code left for a person to look at
-        (``code_left_alone``)."""
+        its card never named, stays, and a property the event carried already keeps its place and every word beside it;
+        answer the event, with each line of code left for a person to look at (``code_left_alone``) and each line whose
+        words went with a property taken off (``words_taken_out``)."""
         declared = [member_declared(each) for each in payload]
         if any(not isinstance(each, Property) for each in declared):
             raise AggregateRuleBroken("set_payload", f"{payload} declares an operation, and an event carries properties only, such as `orderId: OrderId`")
@@ -1425,9 +1445,21 @@ class DomainEvent(DomainNode, Property):
         each code file back (*FilesOfEdit*)."""
         in_code = in_code or ClassInCode(self._graph_node)
         producer, name = self._publisher, self.name
+        mentions = EventMentions(self._graph_node, in_code.declared_class) if operation in ("rename", "remove") else None
         self.edited_with_code(operation, lambda sections, _line: edit(PublishedEvent(sections, producer, name)), in_code, taken)
         self._code_left_alone = in_code.left_alone
+        self._mentions_left = mentions.told() if mentions is not None else []
         return self
+
+    @property
+    @data_field
+    def mentions_left(self) -> list[str]:
+        """After the event is renamed or removed, each document of the domain, and each other file when code declares the
+        event, that still writes its old name, with its lines and the first of them, such as
+        `billing/.context/domain-model.md lines 10, 15: - OrderPlaced`: a domain model of another context that reacts to
+        it, a type or a call a removal leaves, a sentence. Look at each and write what it should say now. Empty after any
+        other edit."""
+        return self.__dict__.get("_mentions_left", [])
 
     @property
     @data_field
@@ -1451,7 +1483,7 @@ class DomainEvent(DomainNode, Property):
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
         """What an edit left for a person to look at, told for each edit of a batch too."""
-        left = {"reactions_taken_out": self.reactions_taken_out, "code_left_alone": self.code_left_alone}
+        left = {"reactions_taken_out": self.reactions_taken_out, "code_left_alone": self.code_left_alone, "mentions_left": self.mentions_left}
         return {**super().told_with_answer, **{name: said for name, said in left.items() if said}}
 
     def __init__(self, name: str = "", sequential_order: int = 0, **kwargs) -> None:

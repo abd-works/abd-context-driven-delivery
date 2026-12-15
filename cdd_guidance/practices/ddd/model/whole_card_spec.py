@@ -48,7 +48,7 @@ class _TakenOut:
                 if shop.text.replace("\n---\n", "") != plain.text:
                     self.left.append((kind.__name__, said, shop.text))
                 told = getattr(answered, "_edited", answered).told_with_answer.get("words_taken_out", [])
-                own = [line for line in words.splitlines() if line.strip() and line.strip() not in ("```", "---")] if said != "an invariant" else []
+                own = [line for line in words.splitlines() if line.strip() and line.strip() not in ("```", "---", "**Invariants**")]
                 if told != [f"{DOCUMENT} line {lines.index(line) + 1}: {line.strip()}" for line in own]:
                     self.told_otherwise.append((kind.__name__, said, told))
                 shop.removed()

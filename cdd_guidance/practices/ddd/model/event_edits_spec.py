@@ -7,7 +7,7 @@ wrote."""
 from expects import be_below, be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, CONTEXT_FILES, ORDER_PY, DomainOnGraph, DomainOpenedByNames, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, CONTEXT_FILES, DOCUMENT, ORDER_PY, DomainOnGraph, DomainOpenedByNames, EditedShop, refusal_of
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
 _EDIT_TARGET_S = 5.0
@@ -308,8 +308,12 @@ with description("the domain events of an aggregate"):
         with it("should take its card out of the document"):
             expect(self.edited.shop.text).not_to(contain("#### OrderPlaced"))
 
+        with it("should answer each line of the document and the code that still names it as a type"):
+            at = self.edited.shop.text.splitlines().index("+ place(): OrderPlaced") + 1
+            expect(self.edited.answered.mentions_left).to(equal([f"{DOCUMENT} line {at}: + place(): OrderPlaced", _numbered(self.edited.shop, "def place(self) -> OrderPlaced:")]))
+
         with it("should answer each aggregate that reacted to it"):
-            expect(self.edited.answered.told_with_answer).to(equal({"reactions_taken_out": ["ordering/basket"]}))
+            expect(self.edited.answered.reactions_taken_out).to(equal(["ordering/basket"]))
 
         with it("should be refused while another file imports its class or the code makes one, naming the file"):
             expect([f"{reading} still reads its class OrderPlaced" in refused for reading, refused in zip((BASKET_CODE, CODE), self.refused)]).to(equal([True, True]))
@@ -495,7 +499,7 @@ with description("the domain events of an aggregate"):
             expect(self.written).to(contain("@DomainEvent()\nexport class OrderCancelled {\n  reason: Reason;\n"))
 
         with it("should answer each aggregate that reacted to one removed"):
-            expect(self.answered.told_with_answer).to(equal({"reactions_taken_out": ["ordering/basket"]}))
+            expect(self.answered.reactions_taken_out).to(equal(["ordering/basket"]))
 
         with it("should leave the knowledge graph holding what a read of both files gives"):
             expect(self.is_as_read).to(equal(True))

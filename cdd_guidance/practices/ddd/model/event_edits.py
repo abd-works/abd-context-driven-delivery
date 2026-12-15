@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.event_list import CONSUMES, EMITS
 from cdd_guidance.practices.ddd.model.one_name import named_twice
 from cdd_guidance.practices.ddd.model.stereotypes import kind_named_by
 
@@ -61,6 +62,9 @@ class PublishedEvent:
         card, listed = self.card, self._listed
         for aggregate in self._sections.map.every_aggregate:
             aggregate.consumed_events = [name if each == self._name else each for each in aggregate.consumed_events]
+            for part, events in aggregate.event_lists.items():
+                if part == CONSUMES or aggregate is self.producer:
+                    events.renamed(self._name, name)
             for block in aggregate.classes:
                 block.reference_renamed(self._name, name)
         if card is not None:
@@ -98,6 +102,8 @@ class PublishedEvent:
             listed.emitted_by(other)
             listed.consumers = consumers
             other.root.properties.append(listed)
+            if EMITS in self.producer.event_lists:
+                self.producer.event_lists[EMITS].given(self._name, other.events_listed(EMITS))
         other.consumed_events = [each for each in other.consumed_events if each != self._name]
         if card is not None:
             other.put_card(card)

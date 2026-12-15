@@ -333,6 +333,10 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         lines.rewrite_file(links.sub(lambda found: changed[found.group()], self._text_of(file)))
         self.sections_read_again(file)
 
+    def lines_of(self, file: str) -> list[str]:
+        """The lines of file, by its path from the root, as an edit now leaves them."""
+        return self._text_of(file).splitlines()
+
     def _text_of(self, file: str) -> str:
         return "".join(self.graph.file_texts.of(self.root / file))
 
