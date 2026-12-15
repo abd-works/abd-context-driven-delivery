@@ -9,7 +9,7 @@ import time
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DOCUMENT, DomainOnGraph
+from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DOCUMENT, DomainOnGraph, refusal_of
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
 from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
@@ -145,3 +145,65 @@ with description("the identity of an entity and the kind of block it is") as sel
 
         with it("should hold exactly one identity, written first"):
             expect(self.edited.shop.text).to(contain("#### Payment <<Entity>>\n\n------\n+ paymentId: PaymentId\n+ amount: Money\n----\n"))
+
+    with context("with a value object holding an id and an identity called after it, made an entity"):
+        with before.all:
+            self.edited = _EditedShop(
+                ("ordering/order/order-line", "new_member", "id: Id"),
+                ("ordering/order/order-line", "new_member", "orderLineId: OrderLineId"),
+                ("ordering/order/order-line", "set_stereotypes", ["Entity"]),
+            )
+
+        with after.all:
+            self.edited.shop.removed()
+
+        with it("should keep the identity called after it, the id taken off its card"):
+            expect(self.edited.shop.text).to(contain("#### OrderLine <<Entity>>\n\n------\n+ title: Title\n+ orderLineId: OrderLineId\n\n"))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+    with context("with a value object holding two identities none called after it, made an entity"):
+        with before.all:
+            self.edited = _EditedShop(
+                ("ordering/order/order-line", "new_member", "id: Id"),
+                ("ordering/order/order-line", "new_member", "key: OrderLineId"),
+                ("ordering/order/order-line", "set_stereotypes", ["Entity"]),
+            )
+
+        with after.all:
+            self.edited.shop.removed()
+
+        with it("should keep the first identity, the other taken off its card"):
+            expect(self.edited.shop.text).to(contain("#### OrderLine <<Entity>>\n\n------\n+ title: Title\n+ id: Id\n\n"))
+
+    with context("with a root made a value object while its aggregate holds other parts"):
+        with before.all:
+            self.shop = DomainOnGraph()
+            self.refusal = refusal_of(self.shop, "ordering/order/order", "set_stereotypes", ["Value Object"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should refuse it, naming the parts its aggregate still holds"):
+            expect(self.refusal).to(contain("is the only root of ordering/order, which still holds"))
+
+        with it("should leave its card and its identity as they were"):
+            expect(self.shop.text).to(equal(BOOKSHOP))
+
+    with context("with a change log that made a value object an entity, replayed on the document as it was"):
+        with before.all:
+            self.made = _EditedShop(("ordering/order/order-line", "set_stereotypes", ["Entity"]))
+            self.replayed = DomainOnGraph()
+            for change in self.made.shop.practice.reading.graph.changes.after(0):
+                self.replayed.tools_of(change.node_path).replay(change)
+
+        with after.all:
+            self.made.shop.removed()
+            self.replayed.removed()
+
+        with it("should hold exactly one identity, written first"):
+            expect(self.replayed.text).to(contain("#### OrderLine <<Entity>>\n\n------\n+ orderLineId: OrderLineId\n+ title: Title\n\n"))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.replayed.held).to(equal(self.replayed.read_afresh))
