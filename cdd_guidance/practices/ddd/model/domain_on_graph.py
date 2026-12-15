@@ -12,6 +12,7 @@ from typing import Any
 from harness.graph.refused_writes_spec_support import writes_refused
 from harness.graph.declared_kinds_spec_support import FileOnGraph
 
+from cdd_guidance.practices.clean_engineering.model.class_move import ClassNotMovable
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, ContextMapping
 
@@ -319,6 +320,6 @@ def refusal_of(shop: DomainOnGraph, path: str, tool: str, *arguments: Any) -> st
     before = shop.text
     try:
         shop.edited(path, tool, *arguments)
-    except ValueError as refused:
+    except (ValueError, ClassNotMovable) as refused:
         return str(refused) if shop.text == before else f"refused, but wrote: {shop.text}"
     return ""

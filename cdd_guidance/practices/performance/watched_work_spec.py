@@ -1,5 +1,6 @@
 """What a call the cdd server answers does that one of CDD's own targets holds, by its size."""
 import sys
+from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,6 +14,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.performance.watched_work import CallsWork
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.mcp.mcp_annotations import LongCall
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = ".context/story-map.md"
@@ -26,6 +28,28 @@ class _Server:
         node, other = (SimpleNamespace(toolset=SimpleNamespace(practice_class=each)) for each in (object, None))
         tools = {"story.rename": node, "story-map.show": node, "board.show": other}
         self.checkout_toolsets = SimpleNamespace(enrolled=tools.get)
+
+
+# The tools whose ordinary work can take more than 30 seconds, by the class that gives each: one opens a worktree, reads
+# many files, walks an application, or writes every drawing a change reached.
+_TAKES_MINUTES = {
+    "cdd_guidance.actions.validate.validate:Validate": ("validate",),
+    "cdd_guidance.actions.render.render:Render": ("render",),
+    "cdd_guidance.context_setup.context_setup:ContextSetup": ("convert", "smoke_test", "scout_app", "complete_capture"),
+    "cdd_guidance.context_setup.context_index:ContextIndex": ("embed",),
+    "harness.catalog_generator.catalog_generator:Catalog": ("generate_catalog",),
+    "harness.graph.graph:Graph": ("synch", "load_files", "refresh", "load_working_copy"),
+    "space.session.sessions:Sessions": ("switch",),
+    "space.kanban.backlog_item:BacklogItem": ("start", "start_under"),
+    "space.kanban.ticket:Ticket": ("activate", "close", "archive", "delete"),
+}
+
+
+with description("a tool of CDD whose ordinary work takes minutes"):
+    # The judge, 2026-12-15: a first validate of this repository took 223 s and would have been told as slow at 30 s.
+    with it("should say so, so it is told as slow only after minutes"):
+        unsaid = [f"{name}.{operation}" for name, operations in _TAKES_MINUTES.items() for operation in operations if not LongCall.annotates(getattr(getattr(import_module(name.split(":")[0]), name.split(":")[1]), operation))]
+        expect(unsaid).to(equal([]))
 
 
 with description("the work of a call the cdd server answers") as self:

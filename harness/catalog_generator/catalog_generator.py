@@ -32,7 +32,7 @@ from harness.guidance.action_catalogue import ACTION_CATALOGUE, Action
 from harness.annotations.annotation import noCatalog
 from harness.installation.files import skill
 from harness.installation.repository_toolsets import RepositoryToolsets
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
 
@@ -684,6 +684,7 @@ class Catalog:
     def brands(self) -> dict[str, Path]:
         return self.brand.folders()
 
+    @long_call
     @mcp
     @skill
     @agent_tool

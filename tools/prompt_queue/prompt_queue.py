@@ -477,11 +477,13 @@ class DecisionReference(TypedDict):
 
 
 class NewItem(TypedDict):
-    """An item a call creates whole: its text, its title, a short statement of its goal the band shows for it, and the steps
-    planned for it, in order, each not started."""
+    """An item a call creates whole: its text, its title, a short statement of its goal the band shows for it, the steps
+    planned for it, in order, each not started, and what it is about, one of CARD_SUBJECTS, when it is the one open card
+    for that."""
 
     text: str
     title: str
+    about: NotRequired[str]
     steps: NotRequired[list[str | NewStep]]
 
 
@@ -593,6 +595,14 @@ class ItemTitleMissing(ValueError):
     def __init__(self, text: str) -> None:
         super().__init__(f'"{text}" has no title: give it one, a short statement of its goal in plain words')
         self.text = text
+
+
+class CardSubjectUnknown(ValueError):
+    """A call said a card is about something no card is found by, so whoever looks for it would never find it."""
+
+    def __init__(self, about: str) -> None:
+        super().__init__(f'no card is found by "{about}": a card is about {" or ".join(CARD_SUBJECTS)}, or, for any other work, about nothing')
+        self.about = about
 
 
 class FullRunTiersUnknown(ValueError):
@@ -877,7 +887,10 @@ class ItemSteps:
 
 
 # The keys of a card that *Item* reads and writes itself; any other key a card holds it writes back as it read it.
-_ITEM_KEYS = frozenset({"id", "text", "steps", "attachments", "is_done", "robot", "waits_on_chat", "deleted_attachments", "title", "is_open", "open_decisions", "refers_to"})
+_ITEM_KEYS = frozenset({"id", "text", "steps", "attachments", "is_done", "robot", "waits_on_chat", "deleted_attachments", "title", "is_open", "open_decisions", "refers_to", "about"})
+# What a card can be the one open card for, every cause found meanwhile a step of it. Whoever looks for that card, such
+# as the cdd server's watch, finds it by this mark, whoever made it and whatever its title says.
+CARD_SUBJECTS = ("slow-calls", "server-memory")
 
 
 @noCatalog
@@ -906,14 +919,15 @@ class Item:
         self._is_open: bool = record.get("is_open", False) is True
         self._open_decisions: list[int] = list(record.get("open_decisions", []))
         self._refers_to: DecisionReference | None = record.get("refers_to")
+        self._about: str = record.get("about", "")
         # The keys of the card this server does not keep itself, such as a field a newer server added: written back as
         # they were read, so a server one lane behind never strips a card of what the other lane gave it.
         self._kept_unread: dict = {key: value for key, value in record.items() if key not in _ITEM_KEYS}
 
     @classmethod
-    def new(cls, text: str, steps: list[str | NewStep] | None = None, robot: str = "", title: str = "") -> Item:
+    def new(cls, text: str, steps: list[str | NewStep] | None = None, robot: str = "", title: str = "", about: str = "") -> Item:
         """A new item of text, with an id of its own, its title, a short statement of its goal in plain words, its steps
-        each not started, given to robot. An item given no title is refused, naming its text: the band shows each card by
+        each not started, given to robot, and what it is about (``_set_about``). An item given no title is refused, naming its text: the band shows each card by
         its title, so none is ever left untitled."""
         made = cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
         if not _title_of(title):
@@ -922,6 +936,7 @@ class Item:
             made._plan([_pending(step) for step in steps])
         made._assign(robot)
         made._title = _title_of(title)
+        made._set_about(about)
         return made
 
     @classmethod
@@ -964,6 +979,12 @@ class Item:
         """Its own short statement of its goal in plain words, which the band shows with its text folded under it until
         the person opens it; empty for an item given none, never cut from its text."""
         return self._title
+
+    @property
+    @data_field
+    def about(self) -> str:
+        """What it is the one open card for, one of CARD_SUBJECTS; empty for any other card."""
+        return self._about
 
     @property
     @data_field
@@ -1110,10 +1131,11 @@ class Item:
 
     @property
     def brief(self) -> list[str]:
-        """How queue.show lists it while it is open: one line of its id, its bot and its title, or the start of its text
-        when it has none, then, while one of its steps is under way, each step with its state."""
+        """How queue.show lists it while it is open: one line of its id, its bot, its title, or the start of its text
+        when it has none, and what it is about, then, while one of its steps is under way, each step with its state."""
         bot = f" ({self._robot})" if self._robot else ""
-        line = f"[{self._id}]{bot} {self._title or ' '.join(self._text.split())[:BRIEF_TEXT_COLUMNS]}"
+        about = f" (about {self._about})" if self._about else ""
+        line = f"[{self._id}]{bot} {self._title or ' '.join(self._text.split())[:BRIEF_TEXT_COLUMNS]}{about}"
         listed = self.steps.listed
         if not any(step["state"] == "in_progress" for step in listed):
             return [line]
@@ -1200,6 +1222,12 @@ class Item:
     def set_title(self, title: str) -> dict:
         """Give this card title, a short statement of its goal in plain words, which the queue band shows for it with its text folded under it: written as a title, never its text's first sentence cut short. A title of no words takes its title off, and the band shows it untitled. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._set_title(title))
+
+    @mcp
+    @agent_tool
+    def set_about(self, about: str) -> dict:
+        """Say what this card is the one open card for: slow-calls, for the causes of calls that take 30 seconds or more, or server-memory, for a cdd server with no memory left. The cdd server's watch puts each cause it finds on the open card so marked, whoever made it and whatever its title says, and makes a card of its own only when no live chat's queue has one. Empty takes the mark off. Anything else is refused. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._set_about(about))
 
     @mcp
     @agent_tool
@@ -1325,6 +1353,11 @@ class Item:
     def _set_title(self, title: str) -> None:
         self._title = _title_of(title)
 
+    def _set_about(self, about: str) -> None:
+        if about and about not in CARD_SUBJECTS:
+            raise CardSubjectUnknown(about)
+        self._about = about
+
     def _set_decision_open(self, step: int, is_open: bool) -> None:
         self.decision_at(step)
         others = [opened for opened in self._open_decisions if opened != step]
@@ -1445,6 +1478,8 @@ class Item:
             kept["open_decisions"] = list(self._open_decisions)
         if self._refers_to:
             kept["refers_to"] = dict(self._refers_to)
+        if self._about:
+            kept["about"] = self._about
         return kept
 
     @property
@@ -1548,7 +1583,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Answers only that it worked, with the ids of the new items."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started; an item's about is as queue.new_item takes it. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Answers only that it worked, with the ids of the new items."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
@@ -2190,11 +2225,11 @@ class Queue:
 
     @mcp
     @agent_tool
-    def new_item(self, text: str, title: str, steps: list[str | NewStep] | None = None) -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+    def new_item(self, text: str, title: str, steps: list[str | NewStep] | None = None, about: str = "") -> dict:
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. about is for two cards alone: slow-calls for the one open card about calls that take 30 seconds or more, and server-memory for the one about a cdd server with no memory left, by which the server's watch finds that card and adds each cause to it (item.set_about marks one already queued); anything else is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
         if not persons_words(text):
             raise ItemTextEmpty(self._chat)
-        made = Item.new(text, steps, title=title)
+        made = Item.new(text, steps, title=title, about=about)
         with self._file.held():
             self._keep([*self.prompts, made])
         return _ok(id=made.id)
@@ -2223,7 +2258,7 @@ class Queue:
         _checked_kind(name, kind)
         with self._file.held():
             named = self._robot_as_spelled(name)
-            made = [Item.new(item.get("text", ""), item.get("steps"), named, item.get("title", "")) for item in items if persons_words(item.get("text", ""))]
+            made = [Item.new(item.get("text", ""), item.get("steps"), named, item.get("title", ""), item.get("about", "")) for item in items if persons_words(item.get("text", ""))]
             self._keep([*self.prompts, *made])
             if " ".join(theme.split()):
                 self._keep_theme(named, theme)

@@ -375,6 +375,7 @@ class TicketEnding:
         self.board.sessions.saves.now(f"sessions: close {self.name}")
         return closed.in_answer()
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
@@ -387,6 +388,7 @@ class TicketEnding:
         self.board.sessions.saves.now(f"sessions: archive {self.name}")
         return archived.in_answer()
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog

@@ -28,7 +28,8 @@ _HEADING = re.compile(r"\b(?P<kind>class|interface)\s+(?P<name>[\w$]+)(?:\s*<[^{
 _ALIAS = re.compile(r"\b(?P<name>[\w$]+)\s+as\s+(?P<alias>[\w$]+)")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
 # The bases from outside the code that declare no member a class may override.
-_DECLARE_NOTHING = frozenset({"object", "ABC", "Protocol", "Generic", "Enum", "NamedTuple", "TypedDict"})
+_PROTOCOL = "Protocol"
+_DECLARE_NOTHING = frozenset({"object", "ABC", _PROTOCOL, "Generic", "Enum", "NamedTuple", "TypedDict"})
 
 
 def with_overrides(renamed: "Callable[..., OoadClass]") -> "Callable[..., OoadClass]":
@@ -109,7 +110,8 @@ class MemberOverrides:
     def _extending_read(self, name: str) -> None:
         """Have a graph opened by names read the files that may declare an override: those of the classes the class called
         name extends, at any depth, and of each class that extends one of these and declares a member of either name, with
-        the classes between them. The files are found by their text; the graph's links then say which classes they are."""
+        the classes between them; and of each protocol it may satisfy, or class that may satisfy it. The files are found
+        by their text; the graph's links then say which classes they are."""
         if not self._references.is_opened_by_names:
             return
         headings = self._headings
@@ -135,7 +137,17 @@ class MemberOverrides:
                     found = True
                     if declared.search(self._references.text_of(each.file)):
                         files |= path_to[each.name]
+        files |= {each.file for each in headings if _PROTOCOL in each.bases and declared.search(self._references.text_of(each.file))}
+        if _PROTOCOL in bases.get(name, ()):
+            files |= self._files_satisfying(name)
         self._references.read(sorted(files))
+
+    def _files_satisfying(self, protocol: str) -> set[Path]:
+        """Each file whose text declares every member of the protocol called protocol, which declares the member."""
+        asked = [node.name for node in self._index.members_named(self._member.name) if node is self._member]
+        asked += [node.name for node in self._references.nodes_of(self._member.source.file) if node.type in _MEMBERS and node.get_fact("owner") == protocol]
+        declaring = [re.compile(rf"(?<![\w$.]){re.escape(each)}\s*[(:=?!]") for each in dict.fromkeys(asked) if not each.startswith("__")]
+        return {file for file, text in self._references.code_texts() if "class " in text and all(each.search(text) for each in declaring)}
 
     @cached_property
     def _headings(self) -> "list[ClassHeading]":

@@ -425,6 +425,14 @@ The constructor of an event's class that a person wrote more in (`payload_constr
 ----
 + taking(name: str, parameter: str): str | None
 
+## TypesToImport
+
+The types an edit of a building block or an event puts in its TypeScript code that no file of the project gives it (`types_to_import.py`). The file does not compile until a person imports each, so the edit's answer names the file, the line and the type. A type the code named before the edit is not told.
+
+------
+----
++ unimported(path: str): list[str]
+
 ## EventMovedInCode : ClassInCode
 
 The event published by another aggregate: its class in the code that declares that aggregate's classes, each import of it written again (*BlockClassMove*). Refused when no code declares one, since a read would put the event back in the aggregate whose folder its class stayed in.
@@ -475,6 +483,7 @@ A building block's class moved with its card to the code that declares the class
 A node of the DDD model (`building_blocks.py`): what every context, aggregate and building block shares as it is edited. An edit of the document that describes the domain is written there whole, and each file one edit writes is kept with the others, so they all hold it or none does.
 
 ------
++ imports_missing: list[str]
 ----
 + files_together(others: list[str]): FilesWrittenTogether
 + parent_at(path: str): PersistentNode

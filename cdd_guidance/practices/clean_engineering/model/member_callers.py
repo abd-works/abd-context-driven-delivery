@@ -117,11 +117,14 @@ class MemberCallers:
             (self.places if whose is Whose.ITS_CLASS else self._left).setdefault(file, set()).add(place)
 
     def _linked_lines(self) -> dict[Path, set[int]]:
-        """The lines the graph's links to the member keep, every practice's, by file."""
+        """The files the graph's links to the member lead from, every practice's, each with the lines of its story
+        steps that call it. The line of a link code makes says no more than the code does, read for a whole operation at
+        once: of `x.run()` before a check that x is a `Job` as well as after it."""
         linked: dict[Path, set[int]] = {}
         for edge in (edge for member in self.overrides.members for edge in self._references.edges_to(member)):
             if edge.named_on and edge.parent.source is not None:
-                linked.setdefault(self._references.file_at(edge.parent.source.file), set()).update(edge.named_on)
+                lines = linked.setdefault(self._references.file_at(edge.parent.source.file), set())
+                lines.update(edge.named_on if edge.parent.type == "Step" else ())
         return linked
 
     def _names_in(self, file: Path) -> CodeNames:

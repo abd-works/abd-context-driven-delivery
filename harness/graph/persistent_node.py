@@ -1495,7 +1495,17 @@ class PersistentNode(ModelNode):
         change, its change waiting in the log for ``graph.synch``, then raised again for the thread to log
         (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through *WriteFailuresTold* (card
         875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed write: the change waits in the
-        log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb)."""
+        log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb). A
+        change withdrawn since, whose refused edit said so, is written in none; and a format that did not write the
+        change for a reason nothing told is told as a failed write too, so none stops writing in silence: one
+        waiting behind an earlier change of its file was told for that one (card e8ba6f4fecb3)."""
+        self._written_unless_withdrawn(change, call, drawings)
+        log = self.persisted_on.changes
+        for format in self._other_formats(drawings):
+            if any(log.is_left_untold(written, change) and not self._behind_in([written], change) for written in self.fidelity_formats_on(format)):
+                self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} was not written, and nothing said why; the change waits in the log, and graph.synch writes it"), log)
+
+    def _written_unless_withdrawn(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
         reads = self.persisted_on.reads
         if self.persisted_on.changes.is_withdrawn(change):
             return

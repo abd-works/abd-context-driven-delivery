@@ -21,7 +21,7 @@ from space.kanban.ticket import Ticket
 from space.session.idea_file import IdeaFile
 from harness.process.log_timestamp import LogTimestamp
 from space.session.session_log import LogLine
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 
 
 class BacklogNestingError(ValueError):
@@ -188,6 +188,7 @@ class BacklogItem(BacklogOrderTools, Card):
         """When the item's file last changed; a backlog item has no session log to read."""
         return str(LogTimestamp(datetime.fromtimestamp(self._path.stat().st_mtime).astimezone()))
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
@@ -207,6 +208,7 @@ class BacklogItem(BacklogOrderTools, Card):
         self._board.placement.reread()
         return ticket.in_answer()
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog

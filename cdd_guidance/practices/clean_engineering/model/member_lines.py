@@ -123,16 +123,9 @@ class MemberLines:
         for at, line in enumerate(lines):
             if line.strip() != statement:
                 kept.append(line)
-            elif not self._closing and self._runs_alone(line, kept, [each for each in lines[at + 1:] if each.strip() != statement]):
+            elif not self._closing and _runs_alone(line, kept, [each for each in lines[at + 1:] if each.strip() != statement]):
                 kept.append(f"{line[:len(line) - len(line.lstrip())]}pass")
         return kept
-
-    @staticmethod
-    def _runs_alone(line: str, above: List[str], below: List[str]) -> bool:
-        """Whether line, a Python statement between above and below, is all the block it is in runs."""
-        opens = next((each for each in reversed(above) if each.strip() and not each.strip().startswith("#")), "")
-        after = next((each for each in below if each.strip()), "")
-        return opens.rstrip().endswith(":") and not after.startswith(line[:len(line) - len(line.lstrip())])
 
     def _again(self, lines: List[str]) -> "MemberLines":
         """The members of the class as its language reads lines."""
@@ -321,3 +314,10 @@ class MemberLines:
             if depth <= 0:
                 return at + 1
         return member.line
+
+
+def _runs_alone(line: str, above: List[str], below: List[str]) -> bool:
+    """Whether line, a Python statement between above and below, is all the block it is in runs."""
+    opens = next((each for each in reversed(above) if each.strip() and not each.strip().startswith("#")), "")
+    after = next((each for each in below if each.strip()), "")
+    return opens.rstrip().endswith(":") and not after.startswith(line[:len(line) - len(line.lstrip())])

@@ -86,15 +86,15 @@ with description("the server watch") as self:
             expect([told.action, told.asked_by, told.figure, told.target.limit]).to(equal(["book.rename of 1 book", "ada", 1, 1]))
 
         with it("should name the edit's own work as the cause when it ran Python most of that time"):
-            expect(self.told_of(FakeRun("book.rename", held=0.9, beside=(RunBeside("board.show", 0.8),))).cause).to(equal("the work of book.rename itself"))
+            expect(self.told_of(FakeRun("book.rename", held=0.9, beside=(RunBeside("board.show", 0.8),))).cause).to(equal("the work of book.rename"))
 
         with it("should name the call beside it that ran Python longest when the edit itself waited"):
             beside = (RunBeside("board.show", 0.2), RunBeside("graph.synch", 0.6), RunBeside("chat.show", 0.01))
-            expect(self.told_of(FakeRun("book.rename", held=0.1, beside=beside)).cause).to(equal("it waited beside graph.synch"))
+            expect(self.told_of(FakeRun("book.rename", held=0.1, beside=beside)).cause).to(equal("the work of graph.synch"))
 
         with it("should name another edit beside it, which holds the turn it waits for, however little Python that ran"):
             beside = (RunBeside("chat.show", 0.01), RunBeside("shelf.rename", 0.02, is_held_to_target=True))
-            expect(self.told_of(FakeRun("book.rename", beside=beside)).cause).to(equal("it waited beside shelf.rename"))
+            expect(self.told_of(FakeRun("book.rename", beside=beside)).cause).to(equal("the work of shelf.rename"))
 
         with context("that waits with nothing else running"):
             with before.each:
@@ -136,7 +136,7 @@ with description("the server watch") as self:
         with it("should tell once of one that ran Python all that time"):
             self.watch.began(FakeRun("board.show", held=31))
             self.clock.pass_seconds(60)
-            expect([(each.action, each.cause) for each in self.told]).to(equal([("board.show", "the work of board.show itself")]))
+            expect([(each.action, each.cause) for each in self.told]).to(equal([("board.show", "the work of board.show")]))
 
         with it("should tell of one that says it may take minutes only after 10 minutes"):
             self.watch.began(FakeRun("board.show", tools=_tools(is_long=True)))

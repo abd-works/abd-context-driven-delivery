@@ -89,24 +89,23 @@ class PayloadFields:
         if self._set_nowhere:
             patterns.append(rf"^[^#/*]*\b{re.escape(constructor.name)}\s*\(")
         named = (at for at, line in enumerate(lines) if any(re.search(pattern, line) for pattern in patterns))
-        return sorted({*named, *(at for each in self._on_no_card for at in self._declared_on(lines, each))})
-
-    @staticmethod
-    def _declared_on(lines: list[str], field: str) -> list[int]:
-        """The place, among lines, of the first that declares field; none when its constructor alone sets it."""
-        declaring = re.compile(rf"(?<![\w$.]){re.escape(field)}[?!]?\s*:")
-        return [at for at, line in enumerate(lines) if declaring.search(line)][:1]
+        return sorted({*named, *(at for each in self._on_no_card for at in _declared_on(lines, each))})
 
     def _declare(self, carried: dict[str, Property]) -> None:
         """Declare each property of carried, by its name in kebab case, and take off each other the event carried until
         now."""
-        held = {Name(each.name).kebab: each for each in self._members.read.properties if not each.name.startswith(("_", "#"))}
+        held = self._held_openly
         known = {*carried, *self._carried}
-        self._on_no_card = [held[name].name for name in held.keys() - known if not self._is_own(held[name])]
+        self._on_no_card = [field.name for name, field in held.items() if name not in known and not self._is_own(field)]
         for name in [each for each in carried if each not in held]:
             self._members = self._read(self._with(carried[name]))
         for name in [each for each in held if each in known]:
             self._members = self._read(self._redeclared(held[name].name, carried.get(name)))
+
+    @property
+    def _held_openly(self) -> dict[str, Property]:
+        """The class's fields whose names mark them for others to read, by the name of each in kebab case."""
+        return {Name(each.name).kebab: each for each in self._members.read.properties if not each.name.startswith(("_", "#"))}
 
     def _with(self, field: Property) -> list[str]:
         """The class's lines with field, a new one, declared as the class declares the others: by its constructor, such
@@ -167,3 +166,9 @@ class PayloadFields:
 def _as_text(lines: list[str]) -> str:
     """What lines say, however they are laid out."""
     return re.sub(r",(?=\))", "", re.sub(r"\s+", "", "".join(lines)))
+
+
+def _declared_on(lines: list[str], field: str) -> list[int]:
+    """The place, among lines, of the first that declares field; none when its constructor alone sets it."""
+    declaring = re.compile(rf"(?<![\w$.]){re.escape(field)}[?!]?\s*:")
+    return [at for at, line in enumerate(lines) if declaring.search(line)][:1]

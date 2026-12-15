@@ -197,8 +197,8 @@ class DomainNode(PersistentNode):
 
     def persist(self, change: "NodeChange", made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which types it put in code no file gives it
-        (``imports_missing``)."""
-        if replaying:
+        (``imports_missing``). A node no practice has read has no code to say it of."""
+        if replaying or self._graph_node.practice is None:
             return super().persist(change, made, replaying)
         types = TypesToImport(self._graph_node, change)
         answer = super().persist(change, made, replaying)

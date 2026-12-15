@@ -7,9 +7,10 @@
  * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands.
  * human_steps: the number, from 1, of each human step, whose text starts with [human review] or [review summary]: the person's to tick. */
 /** title: one short sentence the band shows for the card, its text folded under it; is_open: whether the person opened it
- * to read the rest; refers_to: the decision whose further work it is, for a card the person's answer opened. */
+ * to read the rest; refers_to: the decision whose further work it is, for a card the person's answer opened; about: what
+ * it is the one open card for, such as slow-calls. */
 export type DecisionReference = { item: string; step: number; question?: string; answer?: string }
-export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_to_do?: boolean; step_pointer?: number; human_steps?: number[] }
+export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; about?: string; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_to_do?: boolean; step_pointer?: number; human_steps?: number[] }
 
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'

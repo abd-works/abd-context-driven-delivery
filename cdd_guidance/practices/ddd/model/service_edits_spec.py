@@ -353,9 +353,13 @@ with description("the domain services of an aggregate") as self:
             self.unlike_a_read = [said for said, shop in self.shops.items() if not _is_as_read(shop)]
             self.using = _shop_in_typescript(_ORDER_TS_USING)
             self.refusal = refusal_of(self.using, *_EDITS["unlinked"])
+            self.still = _shop_in_typescript(_ORDER_TS_WITH_SERVICE)
+            before = self.still.texts()
+            self.move_refused = refusal_of(self.still, *_EDITS["moved"])
+            self.is_as_it_was = self.still.texts() == before
 
         with after.all:
-            for shop in (*self.shops.values(), self.using):
+            for shop in (*self.shops.values(), self.using, self.still):
                 shop.removed()
 
         with it("should write each edit of it on the lines of its class"):
@@ -375,6 +379,10 @@ with description("the domain services of an aggregate") as self:
 
         with it("should leave its code as it was when refused"):
             expect(_text_of(self.using, _ORDER_TS)).to(equal(_ORDER_TS_USING))
+
+        with it("should refuse moving it to another aggregate, saying why and what to do, writing no line"):
+            said = [each in self.move_refused for each in (f"{_ORDER_TS} is written in typescript", f"Move its code to {_BASKET_TS} and its card by hand")]
+            expect((*said, self.is_as_it_was)).to(equal((True, True, True)))
 
     with context("whose operation takes more than the aggregates it works on"):
         with before.all:
@@ -412,17 +420,20 @@ with description("the domain services of an aggregate") as self:
                     self.unlike_a_read.append(said)
                 for shop in (unread, read):
                     shop.removed()
-            self.in_typescript = DomainOpenedByNames(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: _BASKET_TS_CODE})
-            self.in_typescript.edited(*_ADDED)
-
-        with after.all:
-            self.in_typescript.removed()
+            # The first lines of the service's TypeScript file after each edit, with the aggregate's file read and not read.
+            self.imported = {}
+            for said, edit in (("added", _ADDED), ("linked", _EDITS["linked"]), ("relinked", _EDITS["relinked"])):
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    shop = kind(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_SERVICE, _BASKET_TS: _BASKET_TS_CODE})
+                    shop.edited(*edit)
+                    self.imported[said, kind.__name__] = _text_of(shop, _ORDER_TS)[: len(_IMPORTING_BASKET_TS)]
+                    shop.removed()
 
         with it("should write what it writes with every file read, whichever edit it is"):
             expect(self.unlike_a_read).to(be_empty)
 
         with it("should import the root of another aggregate in TypeScript too"):
-            expect(_text_of(self.in_typescript, _ORDER_TS)).to(contain(_IMPORTING_BASKET_TS + _ORDER_TS_WITH_SERVICE))
+            expect(self.imported).to(equal(dict.fromkeys(self.imported, _IMPORTING_BASKET_TS)))
 
     with context("given a type no file gives its code"):
         with before.all:

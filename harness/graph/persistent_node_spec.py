@@ -444,6 +444,17 @@ with shared_context("a persistent node of a practice"):
         with it("should tell the chat the format failed once it is written after the answer"):
             expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
 
+    # Card e8ba6f4fecb3: code stopped being written after some edits' answers, and no failed write said so.
+    with context("that is renamed from a chat into a format that is not written and gives no reason"):
+        with before.each:
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.node.write_in = lambda format, change: None
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should tell the chat that the format was not written"):
+            expect([(each.format, "nothing said why" in each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", True)]))
+
     # Card d8a4494eed73: a rename that found no line to write in a file still holding the old name passed as written.
     with context("that is renamed into a format whose file holds it by its old name after the write"):
         with before.each:

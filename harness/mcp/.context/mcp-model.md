@@ -343,7 +343,7 @@ Holds the cdd server's own work to the targets CDD writes for it: each chat's ca
 
 ## LongCall : Annotation
 
-`@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running.
+`@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running, and *ServerWatch* tells of it as slow only from 600 seconds instead of 30. It is written on every operation whose ordinary work can take more than 30 seconds, such as `validate.validate`, `graph.synch` and `render.render`.
 
 ------
 ----

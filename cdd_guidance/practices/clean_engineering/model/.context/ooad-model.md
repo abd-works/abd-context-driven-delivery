@@ -237,6 +237,8 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]
 + importing_files(): set[Path]
 + names_in(file: Path): CodeNames
++ files_declaring(name: str): list[str]
++ imports_called(old: str): dict[str, list[ClassReference]]
 
 ## CardReferences
 
@@ -313,6 +315,15 @@ The imports an edit of a class's members needs in the code that declares the cla
 + read_by(block: list[str], target: TypeImports): ReadImports
 + told(before: list[str], after: list[str], logged: bool, given: ReadImports): tuple[list[str], ReadImports]
 + put_in(needed: ReadImports): bool
+
+## ScriptTypeImports
+
+The imports the types and decorators an edit of a class wrote need in the TypeScript file that declares it: each from the one project file that declares and exports it, else from the module another file imports it from. A name neither gives is answered with its line, for a person to import (script_type_imports.py).
+
+------
+----
++ needed_by(before: list[str], after: list[str]): list[str]
++ lines_unimported(names: list[str], place: Location): list[str]
 
 ## PythonTypes
 
@@ -1331,6 +1342,16 @@ The `typescript` format.
 ----
 	// its parts, TypeScriptClass, TypeScriptProperty, TypeScriptOperation, spell TypeScript (the installer's adapter writer calls its method writer *AdapterMethod*, so the name is this model's alone).
 	// The stereotypes are decorators with no arguments: @AggregateRoot()
+
+## TypeScriptImports
+
+The imports of one TypeScript file: what gives it a name, how it exports one, and where one more import goes, quoted and ended as its others are (typescript/typescript_imports.py).
+
+------
+----
++ gives(name: str): bool
++ exports(name: str): str
++ with_statements(statements: list[str]): list[str]
 
 ## JavaScriptCleanEngineeringModel : BraceCleanEngineeringModel
 

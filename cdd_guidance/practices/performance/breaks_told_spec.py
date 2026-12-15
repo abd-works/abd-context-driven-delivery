@@ -29,7 +29,7 @@ from tools.prompt_queue.prompt_queue import Queue
 ASKING, CDD_CHAT = "ada-chat", "cdd-chat"
 _BATCH = Target("sell-books/keep-catalogue/rename-books/step-3", SPEED, 3, "two-hundred-books", "story_tests/sell-books/books.md")
 _MEMORY = Target("harness/mcp/server-watch/repository-memory", MEMORY, 500, "one-repository-of-250-mb")
-CAUSE = "it waited beside graph.synch"
+CAUSE = "the work of graph.synch"
 SLOW_CALLS = "Calls that take 30 seconds or more"
 
 
@@ -67,7 +67,7 @@ with description("a limit passed, told") as self:
 
         with it("should say what slowed it, how many times and where the limit is written"):
             self.tell(_batch_over(count=4))
-            expect(_heard(ASKING)[0]["context"]).to(contain("What slowed it: it waited beside graph.synch.", "4 times, at worst 41.31 s", "story_tests/sell-books/books.md", "Server process 51676."))
+            expect(_heard(ASKING)[0]["context"]).to(contain("What slowed it: the work of graph.synch.", "4 times, at worst 41.31 s", "story_tests/sell-books/books.md", "Server process 51676."))
 
         with it("should ask that chat to use its open card about slow calls, and to make one only when there is none"):
             self.tell(_batch_over())
@@ -99,7 +99,7 @@ with description("a limit passed, told") as self:
 
         with it("should put a card about slow calls at the bottom, for that robot, with the cause as its step"):
             self.tell(_batch_over())
-            expect([self.cards()[-1], self.causes()]).to(equal([("Performance", SLOW_CALLS), [f"Over the limit in node edits: {CAUSE}"]]))
+            expect([self.cards()[-1], self.causes()]).to(equal([("Performance", SLOW_CALLS), [f"Over the limit: {CAUSE}"]]))
 
         with it("should still show the person the break, as being fixed by that robot"):
             self.tell(_batch_over())
@@ -116,20 +116,38 @@ with description("a limit passed, told") as self:
         # will be adding items forever".
         with it("should put another cause on the open card about slow calls, as a step of its own"):
             self.tell(_batch_over())
-            self.tell(_batch_over("the work of graph.batch itself"))
-            expect([len(self.cards()), self.causes()]).to(equal([3, [f"Over the limit in node edits: {CAUSE}", "Over the limit in node edits: the work of graph.batch itself"]]))
+            self.tell(_batch_over("the work of graph.batch"))
+            expect([len(self.cards()), self.causes()]).to(equal([3, [f"Over the limit: {CAUSE}", "Over the limit: the work of graph.batch"]]))
 
         with it("should put it there when another chat asked, whose queue has no such robot"):
             self.tell(_batch_over())
             Chat.load(CDD_CHAT).check_in(is_busy=False, name="cdd")
-            self.tell(replace(_batch_over("the work of graph.batch itself"), asked_by=CDD_CHAT))
+            self.tell(replace(_batch_over("the work of graph.batch"), asked_by=CDD_CHAT))
             expect([len(self.causes()), Queue.of_chat(CDD_CHAT).prompts, len(_heard(CDD_CHAT))]).to(equal([2, [], 1]))
 
         with it("should put it there when the card was renamed"):
             self.tell(_batch_over())
             self.queue.item(self.queue.prompts[-1].id).set_title("Slow edits")
-            self.tell(_batch_over("the work of graph.batch itself"))
+            self.tell(_batch_over("the work of graph.batch"))
             expect([self.cards()[-1][1], len(self.queue.prompts[-1].steps.listed)]).to(equal(["Slow edits", 2]))
+
+        # The judge, 2026-12-15: an open card a robot had made was not seen, so a second one was.
+        with it("should put it on the open card a person or a robot made and marked as about slow calls, whatever its title"):
+            made = self.queue.new_item("Edits wait behind a read", title="Find why edits wait", about="slow-calls")
+            self.tell(_batch_over())
+            card = self.queue.item(made["id"])
+            expect([len(self.cards()), [step["title"] for step in card.steps.listed]]).to(equal([3, [f"Over the limit: {CAUSE}"]]))
+
+        with it("should put it on a card marked as about slow calls only since"):
+            self.queue.item(self.queue.prompts[1].id).set_about("slow-calls")
+            self.tell(_batch_over())
+            expect([len(self.cards()), self.queue.prompts[1].steps.listed[-1]["title"]]).to(equal([2, f"Over the limit: {CAUSE}"]))
+
+        with it("should keep one step for a long call and every call that waited behind it"):
+            self.tell(_batch_over("the work of validate.validate"))
+            waited = Break("the calls the cdd server answers", "the work of validate.validate", _BATCH, 31, 31, 1, True, action="board.show", asked_by=ASKING)
+            self.tell(waited)
+            expect([self.causes(), len(_heard(ASKING))]).to(equal([["Over the limit: the work of validate.validate"], 1]))
 
         with it("should tell of a cause that comes back once its card is done, on a new card"):
             self.tell(_batch_over())
@@ -139,7 +157,7 @@ with description("a limit passed, told") as self:
 
         with it("should tell of a cause that comes back once its step is done, on the same card"):
             self.tell(_batch_over())
-            self.tell(_batch_over("the work of graph.batch itself"))
+            self.tell(_batch_over("the work of graph.batch"))
             self.queue.item(self.queue.prompts[-1].id).step(1).done()
             self.tell(_batch_over())
             expect([len(self.cards()), len(self.causes()), len(_heard(ASKING))]).to(equal([3, 3, 3]))
@@ -225,7 +243,7 @@ with description("a limit passed, told") as self:
         with it("should put a call that reaches 30 seconds on a card with the time it took"):
             self.batch_taking(47)
             card = self.queue.prompts[-1]
-            expect([card.title, card.steps.listed[0]["title"], card.text.split("; ")[0]]).to(equal([SLOW_CALLS, f"Over the limit in node edits: {CAUSE}", "graph.batch of 12 edits took 30 s and is still running"]))
+            expect([card.title, card.steps.listed[0]["title"], card.text.split("; ")[0]]).to(equal([SLOW_CALLS, f"Over the limit: {CAUSE}", "graph.batch of 12 edits took 30 s and is still running"]))
 
         with it("should leave memory over its limit out while the machine has some free"):
             self.watch.memory(WatchedWork(_MEMORY.node_path, _MEMORY.dataset, "the cdd server's memory"), lambda: 5352.0)
