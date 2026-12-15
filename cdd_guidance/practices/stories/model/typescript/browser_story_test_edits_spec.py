@@ -35,6 +35,14 @@ OPENING = (
     "  test.beforeEach(async ({ page }) => {\n" + step('"Given a session is open"', "page.goto(BOARDS)") + "  });\n\n"
 )
 PLAIN = "  test('Open a board', async ({ page }) => {\n" + step('"When the Person presses it"', "page.click()") + step('"Then the board opens"', "expect(page).toBeOpen()") + "  });\n\n"
+# A step whose callback holds one call and no braces, on one line and wrapped over two.
+PRESSED, OPENED_STEP, STAYS = (
+    "    await step(page, 'When the Person presses it', () => page.click())\n",
+    "    await step(page, 'Then the Person\\'s board opens', () =>\n      expect(page).toBeOpen({ timeout: 5 }))\n",
+    "    await step(page, 'And it stays', () => see('it'))\n",
+)
+ONE_CALL = OPENING + "  test('Open a board', async ({ page }) => {\n" + PRESSED + OPENED_STEP + STAYS + "  });\n});\n"
+ONE_CALL_WRITTEN = f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the Person's board opens\n*And* it stays\n"
 NAMED = OPENING + PLAIN + opened_by("drawing") + "\n" + opened_by("table") + "});\n"
 LOOPED = (
     OPENING
@@ -43,6 +51,8 @@ LOOPED = (
     + step("`Then the ${row.kind} shows`", "see(row.kind)")
     + "    });\n  }\n});\n"
 )
+OPENS = step('"Then the board opens"', "expect(page).toBeOpen()")
+LOOPED_BESIDE_PLAIN = LOOPED.replace("  for (const row", PLAIN + "  for (const row")
 GROUPED = OPENING + '  test.describe("Open a board", () => {\n    test("When the Person presses it", async () => {\n      await press();\n    });\n    test("Then the board opens", async () => {\n      await seen();\n    });\n  });\n});\n'
 WRITTEN = (
     f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the board opens\n\n"
@@ -50,28 +60,47 @@ WRITTEN = (
 )
 
 
+def boards_project(test: str, written: str = WRITTEN) -> BoardsProject:
+    """A project of the story with test as its browser story test, which its session writes."""
+    project = BoardsProject(
+        {MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n", SCENARIOS: written, TEST: test},
+        toolsets=("cdd_guidance.practices.stories.model.story_map:Background",),
+    )
+    project.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+    return project
+
+
+def caught_up(test: str, edits: list[tuple[str, str, dict]], by_hand: str) -> list[str]:
+    """The lines of by_hand, what a person made of the browser story test test while edits of the story waited, that a
+    new server's synch wrote anew."""
+    asked = [(tool, {"file": SCENARIOS, "read_path": f"{STORY}/{path}", **arguments}) for tool, path, arguments in edits]
+    project = boards_project(test).started_again_after(asked, lambda root: (root / TEST).write_text(by_hand, encoding="utf-8"))
+    project.synch()
+    return lines_written(project.text_of(TEST), by_hand)
+
+
+def lines_written(test: str, read: str) -> list[str]:
+    """Each line of test that read does not hold."""
+    return [line.strip() for line in test.splitlines() if line not in read.splitlines()]
+
+
 class BrowserTestEdit:
     """One edit of the story whose browser story test is test: what the test says after it and after two synchs, what its
     answer says of it, and the changes that wait."""
 
     def __init__(self, test: str, tool: str, path: str = "", written: str = WRITTEN, **arguments) -> None:
-        self._read = test
-        self._project = BoardsProject(
-            {MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n", SCENARIOS: written, TEST: test},
-            toolsets=("cdd_guidance.practices.stories.model.story_map:Background",),
-        )
-        self._project.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+        self._read, self._project = test, boards_project(test, written)
         self._project.call_from_chat(tool, file=SCENARIOS, read_path=f"{STORY}/{path}".rstrip("/"), **arguments)
         self.told, self.waits = self._project.sent.get("givens_not_run", ""), self._project.failure_of("typescript")
-        self.lines = [self._changed()]
-        for _ in range(2):
-            self._project.synch()
+        self.lines, self.texts = [], []
+        for synch in (lambda: None, self._project.synch, self._project.synch):
+            synch()
             self.lines.append(self._changed())
+            self.texts.append(self._project.text_of(TEST))
 
     def _changed(self) -> list[str]:
         """Each line of the test the edit wrote anew."""
-        held = self._read.splitlines()
-        return [line.strip() for line in self._project.text_of(TEST).splitlines() if line not in held]
+        return lines_written(self._project.text_of(TEST), self._read)
 
 
 def three_times(*lines: str) -> list[list[str]]:
@@ -113,6 +142,19 @@ with description("a browser story test of a story") as self:
         with it("should keep the example a loop over them ends the name with"):
             expect(self.looped.lines).to(equal(three_times("test(`Open each kind | ${row.kind}`, async ({ page }) => {")))
 
+    # Judged on 2026-12-15: the rename was written at the synch as `Open each kind | \\${row.kind} | ${row.kind}`.
+    with context("whose outline a loop runs is renamed behind a change that waits, until the person writes that one"):
+        with before.all:
+            stays = step('"Then it stays"', "see()")
+            self.caught_up = caught_up(
+                LOOPED_BESIDE_PLAIN,
+                [("scenario.new_step", "open-a-board", {"step_type": "then", "text": "it stays"}), ("scenario.rename", "open-by-kind", {"name": "Open each kind"})],
+                by_hand=LOOPED_BESIDE_PLAIN.replace(OPENS, OPENS + stays),
+            )
+
+        with it("should say the new name before the values the loop ends it with"):
+            expect(self.caught_up).to(equal(["test(`Open each kind | ${row.kind}`, async ({ page }) => {"]))
+
     with context("whose example's cell is changed"):
         with before.all:
             self.edit = BrowserTestEdit(NAMED, "example.edit_field", "open-by-kind/example-1", field="kind", text="sketch")
@@ -134,6 +176,31 @@ with description("a browser story test of a story") as self:
 
         with it("should say the column as the value a loop over the examples gives it"):
             expect(self.looped.lines).to(equal(three_times("await step(page, `When the Person picks a ${row.kind}`, async () => {")))
+
+    # Judged on 2026-12-15: 119 of this repository's 343 such calls were passed over, and the answer said done.
+    with context("whose steps each hold one call and no braces"):
+        with before.all:
+            edit = lambda tool, path, **asked: BrowserTestEdit(ONE_CALL, tool, path, ONE_CALL_WRITTEN, **asked).texts
+            self.said = edit("step.rename", "open-a-board/step-2", name="the board shows")
+            self.keyword = edit("step.edit_keyword", "open-a-board/step-2/step-1", keyword="But")
+            self.step_gone = edit("step.remove", "open-a-board/step-2/step-1")
+            self.moved = edit("step.move_before", "open-a-board/step-2", other={"file": SCENARIOS, "read_path": f"{STORY}/open-a-board/step-1"})
+            self.scenario_gone = edit("scenario.remove", "open-a-board")
+
+        with it("should say a step anew, its call as it was"):
+            expect(self.said).to(equal([ONE_CALL.replace("Then the Person\\'s board opens", "Then the board shows")] * 3))
+
+        with it("should give a step another keyword"):
+            expect(self.keyword).to(equal([ONE_CALL.replace("And it stays", "But it stays")] * 3))
+
+        with it("should take a step out"):
+            expect(self.step_gone).to(equal([ONE_CALL.replace(STAYS, "")] * 3))
+
+        with it("should move a step with what goes on from it"):
+            expect(self.moved).to(equal([ONE_CALL.replace(PRESSED, "").replace(STAYS, STAYS + PRESSED)] * 3))
+
+        with it("should take the scenario out"):
+            expect([text.count("test('Open a board'") for text in self.scenario_gone]).to(equal([0, 0, 0]))
 
     with context("whose edit puts a step in, which only the person can write for a page"):
         with before.all:
