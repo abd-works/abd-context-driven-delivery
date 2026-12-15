@@ -215,6 +215,16 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 + made(): Node | None
 + {static} goes_to(file: str, to: str, name: str): bool
 
+## ClassReferences
+
+The lines of other code that name a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each line the graph's edges keep, each import of the class in every file that imports it, and the files written read into the graph again (class_references.py).
+
+------
+----
++ renamed(format: str, old: str, new: str): None
++ callers_of(member: Node): dict[Path, set[int]]
++ callers_renamed(callers: dict[Path, set[int]], old: str, new: str): None
+
 ## Concept : OoadNode
 
 The part of a class's responsibility some of its members serve, named as the class's responsibility bullet names it, in title case with its short words small (`Placing the Order`): a `// Lines` line on a class card, a `concept: Lines` comment in a drawing, a board, JSON and code. It groups those members; they stay the class's own, with their nodes and the edges that reach them, so a step that invokes an operation reaches it whether or not it serves a concept. DDD's building blocks are classes, so an Entity or an Aggregate Root holds concepts the same way.
