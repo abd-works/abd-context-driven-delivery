@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
+
+from expects import equal, expect
+
+from guidance_page_project import EPICS, GRAPH_FIXES, MAIN, GuidancePageProject
+from story_test import and_, given, scenario, story, then, when
+
+# Epic: Show Every UI As A Pane
+# Orders: 0.8.12.0.6
+
+# Story: Show KG App As Pane
+# Actor: Person
+# "Show the Knowledge Graph app under the panel with the panel's practices" is written once the pane shows only the panel's
+# practices and draws no practice filter, rules list or sync bar of its own.
+with story("Show KG App As Pane"):
+    with scenario("Load the graph of the session the panel switches to"):
+        with given("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd"):
+            self.page = GuidancePageProject()
+        with and_("that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open"):
+            self.open_on = Path(self.page.ask(self.page.worktree, "sessions.show")["open_session"]["root"])
+        with and_("the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, showing the graph of graph-fixes"):
+            expect(self.page.epics_shown(self.open_on)).to(equal([EPICS[GRAPH_FIXES]]))
+        with when("the Person switches to the repo's main session in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)"):
+            # GuidancePanel.openNamed -> Sessions.open, whose checkout the page names in every later call
+            self.opened = self.page.ask(self.open_on, "sessions.open", {"name": MAIN})["open_session"]
+        with then("the Knowledge Graph app shows the graph of the main session"):
+            # KnowledgeGraphPane, made anew for the session -> Graph.load_practice_roots, Graph.explorer_trees
+            expect(self.page.epics_shown(Path(self.opened["root"]))).to(equal([EPICS[MAIN]]))

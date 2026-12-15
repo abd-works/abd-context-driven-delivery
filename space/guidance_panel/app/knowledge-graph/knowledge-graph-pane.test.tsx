@@ -370,6 +370,8 @@ const calls: { operation: string; body: Record<string, unknown> }[] = [];
 let shownViolations = false;
 let activeOverlays: string[] = [];
 let reported = currentStaleness();
+// What one test makes the server answer an operation with, in place of its fixture's answer.
+const answeredInstead = new Map<string, () => unknown>();
 
 function inventoryBundle() {
   const practices =
@@ -391,6 +393,7 @@ beforeEach(() => {
   shownViolations = false;
   activeOverlays = [];
   reported = currentStaleness();
+  answeredInstead.clear();
   foldMarks.names = [];
   foldMarks.scrollbar = undefined;
   foldMarks.folding = [];
@@ -404,7 +407,8 @@ beforeEach(() => {
       const operation = operationOf(url, init);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body });
-      const payload = answer(operation, body);
+      const instead = answeredInstead.get(operation);
+      const payload = instead ? await instead() : answer(operation, body);
       const serialized = JSON.stringify(payload);
       return {
         ok: true,
@@ -1496,3 +1500,93 @@ it('should say why reading a source failed', async () => {
   await user.click(screen.getByText('AccountCredentials'));
   expect(await screen.findByText(/The source did not open: .*still running after 10 seconds/)).toBeTruthy();
 });
+
+describe('the Knowledge Graph while the graph has not read everything', () => {
+  // An entry as the explorer sends it, changed where a test needs it to be.
+  function shownAs(entry: Entry, changed: Record<string, unknown>) {
+    answeredInstead.set('explorer_trees', () => [{ ...(sent(entry) as object), ...changed }]);
+  }
+
+  it('should say it opens an entry until the entries below it arrive', async () => {
+    const user = userEvent.setup();
+    await openPane(user);
+    await expand(user, 'clean_engineering');
+    let arrive: (branch: unknown) => void = () => undefined;
+    answeredInstead.set('explorer_branch', () => new Promise((resolve) => (arrive = resolve)));
+    await user.click(screen.getByRole('button', { name: 'Expand account' }));
+    expect((await screen.findByTestId('tree-opening')).textContent).toBe('Opening account…');
+    act(() => arrive(sent(opened(engineeringTree.children[0] as Entry))));
+    await waitFor(() => expect(screen.queryByTestId('tree-opening')).toBeNull());
+  });
+
+  it('should say the metrics and the warnings of an unread node are not known yet', async () => {
+    const user = userEvent.setup();
+    shownAs(engineeringTree as Entry, { is_unread: true });
+    await openPane(user);
+    await expand(user, 'clean_engineering');
+    expect([...document.querySelectorAll('.tree-unread')].map((entry) => entry.textContent)).toEqual(['metrics: not known yet', 'warnings: not known yet']);
+  });
+
+  it('should say nothing of the metrics and the warnings a node that was read has none of', async () => {
+    const user = userEvent.setup();
+    shownAs(engineeringTree as Entry, { is_unread: false });
+    await openPane(user);
+    await expand(user, 'clean_engineering');
+    expect(document.querySelectorAll('.tree-unread')).toHaveLength(0);
+  });
+
+  it('should show a rule nobody checked on the node as not checked yet', async () => {
+    const user = userEvent.setup();
+    shownAs({ ...(engineeringTree as Entry), rules: [{ slug: 'one-way-dependencies', status: 'unchecked' }] }, {});
+    await openPane(user);
+    await expand(user, 'clean_engineering');
+    const rules = screen.queryByRole('button', { name: /Expand rules/i });
+    if (rules) await user.click(rules);
+    expect((await screen.findByText('one-way-dependencies')).closest('button')?.textContent).toContain('not checked yet');
+  });
+
+  it('should show what the load said of the files it has not read', async () => {
+    const user = userEvent.setup();
+    answeredInstead.set('load_practice_roots', () => ({ message: '12 files are not read yet' }));
+    await openPane(user);
+    expect((await screen.findByText('12 files are not read yet')).className).toBe('load-said');
+  });
+});
+
+it('should load the graph again when the practices on in the guidance panel change', async () => {
+  const loads = () => calls.filter((call) => call.operation === 'load_practice_roots').length;
+  const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" />);
+  await screen.findByRole('button', { name: 'Expand clean_engineering' });
+  rerender(<KnowledgeGraphPane practicesOn="stories,ux" />);
+  await waitFor(() => expect(loads()).toBe(2));
+});
+
+// The Stories tree with every node at its place in the story map, where its edits find it.
+function answerStoriesToEdit() {
+  const placed = (shown: ExplorerEntryData, above: string): ExplorerEntryData => {
+    const path = [above, shown.node.name.toLowerCase().replace(/ /g, '-')].filter(Boolean).join('/');
+    const node = { ...shown.node, path, source: { file: '.context/story-map.md', start_line: 1, end_line: 1 } };
+    return { ...shown, node, children: shown.children.map((child) => placed(child, path)) };
+  };
+  const epic = placed(sent(opened(storiesTree.children[0] as Entry)) as ExplorerEntryData, '');
+  answeredInstead.set('explorer_trees', () => [{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [epic] }]);
+  answeredInstead.set('explorer_branch', () => epic);
+}
+
+describe('a Stories node in the Knowledge Graph', () => {
+  it('should fold its editor under its name once it is chosen, beside its source', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    const editor = await screen.findByTestId<HTMLDetailsElement>('node-editor');
+    expect([editor.open, editor.querySelector('summary')?.textContent]).toEqual([false, 'Edit Onboard']);
+  });
+});
+
+// Opens the pane on its Stories tree alone.
+async function openStories(user: UserEvent) {
+  render(<KnowledgeGraphPane practicesOn={null} />);
+  await screen.findByRole('button', { name: 'Expand stories' });
+  await expand(user, 'stories');
+}

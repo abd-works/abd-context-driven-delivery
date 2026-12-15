@@ -1,0 +1,80 @@
+"""The project the stories of the guidance page work in: the repository abd-cdd on its main session, and the session
+graph-fixes of the sub-epic Lay Out Panes Under Guidance Panel, which works in a checkout of its own. Each checkout
+draws a story map of its own, so what a graph holds says which session it is of.
+
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.installation.data_class import data_of
+from harness.mcp.mcp_server import ProjectToolsets
+from space.repo.mock_repo import MockGit
+from space.session.spec_support.throwaway_project import ThrowawayProject
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+
+REPO = "abd-cdd"
+GRAPH_FIXES = "graph-fixes"
+MAIN = "main"
+KNOWLEDGE_GRAPH = "knowledge-graph"
+STORY_MAP = ".context/story-map.md"
+# The epic each session's story map draws, and the class its code holds.
+EPICS = {MAIN: "Sell Books", GRAPH_FIXES: "Fix Graph"}
+# The practices graph-fixes works on, of the five a session has.
+PRACTICES_ON = {"stories": True, "clean_engineering": True, "ux": False, "ddd": False, "bdd": False}
+TOOLSETS = (
+    "space.session.sessions:Sessions",
+    "space.session.session:Session",
+    "harness.panes.panes:PaneLayout",
+    "harness.panes.panes:Pane",
+    "harness.graph.graph:Graph",
+)
+
+
+def write_story_map(checkout: Path, session: str) -> None:
+    """The story map of the session that works in checkout, with one epic no other session's map holds."""
+    story_map = checkout / STORY_MAP
+    story_map.parent.mkdir(parents=True, exist_ok=True)
+    story_map.write_text(f"# (E) {EPICS[session]}\n\n## (E) Fill Cart\n\n### (S) Customer --> Add Book\n", encoding="utf-8")
+
+
+def write_graph_fixes(repository: Path, worktree: Path) -> None:
+    """The record of the session graph-fixes as the scenarios' example gives it: at the Specification stage, with
+    Stories and Clean Engineering enabled, working in worktree."""
+    folder = repository / ".sessions" / GRAPH_FIXES
+    folder.mkdir(parents=True)
+    practices = {key: {"enabled": is_on} for key, is_on in PRACTICES_ON.items()}
+    record = {"name": GRAPH_FIXES, "title": GRAPH_FIXES, "branch": GRAPH_FIXES, "worktree": str(worktree), "practices": practices, "guidance": {"version": 41, "stages": ["specification"]}}
+    (folder / "session.json").write_text(json.dumps(record), encoding="utf-8")
+    (folder / "session.log").write_text("", encoding="utf-8")
+
+
+class GuidancePageProject:
+    """abd-cdd and graph-fixes' checkout beside it, with git held in memory, and the tools a page open on one of them
+    calls, each call answered as the page is sent it."""
+
+    def __init__(self) -> None:
+        self.project = ThrowawayProject(REPO)
+        self.repository = self.project.root
+        self.worktree = self.project.folder.resolve() / f"abd-c-{GRAPH_FIXES}"
+        git = MockGit(self.repository)
+        git.make_clone()
+        git.add_worktree(GRAPH_FIXES, self.worktree)
+        write_story_map(self.repository, MAIN)
+        write_story_map(self.worktree, GRAPH_FIXES)
+        write_graph_fixes(self.repository, self.worktree)
+
+    def ask(self, checkout: Path, tool: str, arguments: dict | None = None):
+        """What the page open on checkout is answered when it calls tool."""
+        served = ProjectToolsets(project=checkout)
+        served.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
+        return json.loads(json.dumps(served.invoke(tool, arguments or {}), default=data_of))
+
+    def epics_shown(self, checkout: Path) -> list[str]:
+        """The epics in the Stories tree the Knowledge Graph draws of checkout."""
+        self.ask(checkout, "graph.load_practice_roots")
+        trees = self.ask(checkout, "graph.explorer_trees", {"filter": {"practices": ["stories"]}})
+        return [entry["label"] for tree in trees for entry in tree["children"] if entry["node"]["type"] in ("Epic", "StoryMap")]
