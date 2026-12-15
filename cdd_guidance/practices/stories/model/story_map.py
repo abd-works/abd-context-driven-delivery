@@ -2005,7 +2005,7 @@ class Background(CodeHeld):
         one a scenario starts from, have no name to change: refused with StoryMapEditRefused."""
         if self.recorded_name == SHARED_BACKGROUND:
             raise StoryMapEditRefused(self, "rename", "only a background its story heads by a name of its own can be renamed")
-        return self._save_in_its_section(lambda lines, heading: lines.background_renamed(heading, plain_name(name)))
+        return self._save_in_its_section(lambda lines: lines.renamed(plain_name(name)))
 
     def edit_description(self, description: str) -> "StoryMap":
         """A background's lines hold only what is given, so no description is kept: refused with StoryMapEditRefused, and
@@ -2023,7 +2023,7 @@ class Background(CodeHeld):
     def remove(self) -> "StoryMap":
         """Take this background, with its givens, off the story or scenario that starts from it, in its scenarios file and
         in each story test; return the story map."""
-        return self._save_in_its_section(lambda lines, heading: lines.background_taken(heading))
+        return self._save_in_its_section(lambda lines: lines.taken())
 
     @mcp
     @agent_tool
@@ -2044,7 +2044,7 @@ class Background(CodeHeld):
         return self._given_saved(_step_lines(self.steps).index(_step_lines([top])[-1]), word, text.strip())
 
     def _given_saved(self, after: int, keyword: str, text: str) -> "StoryMap":
-        return self._save_in_its_section(lambda lines, heading: lines.given_put(heading, after, keyword, text))
+        return self._save_in_its_section(lambda lines: lines.given_put(after, keyword, text))
 
     def save_given_taken(self, given: "Step") -> "StoryMap":
         """Save given, one of its steps or a line chained onto one, taken out with what is chained onto it; refused for
@@ -2053,7 +2053,7 @@ class Background(CodeHeld):
         if len(taken) == len(lines):
             raise StoryMapEditRefused(given, "remove", "a background says at least one given, and this is its only one: background.remove takes the background out")
         followed = self.story_map.opened.links_followed()
-        return followed.saved_with(lambda: self._save_in_its_section(lambda section, heading: section.givens_taken(heading, lines.index(given), len(taken))))
+        return followed.saved_with(lambda: self._save_in_its_section(lambda written: written.givens_taken(lines.index(given), len(taken))))
 
     def place_of(self, given: "Step") -> Tuple[int, int]:
         """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
@@ -2124,18 +2124,18 @@ class Background(CodeHeld):
         called name, out of it in each story test of format that writes it; whether each did."""
         places = [_place_named(part) for part in path.removeprefix(f"{self.read_path}/").split("/")]
         kept = [step.words_in_code for step in _step_lines(self.steps) if step.name not in name]
-        said = {"name": self.recorded_name, "given": places[0], "chained": places[1] if len(places) > 1 else 0, "kept": kept}
+        said = {"name": self.recorded_name, "place": (places[0], places[1] if len(places) > 1 else 0), "kept": kept}
         return self.parent.rendered_in_code(self.parent.read_path, format, "given_taken", said)
 
     def save_given_said(self, given: "Step") -> "StoryMap":
         """Save what given, one of its steps or a line chained onto one, now says."""
         at = _step_lines(self.steps).index(given)
-        return self._save_in_its_section(lambda lines, heading: lines.given_said(heading, at, given.text))
+        return self._save_in_its_section(lambda lines: lines.given_said(at, given.text))
 
-    def _save_in_its_section(self, change: Callable[[Any, int], None]) -> "StoryMap":
-        """Save change, an edit of the lines under its heading, told that heading's line in its scenarios file."""
+    def _save_in_its_section(self, change: Callable[[Any], None]) -> "StoryMap":
+        """Save change, an edit of the lines its scenarios file writes it on (*BackgroundLines*)."""
         owner, opened = self.parent, self.story_map.opened
-        return opened.save_section(owner, lambda lines: change(lines, opened.line_of_background(self)))
+        return opened.save_section(owner, lambda lines: change(lines.background_at(opened.line_of_background(self))))
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the background's edit in the block of its story or scenario in each story test of format: taken out, or

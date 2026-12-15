@@ -40,6 +40,82 @@ class TablePlace(NamedTuple):
     last: int
 
 
+class BackgroundLines:
+    """*BackgroundLines* are the lines of a scenarios file one background is written on: its heading, the line heading
+    counted from 1, and its givens, each counted from 0 as they are written, down to the blank line that closes them. Each
+    edit changes lines, those of the whole file, in place."""
+
+    def __init__(self, lines: List[str], heading: int) -> None:
+        self._lines = lines
+        self._heading = heading - 1
+
+    def renamed(self, name: str) -> None:
+        self._lines[self._heading] = f"{self._lines[self._heading].split(':', 1)[0]}: {name}"
+
+    def taken(self) -> None:
+        """Take it out, with its givens and the blank lines after them."""
+        givens = self._givens
+        last = _fence_after(self._lines, givens[-1] if givens else self._heading)
+        while last + 1 < len(self._lines) and not self._lines[last + 1].strip():
+            last += 1
+        del self._lines[self._heading:last + 1]
+
+    def given_said(self, at: int, text: str) -> None:
+        """Write text as what the given at at says, its keyword kept."""
+        line = self._givens[at]
+        self._lines[line] = _said(self._lines[line], text)
+
+    def given_put(self, after: int, keyword: str, text: str) -> None:
+        """Put in a given saying text after the one at after, written as that one is: in italics, or as a bullet."""
+        givens = self._givens
+        above = self._lines[givens[after]]
+        bullet = _BULLET.match(above)
+        if bullet:
+            written = f"{bullet.group(0)}{keyword} {text}"
+        else:
+            written = _steps_written([(keyword, text)])[0] + (_LINE_BREAK if after + 1 < len(givens) else "")
+            self._lines[givens[after]] = above.rstrip() + _LINE_BREAK
+        self._lines.insert(_fence_after(self._lines, givens[after]) + 1, written)
+
+    def givens_taken(self, at: int, count: int) -> None:
+        """Take out count givens from the one at at, each with the fence under it."""
+        givens = self._givens
+        is_last = at + count >= len(givens)
+        end = _fence_after(self._lines, givens[-1]) + 1 if is_last else givens[at + count]
+        del self._lines[givens[at]:end]
+        if is_last and at:
+            self._lines[givens[at - 1]] = self._lines[givens[at - 1]].rstrip()
+
+    @property
+    def _givens(self) -> List[int]:
+        """The line of each given, up to the blank line that closes them, a fence between two of them passed over."""
+        found: List[int] = []
+        fenced = False
+        for at in range(self._heading + 1, len(self._lines)):
+            line = self._lines[at]
+            if line.strip().startswith(_FENCE):
+                fenced = not fenced
+            elif not fenced and STEP_LINE.match(line):
+                found.append(at)
+            elif not fenced and self._closes(at, bool(found)):
+                break
+        return found
+
+    def _closes(self, at: int, has_given: bool) -> bool:
+        """Whether the line at at ends the givens: a heading, or a blank line after one that no fence follows."""
+        line = self._lines[at]
+        is_followed = at + 1 < len(self._lines) and self._lines[at + 1].strip().startswith(_FENCE)
+        return bool(heading_of(line)[0]) or (has_given and not line.strip() and not is_followed)
+
+
+def _fence_after(lines: List[str], at: int) -> int:
+    """The last line of the fence under the step at line at, else at."""
+    opened = next((each for each in (at + 1, at + 2) if each < len(lines) and lines[each].strip().startswith(_FENCE)), None)
+    if opened is None or any(lines[each].strip() for each in range(at + 1, opened)):
+        return at
+    return next((each for each in range(opened + 1, len(lines)) if lines[each].strip().startswith(_FENCE)), at)
+
+
 class SectionLines:
     """*SectionLines* are the lines of a scenarios file, and the section of them one story or scenario is written on: from
     its heading, the line heading counted from 1, to the next story or scenario, a story's own ending where its
@@ -77,69 +153,9 @@ class SectionLines:
         at = self._first_step if self.is_scenario else self.end
         self._put(at, [heading, "", *_steps_written(givens)])
 
-    def background_taken(self, heading: int) -> None:
-        """Take out the background headed at line heading, with its givens and the blank lines after them."""
-        first, last = heading - 1, self._steps_of(heading)[-1] if self._steps_of(heading) else heading - 1
-        last = self._fence_after(last)
-        while last + 1 < len(self.lines) and not self.lines[last + 1].strip():
-            last += 1
-        del self.lines[first:last + 1]
-
-    def background_renamed(self, heading: int, name: str) -> None:
-        """Call the story background headed at line heading name."""
-        self.lines[heading - 1] = f"{self.lines[heading - 1].split(':', 1)[0]}: {name}"
-
-    def given_said(self, heading: int, at: int, text: str) -> None:
-        """Write text as what the at-th given of the background headed at line heading says, its keyword kept."""
-        line = self._steps_of(heading)[at]
-        self.lines[line] = _said(self.lines[line], text)
-
-    def given_put(self, heading: int, after: int, keyword: str, text: str) -> None:
-        """Put in a given saying text after the given at after, counted from 0, of the background headed at line
-        heading, written as that one is: in italics, or as a bullet."""
-        steps = self._steps_of(heading)
-        above = self.lines[steps[after]]
-        if _BULLET.match(above):
-            written = f"{_BULLET.match(above).group(0)}{keyword} {text}"
-        else:
-            written = _steps_written([(keyword, text)])[0] + (_LINE_BREAK if after + 1 < len(steps) else "")
-            self.lines[steps[after]] = above.rstrip() + _LINE_BREAK
-        self.lines.insert(self._fence_after(steps[after]) + 1, written)
-
-    def givens_taken(self, heading: int, at: int, count: int) -> None:
-        """Take out count givens of the background headed at line heading, from the one at at, counted from 0, each with
-        the fence under it."""
-        steps = self._steps_of(heading)
-        is_last = at + count >= len(steps)
-        end = self._fence_after(steps[-1]) + 1 if is_last else steps[at + count]
-        del self.lines[steps[at]:end]
-        if is_last and at:
-            self.lines[steps[at - 1]] = self.lines[steps[at - 1]].rstrip()
-
-    def _steps_of(self, heading: int) -> List[int]:
-        """The line of each step under the heading at line heading, up to the blank line that closes them, a fence
-        between two of them passed over."""
-        found: List[int] = []
-        fenced = False
-        for at in range(heading, len(self.lines)):
-            line = self.lines[at]
-            if line.strip().startswith(_FENCE):
-                fenced = not fenced
-            elif not fenced and STEP_LINE.match(line):
-                found.append(at)
-            elif not fenced and (heading_of(line)[0] or (found and not line.strip() and not self._fence_follows(at))):
-                break
-        return found
-
-    def _fence_follows(self, at: int) -> bool:
-        return at + 1 < len(self.lines) and self.lines[at + 1].strip().startswith(_FENCE)
-
-    def _fence_after(self, at: int) -> int:
-        """The last line of the fence under the step at line at, else at."""
-        opened = next((each for each in (at + 1, at + 2) if each < len(self.lines) and self.lines[each].strip().startswith(_FENCE)), None)
-        if opened is None or any(self.lines[each].strip() for each in range(at + 1, opened)):
-            return at
-        return next((each for each in range(opened + 1, len(self.lines)) if self.lines[each].strip().startswith(_FENCE)), at)
+    def background_at(self, heading: int) -> BackgroundLines:
+        """The background headed at line heading, counted from 1."""
+        return BackgroundLines(self.lines, heading)
 
     ## its note
 
@@ -155,7 +171,7 @@ class SectionLines:
                 last += 1
             del self.lines[first:last + 1]
         if note.strip():
-            self._put(self._fence_after(steps[-1]) + 1, [f"> {line}".rstrip() for line in note.strip().splitlines()])
+            self._put(_fence_after(self.lines, steps[-1]) + 1, [f"> {line}".rstrip() for line in note.strip().splitlines()])
         else:
             self._trimmed()
 

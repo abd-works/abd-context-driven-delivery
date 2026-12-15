@@ -101,17 +101,17 @@ class SectionInCode:
             return self._lines
         return self._lines if givens.put(self._background_written(background), chained_onto) else None
 
-    def _given_taken(self, name: str, given: int, chained: int, kept: List[str]) -> List[str]:
-        """The given at that place of the background called name taken out with what is chained onto it (*GivensInCode*
+    def _given_taken(self, name: str, place: Tuple[int, int], kept: List[str]) -> List[str]:
+        """The given at place of the background called name taken out with what is chained onto it (*GivensInCode*
         ``taken``)."""
         givens = self._givens(name)
         if givens is not None:
-            givens.taken(given, chained, kept)
+            givens.taken(place, kept)
         return self._lines
 
     def _givens(self, name: str) -> Optional[GivensInCode]:
         found = self._background(name)
-        return GivensInCode(self._lines, *found, self._span.writing) if found is not None else None
+        return GivensInCode(self._lines, found, self._span.writing) if found is not None else None
 
     def _background_written(self, background: "Background") -> List[str]:
         """background as a block of its kind writes it, with no indent."""

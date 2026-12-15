@@ -4,7 +4,7 @@ taken out, with the code people wrote for every other given kept."""
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, List, Optional, Sequence
+from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_writing import StoryWriting
@@ -19,11 +19,12 @@ _LINES_TO_WORDS = 3
 
 
 class GivensInCode:
-    """*GivensInCode* are the givens written on lines, those of a story's or a scenario's block, from line first to line
-    last, the lines one Background is written on. A given is found by its place: the given of its own it is or is chained
+    """*GivensInCode* are the givens written on lines, those of a story's or a scenario's block, on those one Background
+    is written on, from the first to the last of written_on. A given is found by its place: the given of its own it is or is chained
     onto, counted from 1, and its place in that one's chain, 0 for the given itself."""
 
-    def __init__(self, lines: List[str], first: int, last: int, writing: "StoryWriting") -> None:
+    def __init__(self, lines: List[str], written_on: Tuple[int, int], writing: "StoryWriting") -> None:
+        first, last = written_on
         self._lines = lines
         self._writing = writing
         self._first = first
@@ -56,7 +57,7 @@ class GivensInCode:
         """Put in the last given of written, the lines a background of one given, or of one and a line chained onto it,
         is written as: after the others, or, for a line chained onto a given, after that given's chain, the last one's
         when chained_onto is 0. False when no such given is written."""
-        new = GivensInCode(list(written), 0, len(written) - 1, self._writing)
+        new = GivensInCode(list(written), (0, len(written) - 1), self._writing)
         chains, openings = self._chains, new._openings
         if not chains or chained_onto > len(chains):
             return False
@@ -72,10 +73,10 @@ class GivensInCode:
         self._end += len(lines)
         return True
 
-    def taken(self, given: int, chained: int, kept: Sequence[str]) -> None:
-        """Take out the given at that place, with what is chained onto it; nothing when none is written there, or what
+    def taken(self, place: Tuple[int, int], kept: Sequence[str]) -> None:
+        """Take out the given at place, with what is chained onto it; nothing when none is written there, or what
         is says the words of one of kept, the others the background still has, as when a person took it out already."""
-        chains = self._chains
+        (given, chained), chains = place, self._chains
         if given > len(chains) or chained >= len(chains[given - 1]):
             return
         at = chains[given - 1][chained]
