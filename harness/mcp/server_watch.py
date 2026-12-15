@@ -19,6 +19,7 @@ from harness.metrics.measure_types import MEMORY
 from harness.metrics.target import Target
 from harness.metrics.watch import Teller, Watch, WatchedAction
 from harness.metrics.watch_clock import WatchClock
+from harness.process.heap_collections import HEAP_COLLECTIONS, CollectionsHeld, HeapCollections
 from harness.process.process_memory import own_private_megabytes
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,10 @@ _ONLY_LOGGED = frozenset((f"{_NODE}/thread-held", f"{_NODE}/long-thread-held"))
 _OWN_WORK_SHARE = 0.5
 # Another run counts as what a call waited beside once it ran Python for this share of the call's time.
 _BESIDE_SHARE = 0.1
+# A call whose time garbage collections held every thread for at least this share of waited through them.
+_COLLECTION_SHARE = 0.5
+# The cause of a call that waited through garbage collections, the same however long they took, so it is one cause.
+_COLLECTED = "a garbage collection of the heap, which held every thread"
 # How many of the places its thread stood in, the innermost first, are told with a break.
 _PLACES_TOLD = 8
 # The file whose operations only mark that a thread waits: the place that waits is the one that called them.
@@ -80,15 +85,19 @@ class ServerWatch:
     modules above name a run's work (``names_work_with``), read the targets (``reads_targets_with``) and say who is told
     (``tell_with``), so the server imports none of them. megabytes reads the process's memory and graphs_open the graphs
     it holds for its sessions. The seconds a first read of a graph goes on beside a call, as just after a restart, are
-    left out of when it is told (first_reads), up to the minutes a long call may take. The process keeps one
+    left out of when it is told (first_reads), up to the minutes a long call may take. The garbage collections of the
+    heap a call went through are told with it (collections), and named as its cause when they held every thread for
+    most of its time, since none of the calls beside it then ran either (card fa6d7e4925af). The process keeps one
     (``SERVER_WATCH``); until its targets are read it watches nothing."""
 
     def __init__(self, clock: WatchClock | None = None, megabytes: Callable[[], float | None] = own_private_megabytes,
-                 graphs_open: Callable[[], list[OpenGraph]] = SESSION_OPENING.graphs_open, first_reads: FirstReads = FIRST_READS) -> None:
+                 graphs_open: Callable[[], list[OpenGraph]] = SESSION_OPENING.graphs_open, first_reads: FirstReads = FIRST_READS,
+                 collections: HeapCollections = HEAP_COLLECTIONS) -> None:
         self._watch = Watch(clock=clock)
         self._megabytes = megabytes
         self._graphs_open = graphs_open
         self._first_reads = first_reads
+        self._collections = collections
         # The most a first read is waited for before a call beside it is told after all: the limit of a long call.
         self._longest_first_read = 0.0
         self._named: WorkNamer = lambda call: None
@@ -118,8 +127,9 @@ class ServerWatch:
         return self._watch.breaks
 
     def start(self) -> threading.Thread:
-        """Read the targets on a thread of its own, as the server starts, and hold its work to them from then on.
-        Answers that thread."""
+        """Read the targets on a thread of its own, as the server starts, and hold its work to them from then on,
+        listening for the heap's garbage collections. Answers that thread."""
+        self._collections.listen()
         reading = threading.Thread(target=self._started, name="read-server-targets", daemon=True)
         reading.start()
         return reading
@@ -239,11 +249,14 @@ class ServerWatch:
         held, beside, places = run.seconds_held, run.beside, _places_of(run.thread)
         running = ", ".join(f"{other.name} (ran Python for {other.seconds_held:.1f} s)" for other in beside) or "nothing else"
         stood = " < ".join(f"{place.operation} ({place.file}:{place.line})" for place in places) or "no operation of CDD, or it was over by then"
-        detail = f"It ran Python for {held:.1f} s of {seconds:.1f} s. Running beside it: {running}. Its thread stood in: {stood}. Server process {os.getpid()}."
+        collected = self._collections.held_within(seconds)
+        detail = (f"It ran Python for {held:.1f} s of {seconds:.1f} s. Running beside it: {running}. Its thread stood in: {stood}. "
+                  f"{_collections_told(collected)}Server process {os.getpid()}.")
         behind = THREAD_WAITS.waits_behind(run.thread)
         is_elsewhere = behind and not self._first_reads.is_made_by(behind)
         first_read = 0.0 if is_elsewhere else min(self._first_reads.seconds - read_before, self._longest_first_read)
-        return FoundCause(self._cause(run, seconds, held, behind, beside, places), detail, first_read)
+        cause = _COLLECTED if held < seconds * _OWN_WORK_SHARE <= collected.seconds else self._cause(run, seconds, held, behind, beside, places)
+        return FoundCause(cause, detail, first_read)
 
     def _cause(self, run: RunOnServer, seconds: float, held: float, waits_behind: str, beside: list[RunBeside], places: list[_Place]) -> str:
         if held >= seconds * _OWN_WORK_SHARE:
@@ -255,6 +268,13 @@ class ServerWatch:
             return f"the work of {max(waited_beside, key=lambda other: other.seconds_held).name}"
         waits_in = next((place for place in places if place.file != _MARKS_WAITS), None)
         return f"it waited in {waits_in.operation}" if waits_in is not None else f"{run.call.request.tool} waited, with nothing else running"
+
+
+def _collections_told(collected: CollectionsHeld) -> str:
+    """The garbage collections a call went through, as its break tells them; nothing when it went through none."""
+    if not collected.count:
+        return ""
+    return f"Garbage collections while it ran: {collected.count}, holding every thread for {collected.seconds:.1f} s, the longest {collected.longest:.1f} s. "
 
 
 @dataclass(frozen=True)

@@ -27,6 +27,7 @@ from harness.metrics.limit_break import WatchedWork
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
 from harness.metrics.target import Target
+from harness.process.heap_collections import HeapCollections
 
 BOOK_RENAMED = "sell-books/keep-catalogue/rename-book/step-3"
 
@@ -83,7 +84,8 @@ with description("the server watch") as self:
     with before.each:
         self.clock, self.told = FakeWatchClock(), []
         self.first_reads = FirstReads(self.clock.now)
-        self.watch = ServerWatch(self.clock, first_reads=self.first_reads)
+        self.collections = HeapCollections(self.clock.now)
+        self.watch = ServerWatch(self.clock, first_reads=self.first_reads, collections=self.collections)
         self.watch.tell_with(self.told.append)
         self.watch.names_work_with(_renames_books)
         call = FakeRun("board.show").call
@@ -155,6 +157,31 @@ with description("the server watch") as self:
             self.watch.began(FakeRun("board.show"))
             self.clock.pass_seconds(600)
             expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 10, "board.show waited, with nothing else running", True)]))
+
+        with context("that waited through a garbage collection of the heap"):
+            with before.each:
+                def waited_through(seconds: float) -> None:
+                    self.watch.began(FakeRun("chat.check_in"))
+                    self.clock.pass_seconds(2)
+                    self.collections.called("start", {"generation": 2})
+                    self.clock.pass_seconds(seconds)
+                    self.collections.called("stop", {"generation": 2})
+                    self.clock.pass_seconds(60)
+
+                self.waited_through = waited_through
+
+            with it("should name the collection as the cause when it held every thread for most of the wait"):
+                self.waited_through(7)
+                expect([(each.figure, each.cause) for each in self.told]).to(equal([(10, "a garbage collection of the heap, which held every thread")]))
+
+            with it("should say how many collections ran while it waited and how long they held every thread"):
+                self.waited_through(7)
+                expect(self.told[0].detail).to(contain("Garbage collections while it ran: 1, holding every thread for 7.0 s, the longest 7.0 s."))
+
+            with it("should keep the cause it had when a collection held every thread for only a little of the wait"):
+                self.waited_through(1)
+                expect([(each.cause, "Garbage collections while it ran: 1, holding every thread for 1.0 s" in each.detail) for each in self.told]).to(
+                    equal([("chat.check_in waited, with nothing else running", True)]))
 
         with it("should keep one that ran Python for its limit among the breaks, and tell nobody before it lasts 10 seconds"):
             with patch.object(watch_module, "logger"):
