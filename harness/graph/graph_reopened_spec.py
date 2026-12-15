@@ -3,7 +3,6 @@
 Moved from graph_worker_heavy_spec once the graph worker was removed (cdr/0008): a node a refresh does not read again
 is restored from the saved graph, and a reader that read a parsed object's attribute off one of them failed (Stories'
 step bodies) or quietly found less (Clean Engineering's class fields)."""
-from __future__ import annotations
 
 from pathlib import Path
 
