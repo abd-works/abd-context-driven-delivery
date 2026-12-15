@@ -18,7 +18,8 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.json_file import JsonFile
-from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
+from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, STATE_HELD_SECONDS, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, ChatStateFileHeld, Chats, RecordedChatOpener
+from harness.process import file_swap
 from harness.installation.data_class import data_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -31,6 +32,8 @@ GONE_CHATS = 5
 # How many chat folders long gone the busy disk holds, and how long each look at a file on it waits.
 BUSY_DISK_GONE_CHATS = 40
 BUSY_DISK_SECONDS = 0.005
+# How long a check-in waits for a state file another process holds, in these examples: short, so each stays fast.
+HELD_SECONDS_IN_SPECS = 0.02
 
 
 def _noting_reads(read: list, real):
@@ -50,6 +53,37 @@ def _waiting_on_a_busy_disk(looked: list, chats: Path, real):
             time.sleep(BUSY_DISK_SECONDS)
         return real(path, *args, **kwargs)
     return stat
+
+
+class _HeldByAnotherProcess:
+    """The operating system refusing every read and every rename of one file, as it does while another process holds
+    the file open without sharing it, until the hold is let go."""
+
+    def __init__(self, held: Path) -> None:
+        self._held = held
+        self._patches = [
+            patch.object(Path, "read_text", self._refused_unless_let_go(Path.read_text, lambda path, *_, **__: Path(path))),
+            patch.object(file_swap.os, "replace", self._refused_unless_let_go(os.replace, lambda _, target, *__, **___: Path(target))),
+        ]
+        self._started = False
+
+    def start(self) -> None:
+        for held in self._patches:
+            held.start()
+        self._started = True
+
+    def stop(self) -> None:
+        if self._started:
+            for held in self._patches:
+                held.stop()
+        self._started = False
+
+    def _refused_unless_let_go(self, real, file_of):
+        def refused(*arguments, **named):
+            if file_of(*arguments, **named) == self._held:
+                raise PermissionError(13, "Permission denied", str(self._held))
+            return real(*arguments, **named)
+        return refused
 
 
 def _said(commands: list) -> list[tuple[str, str]]:
@@ -208,6 +242,32 @@ with description("a chat") as self:
 
             with it("should list the chat again"):
                 expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT, "damaged-chat"]))
+
+    # Card b11a00a8e062: a cdd server left hung behind the front door kept a chat's chat.json open, and each check-in on
+    # the new server retried its read for about 100 s under the chat's check-in lock, so the check-ins arriving every
+    # second took every worker thread and board.overview never answered.
+    with context("with a state file another process holds open, refusing every read and rename of it"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+            Chat.state_held_seconds = HELD_SECONDS_IN_SPECS
+            self.held = _HeldByAnotherProcess(self.chats / CHAT / STATE_FILE)
+            self.held.start()
+
+        with after.each:
+            self.held.stop()
+            Chat.state_held_seconds = STATE_HELD_SECONDS
+
+        with it("should refuse its check-in, naming the state file held"):
+            expect(lambda: Chat.load(CHAT).check_in(is_busy=True)).to(raise_error(ChatStateFileHeld, contain(str(self.chats / CHAT / STATE_FILE))))
+
+        with it("should take its next check-in once the file is let go"):
+            try:
+                Chat.load(CHAT).check_in(is_busy=True)
+            except ChatStateFileHeld:
+                pass
+            self.held.stop()
+            Chat.load(CHAT).check_in(is_busy=True)
+            expect(Chats.load().list()[0].is_busy).to(equal(True))
 
     # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, and every board reading parsed each
     # one's state to find the few open. A chat the person archived or closed has no Claude Code process any more.

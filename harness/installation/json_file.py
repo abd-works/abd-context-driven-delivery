@@ -62,12 +62,15 @@ class JsonFile:
     A file holding anything but a JSON object raises the owner's kind of *JsonFileUnreadable*, so an owner never saves a
     partial object over what a person wrote. A file only programs read, such as a saved knowledge graph of several
     megabytes, is written ``compact``: on one line, without the spaces indenting would add to every value. A file several
-    processes change, such as a chat's prompt queue, is ``held`` from each change's read to its write."""
+    processes change, such as a chat's prompt queue, is ``held`` from each change's read to its write. A read or a write
+    refused while another process holds the file is tried again for ``held_seconds``, then raised: a file read under a
+    lock others wait on, such as a chat's state, waits less than the seconds a swap usually takes."""
 
-    def __init__(self, path: Path, unreadable: type[JsonFileUnreadable] = JsonFileUnreadable, compact: bool = False) -> None:
+    def __init__(self, path: Path, unreadable: type[JsonFileUnreadable] = JsonFileUnreadable, compact: bool = False, held_seconds: float = SWAP_SECONDS) -> None:
         self.path = Path(path)
         self._unreadable = unreadable
         self._compact = compact
+        self._held_seconds = held_seconds
 
     def exists(self) -> bool:
         return self.path.is_file()
@@ -91,7 +94,7 @@ class JsonFile:
         text = (json.dumps(dict(json_object), separators=(",", ":")) if self._compact else json.dumps(dict(json_object), indent=2)) + "\n"
         if self._holds(text):
             return self.path
-        FileSwap(self.path).write_text(text)
+        FileSwap(self.path, self._held_seconds).write_text(text)
         return self.path
 
     @contextmanager
@@ -106,8 +109,8 @@ class JsonFile:
 
     def _text(self) -> str:
         """The file's text, without the byte-order mark an editor may have saved at its start. Windows refuses a read
-        for the moment another process swaps the file in, so a refusal is tried again until SWAP_SECONDS pass."""
-        deadline = time.monotonic() + SWAP_SECONDS
+        for the moment another process swaps the file in, so a refusal is tried again until ``held_seconds`` pass."""
+        deadline = time.monotonic() + self._held_seconds
         while True:
             try:
                 return self.path.read_text(encoding="utf-8-sig")

@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from expects import be_false, be_none, be_true, equal, expect
+from expects import be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, STATE_FILE, BackServer, FaultFile, FrontDoor, Heartbeat, _SessionRecord
@@ -195,3 +195,88 @@ with description("a front door keeping many chats' sessions, swapping to a new c
 
         with it("should name it by the id the new server gave it each time"):
             expect(self.named).to(equal(["2-session-1", "2-session-1"]))
+
+
+# Card b11a00a8e062: the front door judged the server pid 20808 dead (its heartbeat stale, no ping answered), started
+# another and swapped to it, but left 20808 running: hung, it kept a chat's chat.json open for 11 minutes, so every
+# check-in of that chat on the new server waited on it. A server it judged dead whose process still runs is ended once
+# the door has taken its place; a server that is only being restarted is left to finish its calls and stop.
+class _Hung(_Opening):
+    """A server behind the front door whose process still runs but answers no ping, its heartbeat as old as written;
+    ending it is counted, never done, since its process is this one."""
+
+    def __init__(self, port: int, heartbeat: Path) -> None:
+        super().__init__(port, heartbeat)
+        self.ended = 0
+
+    def ping(self, seconds: float = 0) -> None:
+        return None
+
+    def end(self) -> bool:
+        self.ended += 1
+        return True
+
+
+class _Healthy(_Hung):
+    """A server behind the front door that answers its ping, as one being restarted does; ending it is counted."""
+
+    def ping(self, seconds: float = 0) -> dict:
+        return {"ok": True, "tools_version": "1"}
+
+
+class _ReplacingDoor(FrontDoor):
+    """A front door that counts each server it would replace as dead, without running the connect script."""
+
+    def __init__(self, home: Path, port: int) -> None:
+        super().__init__(home, port)
+        self.replaced: list[BackServer | None] = []
+
+    def _replace_when_dead(self, back: BackServer | None) -> None:
+        self.replaced.append(back)
+
+
+with description("a front door swapping away from a cdd server") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="front-door-"))
+        self.new = _Opening(2, self.folder / "new.json")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that it judged dead while its process still runs, as a hung server"):
+        with before.each:
+            self.old = _Hung(1, self.folder / "old.json")
+            _written(self.old.heartbeat, HEARTBEAT_STALE_SECONDS + 1)
+            _door_keeping(self.folder, self.old, 0).swap(self.new)
+
+        with it("should end that server's process"):
+            expect(self.old.ended).to(equal(1))
+
+        with it("should say in the lane's log that it ended it"):
+            expect((self.folder / "server.log").read_text(encoding="utf-8")).to(contain("ended the process of the cdd server, pid"))
+
+    with context("that answers, as a server being restarted"):
+        with before.each:
+            self.old = _Healthy(1, self.folder / "old.json")
+            _written(self.old.heartbeat, 1)
+            _door_keeping(self.folder, self.old, 0).swap(self.new)
+
+        with it("should leave it to finish its calls and stop"):
+            expect(self.old.ended).to(equal(0))
+
+
+with description("a front door whose request met a refused connection") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="front-door-"))
+        self.door = _ReplacingDoor(self.folder, 0)
+        self.behind = _Opening(2, self.folder / "new.json")
+        self.door._state.back = self.behind
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("from a server it no longer forwards to, as one it swapped away from that has since ended"):
+        with it("should forward to the server behind it, replacing nothing"):
+            gone = BackServer(1, 0, self.folder / "old.json")
+            expect([self.door._current(unreachable=gone), self.door.replaced]).to(equal([self.behind, []]))
+
