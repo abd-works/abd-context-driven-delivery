@@ -18,7 +18,7 @@ export const INDENT = 'data-indent'
 const MARK_OPEN = ''
 const MARK_CLOSE = ''
 const MARKED_LINE = new RegExp(`${MARK_OPEN}(\\d+)${MARK_CLOSE}`, 'g')
-// The mark of the line a link opened the page at, which the page scrolls to: one more character of that area.
+// The mark of the line the page was opened at, which it scrolls to: one more character of that area.
 const SHOWN_LINE_MARK = '\uE002'
 // The attribute the element marking that line carries.
 export const SHOWN_LINE = 'data-shown-line'
@@ -121,7 +121,7 @@ class PageLines {
     if (fence) return this.openFence(line, fence)
     const called = this.marks.has(number) ? withMark(line, number) : line
     const marked = this.numbersLines ? withLineNumber(called, number) : called
-    const text = number === this.shownLine ? `${marked.trimEnd()}${SHOWN_LINE_MARK}` : marked
+    const text = number === this.shownLine ? withAtEnd(marked, SHOWN_LINE_MARK) : marked
     if (LIST_ITEM.test(line)) this.inList = true
     else if (line.trim() && !line.startsWith(' ')) this.inList = false
     this.shown.push(this.inList ? text : withLevel(text))
@@ -157,7 +157,7 @@ const lineShown = (line: string): string => `<span ${SOURCE_LINE}="${line}"></sp
 
 // The markup of text, a markdown file's or the lines of one from firstLine on, cleaned by DOMPurify so no script or
 // event handler it holds runs in the page, with a mark at the end of each of markedLines, numbered as the file's are, and
-// on shownLine, the line a link opened the page at, an element the page scrolls to (shownHeading). With numbersLines,
+// on shownLine, the line the page was opened at, an element the page scrolls to (shownPlace). With numbersLines,
 // each line the page draws text for ends in an empty element naming its line (SOURCE_LINE), so a selection on the page
 // reads as the file's lines it came from (rendered-comments.ts).
 export function markdownPage(text: string, markedLines: number[] = [], firstLine: number = 1, shownLine: number = 0, numbersLines: boolean = false): string {
@@ -169,8 +169,10 @@ export function markdownPage(text: string, markedLines: number[] = [], firstLine
   return `${factsShown(facts, numbersLines)}${withLines.replace(SHOWN_LINE_MARK, `<span ${SHOWN_LINE}></span>`)}`
 }
 
-// The heading drawn from the line a link opened the page at, which the page scrolls to; none when the page was opened
-// at no line, or at a line that is no heading. The line is the session's: the start of the section its anchor names.
-export function shownHeading(page: Element): HTMLElement | null {
-  return page.querySelector(`[${SHOWN_LINE}]`)?.closest<HTMLElement>('h1, h2, h3, h4, h5, h6') ?? null
+// What the line the page was opened at drew, which the page scrolls to: its heading, its place in a table, or the end of
+// the line itself; none when the page was opened at no line. A link's line is the session's: the start of the section its
+// anchor names.
+export function shownPlace(page: Element): HTMLElement | null {
+  const mark = page.querySelector<HTMLElement>(`[${SHOWN_LINE}]`)
+  return mark?.closest<HTMLElement>('h1, h2, h3, h4, h5, h6, tr') ?? mark
 }

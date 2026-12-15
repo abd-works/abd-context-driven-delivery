@@ -174,7 +174,8 @@ function linesMarked(spans: SourceLines[], origin: number, className: string): D
   return lines.map((line) => ({ range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 }, options: { isWholeLine: true, className } }));
 }
 
-function SourceRulesView({ rules, activeRule, onSelectRule }: { rules: SourceRule[]; activeRule: string; onSelectRule?: (name: string) => void }) {
+// The rules a node runs, each coloured by what it found; a press chooses the rule whose places show.
+export function SourceRulesView({ rules, activeRule, onSelectRule }: { rules: SourceRule[]; activeRule: string; onSelectRule?: (name: string) => void }) {
   if (!rules.length) return null;
   return (
     <div className="source-rules" data-testid="source-rules">

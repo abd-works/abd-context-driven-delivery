@@ -9,13 +9,14 @@ import type { ShownFailure } from './failure-fixes'
 export type FidelityFiles = { slug: string; entries: FileEntryData[] }
 
 // A node a person chose, as the Content Viewer shows it: its own lines (source), the rules it runs with the one pressed,
-// the file they sit in as the page lists it, that file as the session answers it for its comments and links, none until
-// read, and why no lines show, when none do. A node that covers lines of several files, such as a folder's, is one of
+// the file they sit in as the page lists it, that file as the session answers it for its form, its comments and its links,
+// none until read (isReadingFile) or when it did not read, and why no lines show, when none do. A node that covers lines of several files, such as a folder's, is one of
 // these for each file.
-export type ChosenNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; source: NodeSourceData | null; file: SessionFileData | null; note: string }
+export type ChosenNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; source: NodeSourceData | null; file: SessionFileData | null; isReadingFile: boolean; note: string }
 
-// Lines of a whole file the page was asked to show, such as a violation's, with the node they are of.
-export type SelectedNode = { nodeId: string; lines: RangeData }
+// Lines of a whole file the page was asked to show, with the node they are of, and whether they are a violation's, which
+// only the source view marks.
+export type SelectedNode = { nodeId: string; lines: RangeData; isViolation?: boolean }
 
 // The file a link opened beside the open file: its path, the heading anchor the link names, none for the whole file,
 // the lines of that section, which a file with no rendered form shows in its source view, and the file as the session

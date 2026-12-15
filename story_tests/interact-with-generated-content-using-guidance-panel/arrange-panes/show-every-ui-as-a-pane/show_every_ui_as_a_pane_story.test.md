@@ -142,9 +142,34 @@ The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewe
 *Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
 *And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53
 *When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
-*Then* the Content Viewer shows that scenario alone: the name of its file, then lines 42 to 53 under the numbers the file gives them
-*And* it shows the rules that scenario runs above its lines, each coloured by what it found, and a press on a broken one marks the lines it names and offers Fix this one
+*Then* the Content Viewer shows that scenario alone: the name of its file, then lines 42 to 53 rendered as a page, with Source a press away
+*And* it shows the rules that scenario runs above its lines, each coloured by what it found
 *But* the Knowledge Graph app draws no source of its own
+
+
+#### Scenario: Open a callout on a chosen node's line
+
+The person, 2026-12-15: "callouts work when file viewer is open; file viewer opens in markdown; kg in markdown; these should be consistent".
+
+*Given* line 31 of *story-map.md*, the story *Add Book To Cart*, links to *add_book_to_cart_story.test.md*
+*When* the Person presses the story *Add Book To Cart* in the Knowledge Graph app's tree
+*Then* the Content Viewer shows line 31 rendered, with the callout that line has in the whole file
+*When* the Person presses that callout
+*Then* the section it names opens in place under the line
+
+
+#### Scenario: Mark the lines a broken rule names on a chosen node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock* rendered, which breaks a rule
+*When* the Person presses that rule above its lines
+*Then* the Content Viewer shows the scenario's lines as source, under the numbers the file gives them, with the lines the rule names marked and Fix this one offered
+
+
+#### Scenario: Show part of a file that renders only whole
+
+*Given* a chosen node covers some lines of a JSON or HTML file, which are no document of their own
+*When* the Content Viewer shows it
+*Then* it shows those lines in the source view, with no Rendered toggle
 
 
 #### Scenario: Show several chosen nodes, each as a part of its own
@@ -168,7 +193,7 @@ The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewe
 
 *Given* the Content Viewer shows the scenario *Add a book in stock*, lines 42 to 53 of *add_book_to_cart_story.test.md*
 *When* the Person presses Whole file beside that file's name
-*Then* the Content Viewer shows the whole of *add_book_to_cart_story.test.md*, with lines 42 to 53 in view
+*Then* the Content Viewer shows the whole of *add_book_to_cart_story.test.md* rendered, with that scenario at the top
 
 
 #### Scenario: Choose a file after a node

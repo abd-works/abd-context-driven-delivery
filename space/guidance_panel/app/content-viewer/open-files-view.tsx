@@ -68,7 +68,7 @@ function OpenFileView({ page }: { page: FilesPage }) {
           already folded around the source left another function open than the one selected. The file view itself stays,
           so Source pressed while the folds are read stays pressed. */}
       {page.openFiles.isCollapsed(state.file.path) ? null : (
-        <FileView key={state.file.path} sourceEditor={state.isReadingFolds ? 'source' : 'folds'} file={state.file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(state.file.path)} anchor={state.openAnchor} onGoToFile={goToFile} members={page.members.of(state.file.path)} keys={page.foldKeys} fail={wrapFailed(page)} />
+        <FileView key={state.file.path} sourceEditor={state.isReadingFolds ? 'source' : 'folds'} file={state.file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(state.file.path)} opensInSource={page.opensInSource(state.file.path)} anchor={state.openAnchor} onGoToFile={goToFile} members={page.members.of(state.file.path)} keys={page.foldKeys} fail={wrapFailed(page)} />
       )}
       {state.moreFiles.map(file => (
         <MoreFileView key={file.path} page={page} file={file} />
@@ -146,7 +146,7 @@ function MoreFileView({ page, file }: { page: FilesPage; file: SessionFileData }
     <section className="open-file more-file" aria-label={file.path}>
       <OpenFileHeadView page={page} path={file.path} />
       {page.openFiles.isCollapsed(file.path) ? null : (
-        <FileView file={file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(file.path)} onGoToFile={goToFile} members={page.members.of(file.path)} keys={page.foldKeys} fail={wrapFailed(page)} />
+        <FileView file={file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(file.path)} opensInSource={page.opensInSource(file.path)} onGoToFile={goToFile} members={page.members.of(file.path)} keys={page.foldKeys} fail={wrapFailed(page)} />
       )}
     </section>
   )

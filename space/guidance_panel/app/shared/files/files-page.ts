@@ -330,7 +330,7 @@ export class FilesPage {
   // A violation the person pressed: its file opens whole, at its lines.
   async openViolation(violation: ViolationData): Promise<void> {
     const line = violation.line ?? 1
-    await this.showLines([{ nodeId: violation.node_id, lines: { path: violation.location, start_line: line, end_line: violation.end_line ?? line, content: '', anchor: '' } }])
+    await this.showLines([{ nodeId: violation.node_id, lines: { path: violation.location, start_line: line, end_line: violation.end_line ?? line, content: '', anchor: '' }, isViolation: true }])
   }
 
   // The files of the fidelities the page asks for and every file under the session's workpath, read again and shown.
@@ -452,6 +452,13 @@ export class FilesPage {
   linesShownIn(path: string): { start: number; end: number }[] {
     const selected = this.state.graph.selected.filter(node => node.lines.path === path).map(node => ({ start: node.lines.start_line, end: node.lines.end_line }))
     return selected.length || !this.showsLinkedLine ? selected : this.link.linesIn(path)
+  }
+
+  // Whether the lines asked for in the file at path are a violation's, or the line the page's link names, such as one,
+  // whose marks only the source view draws.
+  opensInSource(path: string): boolean {
+    const selected = this.state.graph.selected.filter(node => node.lines.path === path)
+    return selected.length ? selected.some(node => node.isViolation) : this.linesShownIn(path).length > 0
   }
 
   private async openAt(path: string, anchor = ''): Promise<void> {

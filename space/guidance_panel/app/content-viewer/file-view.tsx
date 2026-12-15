@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { FileCommentData } from '@cdd/space/session/session'
@@ -11,7 +11,7 @@ import type { CommentLines } from '../shared/files/file-comments-actions'
 import { FileSourceView, SCROLLING_PANE } from './file-source-view'
 import { rangeWords } from './source-comments'
 import { renderingOf, type RenderedForm, type Rendering } from './file-rendering'
-import { shownHeading } from './markdown-page'
+import { shownPlace } from './markdown-page'
 import { FILE_PATH, RenderedCallouts } from './rendered-callouts'
 import type { PageFrames } from '../shared/files/page-frames'
 import { markComments, placeUnderLine, selectedLinesIn } from './rendered-comments'
@@ -24,11 +24,12 @@ const NO_MEMBERS: NodeSourceData[] = []
 // which shows an HTML page running its own scripts; and anchor, the heading a link named, which the rendered page
 // scrolls to, at the line of the session's section of that name.
 // sourceEditor names the editor that draws the source: a new name draws it in a new editor, as the file read with its
-// folds is, while the Rendered or Source a person chose stays chosen.
-type FileViewProps = ComponentProps<typeof FileSourceView> & { callouts: FileCallouts; frames: PageFrames; anchor?: string; sourceEditor?: string }
+// folds is, while the Rendered or Source a person chose stays chosen. opensInSource says the lines asked for are ones only
+// the source view marks, such as a violation's.
+type FileViewProps = ComponentProps<typeof FileSourceView> & { callouts: FileCallouts; frames: PageFrames; anchor?: string; sourceEditor?: string; opensInSource?: boolean }
 
 // Rendered and Source, the two ways a file with a rendered form shows; the one showing is pressed.
-function RenderedToggleView({ rendered, onChoose }: { rendered: boolean; onChoose: (rendered: boolean) => void }) {
+export function RenderedToggleView({ rendered, onChoose }: { rendered: boolean; onChoose: (rendered: boolean) => void }) {
   return (
     <div className="file-render-toggle" role="group" aria-label="Show the file">
       <button type="button" className={rendered ? 'is-on' : ''} aria-pressed={rendered} title="Show the file as the page it describes" onClick={() => onChoose(true)}>
@@ -41,19 +42,19 @@ function RenderedToggleView({ rendered, onChoose }: { rendered: boolean; onChoos
   )
 }
 
-// Scrolls the heading the page was drawn at, the line a link opened it at, to the top of the pane it is drawn in, below
-// the pane's head, which stays in view; the window and the other pane stay where they are. A page in no pane scrolls the
-// window to it.
-function showHeading(page: HTMLElement): void {
-  const heading = shownHeading(page)
-  if (!heading) return
+// Scrolls the place the page was opened at, such as the heading a link named or a chosen node's first line, to the top of
+// the pane it is drawn in, below the pane's head, which stays in view; the window and the other pane stay where they are.
+// A page in no pane scrolls the window to it.
+function showPlace(page: HTMLElement): void {
+  const place = shownPlace(page)
+  if (!place) return
   const pane = page.closest<HTMLElement>(`.${SCROLLING_PANE}`)
-  if (!pane) return heading.scrollIntoView({ block: 'start' })
+  if (!pane) return place.scrollIntoView({ block: 'start' })
   const head = pane.querySelector<HTMLElement>('.file-pane-head')?.offsetHeight ?? 0
-  pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - head - HEADING_MARGIN_PIXELS
+  pane.scrollTop += place.getBoundingClientRect().top - pane.getBoundingClientRect().top - head - HEADING_MARGIN_PIXELS
 }
 
-// The room left above a heading a link opened at, so it does not sit flush against the pane's head.
+// The room left above the place a page opened at, so it does not sit flush against the pane's head.
 const HEADING_MARGIN_PIXELS = 8
 
 // What a press on the page's comments does: a right-click on a selection names the lines it was drawn from and where the
@@ -80,9 +81,9 @@ function MarkdownPageView({ path, html, shown, rendered, page, commenting }: { p
   useEffect(() => {
     if (page.current) markComments(page.current, comments.current.comments, anchor => comments.current.onOpen(anchor))
   }, [html, drawn, marked, page])
-  // A file a link opened shows the heading the link named at the top of its pane, once the page is first drawn.
+  // A page opened at a line shows what that line drew at the top of its pane, once the page is first drawn.
   useEffect(() => {
-    if (page.current) showHeading(page.current)
+    if (page.current) showPlace(page.current)
   }, [html, page])
   const follow = (event: MouseEvent<HTMLElement>) => {
     if (rendered.follow(event.target as Element)) event.preventDefault()
@@ -127,7 +128,7 @@ type Opened = { menu?: { lines: CommentLines; top: number; left: number }; compo
 // them, which keeps the comment through the same file-comments operations; a comment's marker opens the same card, to
 // edit, send or delete it. The menu and the boxes sit over the view, in wrapper, outside the page, which scrolls sideways
 // and would cut them off.
-function usePageComments({ file, actions, onAddToContext }: Pick<FileViewProps, 'file' | 'actions' | 'onAddToContext'>) {
+function usePageComments({ comments, actions, onAddToContext }: Pick<FileViewProps, 'actions' | 'onAddToContext'> & { comments: FileCommentData[] }) {
   const wrapper = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const [opened, setOpened] = useState<Opened>({})
@@ -138,7 +139,7 @@ function usePageComments({ file, actions, onAddToContext }: Pick<FileViewProps, 
     setOpened({ menu: { lines, top: at.clientY - (box?.top ?? 0), left: at.clientX - (box?.left ?? 0) } })
   }
   const { menu, composing } = opened
-  const openedComment = file.comments.find(comment => comment.anchor === opened.comment)
+  const openedComment = comments.find(comment => comment.anchor === opened.comment)
   const over = (
     <>
       {menu ? (
@@ -158,7 +159,7 @@ function usePageComments({ file, actions, onAddToContext }: Pick<FileViewProps, 
       ) : null}
     </>
   )
-  return { wrapper, page, commenting: { comments: file.comments, onMenu, onOpen }, over }
+  return { wrapper, page, commenting: { comments, onMenu, onOpen }, over }
 }
 
 // An HTML page in a frame whose sandbox runs the page's own scripts but gives it no origin, so nothing it runs reaches the
@@ -210,26 +211,18 @@ function useRenderedCallouts({ callouts, members = NO_MEMBERS, onGoToFile }: Pic
   return useMemo(() => new RenderedCallouts({ calloutsIn: path => now.current.callouts.in(path), within: (callout, stack) => now.current.within(callout, stack), goTo: callout => now.current.onGoToFile?.(callout) }), [])
 }
 
-function RenderableFileView({ form, callouts, frames, anchor = '', sourceEditor, ...props }: FileViewProps & { form: RenderedForm }) {
-  const around = props.openAround ?? []
-  // It opens rendered unless lines of it are asked to show, such as a node selected in the graph view, whose lines and
-  // broken rules only the source view marks.
-  const [isRendered, setRendered] = useState(() => around.length === 0)
-  // Lines asked to show once the file is open, such as a node selected in the graph view, show in the source view; the
-  // Person can still press Rendered until other lines are asked for.
-  const asked = around.map(lines => `${lines.start}-${lines.end}`).join(',')
-  useEffect(() => {
-    if (asked) setRendered(false)
-  }, [asked])
-  const { file } = props
-  // The callouts the session answered for the file view's filters, on the rendered page as in the source view.
-  const shown = useMemo(() => (isRendered && form === 'markdown' ? calloutsOf(file) : NO_CALLOUTS), [isRendered, form, file])
-  const shownLine = headingLineOf(file, anchor)
-  const rendering = useMemo(() => (isRendered ? renderingOf(form, file.text, [...new Set(shown.map(callout => callout.line))], shownLine, true) : null), [isRendered, form, file.text, shown, shownLine])
-  const rendered = useRenderedCallouts({ callouts, members: props.members, onGoToFile: props.onGoToFile })
-  const comments = usePageComments(props)
-  const toggle = <RenderedToggleView rendered={isRendered} onChoose={setRendered} />
-  if (!rendering) return <FileSourceView key={sourceEditor} {...props} toggle={toggle} />
+// What a rendered page draws and how it is told: the form, the text, which starts at firstLine of the file, the line of the
+// file it opens at, and the toggle beside it. A file draws all its text; a node chosen in a pane draws its own lines.
+type RenderedPageProps = Pick<FileViewProps, 'file' | 'actions' | 'onAddToContext' | 'callouts' | 'members' | 'onGoToFile' | 'frames'> & { form: RenderedForm; text: string; firstLine?: number; shownLine?: number; toggle: ReactNode }
+
+// The page a file's text describes, with its toggle, the callouts the session answered for the file view's filters, and
+// its comments: what a whole file and the lines of a chosen node both render in.
+export function RenderedPageView({ form, file, text, firstLine = 1, shownLine = 0, toggle, callouts, members, frames, actions, onAddToContext, onGoToFile }: RenderedPageProps) {
+  const lastLine = firstLine + text.split('\n').length - 1
+  const shown = useMemo(() => (form === 'markdown' ? calloutsOf(file).filter(callout => callout.line >= firstLine && callout.line <= lastLine) : NO_CALLOUTS), [form, file, firstLine, lastLine])
+  const rendering = useMemo(() => renderingOf(form, text, { calloutLines: [...new Set(shown.map(callout => callout.line))], shownLine, numbersLines: true, firstLine }), [form, text, shown, shownLine, firstLine])
+  const rendered = useRenderedCallouts({ callouts, members, onGoToFile })
+  const comments = usePageComments({ comments: file.comments.filter(({ range }) => range.start_line <= lastLine && range.end_line >= firstLine), actions, onAddToContext })
   return (
     <div className="file-source" ref={comments.wrapper}>
       <div className="file-source-bar">{toggle}</div>
@@ -239,11 +232,26 @@ function RenderableFileView({ form, callouts, frames, anchor = '', sourceEditor,
   )
 }
 
-// An open file: a file the session answers a rendered form for (markdown, HTML, SVG, JSON) opens rendered, unless lines of it are asked to
-// show, with Rendered and Source to switch between the two; any other file opens in the source view alone. Both views
-// show the file's callouts and follow its links.
-export function FileView({ callouts, anchor, sourceEditor, ...props }: FileViewProps) {
+// A file opens rendered, at the first line asked to show, such as a chosen node's whole file; the broken rules of a
+// violation's lines only the source view marks, so those open it there (opensInSource). The Person can press the other
+// until other lines are asked for.
+function RenderableFileView({ form, callouts, frames, anchor = '', sourceEditor, opensInSource = false, ...props }: FileViewProps & { form: RenderedForm }) {
+  const around = props.openAround ?? []
+  const [isRendered, setRendered] = useState(!opensInSource)
+  const asked = around.map(lines => `${lines.start}-${lines.end}`).join(',')
+  useEffect(() => {
+    if (asked) setRendered(!opensInSource)
+  }, [asked, opensInSource])
+  const toggle = <RenderedToggleView rendered={isRendered} onChoose={setRendered} />
+  if (!isRendered) return <FileSourceView key={sourceEditor} {...props} toggle={toggle} />
+  return <RenderedPageView {...props} form={form} text={props.file.text} shownLine={headingLineOf(props.file, anchor) || (around[0]?.start ?? 0)} toggle={toggle} callouts={callouts} frames={frames} />
+}
+
+// An open file: a file the session answers a rendered form for (markdown, HTML, SVG, JSON) opens rendered, with Rendered
+// and Source to switch between the two; any other file opens in the source view alone. Both views show the file's
+// callouts and follow its links.
+export function FileView({ callouts, anchor, sourceEditor, opensInSource, ...props }: FileViewProps) {
   const form = props.file.rendered_form as RenderedForm | ''
   if (!form) return <FileSourceView key={sourceEditor} {...props} />
-  return <RenderableFileView {...props} callouts={callouts} form={form} anchor={anchor} sourceEditor={sourceEditor} />
+  return <RenderableFileView {...props} callouts={callouts} form={form} anchor={anchor} sourceEditor={sourceEditor} opensInSource={opensInSource} />
 }

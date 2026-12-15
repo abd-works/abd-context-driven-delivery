@@ -21,7 +21,7 @@ const NO_CHAT = 'No chat opened this page, so the fix was not sent: open the pag
 // if any.
 export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string }
 
-const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, note: '' })
+const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, isReadingFile: true, note: '' })
 
 // Lines of a file a folder's node covers, as a source of that node.
 const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
@@ -36,8 +36,8 @@ const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
 
 // The nodes a person chose, in the Knowledge Graph's tree, the File Explorer's graph list or another window, in the order
 // they were pressed: the one place the page keeps them, which every tree marks and the Content Viewer shows, each with
-// its own lines and rules. A node shows as soon as the graph answers its lines, then with the comments on them and the
-// links they hold, which come with its file. A node no file's lines hold, such as a folder, shows the lines it covers in
+// its own lines and rules. A node shows once the graph answers its lines and the session its file, which says
+// whether the lines render and holds their comments and links. A node no file's lines hold, such as a folder, shows the lines it covers in
 // each file listed below it.
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
@@ -227,9 +227,15 @@ export class ChosenNodes {
       this.page.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer, calling session.file', { kind: 'file_display' })
       return null
     })
-    if (!file) return
-    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.path === path ? { ...node, file } : node)) }))
+    if (!file) return this.ofFile(path, node => ({ ...node, isReadingFile: false }))
+    this.ofFile(path, node => ({ ...node, file, isReadingFile: false }))
+    // What the callouts on its lines open in turn, read beside it as a whole file's is.
+    void this.page.members.read(path)
     this.followSent(file)
+  }
+
+  private ofFile(path: string, change: (node: ChosenNode) => ChosenNode): void {
+    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.path === path ? change(node) : node)) }))
   }
 
   // While a comment on a chosen node's file is with the chat, the nodes are read again, so the chat's change shows.

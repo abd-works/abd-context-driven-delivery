@@ -82,13 +82,13 @@ Found by Ryder (ryder-06): the folds come from the session's graph, which a sess
 *When* the Person presses Rendered
 *Then* the Files app shows *Checkout* as a heading again
 
-#### Scenario: Open a rendered file as source at the lines asked for
+#### Scenario: Open a rendered file as source at a violation's lines
 
-The lines of a node selected in the Knowledge Graph app, its comments and its broken rules are marked on the source view's lines, which a rendered page has none of.
+Only the source view marks the lines a rule found broken. The whole file of a chosen node opens rendered, as every file does (the person, 2026-12-15).
 
-*Given* the Content Viewer shows a story of *.context/story-map.md*, chosen in the Knowledge Graph app
-*When* the Person presses Whole file beside *story-map.md*
-*Then* it opens in the source view with those lines shown, and Rendered a press away
+*Given* the violations panel lists a broken rule on line 31 of *.context/story-map.md*
+*When* the Person opens that violation
+*Then* *story-map.md* opens in the source view with line 31 marked, and Rendered a press away
 
 #### Scenario: Show only the source view for a file with no rendered form
 

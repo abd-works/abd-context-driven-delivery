@@ -7,7 +7,7 @@ import { linkCalloutAt, type SourceCallout } from '../shared/source/source-callo
 
 import type { SessionFileData } from '@cdd/space/session/session'
 
-import { markdownPage, shownHeading } from './markdown-page'
+import { markdownPage, shownPlace } from './markdown-page'
 import { headingLineOf } from '../shared/files/source-of-file'
 import { FILE_PATH, RenderedCallouts, fileLinked, type RenderedReads } from './rendered-callouts'
 
@@ -186,10 +186,15 @@ describe('Open A Linked File At Its Heading', () => {
   })
 
   it('should show the heading drawn from that line, whatever marks its callouts add', () => {
-    expect(shownHeading(page(8))?.textContent).toBe('Story: Add Book To Cart')
+    expect(shownPlace(page(8))?.textContent).toBe('Story: Add Book To Cart')
+  })
+
+  it('should show the end of a line that is no heading, when the page was opened at it', () => {
+    const shown = shownPlace(page(6))
+    expect([shown?.tagName, shown?.parentElement?.textContent]).toEqual(['SPAN', 'reprice(amount: Money): void'])
   })
 
   it('should open at no line for an anchor no section has, or no anchor, and show no heading', () => {
-    expect([headingLineOf(model, 'cart-line'), headingLineOf(model, ''), shownHeading(page(0))]).toEqual([0, 0, null])
+    expect([headingLineOf(model, 'cart-line'), headingLineOf(model, ''), shownPlace(page(0))]).toEqual([0, 0, null])
   })
 })
