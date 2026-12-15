@@ -900,16 +900,18 @@ class Example(StoryNode):
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
-    def record(self, recording: StoryRecording, holder: "Node", lines: "Source") -> None:
+    def record(self, recording: StoryRecording, holder: "Node", lines: "Source", owner: str = "") -> None:
         """Add this example to the graph under holder, at holder's lines, by a direct ``examples`` edge: under the scenario
         or story whose own Examples table holds its row (``examples``), as the Stories schema places an example, so its
         path is holder's path and its own name: a story's examples belong to the story, whether or not a Background
         names them. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
-        one file that each name a row `example-1` keep a node each, with its own cells."""
+        one file that each name a row `example-1` keep a node each, with its own cells: its id names the outline as the
+        outline's own id does, owner (``StoryRecording.scenario_owner``), so two outlines of one name under two stories
+        of one file keep theirs apart too (card 260305b8af37)."""
         # The node the scope was recorded as, which is the scope itself unless the graph already held a node of its id.
         own_row = self.scope is not None and recording.node_of(self.scope) is holder and bool(holder.get_fact("is_outline"))
-        held_by = f"{holder.name}:" if own_row else ""
+        held_by = f"{owner or holder.name}:" if own_row else ""
         node = self._recorded_node(recording, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
         recording.graph.edges.link("examples", holder, node)
 
@@ -2246,7 +2248,7 @@ class Scenario(Grounded):
         for step in self.steps:
             step.record(recording, file, node, owner)
         for example in self.examples.values():
-            example.record(recording, node, lines)
+            example.record(recording, node, lines, owner)
         for example in self._examples_used(story):
             example.record_used_by(recording, node, lines)
 

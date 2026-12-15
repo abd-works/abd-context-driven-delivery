@@ -4,7 +4,7 @@ file again."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
+from cdd_guidance.practices.stories.model.story_tree import StepId
 from cdd_guidance.practices.stories.model.term_links import term_targets
 
 if TYPE_CHECKING:
@@ -34,6 +35,8 @@ _DESCRIPTION_FACT = "description_text"
 # What a story or sub-epic's scenarios file writes under its heading, and where each domain term those notes link leads.
 _NOTES_FACT = "notes"
 _TERM_TARGETS_FACT = "term_targets"
+# What every scenario's graph id starts with, before its file (``Scenario.record``).
+_SCENARIO_ID = "stories:Scenario:"
 
 
 class ScenarioNames(NodeNames):
@@ -51,6 +54,77 @@ class ScenarioNames(NodeNames):
         if held is None or held is node or story is None:
             return plain
         return f"stories:Scenario:{node.source.file}:{story.name}/{name}"
+
+    def named_as_read(self, renamed: list[Node]) -> None:
+        """Call each scenario of every file a renamed scenario, or a renamed story's scenarios, is written in, and each
+        step, background and outline row under it, by the id a fresh read of the file gives it (card 260305b8af37): a
+        rename into or out of a name another story's scenario holds changes the ids of both scenarios, a story renamed
+        changes the ids that name it, and every step's id names its scenario. All are let go of before any is held again,
+        so two that trade ids never meet."""
+        called = [(node, node_id) for file in sorted(self._files_of(renamed)) for node, node_id in self._ids_as_read(file)]
+        for node, _ in called:
+            self._nodes.release(node)
+        for node, node_id in called:
+            node.node_id = node_id
+            self._nodes.hold(node)
+            node.forget_rules()
+
+    def _files_of(self, renamed: list[Node]) -> set[str]:
+        """The file each scenario of renamed, and each scenario of a story of renamed, is called by in its id."""
+        scenarios = [node for node in renamed if node.type == "Scenario"]
+        for story in (node for node in renamed if node.type == "Story"):
+            scenarios.extend(edge.child for edge in self._nodes.edge_index.from_parent("scenarios", story))
+        return {node.node_id[len(_SCENARIO_ID):].partition(":")[0] for node in scenarios if node.node_id.startswith(_SCENARIO_ID)}
+
+    def _ids_as_read(self, file: str) -> list[tuple[Node, str]]:
+        """Each scenario called by file in its id, and each node under it, beside the id a read of file gives it, where
+        that is not the id it holds: a scenario's name after its story's when another story of the file holds a scenario
+        of that name, as ``StoryRecording.scenario_owner`` names it."""
+        prefix = f"{_SCENARIO_ID}{file}:"
+        edges = self._nodes.graph.edges
+        scenarios = [node for node in self._nodes.naming_lines_of(file) if node.type == "Scenario" and node.node_id.startswith(prefix)]
+        stories_of: dict[str, set[str]] = {}
+        for scenario in scenarios:
+            story = edges.direct_parent(scenario)
+            stories_of.setdefault(scenario.name, set()).add(story.name if story is not None else "")
+        called = []
+        for scenario in scenarios:
+            story = edges.direct_parent(scenario)
+            owner = f"{story.name}/{scenario.name}" if story is not None and len(stories_of[scenario.name]) > 1 else scenario.name
+            called.extend([(scenario, f"{prefix}{owner}"), *self._ids_under(scenario, owner, story, file)])
+        return [(node, node_id) for node, node_id in called if node.node_id != node_id]
+
+    def _ids_under(self, scenario: Node, owner: str, story: Node | None, file: str) -> list[tuple[Node, str]]:
+        """Each step, background and row of its own Examples table under scenario, beside the id it takes once scenario
+        is called by owner: a step names owner, a background its story and its scenario (``Background.record``), and an
+        outline's own row owner (``Example.record``)."""
+        index = self._nodes.edge_index
+        called = self._step_ids([edge.child for edge in index.from_parent("steps", scenario)], owner)
+        for background in (edge.child for edge in index.from_parent("background", scenario)):
+            if story is None:
+                continue
+            owned = f"{story.name}/{scenario.name}/{background.name}"
+            called.append((background, f"stories:Background:{file}:{owned}"))
+            called.extend(self._step_ids([edge.child for edge in index.from_parent("steps", background)], owned))
+        if not scenario.get_fact("is_outline"):
+            return called
+        rows = f"stories:Example:{file}:"
+        for example in (edge.child for edge in index.from_parent("examples", scenario)):
+            held_by, _, name = example.node_id[len(rows):].rpartition(":")
+            if example.node_id.startswith(rows) and held_by and self._nodes.graph.edges.direct_parent(example) is scenario:
+                called.append((example, f"{rows}{owner}:{name}"))
+        return called
+
+    def _step_ids(self, steps: list[Node], owner: str) -> list[tuple[Node, str]]:
+        """Each of steps and the steps chained onto it, beside its id once it names owner as the scenario or background
+        it sits in (*StepId*)."""
+        called = []
+        for step in steps:
+            held = StepId.parse(step.node_id)
+            if held is not None:
+                called.append((step, replace(held, scenario=owner).text))
+            called.extend(self._step_ids([edge.child for edge in self._nodes.edge_index.from_parent("ands", step)], owner))
+        return called
 
 
 @dataclass(frozen=True)
@@ -469,4 +543,14 @@ class StoryMovedInGraph(MovedInGraph):
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
         self.fact_given(node, _DESCRIPTION_FACT, description)
+
+    def renamed(self, names: dict[str, str]) -> bool:
+        """Make the rename as *MovedInGraph* makes it, then call each scenario of the files it reaches, and the nodes
+        under them, by the ids a fresh read gives (``ScenarioNames.named_as_read``), so the graph and a read of the
+        files agree without the files being read again."""
+        held = [node for path in names for node in self._held(path)]
+        if not super().renamed(names):
+            return False
+        self._names.named_as_read(held)
+        return True
 

@@ -47,6 +47,8 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noqa: E402
 from cdd_guidance.practices.stories.model.term_links import TermLinks  # noqa: E402
+from cdd_guidance.practices.stories.model.story_tree import StepId  # noqa: E402
+from harness.graph.rule_fixture import RuleFixture  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -580,6 +582,15 @@ SHELF_SCENARIOS = (
     "## Story: Cancel Order\n\n#### Scenario: On its shelf\n\n*Given* a book on its shelf\n"
     "*When* the Customer cancels the order for the book\n*Then* the book is back on sale\n"
 )
+# The same two stories, each specified by an outline with its own Examples table, each naming a row one book.
+SHELF_OUTLINES = (
+    "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario Outline: Kept\n\n*Given* <count> books on their shelf\n"
+    "*When* the Customer places an order for them\n*Then* the order holds <count> lines\n\n#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 1 |\n\n"
+    "## Story: Cancel Order\n\n#### Scenario Outline: On its shelf\n\n*Given* <count> books on their shelf\n"
+    "*When* the Customer cancels the order for them\n*Then* the books are back on sale\n\n#### Examples\n\n"
+    "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
+)
 ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
 ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
 ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
@@ -603,6 +614,27 @@ def _changed_lines(before: str, after: str) -> int:
 def _lines_starting(text: str, start: str) -> int:
     """How many lines of text start with start."""
     return sum(1 for line in text.splitlines() if line.startswith(start))
+
+
+def _scenario_and_step_ids(in_graph, file: str) -> list[tuple[str, str]]:
+    """The path and graph id of each scenario, step and example in_graph holds whose id names file, in path order."""
+    named = []
+    for node in in_graph.nodes():
+        step = StepId.parse(node.node_id)
+        if node.node_id.startswith((f"stories:Scenario:{file}:", f"stories:Example:{file}:")) or (step is not None and step.file == file):
+            named.append((node.path, node.node_id))
+    return sorted(named)
+
+
+def _held_ids(project: "StoryMapProject", file: str) -> list[tuple[str, str]]:
+    """The scenarios and steps of file as the project's session graph holds them after its edits."""
+    return _scenario_and_step_ids(ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph, file)
+
+
+def _fresh_ids(project: "StoryMapProject", file: str) -> list[tuple[str, str]]:
+    """The scenarios and steps of file as a fresh read of the project's story map and file gives them."""
+    fixture = RuleFixture(Stories, {"story-map.md": project.text(MAP_FILE), file: project.text(file)})
+    return _scenario_and_step_ids(fixture.practice.reading.in_graph, file)
 
 
 def _orders_project() -> StoryMapProject:
@@ -3631,6 +3663,41 @@ with description("a story map edited through its tools") as self:
         with it("should rename a scenario of the first story to the name of the second story's scenario"):
             _again(self.renaming)
             expect(_lines_starting(self.project.text(SHELF_SCENARIOS_FILE), "#### Scenario: On its shelf")).to(equal(2))
+
+    with context("holding two stories whose scenarios file gives each an outline, one renamed to the other's name"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_OUTLINES)
+            self.project.call("scenario.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order/kept", name="On its shelf")
+            self.ids = (_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))
+
+        with it("should give each outline, its steps and its own examples the id a fresh read gives"):
+            expect(self.ids[0]).to(equal(self.ids[1]))
+
+    # Card 260305b8af37: a rename called only the renamed scenario by a new id, and its steps kept the old one, so the
+    # graph's ids differed from a fresh read's until the file was read again, and a UX map's step links lost their joins.
+    with context("holding two stories whose scenarios file gives each a scenario of one name, a scenario renamed into that name and out of it"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_SCENARIOS)
+            self.ids = []
+            for tool, read_path, name in (
+                ("scenario.rename", "sell-books/take-orders/place-order/kept", "On its shelf"),
+                ("scenario.rename", "sell-books/take-orders/place-order/on-its-shelf", "Kept again"),
+                ("scenario.rename", "sell-books/take-orders/place-order/kept-again", "On its shelf"),
+                ("story.rename", "sell-books/take-orders/cancel-order", "Withdraw Order"),
+            ):
+                self.project.call(tool, file=MAP_FILE if tool == "story.rename" else SHELF_SCENARIOS_FILE, read_path=read_path, name=name)
+                self.ids.append((_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once a scenario is renamed into the other story's scenario's name"):
+            expect(self.ids[0][0]).to(equal(self.ids[0][1]))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once that scenario is renamed out of it again"):
+            expect(self.ids[1][0]).to(equal(self.ids[1][1]))
+
+        with it("should give each scenario and step of the file the id a fresh read gives, once a story holding one of the two is renamed"):
+            expect(self.ids[3][0]).to(equal(self.ids[3][1]))
 
     # Card 53fd2e4e3b1a: the map an edit saved is kept for the next call by the session's graph, in a table of weak
     # keys (*MapsKeptAfterEdits*), and a kept map that held the graph would keep a graph whose story map was edited
