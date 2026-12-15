@@ -17,8 +17,6 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
     from harness.graph.graph import Node
 
-# The kind of node the graph holds a class of the code as.
-_CLASS_TYPE = "OoadClass"
 # How a model document of a folder is named, in the folder's .context.
 _MODEL_DOCUMENTS = "*-model.md"
 
@@ -64,7 +62,7 @@ class ClassMove:
             return self
         if not (self._root / target).parent.is_dir():
             raise ClassNotMovable(self._class, self._to, f"no folder {PurePosixPath(target).parent} is there")
-        if any(node.name == self._class.name and node.source is not None and node.source.file == target for node in self._in_graph.nodes(_CLASS_TYPE)):
+        if any(self._class.loads_type(node.type) and node.name == self._class.name and node.source is not None and node.source.file == target for node in self._in_graph.nodes()):
             raise ClassNotMovable(self._class, self._to, f"{target} declares a class of its name already")
         if self._card is not None and self._card_goes and self._document_of(target) is None:
             raise ClassNotMovable(self._class, self._to, f"its card is in {self._card.file}, and no model document describes {PurePosixPath(target).parent}")
@@ -142,7 +140,7 @@ class ClassMove:
         self._texts.write_held()
         self._removed_if_empty(source)
         self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], apart=False, checks=False)
-        return next((node for node in self._in_graph.nodes(_CLASS_TYPE) if node.name == self._class.name and node.source is not None and node.source.file == target), None)
+        return next((node for node in self._in_graph.nodes() if self._class.loads_type(node.type) and node.name == self._class.name and node.source is not None and node.source.file == target), None)
 
     @property
     def _written(self) -> Any:

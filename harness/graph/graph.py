@@ -2764,9 +2764,10 @@ class Graph(GraphExplorer):
         if not self.reads.opened_by_names or practice not in self.practices.roots_by_key:
             return
         self.reads.open_files([self.file_on_disk(replace(change, file=file)) for file in (change.file, *change.held_in.values())])
-        for path in dict.fromkeys((change.node_path, self._path_now(change))):
-            if path is not None:
-                self.reads.open_path(practice, path)
+        path, file = self._where_now(change) or (change.node_path, change.file)
+        self.reads.open_files([self.file_on_disk(replace(change, file=file))])
+        for each in dict.fromkeys((change.node_path, path)):
+            self.reads.open_path(practice, each)
 
     def _waits_in(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
         """Whether change waits in a fidelity's format (written): its write failed in synch already, or an earlier change
@@ -2841,17 +2842,21 @@ class Graph(GraphExplorer):
         return bool(files)
 
     def left_in(self, change: NodeChange, format: str) -> Node | None:
-        """The node change was made on as a file of format still holds it, at the path it had before change, apart from
-        the file change was made in, which holds change; none when no file does, or the graph read none of them."""
+        """The node change was made on as a file of format still holds it, at the path it had before change, or that path
+        under the module a later move to another file took it to, its card moved with it as it was; apart from the file
+        its tools name it by now, which holds change; none when no file does, or the graph read none of them."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
         kind = PersistentNode.kinds.get(change.node_type)
         if kind is None or change.practice not in self.practices.roots_by_key:
             return None
-        for node in self.practices.named(change.practice).reading.in_graph.nodes_at_path(change.node_path):
+        carried: list[str] = []
+        _, file_now = self.where_since(change.node_path, change.file, change.position - 1, carried) or ("", change.file)
+        leaf, in_graph = change.node_path.rpartition("/")[2], self.practices.named(change.practice).reading.in_graph
+        for node in [each for path in dict.fromkeys((change.node_path, *(f"{under}/{leaf}" for under in carried))) for each in in_graph.nodes_at_path(path)]:
             files = [place.file for place in (node.source, *node.places.values()) if place is not None]
-            if kind.loads_type(node.type) and change.file not in files and any(Format.from_extension(Path(file).suffix).name == format for file in files):
+            if kind.loads_type(node.type) and not {change.file, file_now} & set(files) and any(Format.from_extension(Path(file).suffix).name == format for file in files):
                 return node
         return None
 
@@ -2888,7 +2893,8 @@ class Graph(GraphExplorer):
         if synch.is_replay_at_load:
             named = change.node_name or change.node_path
             return FailedWrite(change, format, change.file, f"the graph loaded without {named} where the change puts it, and a load reads no file again, so the change waits for graph.synch, which reads {change.file} again and writes it")
-        return HandEditConflict(change, format, change.file, str(gone))
+        _, file = self._where_now(change) or ("", change.file)
+        return HandEditConflict(change, format, file, str(gone))
 
     def file_on_disk(self, change: NodeChange) -> Path:
         """The file change was made in, on disk: change names it from its practice's source root, as its nodes do, and the
@@ -2969,18 +2975,18 @@ class Graph(GraphExplorer):
     def _removed_later(self, change: NodeChange) -> bool:
         """Whether a change the log keeps after change, not itself a removal, removed its node or a node above it: the
         removal takes the node out of every format, so change has nothing left to write."""
-        return change.operation != "remove" and self._path_now(change) is None
+        return change.operation != "remove" and self._where_now(change) is None
 
     def node_changed_by(self, change: NodeChange, call: ToolCall) -> PersistentNode:
-        """The node change was made on, as the graph holds it now, found for call: at the path the change names, else at
-        the path the change itself and the renames and moves the log keeps after it give it (``_path_now``); a lookup
+        """The node change was made on, as the graph holds it now, found for call: at the path the change names, else
+        where the change itself and the renames and moves the log keeps after it put it (``_where_now``); a lookup
         failure when the graph holds none there, or the change names a kind that cannot be found again
         (*NodeNotReplayable*)."""
         return self._found_for(change, call)[0]
 
     def _found_for(self, change: NodeChange, call: ToolCall) -> tuple[PersistentNode, bool]:
-        """The node change was made on (``node_changed_by``), and whether it was found only at the path the change and
-        the changes after it gave it (``_path_now``): a replayed move whose node stands there is held by the file the
+        """The node change was made on (``node_changed_by``), and whether it was found only where the change and the
+        changes after it put it (``_where_now``): a replayed move whose node stands there is held by the file the
         graph read it from, so its own format passes it rather than moving it again (cards c04b9da1bfe9, 90b9ab83915e)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import NodeNotReplayable, PersistentNode
@@ -2993,18 +2999,37 @@ class Graph(GraphExplorer):
         try:
             return kind.replayed_at(change, call), False
         except LookupError:
-            now = self._path_now(change)
-            if now is None or now == change.node_path:
+            now = self._where_now(change)
+            if now is None or now == (change.node_path, change.file):
                 raise
-            return kind.replayed_at(replace(change, node_path=now), call), True
+            return kind.replayed_at(replace(change, node_path=now[0], file=now[1]), call), True
 
-    def _path_now(self, change: NodeChange) -> str | None:
-        """The path the node change was made on holds now: the path change itself gives it, then each rename and move
-        the log keeps after it, of the node or of a node above it, gives it in turn (*ChangeLog* ``path_since``); None
-        once a later change removed it or a node above it. One lookup for every change a replay finds again, so a story
-        moved into another epic, whose old epic was then removed and whose new one was renamed and moved, is found where
-        it stands now, in every format."""
-        return self.changes.path_since(change.node_path, change.position - 1)
+    def _where_now(self, change: NodeChange) -> tuple[str, str] | None:
+        """The path the node change was made on holds now, and the file its tools name it by, as change itself and the
+        changes after it leave them (``where_since``)."""
+        return self.where_since(change.node_path, change.file, change.position - 1)
+
+    def where_since(self, path: str, file: str, position: int, carried: list[str] | None = None) -> tuple[str, str] | None:
+        """The path the node at path holds now, and the file its tools name it by, file when the log stood at position:
+        each rename and move the log keeps after position, of the node or of a node above it, gives them in turn
+        (*NodeChange* ``path_after``, and ``PersistentNode.moved_to_file`` for a move to another file); None once a
+        change removed it or a node above it. One lookup for every change a replay finds again, so a story moved into
+        another epic, whose old epic was then removed and whose new one was renamed and moved, is found where it stands
+        now, in every format, and so is a class renamed, then moved to a file of its own. carried, when given, takes the
+        path above the node that each move to another file gave it."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        for each in self.changes.after(position):
+            kind = PersistentNode.kinds.get(each.node_type)
+            moved = kind.moved_to_file(each, self, file) if kind is not None and f"{path}/".startswith(f"{each.node_path}/") else None
+            after = each.path_after(path) if moved is None else f"{moved[1]}{path[len(each.node_path):]}"
+            if after is None:
+                return None
+            path, file = after, file if moved is None else moved[0]
+            if moved is not None and carried is not None:
+                carried.append(path.rpartition("/")[0])
+        return path, file
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that

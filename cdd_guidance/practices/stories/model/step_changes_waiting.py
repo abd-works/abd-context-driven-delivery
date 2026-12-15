@@ -150,10 +150,11 @@ class StepChangesWaiting:
         for later in self._graph.changes.after(self._change.position):
             if later.operation == "rename" and later.node_path == path and not self._is_written(later):
                 renames.append(later)
-            path = later.path_after(path) if later.practice == self._change.practice else path
-            if path is None:
-                return None
-        scenario = StoryMap.load(self._change.file, call=self._call).part_with(path)
+            path = later.path_after(path) or path
+        now = self._graph.where_since(_scenario_path(self._change), self._change.file, self._change.position)
+        if now is None:
+            return None
+        scenario = StoryMap.load(now[1], call=self._call).part_with(now[0])
         if not isinstance(scenario, Scenario):
             return None
         scenario.story_map.opened.story_names_in(self._format).left_over_written(scenario)

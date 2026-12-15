@@ -16,7 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.graph.change_log import NodeChange, RemovalPlaces  # noqa: E402
-from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, MAP_FILE, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, STORIES_MODULE, STORY_RENAMED, TWO_STORIES, BoardsProject  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, MAP_FILE, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, STORIES_MODULE, STORY, STORY_RENAMED, TWO_STORIES, BoardsProject  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 TEST = "story_tests/show-boards/open-boards/open_boards_story.test.py"
@@ -89,6 +89,20 @@ with description("a change waiting for a Python story test as the server starts 
 
         with it("should be written in the shared story file, with no failure told"):
             expect([self.project.python_failure, self.project.shared]).to(equal(["", RENAMED_FILES[SHARED_FILE]]))
+
+    with context("which renamed a step, its story's scenarios moved to a file of its own after it"):
+        with before.all:
+            edits = [
+                ("step.rename", {"file": SCENARIOS_FILE, "read_path": f"{SCENARIO}/step-2", "name": "the Person clicks the board"}),
+                ("story.move_scenarios_to", {"file": MAP_FILE, "read_path": STORY, "into": "story_tests/show-boards/open-boards/open-any-board/open_any_board_story.test.md"}),
+            ]
+            at_once, stopped = BoardsProject(TWO_STORIES), BoardsProject(TWO_STORIES)
+            for tool, arguments in edits:
+                at_once.call_from_chat(tool, **arguments)
+            self.at_once, self.project = at_once, stopped.started_again_after(edits)
+
+        with it("should be written in the story test, its step found in the file the move put it in"):
+            expect([self.project.python_failure, self.project.sources]).to(equal(["", self.at_once.sources]))
 
     with context("which a server before it passed as written, a story's rename its story test never took"):
         with before.all:

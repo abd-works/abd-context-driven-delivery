@@ -140,6 +140,16 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         SpecFiles(self).removed()
         return self
 
+    @classmethod
+    def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
+        """The file a move of a spec (``move_to``) put it in, and the path the graph reads it at there, as its file's name
+        gives it; none for any other change, or once no spec is read from that file."""
+        if change.operation != "move_to":
+            return None
+        new, in_graph = change.arguments["new_file"], graph.practices.of(cls.practice_class).reading.in_graph
+        graph.reads.open_files([Path(in_graph.source_root) / new])
+        return next(((new, node.path) for node in in_graph.nodes() if cls.loads_type(node.type) and node.source is not None and node.source.file == new), None)
+
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in format, besides the spec's own file: a spec added or moved changes no other format's lines,
         and one removed takes its file of format away (``removal_replayed_in``)."""

@@ -1022,7 +1022,13 @@ class PersistentNode(ModelNode):
         return RemovalWritten(graph.render_stamps, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
     @classmethod
-    def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
+    def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> tuple[str, str] | None:
+        """The file, and the path in graph, that change gives its node of this kind, which its tools named by file, when
+        it moved it to another file, as a class moved out of its module; none for any other change. A kind whose tools move
+        a node to a file says where, so a change of the node waiting from before the move is found where the move put it,
+        not told as a file changed by hand (card d8a4494eed73, change 3541)."""
+        return None
+
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> list[str]:
         """Write change in format, behind on it, where a file of format holds the node as it was before the changes
@@ -1048,6 +1054,8 @@ class PersistentNode(ModelNode):
         graph.reads.refresh([str(root / each) for each in (file, change.file)], apart=False, checks=False)
         return [file]
 
+    @classmethod
+    def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
         """Take the declaration of the node change removed out of each file of format that declared it, as the change
         keeps them (``RemovalPlaces.code``), found there by its path once graph reads the file again: the lines its
         declaration spans, as format's kind of the node spans them (``span_lines``), taken out, every other line as it
@@ -1603,9 +1611,9 @@ class PersistentNode(ModelNode):
             return
         try:
             written = self._lines_written_taking_hand_edit(format, change)
+            self.persisted_on.refuse_left_in(change, format)
         except NodeGoneFromFile as gone:
             lost = HandEditConflict(change, format, gone.file, str(gone))
-            self.persisted_on.refuse_left_in(change, format)
             # The file on disk, which the next synch reads again once the person has put the node back in it.
             log.failed(format, lost.said, self._source_root / gone.file, change.position)
             self.persisted_on.failures_told.failed(lost)
@@ -1619,11 +1627,11 @@ class PersistentNode(ModelNode):
         except OwnLinesNotWritten as refused:
             self._told_failed(FailedWrite(change, format, self.file_in(format), str(refused)), log)
             return
-        if not written:
-            self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
         except NodeLeftAsItWas as left:
             self._told_failed(FailedWrite(change, format, left.file, str(left)), log)
             return
+        if not written:
+            self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
         self._passed_in(needing, change.position)
 

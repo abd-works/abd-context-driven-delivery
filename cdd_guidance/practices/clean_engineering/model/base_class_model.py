@@ -1359,22 +1359,28 @@ class OoadClass(OoadNode):
         return type(self).from_graph_node(moved, moved.practice)
 
     @classmethod
-    def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
-        """The class at the change's path in its file, as the base node finds it; for a move to another file
-        (``move_to``) that left no class there, the class of its name the file it went to declares (*ClassMove*
-        ``target_of``), so the formats written after the move's answer find it, and a replay of the move finds it moved
-        already."""
-        try:
-            return super().replayed_at(change, call)
-        except PersistentNodeNotFound:
-            if change.operation != _MOVE_TO:
-                raise
-        graph = call.session.session_graph.graph
+    def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
+        """The code file a move of a class (``move_to``) put it in (*ClassMove* ``goes_to``), or, for a class its tools
+        named by its card, the model document its card is in there; and the path it has there: its own last part, under
+        the module of the classes the code file holds, as the graph reads it or the log's later changes name one of
+        them, since a later change may have renamed this class or taken it out; none when neither knows the file."""
+        if change.operation != _MOVE_TO:
+            return None
         in_graph = graph.practices.of(cls.practice_class).reading.in_graph
-        moved = next((node for node in in_graph.nodes(cls._semantic_type_name) if node.name == change.node_name and node.source is not None and ClassMove.goes_to(node.source.file, change.arguments["to"], change.node_name)), None)
-        if moved is None:
-            raise PersistentNodeNotFound(change.file, change.node_path, cls)
-        return cls._standing_on_held(moved, moved.source.file)
+        to = Path(in_graph.source_root) / change.arguments["to"]
+        graph.reads.open_files([to] if to.suffix else sorted(to.glob(f"{Name(change.node_name).snake}.*")))
+        nodes = in_graph.nodes()
+        held = [(node.source.file, node.path) for node in nodes if cls.loads_type(node.type) and node.source is not None]
+        named = [(later.file, later.node_path) for later in graph.changes.after(change.position)]
+        there = next(((code, path) for code, path in (*held, *named) if ClassMove.goes_to(code, change.arguments["to"], change.node_name)), None)
+        if there is None:
+            return None
+        under, _, _ = there[1].rpartition("/")
+        path = "/".join(each for each in (under, change.node_path.rpartition("/")[2]) if each)
+        if Format.from_extension(PurePosixPath(file).suffix).is_code:
+            return there[0], path
+        cards = [place.file for node in in_graph.nodes_at_path(path) for place in node.places.values() if PurePosixPath(place.file).suffix == PurePosixPath(file).suffix]
+        return next(iter(cards), file), path
 
 
 class ClassArrows:

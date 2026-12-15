@@ -47,7 +47,7 @@ from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
 from .step_changes_waiting import StepChangesWaiting
 from .story_copies import StoryCopies
-from .story_map_files import source_at
+from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
@@ -454,6 +454,14 @@ class StoryNode(PersistentNode, ABC):
     def replayed_at(cls, change: NodeChange, call: ToolCall) -> "StoryNode":
         """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now."""
         return StoryMap.load(change.file, call=call).part_with(change.node_path)
+
+    @classmethod
+    def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> Optional[Tuple[str, str]]:
+        """The scenarios file a move of a story's scenarios (``Story.move_scenarios_to``) put them in, the story keeping
+        its path; none for any other change, and for a node its tools named by its story map, which stays there."""
+        if change.operation != "move_scenarios_to" or not file.endswith(STORY_FILE_SUFFIXES):
+            return None
+        return change.arguments["into"], change.node_path
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
