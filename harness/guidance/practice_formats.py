@@ -197,7 +197,8 @@ class Rendered:
     @property
     def rewritten(self) -> tuple[str, ...]:
         """Each line of the file it was written over that it wrote again in other words (``RewrittenLines``), such as
-        the heading of a story renamed in a drawing: the save keeps none of them apart, since a rename is a move."""
+        the heading of a story renamed in a drawing: the save keeps none of them apart, since a rename is a move; and, for a
+        draw.io drawing, the id of each cell it takes off."""
         return self._rewritten
 
     @property

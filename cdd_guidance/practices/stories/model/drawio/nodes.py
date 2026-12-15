@@ -11,7 +11,7 @@ import itertools
 import math
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -35,6 +35,7 @@ from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import PartDrawnWhole, Written
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard import Box
 
 # A sub-epic's estimate is never drawn narrower than this, however little room its bar leaves.
@@ -111,8 +112,13 @@ class DrawIOStory(LaidOutStory):
                 seen += 1
         return self.slug if seen == 0 else f"{self.slug}-{seen + 1}"
 
+    def cells_taken_off(self, parent_id: str) -> Iterator[str]:
+        """The id its actors' cell has while it points from any, when it points from none."""
+        if not self.actors:
+            yield f"{parent_id}/{self.cell_slug}/actor"
+
     def cells(self, parent_id: str) -> List["DrawIOStoryMap.Vertex"]:
-        actor = self.actors_said
+        actor = self.actor
         cell_id = f"{parent_id}/{self.cell_slug}"
         drawn: List[DrawIOStoryMap.Vertex] = []
         if actor:
@@ -199,6 +205,16 @@ class DrawIOEpic(LaidOutEpic):
         if (self.estimate or "").strip():
             drawn.append(self._estimate_cell())
         return drawn
+
+    def cells_taken_off(self) -> Iterator[str]:
+        """The id of each cell an earlier render drew for a fact the epic, or an epic or a story under it, no longer has:
+        an estimate, and a story's actors."""
+        if not (self.estimate or "").strip():
+            yield f"{self.cell_id}/{'estimate' if isinstance(self.parent, Epic) else 'epic-estimate'}"
+        for story in self.stories:
+            yield from story.cells_taken_off(self.cell_id)
+        for child in self.epics:
+            yield from child.cells_taken_off()
 
     def _estimate_cell(self) -> "DrawIOStoryMap.Vertex":
         """A sub-epic's estimate, written on its story line after its last story."""
@@ -325,6 +341,10 @@ class _KeptPlaces:
         if kept is None:
             return None
         return Box(*(_measure(kept.get(side, 0)) for side in ("x", "y", "width", "height")))
+
+    def holds(self, cell_id: str) -> bool:
+        """Whether the drawing held the cell named cell_id."""
+        return cell_id in self._places
 
     def thin_slice_cards(self) -> Dict[str, Box]:
         """The box of every story card a thin slice drawing held, in any lane, by its cell id."""
@@ -453,6 +473,9 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         if written.folder is not None:
             drawn.links = StoryMapLinks(written.folder)
         drawn.kept_places = _KeptPlaces.from_text(written.previous or None)
+        # An actor or an estimate taken out leaves no cell to draw, and the save would put its old one back.
+        for cell_id in (cell_id for epic in drawn.drawn_epics for cell_id in epic.cells_taken_off() if drawn.kept_places.holds(cell_id)):
+            RewrittenLines.note(cell_id)
         return drawn.save()
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.

@@ -10,6 +10,7 @@ from typing import Any
 
 from harness.graph.held_still import HeldStill
 from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
@@ -162,7 +163,9 @@ class StoriesFormats(PracticeFormats):
             return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_thin_slice_layout)
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn
-            return Rendered(request.format, self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written), layout_kept=self._keeps_layout(request.format))
+            with RewrittenLines.gathering() as rewritten:
+                content = self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written)
+            return Rendered(request.format, content, layout_kept=self._keeps_layout(request.format), rewritten=tuple(rewritten))
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)

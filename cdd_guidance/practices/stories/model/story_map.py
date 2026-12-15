@@ -2437,13 +2437,9 @@ class Story(Grounded):
     @property
     @data_field
     def actor(self) -> str:
-        """The one the story's heading points from, such as Customer in ``(S) Customer --> Search Books``, which a view
-        shows and changes through ``change_actor``; empty for a story no one is named for."""
-        return self.actors[0] if self.actors else ""
-
-    @property
-    def actors_said(self) -> str:
-        """Every actor it points from, as each format names them on one line, ``Customer, Clerk``."""
+        """Who the story's heading points from, such as Customer in ``(S) Customer --> Search Books``, or every one of
+        several, as each format names them on one line, ``Customer, Clerk``, which a view shows and changes through
+        ``change_actor``; empty for a story no one is named for."""
         return _ACTORS_PARTED.join(self.actors)
 
     @property
@@ -2633,10 +2629,10 @@ class Story(Grounded):
     @persisted
     def change_actor(self, actor: str) -> "StoryMap":
         """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``,
-        or each of several, ``Customer, Clerk``; none when actor is empty. Save its story map and return it: only the story's heading on the map is written
-        (``OpenedStoryMap.save_heading_changed``)."""
+        or each of several, ``Customer, Clerk``, in place of every one it had; none when actor is empty. Save its story
+        map and return it: only the story's heading on the map is written (``OpenedStoryMap.save_heading_changed``)."""
         self.actors = actors_in(actor)
-        return self.story_map.opened.save_heading_changed(self, "change_actor", {"actor": self.actors_said})
+        return self.story_map.opened.save_heading_changed(self, "change_actor", {"actor": self.actor})
 
     @mcp
     @agent_tool
@@ -2695,7 +2691,7 @@ class Story(Grounded):
             named = opened.story_names_in(format).named(now, self.name)
             return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
-            return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actors_said})
+            return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})
         if change.operation in ("change_kind", "edit_field"):
             return self.rendered_in_code(self.read_path, format, "described", {"story": self.now()})
         if change.operation == "new_background":

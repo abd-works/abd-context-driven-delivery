@@ -52,7 +52,7 @@ class OutlineNodeLines(HeadingNodeLines):
         the line the heading is put on."""
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
-        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actors_said] if part.actors else []), "-->"])
+        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
         heading = f"{'#' * min(level, MARKED_LEVELS)} {mark} {part.name}"
         start = self._node.source.start_line
         if under and start > 1 and lines[start - 2].strip() and not without_blank_end(lines[start:end]):

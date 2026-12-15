@@ -307,3 +307,17 @@ with description("a document rendered onto one that is already there") as self:
         with it("should write the board exactly as rendered"):
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
             expect(KeptDocument(Format("claude_artifact")).onto(_board(20), rendered).text).to(equal(rendered))
+
+    with context("as a draw.io drawing whose render takes off a cell it drew before, beside a person's own cell saying the same words"):
+        with before.each:
+            moved, own = _box("cart/actor", "Customer", 7777, 300, 80, 40), _box("person-customer", "Customer", 900, 900, 80, 40)
+            self.kept = KeptDocument(Format("drawio"), layout_kept=True, rewritten=("cart/actor",)).onto(_drawing("20", moved, own), _drawing("20"))
+
+        with it("should leave the cell it takes off out, wherever the person moved it"):
+            expect(self.kept.text).not_to(contain('id="cart/actor"'))
+
+        with it("should keep the person's own cell"):
+            expect((self.kept.kept, _geometry_of(self.kept.text, "person-customer")["x"])).to(equal((["person-customer 'Customer'"], "900")))
+
+        with it("should name the cell it left out"):
+            expect(self.kept.dropped).to(equal(["cart/actor 'Customer', taken off by the render"]))

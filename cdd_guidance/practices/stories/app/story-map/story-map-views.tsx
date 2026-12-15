@@ -1804,7 +1804,7 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
   );
 }
 
-// The one the story serves, its heading's actor, changed in place and saved on Enter or when the person leaves the
+// Who the story serves, its heading's actor or actors (`Customer, Clerk`), changed in place and saved on Enter or when the person leaves the
 // field; an empty field names no one.
 function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
   const [actor, setActor] = useState(story.actor);

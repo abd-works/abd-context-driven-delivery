@@ -13,13 +13,17 @@ inside its bounded context, is measured from the container's corner, so it stays
 the file does not hold, round cards the person placed, is drawn round them with the room the render gives it, behind
 every other cell. A cell only the file holds is put back on the page; one whose words the render drew under another
 name, or one with no words on a page whose cells the render named anew, is left out, so it is not drawn twice, and
-named as dropped. Unless the render placed the file's cells itself (``layout_kept``), when each stays where it put it.
+named as dropped. A cell the render names as one it takes off (``taken_off``), by its exact id, such as the actor of a
+story that has none now, is left out wherever the person put it, and named as dropped; a person's own cell that says the
+same words has another id, and stays. Unless the render placed the file's cells itself (``layout_kept``), when each stays
+where it put it.
 """
 
 from __future__ import annotations
 
 import copy
 import xml.etree.ElementTree as ET
+from collections.abc import Collection
 from typing import Dict, List, Optional, Tuple
 
 from harness.guidance.practice_formats import Reshaped
@@ -120,8 +124,9 @@ class _Page:
 class _PageKept:
     """One page of the file kept on the page of the render that draws it."""
 
-    def __init__(self, held: _Page, drawn: _Page, layout_kept: bool) -> None:
+    def __init__(self, held: _Page, drawn: _Page, layout_kept: bool, taken_off: Collection[str]) -> None:
         self._held = held
+        self._taken_off = taken_off
         self._drawn = drawn
         self._layout_kept = layout_kept
         self._by_name = dict(held.cells)
@@ -139,7 +144,9 @@ class _PageKept:
             if name in self._drawn.cells:
                 continue
             words = _words_of(cell)
-            if words and words in self._said:
+            if name in self._taken_off:
+                self.dropped.append(f"{name} '{words}', taken off by the render")
+            elif words and words in self._said:
                 self.dropped.append(f"{cell.get('id')} '{words}', drawn again as {self._said[words]}")
             elif not words and not self._keeps_names:
                 self.dropped.append(f"{cell.get('id')} '', with no words, on a page whose cells the render named anew")
@@ -187,11 +194,12 @@ class KeptDrawing:
     """A draw.io drawing rendered onto the drawing a file already holds, with what only the file held put back, page by
     page, and what it left out named."""
 
-    def __init__(self, existing: str, rendered: str, layout_kept: bool = False) -> None:
+    def __init__(self, existing: str, rendered: str, layout_kept: bool = False, taken_off: Collection[str] = ()) -> None:
         self._rendered = rendered
         self._before = ET.fromstring(existing)
         self._after = ET.fromstring(rendered)
         self._layout_kept = layout_kept
+        self._taken_off = taken_off
 
     def reshaped(self) -> Reshaped:
         drawn = [_Page(diagram) for diagram in self._after.iter("diagram")]
@@ -205,7 +213,7 @@ class KeptDrawing:
             if onto is None:
                 kept += [f"{name} '{_words_of(cell)}'" for name, cell in page.cells.items()]
                 continue
-            keeping = _PageKept(page, onto, self._layout_kept)
+            keeping = _PageKept(page, onto, self._layout_kept, self._taken_off)
             keeping.keep()
             kept += keeping.kept
             dropped += keeping.dropped

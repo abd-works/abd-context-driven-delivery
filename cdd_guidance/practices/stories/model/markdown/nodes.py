@@ -409,7 +409,7 @@ class MarkdownStory(OutlinedNode, Story):
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This story as an outline heading at level, linked to its own file when links name one, with its
         backgrounds and scenarios one heading level below."""
-        actor = f"{strip_backticks(self.actors_said)} " if self.actors else ""
+        actor = f"{strip_backticks(self.actor)} " if self.actors else ""
         heading = f"{'#' * min(level, _DEEPEST_HEADING)} {self.story_type.outline_mark} {actor}--> {self.label(links)}"
         lines = _outlined(self, heading)
         if not self.scenarios and not self.backgrounds:

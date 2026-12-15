@@ -22,8 +22,9 @@ that names its cells anew on every render draws the same cards again under other
 back would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under
 another name. A cell with no words on it, such as an arrow, cannot be told apart that way: it is kept when the render
 drew at least half of the file's other cells under the names the file gives them, which is a format that keeps its
-names, and left out otherwise. Nothing here asks who made a cell or a line: whether a person added it or an earlier
-render drew it plays no part.
+names, and left out otherwise. A draw.io cell the render names by its id as one it takes off (``Rendered.rewritten``),
+such as the actor of a story that has none now, is left out too. Nothing else here asks who made a cell or a line:
+whether a person added it or an earlier render drew it plays no part.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
 file did not hold, which may have replaced it: an agent decides each by reading it against what the source now holds.
@@ -66,7 +67,8 @@ class KeptDocument:
         # The file the render is saved onto, which a refusal names.
         self._path = path
         # The lines of the file the render wrote again in other words (``Rendered.rewritten``), such as the heading of a
-        # story renamed in a drawing: a rename is a move, so the old line is not put back.
+        # story renamed in a drawing: a rename is a move, so the old line is not put back. For a draw.io drawing, the id
+        # of each cell the render takes off, such as the actor of a story that has none now.
         self._rewritten = frozenset(line.strip() for line in rewritten)
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
@@ -98,7 +100,7 @@ class KeptDocument:
         return Reshaped(text, [line.strip() for line in apart], [line.strip() for line in written], set_apart=len(apart))
 
     def _drawio(self, existing: str, rendered: str) -> Reshaped:
-        return KeptDrawing(existing, rendered, self._layout_kept).reshaped()
+        return KeptDrawing(existing, rendered, self._layout_kept, taken_off=self._rewritten).reshaped()
 
     def _are_mostly_drawn(self, held: dict, drawn: dict) -> bool:
         """Whether the render drew at least half of what the file holds under the names the file gives it: a format that

@@ -32,6 +32,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StoryMap,
     StoryType,
     Epic,
+    actors_in,
 )
 
 
@@ -1084,3 +1085,11 @@ with description("what an edit's change keeps of a story map's drawing before it
         with it("should keep every cell"):
             kept = Increment("First", 1).drawn_before_kept(_drawn_before("first"))
             expect(kept.ids).to(equal(("1", "sell/order", "sell/order/wrap", "inc-lane/first/wrap")))
+
+
+with description("a Story"):
+    with context("whose heading points from two actors"):
+        with it("should show a view both, as change_actor takes them back"):
+            story = Story("Place Order")
+            story.actors = ["Customer", "Clerk"]
+            expect(actors_in(story.actor)).to(equal(story.actors))

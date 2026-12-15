@@ -199,7 +199,7 @@ class SketchStory(Story):
 
     def sketch_lines(self, depth: int) -> List[str]:
         pad = "    " * depth
-        actor = self.actors_said
+        actor = self.actor
         mark = "" if self.story_type is StoryType.USER else f"{self.story_type.outline_mark} "
         lines = [f"{pad}{mark}{actor} --> {self.name}" if actor else f"{pad}{mark}--> {self.name}"]
         body = "    " * (depth + 1)

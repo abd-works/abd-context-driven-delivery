@@ -3,6 +3,9 @@ that heads a node a person renamed in another format, such as a story card renam
 writes at the same place under its new name. A rename is a move of that node to its new path, so its old line is no
 part of what only the file held, and the save does not keep it apart (``Rendered.rewritten``).
 
+A render onto a draw.io drawing names here the cells it takes off, each by its id, such as the actor of a story that has
+none now: it drew them before and draws them no more, so the save puts none of them back.
+
 A render gathers them while it runs (``gathering``), and whatever joins a render's nodes to the file's notes each line
 it wrote again (``note``); outside a render nothing is gathered.
 """
@@ -32,7 +35,8 @@ class RewrittenLines:
 
     @staticmethod
     def note(line: str) -> None:
-        """Note that the render wrote line, of the file it writes over, again in other words; nothing outside a render."""
+        """Note that the render wrote line, of the file it writes over, again in other words, or takes the draw.io cell of
+        this id off the drawing; nothing outside a render."""
         found = _GATHERED.get()
         if found is not None and line.strip() and line.strip() not in found:
             found.append(line.strip())
