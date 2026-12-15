@@ -3373,13 +3373,6 @@ class Graph(GraphExplorer):
         named too, only those, the files of the nodes a view shows."""
         return self.reads.load_saved(Path(folder), _builds_apart(call), practices, files)
 
-    def load_drawing(self, folder: str | Path, drawn: list[str], call: ToolCall | None = None) -> GraphRebuilt | None:
-        """``load_json`` for a view drawing the practices keyed drawn and whatever of the rest of the graph they link to,
-        such as the design canvas, Stories and UX with the classes its steps name: made current as for a call naming no
-        practice, but answered once the graph holds the practices drawn while a whole read reads them first and the rest
-        after (``GraphReads.current``, ``shows_first``)."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call), None, None, drawn)
-
     @long_call
     @mcp
     @agent_tool

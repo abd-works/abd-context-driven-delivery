@@ -303,22 +303,6 @@ class SessionGraph(WriteFailuresTold):
         read when the graph has not read them yet (``GraphReads.open_files``)."""
         return self._made_current(call, None, files)
 
-    def current_drawing(self, practices: list[str], call: ToolCall | None = None) -> bool:
-        """Make the session's graph current, as ``current`` does, for a view that draws the practices keyed practices and
-        whatever of the rest of the graph they link to, such as the design canvas, which draws Stories and UX and the
-        classes its steps name: while a whole read reads those practices first, the view is answered as soon as the graph
-        holds them. Whether the graph holds the rest as well; when it does not, ``after_rest`` calls the view back once it
-        does."""
-        self._waited_for_warming()
-        with self._first_read_marked():
-            self._logged(call, self.graph.load_drawing(self._session.work_root, practices, call))
-        return not self.graph.reads.shows_first(practices)
-
-    def after_rest(self, then: Callable[[], None]) -> None:
-        """Call then once the rest of the session's graph is read, after a view drawn while only the practices read first
-        were held (``current_drawing``), on the thread that read it (``GraphReads.after_rest``)."""
-        self.graph.reads.after_rest(then)
-
     def current_of(self, practice_key: str, files: list[Path], call: ToolCall | None = None) -> GraphRebuilt | None:
         """Load the session's graph for the objects of the practice keyed practice_key, checking only files, the files
         of the nodes asked for, when it is not loaded yet (``GraphReads.current``); a graph already loaded reads none."""
@@ -367,16 +351,13 @@ class SessionGraph(WriteFailuresTold):
         it tells its own caller every few seconds what the warm read last said it is doing, so a client waiting minutes
         for a whole read begun as the server started hears progress and does not give up on the call. A warm read still
         waiting its turn behind another session's is not waited for: the call makes the graph current itself, at once
-        (#211). Nor is a warm read whose whole read reads some practices first (``GraphReads.reads_some_first``): the
-        warm goes on until the rest is read, while a view of the practices read
-        first is answered as soon as the graph holds them, so the call waits on the graph's reads instead."""
+        (#211)."""
         warming = self._warming
         reads = self.graph.reads
         if warming is None or warming is threading.current_thread() or reads.holds_whole_read or self._takes_the_log_turn:
             return
         with THREAD_WAITS.waiting():
-            BACKGROUND_RUNS.joined(warming, lambda: report_progress(self._warm_waited_for), WAIT_REPORT_SECONDS,
-                                   needed=lambda: not reads.reads_some_first)
+            BACKGROUND_RUNS.joined(warming, lambda: report_progress(self._warm_waited_for), WAIT_REPORT_SECONDS)
 
     @property
     def _takes_the_log_turn(self) -> bool:

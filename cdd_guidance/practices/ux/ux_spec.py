@@ -56,15 +56,14 @@ class _FixturesThatBuild:
 
 
 class _CanvasDrawn:
-    """A story canvas that records, in drawn, whether the classes its steps name were read when it rendered."""
+    """A story canvas that records, in drawn, each time it rendered."""
 
-    def __init__(self, drawn: list, made: dict, pages: list | None = None) -> None:
+    def __init__(self, drawn: list, pages: list | None = None) -> None:
         self._drawn = drawn
-        self._classes_read = made["classes_read"]
         self.pages = pages or []
 
     def render(self) -> "_CanvasDrawn":
-        self._drawn.append(self._classes_read)
+        self._drawn.append("rendered")
         return self
 
     def summary(self) -> str:
@@ -296,46 +295,32 @@ with description("Ux ensure_javascript tool"):
 
             with it("should stop before it makes the session's graph current, so a render that stops reads no graph"):
                 made_current = []
-                self.session.session_graph.current_drawing = lambda practices, call=None: made_current.append(call)
+                self.session.session_graph.current = lambda call=None: made_current.append(call)
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt))
                 expect(made_current).to(equal([]))
 
-            # With no saved graph, Stories and UX are read first and the classes the steps name with the rest after them.
-            with context("while the classes its steps name are still being read with the rest of the graph"):
+            with context("with fixtures that build"):
                 with before.each:
                     self.drawn = []
-                    self.after_rest = []
-                    self.rest_held = False
                     self.ux._canvas_fixtures = lambda root: _FixturesThatBuild()
-                    graph = self.session.session_graph
-                    graph.current_drawing = lambda practices, call=None: self.rest_held
-                    graph.after_rest = self.after_rest.append
+                    self.session.session_graph.current = lambda call=None: None
                     self.kept_canvas = project_story_canvas.ProjectStoryCanvas
                     self.page = self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "screens" / "cart.dc.html"
                     self.page.parent.mkdir(parents=True, exist_ok=True)
                     self.page.write_text("<html><body>Cart</body></html>\n", encoding="utf-8")
-                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made, [self.page])
+                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, [self.page])
                     self.ux.render_story_canvas()
 
                 with after.each:
                     project_story_canvas.ProjectStoryCanvas = self.kept_canvas
 
-                with it("should render the canvas from Stories and UX, its classes left out"):
-                    expect(self.drawn).to(equal([False]))
+                with it("should render the canvas once"):
+                    expect(self.drawn).to(equal(["rendered"]))
 
                 # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
                 with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
                     written = self.session.practice("ux").fidelities["mockup"].session_output.written
                     expect(written.holds(self.page)).to(be_true)
-
-                with context("that the rest of the graph is read"):
-                    with before.each:
-                        self.rest_held = True
-                        for then in self.after_rest:
-                            then()
-
-                    with it("should render the canvas again with its classes"):
-                        expect(self.drawn).to(equal([False, True]))
 
 
 with description("the UX practice's render_story_canvas on MCP"):

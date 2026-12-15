@@ -86,7 +86,7 @@ class CheckedFiles:
 class BuildTask:
     """What one build does: its step, then whether it saves the graph it built in its folder's ``graph.json`` (saves),
     the files a validate checks, whose nodes it writes for it (checked), whether it was asked for by a call the cdd
-    server answers for a chat (apart), which reads the practices its views show first (*ViewsFirst*), and whether it
+    server answers for a chat (apart), and whether it
     runs the rules on what it read (checks). A view that shows no violations, such as the Story UI, reads without running
     them, so the rules run again only when a person asks, as a validate does."""
 

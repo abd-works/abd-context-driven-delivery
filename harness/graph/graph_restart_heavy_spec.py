@@ -191,11 +191,9 @@ with description("a cdd server restarted on a folder whose session lays pattern 
     with after.all:
         FolderDeletion(self.folder.parent).delete_unheld()
 
-    # The saved graph cannot be used, so a chat's call reads Stories and UX first for their views, then the whole working
-    # copy with every practice once (*ViewsFirst*, card 6f6d1e9fadaa): two builds of one whole read, not two whole reads.
-    with it("should read Stories and UX first, then the whole working copy once, with the session's overlays"):
-        every = sorted(self.overlaid.graph.practices.roots_by_key)
-        expect(self.overlaid.read_from_nothing).to(equal([["stories", "ux"], every]))
+    # The saved graph cannot be used, so the whole working copy is read once, with every practice.
+    with it("should read the whole working copy once, with the session's overlays"):
+        expect([step for step, named in self.overlaid.steps if step is BuildStep.READ and named is None]).to(equal([BuildStep.READ]))
 
     with it("should tell a call waiting for that read which call reads and what it is doing"):
         expect([message for message in self.heard if message.startswith("Waiting for ux.render_story_canvas to finish with the graph: ")]).not_to(equal([]))

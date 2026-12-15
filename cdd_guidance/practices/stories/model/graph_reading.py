@@ -97,8 +97,6 @@ class StoriesReading(PracticeReading):
     Example."""
 
     reads_after = (CleanEngineering, Ddd)
-    # The story editor, the board and the design canvas read the story map, so a whole read reads it first.
-    read_first = True
     # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
     # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold and the class that owns
     # each operation a realization names.
