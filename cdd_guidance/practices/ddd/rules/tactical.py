@@ -127,7 +127,7 @@ class ExactlyOneRoot(PracticeGraphRule):
         parts = [each for each in context.held_by(node) if each.type in BUILDING_BLOCK_KINDS and each.type != "DomainEvent"]
         roots = sorted({each.name for each in parts if each.type == "EntityRoot"})
         if len(roots) > 1:
-            return [Finding(node, f"Aggregate '{node.name}' has {len(roots)} roots, {', '.join(roots)}; an aggregate is entered by one root, so make the others entities it holds, or aggregates of their own.")]
+            return [Finding(node, f"Aggregate '{node.name}' has {len(roots)} roots, {', '.join(roots)}; an aggregate is entered by one root, so keep one with aggregate.change_root, which makes the others entities it holds, or make them aggregates of their own.")]
         if parts and not roots:
             held = sorted({each.name for each in parts})
             return [Finding(node, f"Aggregate '{node.name}' holds {', '.join(held)} and no root; make the one they are reached through its <<Aggregate Root>>.")]
