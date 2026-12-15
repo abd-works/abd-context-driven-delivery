@@ -6,7 +6,8 @@ from expects import be_a, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.both_documents_spec_support import BothDocuments
-from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext
+from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, SectionNode
+from harness.annotations.annotation import hosted_only
 from harness.graph.node_rename import NodeNotRenamable
 from harness.graph.persistent_node import OwnLinesNotWritten
 
@@ -93,6 +94,9 @@ with description("a bounded context and an aggregate headed in both the domain m
 
         with it("should leave the knowledge graph holding what a read of both documents gives"):
             expect(self.shop.held).to(equal(self.shop.read_afresh))
+
+        with it("should offer the rename on the bounded context, not on the section it shares with an aggregate"):
+            expect((hosted_only.annotates(SectionNode), hosted_only.annotates(BoundedContext))).to(equal((True, False)))
 
     with context("with an aggregate moved before another"):
         with before.all:

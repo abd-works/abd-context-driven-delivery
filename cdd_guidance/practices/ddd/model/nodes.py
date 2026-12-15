@@ -26,6 +26,7 @@ from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
 from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
+from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.markdown.markdown import heading_anchor
 
@@ -218,6 +219,7 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
+@hosted_only
 class SectionNode(DomainNode):
     """A bounded context or an aggregate: a node a DDD document writes as a section, its heading and every line under
     it, which an edit writes by rendering that one section through the document's adapter before and after the edit
