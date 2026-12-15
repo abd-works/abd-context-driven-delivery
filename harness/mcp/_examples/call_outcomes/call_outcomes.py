@@ -9,13 +9,13 @@ from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
-from harness.agent_tools.worker_process import KeptWorkerProcess, WorkerProcess
+from harness.agent_tools.worker_process import WorkerProcess
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.process.process_ending import PROCESS_ENDING
 
 
 MONTH_END_SECONDS = 2
-# The module the year and ledger audits run in a worker process.
+# The module the year audit runs in a worker process.
 _YEAR_AUDIT = "harness.mcp._examples.call_outcomes.year_audit"
 
 
@@ -35,10 +35,6 @@ class Ledger(dict):
 @agent_toolset
 class CallOutcomes:
     """Tools a host spec calls to see how the cdd server answers each outcome."""
-
-    def __init__(self) -> None:
-        # The worker the ledger audit runs in, kept between calls.
-        self._kept_auditor = KeptWorkerProcess(_YEAR_AUDIT)
 
     @mcp
     @agent_tool
@@ -121,11 +117,3 @@ class CallOutcomes:
         holds is saved then."""
         PROCESS_ENDING.when_stopping(lambda: Path(books_file).write_text("closed", encoding="utf-8"))
         return "the books close when the server is stopped"
-
-    @mcp
-    @long_call
-    @agent_tool
-    def audit_ledger(self, pid_file: str) -> str:
-        """Audit the ledger in the worker process this toolset keeps between calls, which writes its process id to
-        pid_file and runs for minutes."""
-        return f"audited with exit code {self._kept_auditor.run([pid_file])}"

@@ -1,7 +1,7 @@
 """A graph read whole for a chat's view with no saved graph to hold reads the practices the views read first, Stories
 and UX, with no rules, answers the view, and reads the rest, with the rules, after it (*ViewsFirst*, card
-6f6d1e9fadaa). These examples carry each build out in this process, as the graph's worker would, the read of the rest
-held until let go, as a worker reading a large working copy takes minutes; ``views_first_heavy_spec`` times the real
+6f6d1e9fadaa). These examples carry each build out in this process, the read of the rest held until let go, as a read
+of a large working copy takes minutes; ``views_first_heavy_spec`` times the real
 thing on this repository."""
 
 import shutil
@@ -15,7 +15,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import NodeChange
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, ChangedMeanwhile
+from harness.graph.graph_build import BuildStep
 from harness.graph.node_batch import NodeBatch
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -31,10 +31,9 @@ _EDIT_WAIT_SECONDS = 2.0
 
 
 class _BuildsInProcess:
-    """A graph's builds carried out in this process, as its worker would carry them out, each task kept; a build that
-    runs the rules on a whole read, the read of the rest, held until let go, with the graph's reads let go of meanwhile
-    when its task lets them go, as a worker's build does (*WorkerBuild*). With files_read_first, the read of the rest
-    reads the files before it is held, as a worker that read them before an edit wrote one."""
+    """A graph's builds carried out in this process, each task kept; a build that runs the rules on a whole read, the
+    read of the rest, held until let go, holding the graph's reads as every build does. With files_read_first, the read
+    of the rest reads the files before it is held."""
 
     def __init__(self, graph: Graph, files_read_first: bool = False) -> None:
         self.tasks = []
@@ -59,16 +58,8 @@ class _BuildsInProcess:
         build.run = run
 
     def _held(self, task) -> None:
-        if not task.lets_reads_go:
-            self.rest_began.set()
-            self._let_go.wait(_WAIT_SECONDS)
-            return
-        # As a worker's build lets the reads go (*WorkerBuild*): what other calls change meanwhile is read again after.
-        build, meanwhile, reads = self._graph.build, ChangedMeanwhile(), self._graph.reads.changing
-        with build.watched(meanwhile), reads.let_go():
-            self.rest_began.set()
-            self._let_go.wait(_WAIT_SECONDS)
-        build._changed_meanwhile_kept(meanwhile)
+        self.rest_began.set()
+        self._let_go.wait(_WAIT_SECONDS)
 
     def let_go(self) -> None:
         self._let_go.set()

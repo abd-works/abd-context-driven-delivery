@@ -168,15 +168,15 @@ class GraphPractices:
         for practice in self.chosen:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
-    def reopen_from(self, file: SavedGraphFile, copy: Path | None = None, move: CheckoutMove | None = None) -> SavedGraph:
+    def reopen_from(self, file: SavedGraphFile, move: CheckoutMove | None = None) -> SavedGraph:
         """Choose and hold every practice file keeps of those the graph holds, with the overlays it was saved with, each
         on the source root it was saved with, under the folder of the graph's scope, each node and edge made as its record is read
-        (``SavedGraphFile.restored_into``), the file copied to copy when named; the saved graph, without its records. With move, a file
+        (``SavedGraphFile.restored_into``); the saved graph, without its records. With move, a file
         another checkout saved, its practices' roots moved under this one as they are read (*MovedRecords*), the saved graph answered as
         that checkout saved it. ``SavedGraphUnusable`` when the file cannot be used, the graph then holding each chosen practice open with no node."""
         from harness.graph.seed_graph import MovedRecords
 
-        return self._held_from(lambda taker: file.restored_into(taker if move is None else MovedRecords(taker, move), copy), chooses=True)
+        return self._held_from(lambda taker: file.restored_into(taker if move is None else MovedRecords(taker, move)), chooses=True)
 
     def hold_file(self, path: Path) -> SavedGraph:
         """Hold exactly the practices the saved graph at path keeps, of those the graph holds, as ``hold`` holds a saved

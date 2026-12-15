@@ -11,7 +11,6 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships with the graph's overlays
 from harness.graph.graph import AppliedOverlays, Graph
-from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -166,12 +165,3 @@ with description("the patterns a graph overlays for a project"):
 
         with it("should apply the project's own pattern"):
             expect([pattern.pattern for pattern in self.graph.applied_patterns.patterns]).to(equal(["acme_domain_driven"]))
-
-        with it("should tell a worker that builds it which project its patterns are chosen among"):
-            order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
-            expect(BuildOrder.from_text(order.text).patterns_project).to(equal(self.acme.resolve()))
-
-        with it("should tell a worker that builds it which folder the graph is kept in"):
-            self.graph.kept_in = self.acme / ".sessions" / "checkout-flow"
-            order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
-            expect(BuildOrder.from_text(order.text).kept_in).to(equal(self.graph.kept_in))

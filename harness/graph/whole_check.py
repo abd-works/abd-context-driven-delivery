@@ -412,13 +412,12 @@ class WholeCheck:
         return self.held(apart).reads.read_whole(read)
 
     def let_go(self) -> None:
-        """Let go of the graph of the whole checks once no check reads it, what it holds saved, with its worker."""
+        """Let go of the graph of the whole checks once no check reads it, what it holds saved."""
         with self._reading:
             graph, self._graph, self._judged, self._kept = self._graph, None, {}, None
         if graph is None:
             return
         graph.reads.saving.wait_until_saved()
-        graph.build.stop_worker()
         graph.reads.let_go()
 
     def _opened(self) -> Graph:

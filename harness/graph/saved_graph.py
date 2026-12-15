@@ -864,34 +864,31 @@ class SavedGraphFile:
         self._hold(saved, stamp)
         return saved
 
-    def restored_into(self, taker: SavedRecordsTaker, copy: Path | None = None) -> SavedGraph:
+    def restored_into(self, taker: SavedRecordsTaker) -> SavedGraph:
         """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*); the saved graph, without
-        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own, by
-        the system, never while that copy is read: copy when named, a file no other holder writes, kept so a worker can be
-        given the graph read even once another holder, such as the cdd server a restart replaces, saves the file again
-        (#217); else one beside the file, removed once read. ``SavedGraphUnusable`` naming the reason as ``read`` does, once taker
-        took what was read before the reason was found."""
+        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own beside
+        it, by the system, never while that copy is read, and the copy is removed once read. ``SavedGraphUnusable`` naming
+        the reason as ``read`` does, once taker took what was read before the reason was found."""
         try:
             UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
-                reading, stamp = self._copied_to(copy)
+                reading, stamp = self._copied_beside()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
         try:
             saved = self._restored(reading, taker)
         finally:
-            if copy is None:
-                reading.unlink(missing_ok=True)
+            reading.unlink(missing_ok=True)
         self._hold(saved, stamp)
         return saved
 
-    def _copied_to(self, copy: Path | None) -> tuple[Path, tuple[int, int] | None]:
-        """A copy of the file, at copy when named, else beside it under a name of this read's own, with the file's time
-        and size; ``SavedGraphUnusable`` when no graph is saved, or the file cannot be copied."""
+    def _copied_beside(self) -> tuple[Path, tuple[int, int] | None]:
+        """A copy of the file beside it under a name of this read's own, with the file's time and size;
+        ``SavedGraphUnusable`` when no graph is saved, or the file cannot be copied."""
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
-        reading = copy if copy is not None else self.path.with_name(f"{self.path.name}.reading-{os.getpid()}-{threading.get_ident()}")
+        reading = self.path.with_name(f"{self.path.name}.reading-{os.getpid()}-{threading.get_ident()}")
         try:
             shutil.copyfile(self.path, reading)
         except OSError as unreadable:

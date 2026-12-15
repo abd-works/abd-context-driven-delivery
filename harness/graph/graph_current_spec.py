@@ -15,7 +15,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed
+from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.graph_manifest import content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.saved_graph import SavedGraph
@@ -25,8 +25,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A working copy of eight classes, so one changed file is far less than a quarter of what the graph reads.
 _CLASSES = [f"item_{number}" for number in range(8)]
-# What a worker that fails writes to its errors.
-_WORKER_ERRORS = "Traceback (most recent call last):\nValueError: the class cannot be read\n"
+# What a read that fails says.
+_READ_FAILURE = "the class cannot be read"
 
 
 class _BuildRun:
@@ -39,7 +39,6 @@ class _BuildRun:
         self.step = task.step
         self.saves = task.saves
         self.checks = task.checks
-        self.lets_reads_go = task.lets_reads_go
         self.named = None if named is None else [path.relative_to(folder.resolve()).as_posix() for path in named]
         self.manifest = graph.manifest
         self.from_saved = state is not None
@@ -47,7 +46,7 @@ class _BuildRun:
 
 class _RecordingBuild:
     """A graph's build that records each step it is asked to run and reads nothing; told to, it fails the next one, as
-    a worker that exits with an error does."""
+    a read that meets a file it cannot read does."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
@@ -55,10 +54,6 @@ class _RecordingBuild:
         self.fails = False
         # The changes counted, each step run counted as one, as a real build changes what the graph holds.
         self.revision = 0
-        # A recording build never builds in a worker, so a refresh beside it never reads in the server's turn.
-        self.running_apart = False
-        # Nor does a call ever wait for its worker.
-        self.worker_waiters = frozenset()
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
@@ -68,21 +63,11 @@ class _RecordingBuild:
         """A node's facts changed, which a real build counts as a change too."""
         self.revision += 1
 
-    def changed_by(self, files: list[Path], since: int) -> None:
-        """Nothing to note: this build keeps no worker's answer."""
-
-    def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
-        """Nothing to note: this build sends no worker the graph's saved file."""
-
-    def read_again_after_build(self) -> list[Path]:
-        """None: this build lets no other call change the graph while it runs."""
-        return []
-
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.runs.append(_BuildRun(self._graph, task, state))
         if self.fails:
-            raise GraphBuildFailed(1, _WORKER_ERRORS)
+            raise ValueError(_READ_FAILURE)
 
 
 def _working_copy() -> Path:
@@ -543,14 +528,14 @@ with description("a graph made current before it is read"):
             self.build.fails = True
             try:
                 self.graph.current()
-            except GraphBuildFailed:
+            except ValueError:
                 pass
             self.build.fails = False
             self.build.runs.clear()
             self.rebuilt = self.graph.current()
 
         with it("should rebuild the whole graph, saying the last refresh failed"):
-            expect(self.rebuilt).to(equal(GraphRebuilt.from_failure(GraphBuildFailed(1, _WORKER_ERRORS))))
+            expect(self.rebuilt).to(equal(GraphRebuilt.from_failure(ValueError(_READ_FAILURE))))
 
         with it("should read the whole working copy once and save it"):
             expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.READ, None, True)]))
@@ -644,7 +629,7 @@ with description("a graph made current before it is read"):
 
 
 class _ChangingElsewhere:
-    """Another call changing the graph, as a refresh in its worker does: it holds the graph's changing lock from a
+    """Another call changing the graph, as a refresh does: it holds the graph's changing lock from a
     thread of its own until it is let go."""
 
     def __init__(self, graph: Graph) -> None:

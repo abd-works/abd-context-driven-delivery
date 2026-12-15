@@ -3,7 +3,6 @@ changed since the save is read after the call answers, a batch at a time, giving
 and the graph is saved again once they are read (card 01e03b756548). The main session's saved graph was hours and 241
 files behind, since a swapped-out server never saved it, and every restart and every check after it read them again."""
 
-import errno
 import json
 import shutil
 import threading
@@ -14,9 +13,7 @@ from unittest.mock import patch
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrderNotWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.rules_not_run import RulesNotRun
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -26,7 +23,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 # Enough files kept as saved that the two changed are under a quarter of them, which a current reads whole instead.
 _KEPT = [f"shop/{name}.py" for name in ("cart", "till", "shelf", "stock", "price", "offer", "order", "refund")]
 _CHANGED = "shop/basket.py"
-# A file kept as saved that changes while the graph's worker reads it.
+# A file kept as saved that changes while the graph reads it.
 _TILL = "shop/till.py"
 # How long a thread waits for another to get where an example needs it.
 _SETTLE_SECONDS = 0.05
@@ -108,23 +105,26 @@ def _background_takes_the_reads(graph: Graph):
     return other
 
 
-def _refreshed_until_stopped(graph: Graph, file: Path) -> tuple[str, str]:
-    """Refresh file in a worker that the server's stop ends, the graph saved while the worker reads; answer the content
-    hash the save kept for file, and the name of the failure the refresh passed on."""
+class _ReadStopped(RuntimeError):
+    """The read under way stopped part way, after the graph was saved."""
+
+
+def _saved_while_refreshing(graph: Graph, file: Path) -> str:
+    """Refresh file, the graph saved while it reads; answer the content hash the save kept for file."""
     saved: list[str] = []
 
     def stopped_while_saved(_task, _state=None) -> None:
         graph.reads.save_whole()
         manifest = GraphManifest.from_record(json.loads(graph.saved_file.path.read_text(encoding="utf-8"))["manifest"])
         saved.append(manifest.file_key.state_of(_TILL).content_hash)
-        raise WorkerStopped("harness.graph.graph_worker")
+        raise _ReadStopped()
 
     with patch.object(graph.build, "run", stopped_while_saved):
         try:
             graph.reads.refresh([str(file)], apart=True, checks=False)
-        except WorkerStopped as stopped:
-            return saved[0], type(stopped).__name__
-    return saved[0], "nothing"
+        except _ReadStopped:
+            pass
+    return saved[0]
 
 
 with description("a read of a graph run in the background, such as the links an edit's read left made after it answers"):
@@ -169,56 +169,15 @@ with description("a graph caught up after a restart, saved once the catch-up is 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("saved while a refresh's worker reads a file changed since"):
+    with context("saved while a refresh reads a file changed since"):
 
         with before.all:
             self.read_before = self.graph.manifest.file_key.state_of(_TILL).content_hash
             _class_file(self.folder, _TILL, total=5)
-            self.saved_while_reading, self.stopped = _refreshed_until_stopped(self.graph, self.folder / _TILL)
+            self.saved_while_reading = _saved_while_refreshing(self.graph, self.folder / _TILL)
 
         with it("should save the file as the manifest kept it before, since the graph does not hold it yet"):
             expect(self.saved_while_reading).to(equal(self.read_before))
-
-        with context("whose worker the server's stop ended"):
-
-            with it("should pass on that the stop ended it"):
-                expect(self.stopped).to(equal("WorkerStopped"))
-
-            with it("should leave the graph not stale, since it took nothing from the worker"):
-                expect(self.graph.reads.stale_because).to(equal(None))
-
-            with it("should keep the file in its manifest as before, so the next check reads it again"):
-                expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
-
-    # Card 239bd14224e3: a worker's order write failed with 'OSError: [Errno 28] No space left on device'.
-    with context("whose refresh could not write its worker's order for lack of space"):
-
-        with before.all:
-            self.read_before = self.graph.manifest.file_key.state_of(_TILL).content_hash
-            self.refused = _refreshed_with_no_space(self.graph, self.folder / _TILL)
-
-        with it("should pass on that the order was not written"):
-            expect(self.refused).to(equal("BuildOrderNotWritten"))
-
-        with it("should leave the graph not stale, since its worker ran nothing"):
-            expect(self.graph.reads.stale_because).to(equal(None))
-
-        with it("should keep the file in its manifest as before, so the next refresh reads it again"):
-            expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
-
-
-def _refreshed_with_no_space(graph: Graph, file: Path) -> str:
-    """Refresh file in a worker whose order the disk refuses for lack of space; the name of the failure passed on."""
-
-    def order_refused(_task, _state=None) -> None:
-        raise BuildOrderNotWritten(errno.ENOSPC, "No space left on device", "order.json")
-
-    with patch.object(graph.build, "run", order_refused):
-        try:
-            graph.reads.refresh([str(file)], apart=True, checks=False)
-        except BuildOrderNotWritten as refused:
-            return type(refused).__name__
-    return "nothing"
 
 
 def _counted_builds(graph: Graph) -> list[object]:
@@ -259,7 +218,7 @@ with description("a graph that has not yet run its rules, as a catch-up's reads 
     with it("should have not yet run checks over the whole practice"):
         expect(len(self.checks_not_run_before) > 1).to(equal(True))
 
-    # Card c62eddea46ce: run in one refresh, they held the graph's worker a minute on this repository.
+    # Card c62eddea46ce: run in one refresh, they held the graph a minute on this repository.
     with it("should run them in batches, each check over the whole practice a batch of its own"):
         expect(self.batches).to(equal(len(self.checks_not_run_before) + 1))
 

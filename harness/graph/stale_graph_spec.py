@@ -11,7 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed
+from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.saved_graph import SavedGraph
@@ -20,8 +20,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _FailingRefresh:
-    """A graph's build that records each step it is asked to run and fails a refresh, as a worker that exits with an
-    error does, until it is told the next refresh works."""
+    """A graph's build that records each step it is asked to run and fails a refresh, as a read that meets a file it
+    cannot read does, until it is told the next refresh works."""
 
     def __init__(self) -> None:
         self.steps: list[BuildStep] = []
@@ -33,15 +33,11 @@ class _FailingRefresh:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
         self.revision += 1
 
-    def read_again_after_build(self) -> list[Path]:
-        """None: this build lets no other call change the graph while it runs."""
-        return []
-
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.steps.append(task.step)
         if task.step == BuildStep.REFRESH and self.refresh_fails:
-            raise GraphBuildFailed(1, "Traceback (most recent call last):\nValueError: the heading cannot be read\n")
+            raise ValueError("the heading cannot be read")
 
 
 def _graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _FailingRefresh]:
@@ -52,7 +48,7 @@ def _graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _FailingRefresh]:
     build = graph.build = _FailingRefresh()
     try:
         graph.refresh(["src/cart.py"])
-    except GraphBuildFailed:
+    except ValueError:
         pass
     return graph, build
 
@@ -79,14 +75,14 @@ with description("a graph whose refresh failed"):
             self.graph.build = _FailingRefresh()
 
         with it("should raise the failure to the caller"):
-            expect(lambda: self.graph.refresh(["src/cart.py"])).to(raise_error(GraphBuildFailed))
+            expect(lambda: self.graph.refresh(["src/cart.py"])).to(raise_error(ValueError))
 
     with context("as it is left"):
         with before.all:
             self.graph, self.build = _graph_whose_refresh_failed(self.folder)
 
         with it("should be marked stale, naming the failure"):
-            expect(self.graph.reads.stale_because.reason).to(contain("the last refresh failed: the graph build's worker process exited with 1"))
+            expect(self.graph.reads.stale_because.reason).to(contain("the last refresh failed: the heading cannot be read"))
 
     with context("that is loaded next"):
         with before.all:
@@ -97,7 +93,7 @@ with description("a graph whose refresh failed"):
             expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
 
         with it("should report that it rebuilds the whole graph, and why"):
-            expect(self.messages).to(contain("Rebuilding the whole graph: the last refresh failed: the graph build's worker process exited with 1:"))
+            expect(self.messages).to(contain("Rebuilding the whole graph: the last refresh failed: the heading cannot be read"))
 
         with it("should say why in its answer"):
             expect(self.loaded.rebuilt_because).to(contain("the last refresh failed"))

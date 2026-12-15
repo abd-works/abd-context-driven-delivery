@@ -1,8 +1,6 @@
-"""A graph's manifest while a refresh's worker reads files (*ReadsAhead*). A refresh keeps the files it reads in the
-manifest as read before its worker reads them, so a file changed while it is read is found by the next check. The graph
-holds what they say only once it takes the worker's answer, so a save meanwhile, such as a catch-up's or the one a
-server swapped out makes, keeps each of them as the manifest kept it before; and a refresh whose worker the server's stop
-ended puts them back so, since the graph never took its answer (card 4f01d4c31b2c)."""
+"""A graph's manifest while a refresh reads files (*ReadsAhead*). A refresh keeps the files it reads in the manifest as
+read before it reads them, so a file changed while it is read is found by the next check, and a save meanwhile keeps
+each of them as the manifest kept it before."""
 
 import shutil
 from pathlib import Path
@@ -26,7 +24,7 @@ def _hash_of(manifest: GraphManifest, path: Path) -> str | None:
     return state.content_hash if state is not None else None
 
 
-with description("a graph's manifest while a refresh's worker reads its files"):
+with description("a graph's manifest while a refresh reads its files"):
 
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made(prefix="reads-ahead-"))
@@ -57,12 +55,7 @@ with description("a graph's manifest while a refresh's worker reads its files"):
         with it("should keep every other file as the manifest keeps it"):
             expect(_hash_of(self.ahead.held(self.read), self.till)).to(equal(content_hash(self.till)))
 
-        with context("that the server's stop ended"):
-
-            with it("should put the files it read back as the manifest kept them before"):
-                expect(_hash_of(self.ahead.stopped(self.reading, self.read), self.cart)).to(equal(self.read_before))
-
-        with context("while a later refresh of the same file waits for the worker"):
+        with context("while a later refresh of the same file waits"):
 
             with before.each:
                 self.later = self.ahead.started([self.cart], self.read)
@@ -70,13 +63,6 @@ with description("a graph's manifest while a refresh's worker reads its files"):
 
             with it("should keep the file as the manifest kept it before the first"):
                 expect(_hash_of(self.ahead.held(self.read_again), self.cart)).to(equal(self.read_before))
-
-            with context("once the first is stopped and the later one too"):
-
-                with it("should put the file back as the manifest kept it before the first"):
-                    put_back = self.ahead.stopped(self.reading, self.read_again)
-                    self.ahead.ended(self.reading)
-                    expect(_hash_of(self.ahead.stopped(self.later, put_back), self.cart)).to(equal(self.read_before))
 
     with context("that answered"):
 

@@ -104,18 +104,3 @@ with description("a cdd server restarted while a chat's call that runs a worker 
 
         with it("should answer the chat's next call once it is back"):
             expect(self.server.held_connection({PROJECT_HEADER: self.project}).call("call-outcomes.balance", {}).content[0].text).to(equal("42"))
-
-
-with description("a cdd server restarted while a chat's call runs in the worker process the server keeps") as self:
-    with before.all:
-        _restarted_with_calls_running(self, "call-outcomes.audit_ledger")
-
-    with after.all:
-        _stopped(self)
-
-    with context("with the call still running when the wait ran out"):
-        with it("should tell the chat that its call was cut off by the restart and can be called again"):
-            expect(self.outcome.get("error", repr(self.outcome))).to(contain("call it again"))
-
-        with it("should stop the kept worker process with the server"):
-            expect(self.worker_ended).not_to(be_false)

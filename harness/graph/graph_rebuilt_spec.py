@@ -5,7 +5,6 @@ from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.explorer import GraphLoaded
-from harness.graph.graph_build import GraphBuildFailed
 from harness.graph.graph_rebuilt import GraphRebuilt
 
 
@@ -24,13 +23,13 @@ with description("a graph rebuilt whole"):
 
     with context("because a refresh failed"):
         with before.all:
-            self.rebuilt = GraphRebuilt.from_failure(GraphBuildFailed(3, "Traceback (most recent call last):\nValueError: bad heading\n"))
+            self.rebuilt = GraphRebuilt.from_failure(ValueError("bad heading\nwhile reading cart.py"))
 
         with it("should say the last refresh failed"):
             expect(self.rebuilt.reason).to(contain("the last refresh failed"))
 
         with it("should name how the build failed"):
-            expect(self.rebuilt.reason).to(contain("the graph build's worker process exited with 3"))
+            expect(self.rebuilt.reason).to(contain("bad heading"))
 
         with it("should keep the reason to one line, for the progress and the log"):
             expect(self.rebuilt.reason).not_to(contain("\n"))

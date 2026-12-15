@@ -3419,14 +3419,10 @@ class Graph(GraphExplorer):
         if self.scope.folder is None:
             return GraphSaved("")
         position = self.changes.last_position
-        revision = self.build.revision
-        # With the render stamps, which a kept worker's graph, having stamped nothing, leaves as the file holds them.
         saved = SavedGraph.from_graph(self).at_log_position(position).with_rendered(self.render_stamps.saved(self.scope.folder))
-        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
+        # The manifest of what the graph holds.
         manifest = self.reads.manifest_held
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
-        # The file now holds what the graph held as it was written, so the next build in a worker can name it.
-        self.build.saved_as(path, self.saved_file.stamp_held, revision)
         self.trim_changes_to(position)
         return GraphSaved(str(path))
 

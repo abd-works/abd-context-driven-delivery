@@ -31,7 +31,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
-# runs, and each graph held keeps its nodes in the server and a copy in its worker process.
+# runs, and each graph held keeps its nodes in the server.
 IDLE_GRAPH_SECONDS = 30 * 60
 
 if TYPE_CHECKING:
@@ -102,10 +102,6 @@ class DocumentGraph:
             finally:
                 document.unlink()
 
-    def stop_worker(self) -> None:
-        """End the worker that holds this graph's last read, as when the session makes another document graph."""
-        self._graph.build.stop_worker()
-
     def close(self) -> None:
         """Remove the folder documents' text was read from."""
         with self._lock:
@@ -168,7 +164,6 @@ class SessionGraph(WriteFailuresTold):
                     if forgotten == self._forgotten:
                         self._graph, self._was_current = made, False
                         return made
-                made.build.stop_worker()
 
     @property
     def changes(self) -> ChangeLog:
@@ -190,7 +185,7 @@ class SessionGraph(WriteFailuresTold):
 
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
-        reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
+        reading, and write the changes its file does not hold yet (``PutOffSave``): it is saved in the
         work folder, and the next ask opens it from there again. Its practices, the session's, then hold none of it, and
         nothing settles the heap whole: its practices cut the graph's ties, so reference counting frees it at once
         (``_let_go_of``)."""
@@ -200,7 +195,6 @@ class SessionGraph(WriteFailuresTold):
                 return
             self._graph = None
         graph.reads.saving.wait_until_saved()
-        graph.build.stop_worker()
         self._let_go_of(graph)
 
     def _let_go_of(self, graph: Graph) -> None:
@@ -213,18 +207,12 @@ class SessionGraph(WriteFailuresTold):
 
     def let_go(self) -> None:
         """Let go of the session, such as a spec's project being removed: wait for the save a call put off, once the
-        graph is made (``PutOffSave``), so no write is left of a folder that is going, and end the kept workers of the graph and of the graph a viewer reads
-        one file into, which otherwise ran until the collector reached the graph or the process ended: a story test's run
-        kept one for each of its 53 examples' projects at once, about 2.6 GB (card 8cb4fcca706d)."""
+        graph is made (``PutOffSave``), so no write is left of a folder that is going, and let go of its whole check."""
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
             graph.reads.saving.wait_until_saved()
-            graph.build.stop_worker()
             graph.reads.whole_check.let_go()
-        with self._alone_lock:
-            if self._alone is not None:
-                self._alone[1].stop_worker()
 
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
@@ -340,8 +328,7 @@ class SessionGraph(WriteFailuresTold):
         """Start making the session's graph current (``current``) on a thread of its own, as a chat opens the session,
         so the whole read a first view would wait for is under way before any view asks. The read takes the graph's
         reads lock as any read does, and a ``current`` asked for while it runs waits for it, then reads only what
-        changed since; a warm asked for while one runs starts nothing. call is the call that opened the session: a
-        chat's call builds in a worker process, so the server keeps answering every other chat."""
+        changed since; a warm asked for while one runs starts nothing. call is the call that opened the session."""
         with self._practices.lock:
             if self._warming is not None and self._warming.is_alive():
                 return
@@ -483,7 +470,6 @@ class SessionGraph(WriteFailuresTold):
             self._forgotten += 1
         if graph is None:
             return
-        graph.build.stop_worker()
         self._let_go_of(graph)
 
     @property
@@ -498,8 +484,6 @@ class SessionGraph(WriteFailuresTold):
         working = sorted(self._practices.working)
         with self._alone_lock:
             if self._alone is None or self._alone[0] != working:
-                if self._alone is not None:
-                    self._alone[1].stop_worker()
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 

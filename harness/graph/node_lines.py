@@ -263,17 +263,11 @@ class NodeLines:
 
     def _write_moving(self, lines: list[str], moves: list[tuple[Callable[[int], int], int]]) -> None:
         """Write lines as the file, then move the graph's nodes read from it by each of moves in turn: how it moves a
-        line, with the file's count of lines once it has. The moves are what a read of the file just written gives, so
-        they count as made by the file (``GraphBuild.changed_by``): the worker's last answer then stands for the graph
-        once it reads the file again, rather than the next refresh sending the worker the whole graph (#197)."""
+        line, with the file's count of lines once it has. The moves are what a read of the file just written gives."""
         self._texts.write(self._path, lines)
-        graph = self._node.practice.reading.graph
-        since = None if graph is None else graph.build.revision
         for line_after, last in moves:
             self._moved(line_after, last)
         self._file_read_again()
-        if graph is not None:
-            graph.build.changed_by([whole_path(self._path)], since)
 
     def _moved(self, line_after: Callable[[int], int], last: int) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
