@@ -120,6 +120,8 @@ PARTS = (
 ADDED = (
     Fact("a property shown by a getter", _DESK, "new_member", {"declaration": "first_line(): Line {property}"},
          {DESK_CARD: "+ first_line: Line\n", DESK: '    @property\n    def first_line(self) -> "Line":\n        raise NotImplementedError\n'}),
+    Fact("a relationship of a property shown by a getter, kept on its card alone", _DESK, "new_relationship", {"member": f"{_DESK}/first-line", "kind": "aggregation", "cardinality": "1"},
+         {DESK_CARD: "+ << aggregation >> first_line: Line\n\t// 1\n", DESK: '    @property\n    def first_line(self) -> "Line":\n'}, {DESK: "<< aggregation >>"}),
     Fact("a property shown by a getter, written without brackets", _DESK, "new_member", {"declaration": "{property} last_line: Line"},
          {DESK_CARD: "+ last_line: Line\n", DESK: '    @property\n    def last_line(self) -> "Line":\n        raise NotImplementedError\n'}),
     Fact("an operation its class is handed", _DESK, "new_member", {"declaration": "opened(lines: list[Line]): Desk {classmethod}"},
@@ -358,7 +360,7 @@ with description("a module's card whose seam names a class its code does not dec
 with description("an edit of a module's card it cannot take"):
     with before.all:
         self.refused = [
-            refused_with("edit_field", "shop", SHOP_MODULE, kind=Module, field=name, text=text)
+            refused_with("edit_field", "shop", SHOP_MODULE, node_kind=Module, field=name, text=text)
             for name, text in (
                 ("purpose", "Keep."),
                 ("seam_terms", "Ledger"),
@@ -446,6 +448,7 @@ with description("an edit of a member a class cannot take"):
             "an invariant an operation does not keep": refusal_of("edit_invariant", _DESK, DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
             "one of two dependencies on a class, named by the class alone": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=_DESK),
             "a dependency in words the class does not write": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=f"[calls](#{_DESK})"),
+            "a relationship of a property shown by a getter, with no card": refusal_of("new_relationship", _DESK, DESK, {file: text for file, text in FILES.items() if file != DESK_CARD}, member=f"{_DESK}/count", kind="composition"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
@@ -453,4 +456,4 @@ with description("an edit of a member a class cannot take"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
         no_rule = ("ClassPartNotEditable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), moved]))
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), no_rule, moved]))
