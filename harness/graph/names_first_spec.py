@@ -4,13 +4,16 @@ every other file that it is not read yet."""
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_empty, be_false, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
+from harness.graph.graph_build import GraphBuild
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -137,3 +140,43 @@ with description("a node opened on a graph opened by names") as self:
 
         with it("should hold what its specs observe"):
             expect(self.shop.names("bdd", "Observation")).to(equal(["holds one book"]))
+
+
+# The card asks for one graph, in the cdd server, with no helper process: a session's warm opens its graph by names
+# within a chat's call, which sent the names read to a kept worker the server then held (pid 45428, 108 MB, 2026-12-14).
+with description("a graph opened by names for a chat's call") as self:
+    with before.all:
+        self.apart: list[object] = []
+        with patch.object(GraphBuild, "_run_apart", side_effect=lambda *given: self.apart.append(given)):
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                self.shop = OpenedBookshop()
+                self.shop.opened("clean_engineering", "Module", "shop")
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read every file in the server's own process, never in a worker"):
+        expect(self.apart).to(be_empty)
+
+
+# One graph, in the cdd server, with no helper process (card baf9af6cecfc): a graph of named files read for a chat's
+# call, as DDD's domain model and BDD's specs read theirs, reads them in the server too.
+with description("a graph of named files read for a chat's call") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        self.apart: list[object] = []
+        graph = Graph(PRACTICE_CATALOGUE.create_all())
+        chat = ToolCall(request=ToolRequest(answers_a_chat=True))
+        with patch.object(GraphBuild, "_run_apart", side_effect=lambda *given: self.apart.append(given)):
+            with CALLS_BEING_ANSWERED.answering(chat):
+                graph.load_files(str(self.shop.root), ["clean_engineering"], ["shop/cart.py"], call=chat)
+        self.classes = [node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")]
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read them in the server's own process, never in a worker"):
+        expect(self.apart).to(be_empty)
+
+    with it("should hold what they declare"):
+        expect(self.classes).to(contain("Cart"))

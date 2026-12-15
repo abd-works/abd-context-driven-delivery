@@ -16,7 +16,7 @@ from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerAnswerNotWritten, WorkerBuild
+from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerAnswerNotWritten, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedPractice, file_stamp
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -53,9 +53,9 @@ with describe("a graph build asked, while it reads, whether it then runs the rul
         expect(_checking_while_read(Graph(), checks=False)).to(equal([False, False]))
 
 
-# Defect #113: a caller that did not say its call answers a chat built the whole working copy on the cdd server's own
-# thread, holding the interpreter for minutes, so every other chat's call timed out. The build now finds out for itself.
-with describe("a graph build that does not ask for a worker process"):
+# One graph, in the cdd server, with no helper process (card baf9af6cecfc): a build runs in this process whatever call
+# asks for it, and a graph opened by names reads only the files a node opened names.
+with describe("a graph build"):
     with before.each:
         self.graph = Graph()
         self.places = _where_built(self.graph)
@@ -67,65 +67,10 @@ with describe("a graph build that does not ask for a worker process"):
             expect(self.places).to(equal(["in process"]))
 
     with context("while a chat's call is being answered on its thread"):
-        with it("runs in a worker process, so the server keeps answering every other chat"):
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(self.task)
-            expect(self.places).to(equal(["worker"]))
-
-    # A save that writes a story's lines refreshes two or three files, and a worker took the whole graph to read them
-    # and handed it back, which took longer than the edit. Reading a few files holds the interpreter for milliseconds.
-    with context("that refreshes a few files with no rules to run, while a chat's call is being answered"):
-        with it("runs in this process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md", "b.md"])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["in process"]))
-
-    # Card b1069f11a6e8: the files other calls changed while a validate's worker built were read again on the server's
-    # thread, two code files linking every call over the code index while every other chat waited.
-    with context("that reads again a few files other calls changed while its worker built, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
-            expect(self.places).to(equal(["worker"]))
-
-    with context("that reads again a few files other calls changed meanwhile, for a call made in process that answers no chat"):
-        with it("runs in this process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
-            self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
-            expect(self.places).to(equal(["in process"]))
-
-    with context("that refreshes more files than a call can read in a moment, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), [f"{index}.md" for index in range(FILES_REFRESHED_IN_PROCESS + 1)])
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["worker"]))
-
-    # Debug 2026-12-08 (#165): an edit read its story map again after an outside change, two files, in the server's
-    # turn, and Stories read its whole working copy for them, holding the interpreter for over 60 seconds.
-    with context("that refreshes a few files a practice reads with its whole working copy, while a chat's call is being answered"):
-        with it("runs in a worker process"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["story-map.md"])
-            self.graph.practices.named("stories").reading.reads_whole_for = lambda files: True
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
-            expect(self.places).to(equal(["worker"]))
-
-    with context("that refreshes a few files and runs the rules on them, while a chat's call is being answered"):
-        with it("runs in a worker process, since the rules can run over the whole graph"):
-            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md"])
+        with it("runs in this process, since there is no helper process"):
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
                 self.graph.build.run(BuildTask(BuildStep.REFRESH))
-            expect(self.places).to(equal(["worker"]))
-
-    with context("while a call made in process, which answers no chat, is being answered"):
-        with it("runs in this process"):
-            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=False))):
-                self.graph.build.run(self.task)
             expect(self.places).to(equal(["in process"]))
-
 
 
 class _RecordingOverlay:
@@ -889,18 +834,20 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
             expect(self.read).to(equal([]))
 
+    # UX and BDD read after Stories: UX links its screens to stories and steps, and BDD links each block to the nodes its
+    # links name, stories among them (4ee2db3ef), so each reads again once Stories holds other nodes.
     with context("that names a story map drawn as a drawio diagram, as a render writes one"):
         with it("reads again Stories, which reads it, and those that read after it, never Clean Engineering's code"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
                 self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     with context("that names a story map in a .context, as a render of the map reads it first"):
         # Issue #140: DDD reads no story map, so a refresh of one no longer reads DDD's documents again.
         with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code or DDD's documents"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
                 self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Issue #165: Stories links each epic to the modules its steps reach, an edge Clean Engineering's module holds, so a
     # refresh of the map dropped it and read all of Clean Engineering's code again, though Stories makes the edge again.
@@ -912,7 +859,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             module = clean.add_file("Module", "src", "src")
             self.graph.edges.relate("usedBy", module, epic)
             self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
-            expect(self.read).to(equal(["stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Card 2f5349326f11: a practice read again only because it reads after one that was is read to link to it again, so
     # when that one holds what it held, as after a comment added to a code file, the read would give it again.
@@ -1418,40 +1365,6 @@ def _built_apart(graph: Graph, answered: Callable[[WorkerBuild], None]) -> None:
             graph.build.run(BuildTask(BuildStep.REFRESH, apart=True, stays_apart=True))
     finally:
         WorkerBuild.carry_out = carry_out
-
-
-# Card 6f44516a7acf: every build carried out apart gave the frozen graph back to the collector and walked it whole, 1.2 s
-# of a one-file check on this repository, for the few nodes the worker's changes replaced.
-with describe("the heap after a build carried out apart"):
-    with before.each:
-        self.root = Path(SPEC_FOLDERS.made())
-        (self.root / "src").mkdir()
-        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
-        self.graph = _loaded(self.root)
-        before_change = SavedGraph.from_graph(self.graph)
-        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
-        self.changes = GraphChanges.between(before_change, SavedGraph.from_graph(_loaded(self.root)))
-
-    with after.each:
-        shutil.rmtree(self.root, ignore_errors=True)
-
-    with context("whose worker answered only the changes of a few nodes"):
-        with it("should settle only what was made since the last settle"):
-            with _Settles() as made:
-                _built_apart(self.graph, lambda build: build._take(self.changes))
-            expect(made).to(equal(["new"]))
-
-    with context("whose worker's changes, with those since the last whole settle, replaced more nodes than are worth keeping"):
-        with it("should settle the whole heap, so the nodes they replaced are freed"):
-            with _Settles() as made, patch("harness.graph.graph_build.NODES_REPLACED_WORTH_SETTLING", 1):
-                _built_apart(self.graph, lambda build: build._take(self.changes))
-            expect(made).to(equal(["whole"]))
-
-    with context("whose worker answered the whole graph"):
-        with it("should settle the whole heap"):
-            with _Settles() as made:
-                _built_apart(self.graph, lambda build: build._graph.practices.hold(SavedGraph.from_graph(self.graph)))
-            expect(made).to(equal(["whole"]))
 
 
 # Card 1fe90e0e984f: a refresh in the server's own process, as a view's read of drawings changed by hand, read most of the

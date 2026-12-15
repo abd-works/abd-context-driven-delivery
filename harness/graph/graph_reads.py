@@ -305,9 +305,11 @@ class GraphReads:
                 files = sorted({path.resolve() for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
                 graph.scope = LoadScope(folder, files, over_whole=True)
                 manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
+                # Opened by names before the names are read, so this read, as every later one, runs in this process
+                # even for a chat's call, never in a kept worker.
+                self.opened_by_names = True
                 graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
             graph.manifest = manifest
-            self.opened_by_names = True
             self._folders_named = self._folders_held()
 
     def _folders_held(self) -> list[Path]:

@@ -1263,22 +1263,13 @@ class GraphBuild:
         return self._shape
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
-        """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a
-        worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
-        thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
-        chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
-        anyone (defect #113). A refresh of a few files that runs no rules reads in this process even then, as a save
-        that writes a story's lines asks, since a worker takes the whole graph and hands it back for a read of
-        milliseconds, even when it asked to run apart: a view checking the few files of the nodes it shows, after an
-        edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back. A worker's
-        build, whose answer the graph's nodes are made again from, and a read of the whole working copy settle the heap
-        after it (*SettledHeap*), and so does a refresh in this process that read a good part of the graph again, so the
-        edits after it are never held by a collection walking the graph."""
+        """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now, in
+        this process: there is one graph, in the cdd server, with no helper process (card baf9af6cecfc), and a graph
+        opened by names reads only the files a node opened names. A read of the whole working copy, and a refresh that
+        read a good part of the graph again, settle the heap after it (*SettledHeap*), so the edits after it are never
+        held by a collection walking the graph."""
         named = self.graph.scope.named
         self._noted_meanwhile(None if named is None else list(named))
-        if not self.graph.reads.opened_by_names and (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
-            self.heap_settled(self._run_apart(task, state))
-            return
         self._run_in_process(task, state)
         if task.step is BuildStep.READ:
             self.heap_settled()
