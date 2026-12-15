@@ -729,6 +729,10 @@ class GraphReads:
                 rebuilt = self._names_read_again(folder)
                 self._unchecked -= set(practices or graph.practices.roots_by_key)
         self.open_files(files or [])
+        if practices is None:
+            # A call naming no practice, such as a view drawing the whole graph, finds every practice linked.
+            with self.taken():
+                self._owed_links_made()
         return rebuilt
 
     def _names_read_again(self, folder: Path) -> GraphRebuilt | None:
@@ -1009,7 +1013,8 @@ class GraphReads:
             self._graph.manifest = check.manifest
             return
         project = check.manifest.project
-        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), check.manifest)
+        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, apart=apart, checks=False, links_after=self._links_after(False)), check.manifest)
+        self._owed_links_after_answer()
 
     @contextmanager
     def unchanging(self, practices: list[str] | None) -> Iterator[None]:
@@ -1103,9 +1108,60 @@ class GraphReads:
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
-        is off, as for a view that shows no violations."""
+        is off, as for a view that shows no violations. On a graph opened by names a refresh that runs no rule, as an
+        edit's read of the files it opens or writes for a chat's call, reads only the practices that may read them, and
+        the links of the practices that read after those are made after the call answers (*LinksOwed*)."""
         with self.taken():
-            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+            loaded = self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks, links_after=self._links_after(checks)))
+            self._owed_links_after_answer()
+            return loaded
+
+    def _links_after(self, checks: bool) -> bool:
+        """Whether a refresh running the rules as checks says reads only the practices its files name, the links of the
+        rest made after the call answers: one for a chat's call on a graph opened by names that runs no rule, as an
+        edit's read of the files it opens. Any other caller, such as a spec or a command, waits for its own read, so it
+        reads every practice in one build."""
+        return self.opened_by_names and not checks and answers_a_chat()
+
+    def _owed_links_after_answer(self) -> None:
+        """Have the links refreshes for edits owe made (*LinksOwed*): for a chat's call, on a thread of its own once the
+        call lets the graph's reads go, giving way to every call waiting for them, so an edit answers without reading
+        every practice that links to the file it opened (card 68a06042552d); for any other caller, such as a spec or a
+        command, at once, so its next read finds every practice linked. Only a graph opened by names owes links."""
+        if not self.opened_by_names:
+            return
+        owed = self._graph.build.links_owed
+        if not owed.owed:
+            return
+        if not answers_a_chat():
+            self._owed_links_made()
+            return
+        if owed.starts_thread():
+            threading.Thread(target=self._owed_links_made_in_background, name="links owed after an edit's answer", daemon=True).start()
+
+    def _owed_links_made_in_background(self) -> None:
+        """Make the links owed, in the background (``in_background``), once no call waits for the graph's reads; a graph
+        let go of meanwhile owes nothing any more."""
+        try:
+            with BACKGROUND_RUNS.running("links owed, linking the practices an edit's read left to what it read"), self.in_background(), self.taken():
+                self.give_way()
+                self._owed_links_made()
+        except GraphLetGo:
+            self._graph.build.links_owed.dropped()
+
+    def _owed_links_made(self) -> None:
+        """Read again, in one build over the files the refreshes for edits read, every practice that owes its links
+        (*LinksOwed*, ``BuildStep.LINK``), running no rule, holding the graph's reads. None owing, as on any graph not
+        opened by names, nothing is read."""
+        graph = self._graph
+        if not self.opened_by_names or not graph.build.links_owed.owed:
+            return
+        owed = graph.build.links_owed
+        try:
+            graph.scope = graph.scope.refreshing([str(path) for path in owed.files])
+            self._build_or_mark_stale(BuildTask(BuildStep.LINK, checks=False))
+        finally:
+            owed.settled()
 
     def catch_up(self) -> None:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call
@@ -1525,6 +1581,9 @@ class GraphReads:
         (*RefreshedFiles*): the graph already holds them so. An overlay whose folder is gone, as a project's renamed
         pattern folder leaves it, is no longer applied, and its folder is read again with paths, so its nodes drop."""
         graph = self._graph
+        if not task.links_after:
+            # A refresh that runs the rules, or reads for anything but an edit, finds every practice linked first.
+            self._owed_links_made()
         # A read is of the files on disk, so a batch of edits holding its writes writes them first.
         graph.file_texts.write_held()
         scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])

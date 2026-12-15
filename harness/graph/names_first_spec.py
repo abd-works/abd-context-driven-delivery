@@ -3,7 +3,9 @@ down to stories, modules, bounded contexts, aggregates and screens, from the few
 every other file that it is not read yet."""
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 from unittest.mock import patch
 
 from expects import be_empty, be_false, be_true, contain, equal, expect
@@ -14,6 +16,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import GraphBuild
+from harness.graph.practice_reading import PracticeReading
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -181,6 +184,88 @@ with description("a graph of named files read for a chat's call") as self:
 
     with it("should hold what they declare"):
         expect(self.classes).to(contain("Cart"))
+
+
+class PracticesRead:
+    """The key of each practice whose reading reads, in order, while a block runs."""
+
+    def __init__(self) -> None:
+        self.keys: list[str] = []
+        self._read = PracticeReading.read
+
+    @contextmanager
+    def counted(self) -> Iterator[None]:
+        with patch.object(PracticeReading, "read", side_effect=lambda reading: self.keys.append(reading.practice.key) or self._read(reading), autospec=True):
+            yield
+
+
+# Card 68a06042552d (issue #238): an edit that opened a file the graph had not read read again, before it answered, every
+# practice that reads after the file's own, to link them to what the file holds: a code file read DDD, Stories, UX and
+# BDD again, 1.9 s on this repository's graph, 4.8 s once a session had opened 352 files, and a story test read DDD and
+# UX. The lead's choice: only the practices that may read the file read it before the edit answers, and every other
+# practice's links are made after the answer.
+with description("a file a chat's edit opens on a graph opened by names") as self:
+    with context("that is code") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                self.before_answer = list(self.read.keys)
+                self.shop.graph.build.links_owed.wait_until_made()
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read only Clean Engineering before the edit answers"):
+            expect(self.before_answer).to(equal(["clean_engineering"]))
+
+        with it("should hold the file's classes when the edit answers"):
+            expect(self.shop.names("clean_engineering", "OoadClass")).to(contain("Cart"))
+
+        with it("should read every practice that links to the code after the edit answers"):
+            expect(self.read.keys[len(self.before_answer):]).to(contain("ddd", "stories", "ux"))
+
+    with context("that is a story's scenarios") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    self.shop.graph.reads.open_path("stories", "sell-books/fill-cart/add-book-to-cart/add-one-book")
+                self.before_answer = list(self.read.keys)
+                self.shop.graph.build.links_owed.wait_until_made()
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read no practice that only links to Stories before the edit answers"):
+            expect(self.before_answer).not_to(contain("ux"))
+
+        with it("should hold the story's scenarios when the edit answers"):
+            expect(self.shop.names("stories", "Scenario")).to(equal(["Add one book"]))
+
+        with it("should read UX's links after the edit answers"):
+            expect(self.read.keys[len(self.before_answer):]).to(contain("ux"))
+
+
+with description("a file opened on a graph opened by names for no chat's call") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        self.read = read = PracticesRead()
+        with read.counted():
+            self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+
+    with after.all:
+        self.shop.removed()
+
+    # A spec or a command waits for its own read, so its next read finds every practice linked to the file.
+    with it("should read every practice that links to the code before it returns"):
+        expect(self.read.keys).to(contain("clean_engineering", "ddd", "stories", "ux"))
+
+    with it("should owe no practice its links"):
+        expect(self.shop.graph.build.links_owed.owed).to(be_false)
 
 
 # Card d28752e68380: every edit reads its file again, which gives the graph a new manifest, and UX asks of each story a

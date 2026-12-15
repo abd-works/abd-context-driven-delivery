@@ -39,7 +39,7 @@ def _checking_while_read(graph: Graph, checks: bool) -> list[bool]:
     """Whether graph's build says it runs the rules, asked while a refresh that runs them as checks says reads its files,
     and once it is done; the read is stood in for, so no file is read."""
     said: list[bool] = []
-    with patch.object(graph.build, "_carry_out", lambda step, checks, rules_batch: said.append(graph.build.checking)):
+    with patch.object(graph.build, "_carry_out", lambda task: said.append(graph.build.checking)):
         graph.build._build(BuildTask(BuildStep.REFRESH, checks=checks), None)
     return [*said, graph.build.checking]
 
@@ -1165,7 +1165,7 @@ def _saved_again(graph: Graph) -> None:
 with describe("a graph build that saves the graph it built"):
     with before.each:
         self.graph = Graph()
-        self.graph.build._carry_out = lambda step, checks=True, rules_batch=None: None
+        self.graph.build._carry_out = lambda task: None
 
     with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
         with before.each:

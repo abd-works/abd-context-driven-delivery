@@ -41,6 +41,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.idle_worker import IdleWorkerStop
 from harness.graph.json_parts import JsonParts
+from harness.graph.links_owed import LinksOwed
 from harness.graph.load_scope import LoadScope
 from harness.graph.overlays_read import OverlaysRead
 from harness.graph.earlier_reads import EarlierReads
@@ -99,13 +100,15 @@ NODES_READ_AGAIN_WORTH_SETTLING = 1_000
 class BuildStep(str, Enum):
     """What a build does with the graph it is given: read the working copy into it and run the rules (``read``); drop
     the nodes of the files in scope, read those files again, and run the rules (``refresh``); only run the rules on
-    what it holds (``check``), as a graph read back from ``graph.json`` does; or read the names alone, from the files in
-    scope that hold them, and run no rule (``names``)."""
+    what it holds (``check``), as a graph read back from ``graph.json`` does; read the names alone, from the files in
+    scope that hold them, and run no rule (``names``); or read again, over the files in scope and dropping none of their
+    nodes, the practices refreshes for edits left owing their links (``link``, *LinksOwed*), running no rule."""
 
     NAMES = "names"
     READ = "read"
     REFRESH = "refresh"
     CHECK = "check"
+    LINK = "link"
 
 
 class GraphBuildFailed(RuntimeError):
@@ -198,7 +201,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False, links_after: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -220,12 +223,15 @@ class BuildTask:
         # the rest after them does (*ViewsFirst*): the graph holds those practices whole for their views and their
         # edits while its worker reads, so it lets the reads go as a refresh does (``lets_reads_go``).
         self.beside_views = beside_views
+        # Whether a refresh reads again only the practices its files name, as one made for an edit on a graph opened by
+        # names does, the practices that read after them owing their links until the edit answered (*LinksOwed*).
+        self.links_after = links_after
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
         built: in a worker however few the files, whenever a build for this call goes to one, so a chat's call never
         reads them on a server thread, where a few code files link every call over the code index (card b1069f11a6e8)."""
-        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, stays_apart=True)
+        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, stays_apart=True, links_after=self.links_after)
 
     @property
     def lets_reads_go(self) -> bool:
@@ -1060,6 +1066,8 @@ class GraphBuild:
         self._shape = 0
         # The overlays the last builds read, kept while the graph has not changed since (*OverlaysRead*).
         self._overlays_read = OverlaysRead()
+        # The practices refreshes for edits left unread, whose links are made after the edit answers.
+        self.links_owed = LinksOwed()
         # What the last build carried out in this process saved, when it saved the graph: a kept worker notes it for
         # the cdd server, which counts the save as its own (``_worker_saved``).
         self.saved_to: GraphFileWritten | None = None
@@ -1454,7 +1462,7 @@ class GraphBuild:
         self._warming = task.warms
         self._checking = task.checks
         try:
-            self._carry_out(task.step, task.checks, task.rules_batch)
+            self._carry_out(task)
             self._warming = False
             self._finish(task)
         finally:
@@ -1537,7 +1545,7 @@ class GraphBuild:
         answer, files = edited
         return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp, EditedNodes.of_paths(graph, files, self._answer.root_facts_held))
 
-    def _carry_out(self, step: BuildStep, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN) -> None:
+    def _carry_out(self, task: BuildTask) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
         a refresh first drops the nodes read from the files in scope, reads again only the practices those files can
         change, or every practice for a file that is gone (``_read_again``), then checks the node rules again only on the nodes its change reaches (*RuleReach*),
@@ -1548,7 +1556,10 @@ class GraphBuild:
         place is placed when a reader first reads a node's place in it (``Node.parent``), never all of them first: the
         first refresh after a start placed every practice's tree, about 2 s on this repository, though it read none of
         them (card 2f5349326f11). A step that checks nothing (checks off) reads and runs no rule; a refresh runs of what the
-        rules have not yet run what rules_batch says (*RulesBatchNotYetRun*)."""
+        rules have not yet run what rules_batch says (*RulesBatchNotYetRun*). A refresh made for an edit on a graph opened
+        by names (``links_after``) reads only the practices its files name, and the practices that read after them owe
+        their links (*LinksOwed*), which a link step reads again over the same files, dropping nothing."""
+        step = task.step
         since = self.revision
         self.changed()
         self._reach = None
@@ -1556,6 +1567,9 @@ class GraphBuild:
             self._check()
             return
         self.graph.schema_edges.syncs = False
+        if step in (BuildStep.NAMES, BuildStep.READ):
+            # Every practice is read again, so none owes its links any more.
+            self.links_owed.dropped()
         if step is BuildStep.NAMES:
             self._read_names()
             return
@@ -1567,11 +1581,16 @@ class GraphBuild:
             reach = self._reach = RuleReach(self.graph)
             for practice in self.graph.practices.opened.values():
                 practice.reading.refresh_begins(files)
-            read = self._read_again(files, self._forget(files))
-        self._read_working_copy(reach, read, checks, rules_batch)
+            read = self._read_again(files, self._forget(files), task.links_after)
+        elif step is BuildStep.LINK:
+            reach = self._reach = RuleReach(self.graph)
+            read = self._owed_read_again(files)
+        self._read_working_copy(reach, read, task.checks, task.rules_batch)
+        if read is not None:
+            self.links_owed.owe([practice.key for practice in read.owed], files)
         opened = self.graph.practices.opened.values()
         self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
-        if step is BuildStep.REFRESH:
+        if step in (BuildStep.REFRESH, BuildStep.LINK):
             # A refresh in this process, as an edit's save of a few files runs, changed only what those files hold.
             self.changed_by(self.graph.scope.named or [], since)
 
@@ -1657,7 +1676,7 @@ class GraphBuild:
         ends = [end for end in (edge.parent, edge.child) if id(end) in dropped and end.practice is not None and end.practice is not practice]
         return bool(ends) and all(type(practice) in end.practice.reading.reads_after for end in ends)
 
-    def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> PracticesReadAgain:
+    def _read_again(self, files: list[Path], changed: set[PracticeGuidance], links_after: bool = False) -> PracticesReadAgain:
         """The open practices a refresh of files reads again, in reading order: each whose reading made what the refresh
         dropped (changed), each that may read one of files (``PracticeReading.may_read``), and each that reads after one
         of those, whose links to it are worked out again. Every other practice keeps what it holds, since its read would
@@ -1667,7 +1686,8 @@ class GraphBuild:
         a story test deleted since a restarted server's graph was saved reads no code again (card b9893a823107); a
         practice may have read it into the facts of a node of another file, as a module's facts name the code files in
         its folder, and such a practice reads a file of that name. A folder that is gone reaches every practice, since
-        what was under it is no longer there to name."""
+        what was under it is no longer there to name. With links_after, only the practices named are read, and the
+        others owe their links (``PracticesReadAgain.owed``)."""
         ordered = self._in_reading_order()
         if any(not Path(path).exists() and not Path(path).suffix for path in files):
             return PracticesReadAgain(ordered, set(ordered))
@@ -1680,7 +1700,17 @@ class GraphBuild:
                 read.append(practice)
             elif any(found in read for found in earlier if found is not None):
                 read.append(practice)
-        return PracticesReadAgain(read, named)
+        return PracticesReadAgain(read, named, links_after)
+
+    def _owed_read_again(self, files: list[Path]) -> PracticesReadAgain:
+        """The practices that owe their links (*LinksOwed*), taken from it, in reading order, each read again over files,
+        which a refresh read for an edit: each begins a refresh of files, as it would have in that refresh, but none of
+        their nodes is dropped, since the refresh read them."""
+        owed = set(self.links_owed.taken())
+        read = [practice for practice in self._in_reading_order() if practice.key in owed]
+        for practice in read:
+            practice.reading.refresh_begins(files)
+        return PracticesReadAgain(read, set(read))
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -1772,18 +1802,38 @@ class PracticesReadAgain:
     a comment added to a code file read Stories, DDD and BDD again over every story, term and spec, most of a second,
     to link each again as it was (card 2f5349326f11)."""
 
-    def __init__(self, practices: list[PracticeGuidance], named: set[PracticeGuidance]) -> None:
+    def __init__(self, practices: list[PracticeGuidance], named: set[PracticeGuidance], links_after: bool = False) -> None:
         self.practices = practices
         self.named = named
+        # Whether only the practices named are read, those it would read for their links owing them (*LinksOwed*).
+        self.links_after = links_after
+        # The practices this read left owing their links.
+        self.owed: list[PracticeGuidance] = []
 
     def read(self, reach: RuleReach | None, overlay_facts: frozenset[str]) -> None:
         """Read each practice again, but one read only for those it reads after, when none of them changed; the facts
-        the graph's overlays write once every practice has read (overlay_facts) are not counted as changed."""
+        the graph's overlays write once every practice has read (overlay_facts) are not counted as changed. When the
+        links come after, a practice read only for its links is not read, and owes them, as does every practice that
+        reads after one that owes them."""
         read: list[PracticeGuidance] = []
         for practice in self.practices:
-            if practice in self.named or reach is None or not self._left_as_it_was(practice, reach, read, overlay_facts):
+            if practice in self.named:
                 practice.reading.read()
                 read.append(practice)
+            elif reach is None or not self._left_as_it_was(practice, reach, read, overlay_facts) or self._reads_after_owed(practice):
+                self._read_or_owed(practice, read)
+
+    def _read_or_owed(self, practice: PracticeGuidance, read: list[PracticeGuidance]) -> None:
+        """Read practice again for its links, or note that it owes them when the links come after."""
+        if self.links_after:
+            self.owed.append(practice)
+            return
+        practice.reading.read()
+        read.append(practice)
+
+    def _reads_after_owed(self, practice: PracticeGuidance) -> bool:
+        """Whether practice reads after a practice that owes its links, so its own links to it wait with them."""
+        return any(type(owing) in practice.reading.reads_after for owing in self.owed)
 
     def _left_as_it_was(self, practice: PracticeGuidance, reach: RuleReach, read: list[PracticeGuidance], overlay_facts: frozenset[str]) -> bool:
         """Whether the refresh changed nothing practice reads of each practice it reads after that was read again, as
