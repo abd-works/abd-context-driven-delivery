@@ -1,0 +1,214 @@
+import type { CddApi } from '@cdd/cdd-shared';
+import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
+
+// The kinds of UI that open as windows of their own and follow each other.
+const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'practice-explorer'] as const;
+export type WindowKind = (typeof WINDOW_KINDS)[number];
+
+// A file a person selected, or the lines of it a selected node covers, with that node's id.
+export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: string };
+
+// What a person selected in a window: the graph's nodes, by the ids every window reads from the session's graph, and
+// the files and lines they sit in, so a window that shows files and not nodes can follow it too.
+export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
+
+// How often a window asks the hub what it should follow. A second keeps the windows in step as a person works.
+export const FOLLOW_EVERY_MILLISECONDS = 1_000;
+// How many asks in a row may fail before the window shows it: a cdd server restarting, as cdd.restart or a repin
+// restarts it, refuses the asks made while it is down, and the ask a second after it answers again. Ten failed in a row
+// is a server that is not coming back, as the chat bar counts its check-ins.
+export const FAILED_FOLLOWS_SHOWN = 10;
+
+// What a window does with what another said, and the id of the window that said it.
+type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
+
+// One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
+// what a person selected in it, and follows what the hub answers it should, which the hub decides from
+// whether synchronization is on and the parent a person chose. What a window does while it follows another is never
+// said back to the others, so two windows never answer each other for ever.
+export class WindowSync {
+  readonly windows: WindowsClientGenerated;
+  readonly id: string;
+  private version = 0;
+  private following = 0;
+  private failedFollows = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private last: WindowsData | null = null;
+  private hasJoined = false;
+  private isStarted = false;
+  private readonly listeners = new Set<() => void>();
+  private readonly followers = { selection: [] as Follower<SyncedSelection>[] };
+
+  constructor(
+    api: CddApi,
+    readonly kind: WindowKind,
+    readonly title: string,
+    private readonly failed: (reason: string) => void,
+    id: string = windowIdOf(kind),
+  ) {
+    this.windows = new WindowsClientGenerated(api);
+    this.id = id;
+  }
+
+  // The hub as it last answered: whether the windows follow each other, the parent, and the windows open.
+  get state(): WindowsData | null {
+    return this.last;
+  }
+
+  // Whether the pane or window called window drives the others, such as the Content Viewer beside it in this page:
+  // while synchronization is on and no parent is chosen, or the parent is that window. Until the hub first answers,
+  // every window drives, as the hub starts with synchronization on and no parent.
+  drives(window: string): boolean {
+    const state = this.last;
+    return !state || (state.is_on && (!state.parent || state.parent === window));
+  }
+
+  // A view subscribes here to draw the hub's state whenever it answers again; the answer unsubscribes.
+  onChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  // Joins the project's windows and follows them until the answer is called, which leaves them. A join that fails, as
+  // while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
+  start(): () => void {
+    this.isStarted = true;
+    void this.keepFollowing('Joining the other windows', () => this.rejoin()).finally(() => this.schedule());
+    const leave = () => void this.windows.leave(this.id);
+    const comeBack = () => {
+      if (document.visibilityState === 'visible') void this.keepFollowing('Following the other windows', () => this.followNow());
+    };
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', comeBack);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', comeBack);
+      this.isStarted = false;
+      if (this.timer) clearTimeout(this.timer);
+      leave();
+    };
+  }
+
+  // A person selected nodes or files in this window.
+  selected(selection: SyncedSelection): void {
+    this.say('selection', selection);
+  }
+
+  onSelection(follower: Follower<SyncedSelection>): () => void {
+    return this.add(this.followers.selection, follower);
+  }
+
+  // Turns synchronization on or off for every window of the project.
+  async turn(isOn: boolean): Promise<void> {
+    await this.attempt('Turning synchronization across windows', () => this.answered(this.windows.turn(isOn)));
+  }
+
+  // Chooses the window that drives the others' selection; none, and every window drives the others.
+  async chooseParent(window: string): Promise<void> {
+    await this.attempt('Choosing the window that drives the others', () => this.answered(this.windows.chooseParent(window)));
+  }
+
+  // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Joining
+  // again tells the hub this window is still open and answers which others are.
+  async followNow(): Promise<void> {
+    if (!this.hasJoined) return this.rejoin();
+    await this.answered(this.windows.join(this.id, this.kind, this.title));
+    const messages = (await this.windows.since(this.id, this.version)) ?? [];
+    for (const message of messages) await this.follow(message);
+  }
+
+  // The first join answers the version the window starts from, so it follows only what is said after it opened.
+  private async rejoin(): Promise<void> {
+    const joined = await this.answered(this.windows.join(this.id, this.kind, this.title));
+    if (!joined) return;
+    this.version = joined.version;
+    this.hasJoined = true;
+  }
+
+  private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {
+    const answer = await asked;
+    if (!answer) return null;
+    this.last = answer.toJSON();
+    for (const listener of this.listeners) listener();
+    return this.last;
+  }
+
+  private say(topic: string, payload: unknown): void {
+    if (this.following > 0) return;
+    void this.attempt(`Telling the other windows of a ${topic}`, () => this.windows.publish(this.id, topic, JSON.stringify(payload)));
+  }
+
+  private async follow(message: WindowMessageData): Promise<void> {
+    this.version = Math.max(this.version, message.version);
+    if (message.topic !== 'selection') return;
+    const payload = JSON.parse(message.payload || '{}');
+    const followers: Follower<never>[] = this.followers.selection;
+    this.following += 1;
+    try {
+      for (const follower of followers) await follower(payload as never, message.window);
+    } finally {
+      this.following -= 1;
+    }
+  }
+
+  private schedule(): void {
+    if (!this.isStarted) return;
+    this.timer = setTimeout(() => {
+      void this.keepFollowing('Following the other windows', () => this.followNow()).then(() => {
+        this.schedule();
+      });
+    }, FOLLOW_EVERY_MILLISECONDS);
+  }
+
+  private add<Payload>(followers: Follower<Payload>[], follower: Follower<Payload>): () => void {
+    followers.push(follower);
+    return () => {
+      followers.splice(followers.indexOf(follower), 1);
+    };
+  }
+
+  // An ask the window makes by itself, every second: one that fails is made again at the next second, and shows only
+  // once asks have failed FAILED_FOLLOWS_SHOWN times in a row, with the last one's reason, so a restart passes unseen.
+  private async keepFollowing(what: string, work: () => Promise<unknown>): Promise<void> {
+    try {
+      await work();
+      this.failedFollows = 0;
+    } catch (cause) {
+      this.failedFollows += 1;
+      if (this.failedFollows !== FAILED_FOLLOWS_SHOWN) return;
+      this.failed(`${what} failed ${FAILED_FOLLOWS_SHOWN} times in a row: ${reasonOf(cause)}`);
+    }
+  }
+
+  // Something a person did, such as turning synchronization on: a failure shows at once.
+  private async attempt(what: string, work: () => Promise<unknown>): Promise<void> {
+    try {
+      await work();
+    } catch (cause) {
+      this.failed(`${what} failed: ${reasonOf(cause)}`);
+    }
+  }
+}
+
+function reasonOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+const idKeyOf = (kind: WindowKind): string => `cdd-window-id:${kind}`;
+
+// Whether window is a pane of this page, whose panes show one selection already.
+export function isPaneOfThisPage(window: string): boolean {
+  return WINDOW_KINDS.some((kind) => sessionStorage.getItem(idKeyOf(kind)) === window);
+}
+
+// A window keeps its id while its tab is open, across a reload, so the hub does not count it twice.
+function windowIdOf(kind: WindowKind): string {
+  const key = idKeyOf(kind);
+  const kept = sessionStorage.getItem(key);
+  if (kept) return kept;
+  const made = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
+  sessionStorage.setItem(key, made);
+  return made;
+}

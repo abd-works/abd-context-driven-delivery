@@ -382,6 +382,7 @@ const calls: { operation: string; body: Record<string, unknown> }[] = [];
 const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
 
 beforeEach(() => {
+  Object.assign(hub, { is_on: true, parent: '' });
   calls.length = 0;
   answeredInstead.clear();
   foldMarks.names = [];
@@ -775,7 +776,7 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress')).toEqual([
+  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
     'load_practice_roots',
     'explorer_trees',
     'filter_choices',
@@ -1037,7 +1038,18 @@ function operationOf(url: string, init?: RequestInit): string {
   return last.replace(/-/g, '_');
 }
 
+// The project's windows, which the page joins and asks what to follow (harness/windows): alone here, so nothing. The
+// hub starts synchronized with no window driving; a spec sets it as the Synchronize windows bar would.
+const WINDOW_OPERATIONS = ['join', 'leave', 'turn', 'choose_parent', 'publish'];
+const hub = { is_on: true, parent: '' };
+
 function answer(operation: string, body: Record<string, unknown>): unknown {
+  if (WINDOW_OPERATIONS.includes(operation)) {
+    return { ...hub, version: 0, windows: [] };
+  }
+  if (operation === 'since') {
+    return [];
+  }
   if (operation === 'filter_choices') {
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
@@ -1165,6 +1177,28 @@ describe('a node chosen in the Knowledge Graph app', () => {
     const viewer = document.querySelector<HTMLElement>('.content-viewer')!;
     const order = [viewer.querySelector('.chosen-node-path')!, within(viewer).getByTestId('source-rules'), within(viewer).getByTestId('source-editor')];
     expect([order[0]!.textContent, order.every((part, index) => !index || Boolean(order[index - 1]!.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING))]).toEqual(['register.ts', true]);
+  });
+
+  // The person, 2026-12-15: "you have to set parent and synch on!".
+  // The register operation pressed in the tree, the Content Viewer left to show it or not.
+  async function pressingRegister(): Promise<void> {
+    const user = userEvent.setup();
+    await openPane(user);
+    for (const name of ['clean_engineering', 'account', 'AccountCredentials']) await expand(user, name);
+    await user.click(screen.getByText('register'));
+    await act(async () => undefined);
+  }
+
+  it('should leave the Content Viewer as it was, the tree alone marking it, while Synchronize windows is off', async () => {
+    hub.is_on = false;
+    await pressingRegister();
+    expect([screen.queryAllByRole('region').filter((part) => part.dataset.nodeId).length, [...document.querySelectorAll('.tree li.is-selected')].map((row) => row.getAttribute('data-node-id'))]).toEqual([0, ['op-1']]);
+  });
+
+  it('should leave the Content Viewer as it was while another window drives', async () => {
+    hub.parent = 'file-explorer-a1b2c3';
+    await pressingRegister();
+    expect(screen.queryAllByRole('region').filter((part) => part.dataset.nodeId)).toEqual([]);
   });
 
   it('should draw no source in the Knowledge Graph app', async () => {
@@ -1407,7 +1441,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   it('should load nothing until the panel has read what is on', async () => {
     render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
     await act(async () => undefined);
-    expect(calls.filter((call) => call.operation !== 'progress')).toEqual([]);
+    expect(calls.filter((call) => call.operation !== 'progress' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
   });
 });
 

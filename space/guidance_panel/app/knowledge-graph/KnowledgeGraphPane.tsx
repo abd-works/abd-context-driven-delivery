@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
+import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { ConnectorFilterView } from '../shared/filter/connector-filter-view';
 import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
@@ -10,7 +11,8 @@ import { NodeEditorView } from './graph/node-editor-view';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import { api } from './graph/graph-page';
+import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { api, sync } from './graph/graph-page';
 
 // The node views each practice registers, so the explorer draws and edits a node with its practice's generated parts.
 const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
@@ -25,16 +27,18 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, nodes 
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter);
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
+  const following = useWindowFollowing(filter, nodes);
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
         <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
+        <WindowSyncBar sync={sync} />
         <div className="toolbar">
           <ConnectorFilterView storedAs="cdd-knowledge-graph-filters-shown" offered={filter.offeredConnectors} chosen={filter.connectors} onChoose={(connectors) => void filter.chooseConnectors(connectors)} />
         </div>
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes) }} />
       </div>
     </div>
   );
@@ -46,10 +50,10 @@ async function readEdited(filter: ExplorerFilter, nodes: ChosenNodes): Promise<v
 }
 
 // The tree of the graph, under the fields of the node chosen last.
-function ExplorerSplit({ status, filter, nodes, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; editing: NodeEditing }) {
-  const { ids, rule } = useChosenNodes(nodes);
+function ExplorerSplit({ status, filter, nodes, following, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; editing: NodeEditing }) {
+  const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
-  // A tree read again may hold other rules for the chosen nodes.
+  // Another window names a node without its rules, and a tree read again may hold others.
   useEffect(() => nodes.acceptRules((nodeId) => trees.rulesHeldBy(nodeId)), [nodes, trees, ids.join('\n')]);
   return (
     <div className="split">
@@ -62,7 +66,7 @@ function ExplorerSplit({ status, filter, nodes, editing }: { status: LoadStatus;
         error={status.error}
         selectedIds={ids}
         activeRule={rule}
-        onSelect={({ nodeId, rule: pressed }, also) => void nodes.choose({ nodeId, name: trees.nodeOf(nodeId)?.name ?? '', rules: trees.rulesOf(nodeId), rule: pressed }, also)}
+        onSelect={(selection, also) => void following.choose(selection, also)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
         editing={editing}
       />

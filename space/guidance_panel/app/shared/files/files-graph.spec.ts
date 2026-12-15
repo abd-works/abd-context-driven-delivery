@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
+import type { WindowsData } from '@cdd/harness/windows/windows'
 
 import { isFailing, ruleTitleOf } from './files-graph'
 import { FilesGraphView } from '../../file-explorer/files-graph-view'
@@ -83,6 +84,8 @@ class FakeFilesServer implements CddApi {
   stages = ['discovery', 'implementation']
   practices = ['stories', 'clean_engineering']
   progress: string[] = []
+  // The project's windows as their hub answers them (harness/windows): synchronized, with no window driving, as it starts.
+  hub: WindowsData = { is_on: true, parent: '', version: 0, windows: [] }
   // What graph_trees, graph_members and graph_filter_choices answer in place of the seed's, as a server lane that cannot
   // run the call answers: a failure's text, an error, or nothing, rather than what the tool returns.
   treesAnswer: unknown = undefined
@@ -131,6 +134,8 @@ class FakeFilesServer implements CddApi {
     this.posts.push({ path, body })
     if (path.endsWith('/graph-trees') && this.treesAnswer !== undefined) return this.treesAnswer as Result
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
+    if (path.endsWith('/windows/since')) return [] as Result
+    if (path.startsWith('/windows/')) return this.hub as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
@@ -563,6 +568,49 @@ describe('Open Several Files From Graph Nodes', () => {
       stop()
       expect(partsOf(page)).toEqual([ACTIVATE_PART])
     })
+
+    it('should tell the other windows of the nodes selected, with the lines they sit in', async () => {
+      const { server, stop } = await selectedActivate()
+      stop()
+      const said = server.posted('/windows/publish').filter(({ body }) => body.topic === 'selection').map(({ body }) => JSON.parse(String(body.payload)))
+      expect(said.at(-1)).toEqual({ nodeIds: ['ticket-activate'], files: [{ path: TICKET_CODE, start: 460, end: 465, nodeId: 'ticket-activate' }] })
+    })
+  })
+
+  // The person, 2026-12-15: "you have to set parent and synch on!". The Content Viewer follows a pane beside it only
+  // while Synchronize windows is on and Driven by names that pane or any window.
+  describe('with the Synchronize windows bar set', () => {
+    async function selectedWithHub(hubOf: (page: FilesPage) => Partial<WindowsData>) {
+      const shown = await showingGraph()
+      Object.assign(shown.server.hub, hubOf(shown.page))
+      await shown.page.sync.followNow()
+      for (const name of ['Clean Engineering', 'Ticket']) await shown.page.graph.toggle(entryNamed(shown.page, name))
+      await shown.page.graph.select(entryNamed(shown.page, 'activate'))
+      await settled()
+      shown.stop()
+      return shown
+    }
+    const marksActivate = (page: FilesPage) => page.graph.isSelected(entryNamed(page, 'activate'))
+
+    it('should show Ticket.activate selected in the graph list while it is on and any window drives', async () => {
+      const { page } = await selectedWithHub(() => ({ is_on: true, parent: '' }))
+      expect([partsOf(page), marksActivate(page)]).toEqual([[ACTIVATE_PART], true])
+    })
+
+    it('should show it while the File Explorer is the window that drives', async () => {
+      const { page } = await selectedWithHub(page => ({ is_on: true, parent: page.sync.id }))
+      expect([partsOf(page), marksActivate(page)]).toEqual([[ACTIVATE_PART], true])
+    })
+
+    it('should leave the Content Viewer as it was, the graph list alone marking it, while the Knowledge Graph drives', async () => {
+      const { page } = await selectedWithHub(() => ({ is_on: true, parent: 'knowledge-graph-x1y2z3' }))
+      expect([partsOf(page), marksActivate(page)]).toEqual([[], true])
+    })
+
+    it('should leave the Content Viewer as it was, the graph list alone marking it, while it is off', async () => {
+      const { page } = await selectedWithHub(page => ({ is_on: false, parent: page.sync.id }))
+      expect([partsOf(page), marksActivate(page)]).toEqual([[], true])
+    })
   })
 })
 
@@ -609,6 +657,15 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       await settled()
       stop()
       expect([page.state.nodes, page.state.openPath, page.nodes.ids]).toEqual([[], STORY_MAP, []])
+    })
+
+    it('should show the nodes another window selected, with the rules the graph list holds for them', async () => {
+      const { page, stop } = await showingActivate()
+      await page.open(STORY_MAP)
+      await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
+      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
+      stop()
+      expect([partsOf(page), page.state.nodes[0]?.rules.map(rule => rule.slug)]).toEqual([[ACTIVATE_PART], ACTIVATE_RULES.map(rule => rule.slug)])
     })
   })
 })

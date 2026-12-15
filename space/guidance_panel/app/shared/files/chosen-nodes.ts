@@ -5,6 +5,7 @@ import { GraphClientGenerated, type NodeSourceData, type RuleOnNodeData } from '
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
+import type { SyncedSelection, WindowSync } from '../sync/window-sync'
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
 import type { ChosenNode, FilesStore } from './files-state'
 import { partKeyOf } from './open-files'
@@ -33,7 +34,7 @@ const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
   reaches: [],
 })
 
-// The nodes a person chose, in the Knowledge Graph's tree or the File Explorer's graph list, in the order
+// The nodes a person chose, in the Knowledge Graph's tree, the File Explorer's graph list or another window, in the order
 // they were pressed: the one place the page keeps them, which every tree marks and the Content Viewer shows, each with
 // its own lines and rules. A node shows once the graph answers its lines and the session its file, which says
 // whether the lines render and holds their comments and links. A node no file's lines hold, such as a folder, shows the lines it covers in
@@ -64,6 +65,12 @@ export class ChosenNodes {
     return [...new Set((nodes.length ? nodes : graph.selected).map(node => node.nodeId))]
   }
 
+  // What the page tells the project's other windows was chosen.
+  get selection(): SyncedSelection {
+    const files = this.all.flatMap(({ nodeId, source }) => (source?.node.source ? [{ path: source.node.source.file, start: source.node.source.start_line, end: source.node.source.end_line, nodeId }] : []))
+    return { nodeIds: this.ids, files }
+  }
+
   // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.
   async choose(pressed: PressedNode, also = false): Promise<void> {
     const kept = also ? this.all.filter(node => node.nodeId !== pressed.nodeId) : []
@@ -73,6 +80,42 @@ export class ChosenNodes {
     this.page.showNodesOnly([...kept, ...parts])
     this.showViewer()
     await this.read(pressed.nodeId)
+  }
+
+  // A node pressed in the File Explorer's graph list.
+  async chooseHere(pressed: PressedNode, also = false): Promise<void> {
+    await this.chooseIn(this.page.sync, pressed, also)
+  }
+
+  // A node pressed in the pane that joins the project's windows as window, alone or, with also, beside those pressed
+  // there before. The Content Viewer shows it only while that pane drives it (WindowSync.drives: Synchronize windows on,
+  // and Driven by that pane or any window); otherwise the Content Viewer stays as it is and the pane alone marks the
+  // node. The project's other windows hear of it either way, and their hub decides whether they follow.
+  async chooseIn(window: WindowSync, pressed: PressedNode, also = false): Promise<void> {
+    const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
+    const nodeIds = [...before, pressed.nodeId]
+    this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: nodeIds } }))
+    if (!window.drives(window.id)) return window.selected({ nodeIds, files: [] })
+    await this.choose(pressed, also)
+    window.selected(this.selection)
+  }
+
+  // The nodes the pane that joins the project's windows as window marks: while it drives the Content Viewer, those the
+  // Content Viewer shows, else those pressed in it.
+  markedIn(window: WindowSync): string[] {
+    return window.drives(window.id) ? this.ids : (this.page.state.pressed[window.id] ?? [])
+  }
+
+  // The nodes the File Explorer's graph list marks.
+  get markedHere(): string[] {
+    return this.markedIn(this.page.sync)
+  }
+
+  // Follows another window: the nodes it chose are chosen here, unless they are chosen already.
+  async follow(selection: SyncedSelection): Promise<void> {
+    if (selection.nodeIds.join('\n') === this.ids.join('\n')) return
+    this.page.showNodesOnly(selection.nodeIds.map(nodeId => started({ nodeId, name: '', rules: [] })))
+    await Promise.all(selection.nodeIds.map(nodeId => this.read(nodeId)))
   }
 
   // Chooses the rule called slug on the node nodeId, whose broken places show and can be fixed.
@@ -238,7 +281,7 @@ export class ChosenNodes {
 }
 
 // What a tree marks, drawn again whenever it changes: the chosen nodes' ids, and the rule pressed on the last.
-export function useChosenNodes(nodes: ChosenNodes): { ids: string[]; rule: string } {
+export function useChosenNodes(nodes: ChosenNodes, window: WindowSync): { ids: string[]; rule: string } {
   useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state)
-  return { ids: nodes.ids, rule: nodes.all.at(-1)?.rule ?? '' }
+  return { ids: nodes.markedIn(window), rule: nodes.all.at(-1)?.rule ?? '' }
 }

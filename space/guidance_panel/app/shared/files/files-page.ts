@@ -4,6 +4,7 @@ import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
+import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '../sync/window-sync'
 
 import { ChatContext } from './chat-context'
 import { ChosenNodes } from './chosen-nodes'
@@ -63,6 +64,9 @@ export class FilesPage {
   readonly linkedFile: LinkedFile
   // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
   readonly fixSending: FixSending
+  // The page as one of the project's windows: it says what a person selects in it, and follows the window
+  // that drives it.
+  readonly sync: WindowSync
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
@@ -92,6 +96,7 @@ export class FilesPage {
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)
+    this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
   }
 
   // The Content Viewer pane was turned on or off beside the File Explorer: turned on, it reads the file marked open.
@@ -115,14 +120,36 @@ export class FilesPage {
     void this.fixSending.read()
     void this.readWorkpathFiles()
     const stopFollowing = this.follow()
+    const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
     window.addEventListener('focus', reread)
     return () => {
       window.removeEventListener('focus', reread)
       stopFollowing()
+      stopSyncing()
       this.stopRefreshing()
       this.nodes.stopRefreshing()
     }
+  }
+
+  // Joins the project's windows and follows the one driving this page: a selection shows the nodes it names, or opens the
+  // first file it names.
+  private followWindows(): () => void {
+    const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? undefined : this.followSelection(selection)))
+    const leave = this.sync.start()
+    return () => {
+      stopSelection()
+      leave()
+    }
+  }
+
+  private async followSelection(selection: SyncedSelection): Promise<void> {
+    if (selection.nodeIds.length) {
+      await this.nodes.follow(selection)
+      return this.nodes.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
+    }
+    const first = selection.files[0]
+    if (first) await this.open(first.path)
   }
 
   // Reads the graph view again whenever the files it lists change, and the open files again whenever the file view's
@@ -347,6 +374,7 @@ export class FilesPage {
   async open(path: string): Promise<void> {
     this.showsLinkedLine = false
     this.store.change(({ graph }) => ({ nodes: [], moreFiles: [], graph: { ...graph, selected: [] } }))
+    this.sync.selected({ nodeIds: [], files: [{ path }] })
     await this.openAt(path)
   }
 
@@ -387,6 +415,7 @@ export class FilesPage {
     const [first, ...others] = [...new Set(selected.map(node => node.lines.path))]
     if (!first) return
     this.store.change(({ graph }) => ({ nodes: [], graph: { ...graph, selected } }))
+    this.sync.selected({ nodeIds: [...new Set(selected.map(node => node.nodeId))], files: selected.map(node => ({ path: node.lines.path, start: node.lines.start_line, end: node.lines.end_line, nodeId: node.nodeId })) })
     this.showsLinkedLine = false
     if (this.state.openPath === first && this.state.file) await this.refreshOpen()
     else await this.openAt(first)
