@@ -67,3 +67,23 @@ section: body
 *When* the Person takes LERN off the session  
 *Then* the LERN rules on Ticket in ticket.ts leave the Knowledge Graph app  
   *And* the chat bar's LERN chip shows off
+
+#### Scenario: A pattern turned on in the guidance panel shows in every pane
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) is open on checkout-flow's session with no pattern on  
+*When* the Person presses LERN beside the panes' buttons of the guidance panel  
+*Then* Ticket in ticket.ts carries LERN's Domain tier rules in the Knowledge Graph app and in the File Explorer's graph  
+  *And* the chat bar's LERN chip shows on
+
+#### Scenario: A pattern is turned on by its folder
+
+*Given* the guidance page is open on checkout-flow's session with no pattern on  
+*When* the Person presses Add folder and picks the folder of LERN  
+*Then* LERN shows as on in the guidance panel
+
+#### Scenario: A folder that is no pattern of the project is refused
+
+*Given* the guidance page is open on checkout-flow's session with LERN on  
+*When* the Person presses Add folder and picks a folder that is no pattern of the project  
+*Then* the guidance panel says the folder is not a pattern, and names the patterns the session can use  
+  *And* LERN stays on

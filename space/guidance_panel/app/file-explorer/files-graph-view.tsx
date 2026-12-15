@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
-import { NodeFilterLists } from '../shared/filter/NodeFilterLists'
+import { ConnectorFilterView } from '../shared/filter/connector-filter-view'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
@@ -169,34 +169,13 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
 }
 
 
-// The graph view's node filter, the Graph app's lists: node types, connectors, rules and the Violations switch, which
-// narrow the nodes of the files the bar lists, with Fix all beside them for every broken rule the view shows. They sit
-// closed behind one Filters toggle, so the trees get the space, until the person opens them; this browser remembers the
-// choice.
-function GraphNodeFilterView({ page }: { page: FilesPage }) {
+// The graph view's connectors, behind one Filters button, with Fix all beside it for every broken rule the view shows.
+function GraphFilterView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
-  const [isShown, setShown] = useState(() => page.graph.areFiltersShown)
-  const toggle = () => {
-    page.graph.showFilters(!isShown)
-    setShown(!isShown)
-  }
   return (
-    <div className="graph-node-filter-bar">
-      <button className="graph-filters-toggle" aria-expanded={isShown} onClick={toggle}>
-        <span aria-hidden="true">{isShown ? '▼' : '▶'}</span> Filters
-      </button>
+    <div className="graph-filter-bar">
       {graph.trees?.length ? <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat that opened the page" testId="graph-fix-all" fix={() => page.graph.fix()} /> : null}
-      {isShown ? (
-        <div className="filters graph-node-filter" aria-label="Node filter">
-          <NodeFilterLists
-            selection={graph.filter}
-            nodeTypes={graph.choices.offered_node_types}
-            relationships={graph.choices.relationships}
-            rules={graph.choices.rules}
-            onChange={next => void page.filterGraph(next)}
-          />
-        </div>
-      ) : null}
+      <ConnectorFilterView storedAs="cdd-files-graph-filters-shown" offered={graph.offeredConnectors} chosen={graph.connectors} onChoose={connectors => page.graph.chooseConnectors(connectors)} />
     </div>
   )
 }
@@ -221,13 +200,13 @@ function GraphProblemView({ page, problem }: { page: FilesPage; problem: string 
   )
 }
 
-// The file bar's graph view: its node filter, closed until a person opens it, then the practice trees of the session's
+// The file bar's graph view: its connectors, closed until a person opens them, then the practice trees of the session's
 // graph holding only the nodes of the files the bar lists that the filter keeps, each collapsed until a person opens it.
 export function FilesGraphView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
   return (
     <>
-      <GraphNodeFilterView page={page} />
+      <GraphFilterView page={page} />
       <GraphTreesView page={page} graph={graph} />
     </>
   )

@@ -18,8 +18,7 @@ body{margin:0}
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <sc-if value="{{hasHead}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 6px; border-bottom: 1px solid #2A2A2A">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 4px; min-width: 0"><span style="font-weight: 700; font-size: 12px; color: #E8E8ED">abd.works</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Knowledge graph</span><span style="flex: 1"></span><span style="font-size: 11px; color: #E8E8ED; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px; white-space: nowrap; flex-shrink: 0">☀ Executive</span><span style="font-size: 11px; color: #9B9BA8; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px; white-space: nowrap; flex-shrink: 0">☾ Engineering</span><button type="button" style="font-size: 11px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px; white-space: nowrap; flex-shrink: 0">Force reload</button></div>
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; text-transform: uppercase; letter-spacing: 0.08em">Pattern overlay</span><button type="button" style="font-size: 11px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Add folder…</button><sc-for list="{{overlays}}" as="o" hint-placeholder-count="1"><span style="font-size: 11px; color: #E8E8ED; background: #1B1B20; border-radius: 4px; padding: 0 6px">+ {{o}}</span></sc-for></div>
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; text-transform: uppercase; letter-spacing: 0.08em">Node types</span><sc-for list="{{nodeTypes}}" as="n" hint-placeholder-count="3"><button type="button" onClick="{{n.toggle}}" aria-pressed="{{n.pressed}}" style="{{n.style}}">{{n.text}}</button></sc-for><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; text-transform: uppercase; letter-spacing: 0.08em; margin-left: 6px">Relationships</span><sc-for list="{{relationships}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.toggle}}" aria-pressed="{{r.pressed}}" style="{{r.style}}">{{r.text}}</button></sc-for><span style="flex: 1"></span><button type="button" title="Show only the nodes with violations, and the nodes on the way to them" onClick="{{toggleViolations}}" aria-pressed="{{violationsOnly}}" style="{{violationsStyle}}">Violations</button><sc-if value="{{canEdit}}" hint-placeholder-val="{{false}}"><button type="button" title="Rename the selected node" onClick="{{edit}}" style="font-size: 11px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 1px 8px; cursor: pointer">Edit</button></sc-if><button type="button" title="Fix: send the selected node's violations to the chat" onClick="{{fix}}" style="font-size: 11px; color: #FFFFFF; background: #E5531A; border: 0; border-radius: 4px; padding: 1px 8px; font-weight: 600; cursor: pointer">{{fixText}}</button></div>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><button type="button" title="The connectors the tree shows" onClick="{{toggleFilters}}" aria-expanded="{{filtersOpen}}" style="font-size: 11px; color: #9B9BA8; background: transparent; border: 0; padding: 0; cursor: pointer">{{filtersText}}</button><sc-if value="{{filtersOpen}}" hint-placeholder-val="{{false}}"><sc-for list="{{connectors}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.toggle}}" aria-pressed="{{r.pressed}}" style="{{r.style}}">{{r.text}}</button></sc-for></sc-if><span style="flex: 1"></span><sc-if value="{{canEdit}}" hint-placeholder-val="{{false}}"><button type="button" title="Rename the selected node" onClick="{{edit}}" style="font-size: 11px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 1px 8px; cursor: pointer">Edit</button></sc-if><button type="button" title="Fix: send the selected node's violations to the chat" onClick="{{fix}}" style="font-size: 11px; color: #FFFFFF; background: #E5531A; border: 0; border-radius: 4px; padding: 1px 8px; font-weight: 600; cursor: pointer">{{fixText}}</button></div>
 </div></sc-if>
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
 <div class="gp-row" style="{{line.style}}"><button type="button" onClick="{{line.toggle}}" aria-label="{{line.twistLabel}}" style="{{line.chevStyle}}">{{line.chev}}</button><sc-if value="{{line.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{line.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><sc-if value="{{line.editing}}" hint-placeholder-val="{{false}}"><input aria-label="New name" defaultValue="{{line.text}}" autoFocus="{{true}}" onKeyDown="{{line.keyDown}}" onBlur="{{line.commit}}" style="{{line.inputStyle}}"></sc-if><sc-if value="{{line.notEditing}}" hint-placeholder-val="{{true}}"><button type="button" title="Select; double-click to rename" onClick="{{line.pick}}" onDoubleClick="{{line.startEdit}}" style="{{line.textStyle}}">{{line.text}}</button></sc-if><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
@@ -107,13 +106,12 @@ function plainRow(paneKind, l, colors) {
   };
 }
 // What a reader's clicks change on the pane, as the Knowledge Graph app keeps it in its own components: each branch's
-// twist (GraphView.tsx TreeTwist), the selected node (onSelect), the node types and relationships pressed and the
-// Violations switch (filter/FilterView.tsx), Fix sent, and a node renamed in place (Edit Node In Practice Explorer).
+// twist (GraphView.tsx TreeTwist), the selected node (onSelect), the connectors pressed behind Filters
+// (connector-filter-view.tsx), Fix sent, and a node renamed in place (Edit Node In Practice Explorer).
 // Picking another step in the story explorer sets the pane to that step's state again.
-const UNTOUCHED = { closed: {}, sel: -1, types: {}, rels: {}, violationsOnly: false, fixed: false, editing: -1, names: {} };
+const UNTOUCHED = { closed: {}, sel: -1, rels: {}, filtersOpen: false, fixed: false, editing: -1, names: {} };
 const TWISTY = /^[▾▸]\s/;
 const BARE = t => t.replace(/^[▾▸]\s+/, '');
-const hasViolation = l => (l.chips || []).some(c => c.startsWith('▲') || /▲$/.test(c));
 const pressable = (text, on) => Object.assign(treeChip(text + (on ? ' (pressed)' : '')), {});
 class Component extends DCLogic {
   componentDidUpdate(previous) {
@@ -126,24 +124,16 @@ class Component extends DCLogic {
     const s = Object.assign({}, UNTOUCHED, this.state || {});
     const set = change => this.setState(change);
     // The Knowledge Graph app keeps its own chrome under the panel (harness/graph/app): the site navigation (SiteNav.tsx),
-    // the pattern overlay catalog and the node type and relationship lists of its filter (filter/FilterView.tsx), and Fix;
-    // the practice filter, the rules list and the session choice are the guidance panel's, so the pane draws none of them.
+    // the connectors behind its Filters button, and Fix; the practices, patterns, stages, formats, rules and session are
+    // chosen in the guidance panel, so the pane draws none of them.
     // The Class Explorer is the class rows alone.
     const head = this.props.head || {};
-    const typesOn = Object.keys(s.types).filter(t => s.types[t]);
-    // A node with a violation below it stays shown while the Violations switch is on, as the app keeps the way to it.
-    const violationBelow = lines.map((l, i) => {
-      if (hasViolation(l)) return true;
-      for (let j = i + 1; j < lines.length && lines[j].depth > l.depth; j++) if (hasViolation(lines[j])) return true;
-      return false;
-    });
     const isOpen = (l, i) => (s.closed[i] === undefined ? /^▾\s/.test(l.text) : !s.closed[i]);
     const shown = [];
     let closedAt = Infinity;
     lines.forEach((l, i) => {
       if (l.depth > closedAt) return;
       closedAt = Infinity;
-      if (s.violationsOnly && kind === 'kg' && l.depth > 0 && !violationBelow[i]) return;
       shown.push(i);
       if (TWISTY.test(l.text) && !isOpen(l, i)) closedAt = l.depth;
     });
@@ -153,9 +143,8 @@ class Component extends DCLogic {
       const name = s.names[i] !== undefined ? s.names[i] : bare;
       const twisty = TWISTY.test(l.text);
       const open = isOpen(l, i);
-      const rowKind = treeKindOf(kind, l, bare);
       const renamed = s.names[i] !== undefined && s.names[i] !== bare;
-      const mark = s.sel === i ? 'sel' : s.sel >= 0 && l.mark === 'sel' ? '' : renamed ? 'chg' : typesOn.length && !typesOn.includes(rowKind) ? 'dim' : l.mark;
+      const mark = s.sel === i ? 'sel' : s.sel >= 0 && l.mark === 'sel' ? '' : renamed ? 'chg' : l.mark;
       const row = plainRow(kind, Object.assign({}, l, { text: (twisty ? (open ? '▾ ' : '▸ ') : '') + name, mark }), colors);
       const commit = event => set({ editing: -1, names: Object.assign({}, s.names, { [i]: (event.target.value || '').trim() || bare }) });
       return Object.assign(row, {
@@ -179,12 +168,9 @@ class Component extends DCLogic {
     });
     const withCursor = c => Object.assign(c, { style: c.style + ' cursor: pointer; background-clip: padding-box;' });
     return { rows, hasHead: kind === 'kg',
-      overlays: head.overlays || ['lern-domain-driven'],
-      nodeTypes: chipsOf(head.nodeTypes || ['Epic', 'Story', 'Scenario', 'Step', 'Class'], 'types').map(withCursor),
-      relationships: chipsOf(head.relationships || ['realized by', 'calls', 'links'], 'rels').map(withCursor),
-      violationsOnly: s.violationsOnly,
-      violationsStyle: pressable('▲ Violations', s.violationsOnly).style + ' cursor: pointer;',
-      toggleViolations: () => set({ violationsOnly: !s.violationsOnly }),
+      connectors: chipsOf(head.relationships || ['realized by', 'calls', 'links'], 'rels').map(withCursor),
+      filtersOpen: s.filtersOpen, filtersText: (s.filtersOpen ? '▼' : '▶') + ' Filters',
+      toggleFilters: () => set({ filtersOpen: !s.filtersOpen }),
       canEdit: kind === 'kg' && s.sel >= 0 && s.editing < 0,
       edit: () => set({ editing: s.sel }),
       fix: () => set({ fixed: true }),

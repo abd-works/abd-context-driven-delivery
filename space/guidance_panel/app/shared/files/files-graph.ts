@@ -1,9 +1,9 @@
 import type { CddApi, CddProgress } from '@cdd/cdd-shared'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
-import type { FilterChoicesData, RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
+import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
-import { NO_CHOICES, chosen, nodeFilter, type FilterSelection } from '../filter/filter-selection'
+import { connectorFilter } from '../filter/connector-filter'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
@@ -13,9 +13,6 @@ import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
 import { sendingKindOf } from './fix-sending'
 import { listAnswered, reasonOf, saidBy } from './reason'
-
-// Where this browser remembers whether the person opened the graph view's node filter.
-const STORED_FILTERS_SHOWN = 'cdd-files-graph-filters-shown'
 
 // How often a read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400
@@ -35,13 +32,13 @@ export function treesAnswered(answer: unknown): { trees: ExplorerEntryData[]; re
   return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause: typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '' }
 }
 
-// The choices graph_filter_choices answered: none offers nothing, and anything without its lists of node types, those
-// offered, connectors and rules is that tool's failure, so the node filter never draws a list it was not given.
-export function choicesAnswered(answer: unknown): FilterChoicesData {
-  if (answer === null || answer === undefined) return NO_CHOICES
-  const lists = ['node_types', 'offered_node_types', 'relationships', 'rules'] as const
-  if (typeof answer === 'object' && lists.every(list => Array.isArray((answer as Record<string, unknown>)[list]))) return answer as FilterChoicesData
-  throw new Error(`session.graph_filter_choices answered no choices: ${saidBy(answer)}`)
+// The connectors graph_filter_choices offers: none answered offers none, and anything without its list of them is that
+// tool's failure, so the filter never draws a list it was not given.
+export function connectorsAnswered(answer: unknown): string[] {
+  if (answer === null || answer === undefined) return []
+  const { relationships } = (typeof answer === 'object' ? answer : {}) as { relationships?: unknown }
+  if (Array.isArray(relationships)) return relationships as string[]
+  throw new Error(`session.graph_filter_choices answered no connectors: ${saidBy(answer)}`)
 }
 
 // The lines a section fold-out names, in the file it names, as a range of that file.
@@ -59,13 +56,14 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
 // it is filtered as the file list is, read again whenever the bar lists other files, showing the cdd server's progress
-// while it reads. Its node filter, the Graph app's, is a filter other than the file list that applies with it: it
-// narrows the nodes of the files listed and never widens the list, and a change of either reads the graph again with
-// both. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
+// while it reads. The connectors chosen in it narrow the
+// nodes of the files listed and never widen the list, and a change of either reads the graph again with both. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat that opened the page. Everything it shows is the session's answer, held in the store.
 export class FilesGraph {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
+  // The patterns the panel has on, which the session lays over its graph.
+  private patterns = ''
 
   constructor(
     private readonly store: FilesStore,
@@ -83,15 +81,15 @@ export class FilesGraph {
     return this.fileBar.entries.filter(entry => entry.exists).map(entry => entry.path)
   }
 
-  // The node filter as the session's graph takes it, for the selection the person made.
+  // The node filter as the session's graph takes it, for the connectors the person chose.
   private get nodeFilter(): Record<string, unknown> {
-    return nodeFilter(this.store.state.graph.filter)
+    return connectorFilter(this.store.state.graph.connectors)
   }
 
-  // What the graph is read for: the files listed, the node filter and the session's areas, so a change of any reads it
+  // What the graph is read for: the files listed, the node filter, the session's areas and patterns, so a change of any reads it
   // again.
   private get readKey(): string {
-    return `${this.paths.join('\n')}\n${JSON.stringify(this.nodeFilter)}\n${this.areaChanges}`
+    return `${this.paths.join('\n')}\n${JSON.stringify(this.nodeFilter)}\n${this.areaChanges}\n${this.patterns}`
   }
 
   // The page changed the session's areas: the trees are read again at once while the bar shows them, else when it next does.
@@ -111,7 +109,7 @@ export class FilesGraph {
     return this.store.subscribe(readWhenStale)
   }
 
-  // Reads the trees, then the node filter's choices for what the graph holds, following the cdd server's progress until the trees arrive.
+  // Reads the trees, then the connectors the filter offers, following the cdd server's progress until the trees arrive.
   // A read that fails, or answers anything other than what the tool returns, is shown and told; trees that arrived stay.
   async read(): Promise<void> {
     const paths = this.paths
@@ -128,18 +126,17 @@ export class FilesGraph {
       this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
       return
     }
-    await this.readFilterChoices(readFor)
+    await this.readConnectors(readFor)
   }
 
-  // What the node filter offers for the filter in use. A read that fails leaves no choices, and is told to the page.
-  private async readFilterChoices(readFor: string): Promise<void> {
+  // The connectors the filter offers for the graph read. A read that fails offers none, and is told to the page.
+  private async readConnectors(readFor: string): Promise<void> {
     try {
-      const { filter } = this.store.state.graph
-      const choices = choicesAnswered(await this.session.graphFilterChoices(filter.practices, filter.node_types))
-      this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, choices } } : {}))
+      const offeredConnectors = connectorsAnswered(await this.session.graphFilterChoices([], []))
+      this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, offeredConnectors } } : {}))
     } catch (failure) {
-      this.store.change(({ graph }) => ({ graph: { ...graph, choices: NO_CHOICES } }))
-      this.notices.fail(`The Files app did not read the graph's node filter: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_filter_choices', { kind: 'graph_view' })
+      this.store.change(({ graph }) => ({ graph: { ...graph, offeredConnectors: [] } }))
+      this.notices.fail(`The Files app did not read the graph's connectors: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_filter_choices', { kind: 'graph_view' })
     }
   }
 
@@ -155,37 +152,17 @@ export class FilesGraph {
     }
   }
 
-  // Filters the graph's nodes by next, the lists Python's Filter offers for it: a change of node types takes the
-  // connectors and rules it offers for them, as the Graph app's filter does. The graph is read again with it.
-  async filterTo(next: FilterSelection): Promise<void> {
-    try {
-      const isNewTypes = next.node_types.join('\n') !== this.store.state.graph.filter.node_types.join('\n')
-      const choices = isNewTypes ? choicesAnswered(await this.session.graphFilterChoices(next.practices, next.node_types)) : this.store.state.graph.choices
-      const filter = isNewTypes ? chosen(next, choices) : next
-      this.store.change(({ graph }) => ({ graph: { ...graph, filter, choices } }))
-    } catch (failure) {
-      this.notices.fail(`The Files app did not filter the graph: ${reasonOf(failure)}`, 'Filtering the graph view, calling session.graph_filter_choices', { kind: 'graph_view' })
-    }
+  // Narrows the graph's nodes to those the connectors join; the graph is read again with them.
+  chooseConnectors(connectors: string[]): void {
+    this.store.change(({ graph }) => ({ graph: { ...graph, connectors } }))
   }
 
-  // Whether the node filter shows above the trees: closed until the person opens it, then as this browser remembers. A
-  // browser that keeps nothing, such as a private window, refuses with a DOMException and the filter stays closed.
-  get areFiltersShown(): boolean {
-    try {
-      return window.localStorage.getItem(STORED_FILTERS_SHOWN) === 'shown'
-    } catch (refusal) {
-      if (!(refusal instanceof DOMException)) throw refusal
-      return false
-    }
-  }
-
-  // Remembers in this browser whether the person opened or closed the node filter; a browser that keeps nothing forgets.
-  showFilters(isShown: boolean): void {
-    try {
-      window.localStorage.setItem(STORED_FILTERS_SHOWN, isShown ? 'shown' : 'closed')
-    } catch (refusal) {
-      if (!(refusal instanceof DOMException)) throw refusal
-    }
+  // The patterns laid over the session's graph changed: the trees are read again at once while the bar shows them, else
+  // when it next does.
+  patternsChanged(patterns: string): void {
+    if (patterns === this.patterns) return
+    this.patterns = patterns
+    this.store.change(({ graph }) => ({ graph: { ...graph } }))
   }
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read.

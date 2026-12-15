@@ -78,6 +78,7 @@ class GuidancePageServer {
     return Response.json(await this.answer(path, JSON.parse(String(init?.body ?? '{}')), project));
   };
 
+    if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
   private async answer(path: string, body: Record<string, unknown>, project: string | null): Promise<unknown> {
     const names = Object.keys(this.sessions);
     if (path === '/sessions/show') return { names, open_session: Object.values(this.sessions).find(({ root }) => root === project) };

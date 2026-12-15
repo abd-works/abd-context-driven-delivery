@@ -14,17 +14,16 @@ import { SourceView } from '../shared/source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from '../shared/source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
-import filterChoices from './filter-choices.json';
 import { NodeGraphViews } from './graph/node-graph-views';
 import type { NodeEditing } from './graph/node-graph-view';
 
 // The Knowledge Graph app beside the Content Viewer, as the guidance page draws them: a node chosen in the one shows in
 // the other.
-function PanesOfPage({ practicesOn, nodeFilter }: { practicesOn: string | null; nodeFilter: string | null }) {
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}' }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow')));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} nodeFilter={nodeFilter} nodes={files.nodes} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} nodes={files.nodes} />
       <ContentViewerPane page={files} tellsFailures />
     </>
   );
@@ -231,7 +230,6 @@ type FakeMark = {
   options: { glyphMarginClassName?: string; className?: string; isWholeLine?: boolean; showIfCollapsed?: boolean; after?: { content: string; inlineClassName?: string } };
 };
 
-const overlayFolder = 'C:\\dev\\patterns\\lern_domain_driven';
 const registerText = 'register(input: Credentials) {\n  const account: AccountToken = input;\n  if (input) {\n    credentials.save();\n  }\n  credentials.notify();\n}';
 const engineeringTree = {
   type: 'Practice',
@@ -377,41 +375,14 @@ const storiesTree = {
   ],
 };
 
-// Each fixture practice's node types, relationships, and rules are the ones Python's filter answers were recorded for.
-const held = filterChoices.practices;
-const inventory = {
-  clean_engineering: { node_counts: { Module: 1, OoadClass: 2, Operation: 3 }, edge_count: 3, ...held.clean_engineering, tree: engineeringTree },
-  ddd: { node_counts: { Aggregate: 2, EntityRoot: 2, Repository: 1, ValueObject: 2 }, edge_count: 4, ...held.ddd, tree: domainTree },
-  stories: { node_counts: { Epic: 1 }, edge_count: 1, ...held.stories, tree: storiesTree },
-};
+const practiceTrees: Record<string, Entry> = { clean_engineering: engineeringTree, ddd: domainTree, stories: storiesTree };
 
 const calls: { operation: string; body: Record<string, unknown> }[] = [];
-let shownViolations = false;
-let activeOverlays: string[] = [];
-let reported = currentStaleness();
 // What one test makes the server answer an operation with, in place of its fixture's answer.
 const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
 
-function inventoryBundle() {
-  const practices =
-    shownViolations
-      ? {
-          ...inventory,
-          clean_engineering: { ...inventory.clean_engineering, tree: violationTree(engineeringTree) },
-        }
-      : inventory;
-  return {
-    practices,
-    overlays: activeOverlays,
-    available_overlays: ['lern_domain_driven'],
-  };
-}
-
 beforeEach(() => {
   calls.length = 0;
-  shownViolations = false;
-  activeOverlays = [];
-  reported = currentStaleness();
   answeredInstead.clear();
   foldMarks.names = [];
   foldMarks.scrollbar = undefined;
@@ -798,83 +769,6 @@ it("should open the calls of a step in place", async () => {
   await waitFor(() => expect(rowOf(editor, 'accountCredentials.register()')?.querySelector('.callout-label')?.textContent).toBe(' ▸ AccountCredentials.register'));
 });
 
-it('should select every node, connector, and rule for the practice', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.selectOptions(screen.getByTestId('filter-practice'), ['clean_engineering']);
-  await waitFor(() => expect(chosen('filter-node')).toEqual(['Module', 'OoadClass', 'Operation']));
-  expect(options('filter-node')).toEqual(['Module', 'OoadClass', 'Operation']);
-  expect(chosen('filter-connector')).toEqual(['contains', 'owns', 'invokes']);
-  expect(options('filter-connector')).toEqual(['contains', 'owns', 'invokes']);
-  // conforms-to-schema is the framework's rule, so every node type has it beside its practice's own rules.
-  expect(chosen('filter-rule')).toEqual([
-    'clean_engineering.Module.conforms-to-schema',
-    'clean_engineering.Module.module-rule',
-    'clean_engineering.OoadClass.class-rule',
-    'clean_engineering.OoadClass.conforms-to-schema',
-    'clean_engineering.Operation.conforms-to-schema',
-    'clean_engineering.Operation.limit-operation-parameters',
-  ]);
-});
-
-it('should keep the first practice filters when another practice is added', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.selectOptions(screen.getByTestId('filter-practice'), ['clean_engineering']);
-  await waitFor(() => expect(chosen('filter-node')).toContain('OoadClass'));
-  pickOnly('filter-node', ['Module']);
-  await waitFor(() => expect(chosen('filter-connector')).toEqual(['contains']));
-  await user.selectOptions(screen.getByTestId('filter-practice'), ['clean_engineering', 'stories']);
-  // The practices are offered in the order the approach walks them, stories first.
-  await waitFor(() => expect(chosen('filter-practice')).toEqual(['stories', 'clean_engineering']));
-  await waitFor(() => expect(chosen('filter-node')).toEqual(['Epic', 'Module']));
-  expect(options('filter-node')).toEqual(['Epic', 'Module', 'OoadClass', 'Operation']);
-  expect(chosen('filter-connector')).toEqual(['tells', 'contains']);
-  expect(chosen('filter-rule')).toEqual([
-    'clean_engineering.Module.conforms-to-schema',
-    'clean_engineering.Module.module-rule',
-    'stories.Epic.conforms-to-schema',
-    'stories.Epic.verb-noun',
-  ]);
-  const asked = calls.filter((call) => call.operation === 'filter_choices').at(-1);
-  expect(asked?.body).toMatchObject({ node_types: ['Module'], practices_before: ['clean_engineering'] });
-});
-
-it('should show a module without its children and a class with its module', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.selectOptions(screen.getByTestId('filter-practice'), ['clean_engineering']);
-  await waitFor(() => expect(chosen('filter-node')).toContain('Module'));
-  pickOnly('filter-node', ['Module']);
-  await waitFor(() => expect(chosen('filter-connector')).toEqual(['contains']));
-  await expand(user, 'clean_engineering');
-  expect(screen.getByText('account')).toBeTruthy();
-  expect(screen.queryByText('AccountCredentials')).toBeNull();
-  pickOnly('filter-node', ['OoadClass']);
-  await waitFor(() => expect(chosen('filter-connector')).toEqual(['owns']));
-  await expand(user, 'clean_engineering');
-  await expand(user, 'account');
-  await expand(user, 'AccountCredentials');
-  expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(screen.queryByText('register')).toBeNull();
-});
-
-it('should keep the selected node type and drop the other class', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await expand(user, 'clean_engineering');
-  await expand(user, 'account');
-  expect(screen.getByText('Unused')).toBeTruthy();
-  await user.selectOptions(screen.getByTestId('filter-node'), ['Operation']);
-  await waitFor(() => expect(screen.queryByText('Unused')).toBeNull());
-  await expand(user, 'clean_engineering');
-  await expand(user, 'account');
-  await expand(user, 'AccountCredentials');
-  expect(screen.getByText('register')).toBeTruthy();
-  const filtered = calls.filter((call) => call.operation === 'explorer_trees').at(-1);
-  expect(filtered?.body.filter).toMatchObject({ types: ['Operation'] });
-});
-
 it("should load the open session's graph as it opens and show its classes", async () => {
   const user = userEvent.setup();
   await openPane(user);
@@ -882,11 +776,9 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
   expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
-    'practice_names',
     'load_practice_roots',
-    'inventory',
-    'filter_choices',
     'explorer_trees',
+    'filter_choices',
     'explorer_branch',
   ]);
 });
@@ -912,7 +804,7 @@ it('should show the backend traceback instead of loading forever', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   const error = await screen.findByTestId('scan-error');
   expect(error.textContent).toContain('I just encountered an error doing load_practice_roots');
   expect(error.textContent).toContain('Please diagnose and fix');
@@ -921,29 +813,9 @@ it('should show the backend traceback instead of loading forever', async () => {
   expect(screen.queryByTestId('extraction-progress')).toBeNull();
 });
 
-it('should list rules as practice, node, then rule', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  expect(options('filter-rule')).toEqual([
-    'clean_engineering.Module.conforms-to-schema',
-    'clean_engineering.Module.module-rule',
-    'clean_engineering.OoadClass.class-rule',
-    'clean_engineering.OoadClass.conforms-to-schema',
-    'clean_engineering.Operation.conforms-to-schema',
-    'clean_engineering.Operation.limit-operation-parameters',
-    'ddd.Aggregate.conforms-to-schema',
-    'ddd.BoundedContext.conforms-to-schema',
-    'ddd.EntityRoot.conforms-to-schema',
-    'ddd.Repository.conforms-to-schema',
-    'ddd.ValueObject.conforms-to-schema',
-    'stories.Epic.conforms-to-schema',
-    'stories.Epic.verb-noun',
-  ]);
-});
-
 it('should force a reload from the top right of the page', async () => {
   const user = userEvent.setup();
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   calls.length = 0;
   await user.click(screen.getByRole('button', { name: 'Force reload' }));
@@ -957,7 +829,7 @@ it('should force a reload from the top right of the page', async () => {
 it('should load the graph once when the pane opens in StrictMode', async () => {
   render(
     <StrictMode>
-      <PanesOfPage practicesOn={null} nodeFilter={null} />
+      <PanesOfPage />
     </StrictMode>,
   );
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
@@ -965,77 +837,8 @@ it('should load the graph once when the pane opens in StrictMode', async () => {
 });
 
 it('should draw no source of its own, the Content Viewer waiting for a node or a file', () => {
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   expect([screen.queryByTestId('source-file'), screen.getByText('Choose a file.').closest('.content-viewer') !== null]).toEqual([null, true]);
-});
-
-it('should offer built-in overlay names from the catalog', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  expect(screen.getByTestId('overlay-catalog')).toBeTruthy();
-  expect(screen.getByTestId('overlay-add-lern_domain_driven')).toBeTruthy();
-});
-
-it('should offer an overlay folder picker between practice and node filters', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  expect(screen.getByTestId('overlay-add')).toBeTruthy();
-  expect(screen.getByText(/No active overlay/i)).toBeTruthy();
-});
-
-it('should apply overlays through the api when a folder is chosen', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByTestId('overlay-add'));
-  await waitFor(() =>
-    expect(calls.some((call) => call.operation === 'overlay_of')).toBe(true),
-  );
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (call) => call.operation === 'set_overlays' && (call.body.overlays as string[]).includes(overlayFolder),
-      ),
-    ).toBe(true),
-  );
-  expect(screen.getByTestId('overlay-list').textContent).toMatch(/Lern domain driven|lern_domain_driven/i);
-});
-
-it('should take an overlay applied from its folder out of the catalog', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByTestId('overlay-add'));
-  await waitFor(() => expect(screen.getByTestId('overlay-remove-lern_domain_driven')).toBeTruthy());
-  expect(screen.queryByTestId('overlay-add-lern_domain_driven')).toBeNull();
-});
-
-it('should take an overlay applied by its name out of the catalog', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByTestId('overlay-add-lern_domain_driven'));
-  await waitFor(() => expect(activeOverlays).toEqual(['lern_domain_driven']));
-  await waitFor(() => expect(screen.queryByTestId('overlay-add-lern_domain_driven')).toBeNull());
-});
-
-it('should remove an overlay when its remove control is clicked', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByTestId('overlay-add'));
-  await waitFor(() => expect(activeOverlays).toContain(overlayFolder));
-  await user.click(screen.getByTestId('overlay-remove-lern_domain_driven'));
-  await waitFor(() =>
-    expect(calls.some((call) => call.operation === 'set_overlays' && (call.body.overlays as string[]).length === 0)).toBe(
-      true,
-    ),
-  );
-});
-
-it('should send violations when the switch is turned on', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByRole('button', { name: 'Violations' }));
-  await waitFor(() =>
-    expect(calls.some((call) => call.operation === 'explorer_trees' && (call.body.filter as { violations: boolean }).violations)).toBe(true),
-  );
 });
 
 it('should show a passing rule and a violating rule under the operation', async () => {
@@ -1053,20 +856,6 @@ it('should show a passing rule and a violating rule under the operation', async 
   await user.click(rules[rules.length - 1]);
   const violating = document.querySelector('.rule-status.violating');
   expect(violating?.textContent).toContain('limit-operation-parameters');
-});
-
-it('should keep the violation attached when violations are filtered', async () => {
-  const user = userEvent.setup();
-  await openPane(user);
-  await user.click(screen.getByRole('button', { name: 'Violations' }));
-  await expand(user, 'clean_engineering');
-  await expand(user, 'account');
-  await expand(user, 'AccountCredentials');
-  expect(screen.queryByRole('button', { name: 'Expand register' })).toBeNull();
-  await expand(user, 'failure');
-  await user.click(screen.getByTestId('tree-expand-rules'));
-  expect(document.querySelector('.rule-status.violating')?.textContent).toContain('limit-operation-parameters');
-  expect(document.querySelector('.rule-status.passing')).toBeNull();
 });
 
 it('should expose the violation message when hovering a violating rule', async () => {
@@ -1217,7 +1006,7 @@ it('should show each load step while the graph is loading', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   const log = await screen.findByTestId('loading-log');
   expect(log.textContent).toContain('Reading classes');
   await waitFor(() => expect(log.textContent).toContain('Recording stories'));
@@ -1227,7 +1016,7 @@ it('should show each load step while the graph is loading', async () => {
 });
 
 async function openPane(user: UserEvent) {
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
 }
 
@@ -1242,30 +1031,9 @@ async function expand(user: UserEvent, name: string) {
   }
 }
 
-function pickOnly(testId: string, values: string[]) {
-  const select = screen.getByTestId(testId) as HTMLSelectElement;
-  act(() => {
-    for (const option of Array.from(select.options)) {
-      option.selected = values.includes(option.value);
-    }
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-}
-
-function options(testId: string): string[] {
-  return Array.from((screen.getByTestId(testId) as HTMLSelectElement).options).map((option) => option.value);
-}
-
-function chosen(testId: string): string[] {
-  return Array.from((screen.getByTestId(testId) as HTMLSelectElement).selectedOptions).map((option) => option.value);
-}
-
-// The operation a request names: the graph's tool, the explorer's folder dialog, or the progress of the running calls.
+// The operation a request names: the graph's tool, or the progress of the running calls.
 function operationOf(url: string, init?: RequestInit): string {
   const last = String(url).split('/').pop() ?? '';
-  if (last === 'choose-folder' && init?.body && String(init.body).includes('overlay')) {
-    return 'choose_folder';
-  }
   return last.replace(/-/g, '_');
 }
 
@@ -1279,33 +1047,14 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'since') {
     return [];
   }
-  if (operation === 'choose_folder') {
-    return { folder: overlayFolder };
-  }
-  if (operation === 'overlay_of') {
-    return { overlay: body.folder };
-  }
-  if (operation === 'inventory') {
-    return inventoryBundle();
-  }
-  if (operation === 'practice_names') {
-    return ['stories', 'ddd', 'ux', 'clean_engineering', 'bdd'];
-  }
-  if (operation === 'set_overlays') {
-    activeOverlays = Array.isArray(body.overlays) ? (body.overlays as string[]) : [];
-    return inventoryBundle();
-  }
   if (operation === 'filter_choices') {
-    return choicesFor((body.practices as string[]) ?? [], (body.node_types as string[]) ?? [], (body.practices_before as string[] | null | undefined) ?? null);
+    return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
   if (operation === 'explorer_trees') {
-    const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
-    shownViolations = Boolean(picked.violations);
-    return treesFor(picked.practices ?? [], picked.types ?? [], shownViolations).map(opened).map((tree) => sent(tree));
+    return treesFor((body.filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree));
   }
   if (operation === 'explorer_branch') {
-    const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
-    const trees = treesFor(picked.practices ?? [], picked.types ?? [], Boolean(picked.violations));
+    const trees = treesFor((body.filter as { types?: string[] }).types ?? []);
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
     return home ? sent(opened(home)) : null;
   }
@@ -1345,67 +1094,7 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'progress') {
     return [];
   }
-  if (operation === 'staleness') {
-    return reported;
-  }
-  if (operation === 'serialize_graph_cache') {
-    return 'Serialized the graph cache';
-  }
   return 'ok';
-}
-
-function comparison(older: boolean, dates: Record<string, string>) {
-  return { older, practice: 'stories', dates };
-}
-
-function currentStaleness() {
-  return {
-    master_stale: {
-      older_than_worktree: comparison(false, { master: '2026-10-08T00:00:00+00:00', worktree: '2026-10-08T00:00:00+00:00' }),
-      older_than_code: comparison(false, { master: '2026-10-08T00:00:00+00:00', code: '2026-10-08T00:00:00+00:00' }),
-    },
-    worktree_stale: {
-      older_than_code: comparison(false, { worktree: '2026-10-08T00:00:00+00:00', code: '2026-10-08T00:00:00+00:00' }),
-      older_than_master: comparison(false, { worktree: '2026-10-08T00:00:00+00:00', master: '2026-10-08T00:00:00+00:00' }),
-    },
-    graph_cache_stale: {
-      older_than_worktree: comparison(false, { graph_cache: '2026-10-08T00:00:00+00:00', worktree: '2026-10-08T00:00:00+00:00' }),
-      older_than_master: comparison(false, { graph_cache: '2026-10-08T00:00:00+00:00', master: '2026-10-08T00:00:00+00:00' }),
-      older_than_code: comparison(false, { graph_cache: '2026-10-08T00:00:00+00:00', code: '2026-10-08T00:00:00+00:00' }),
-    },
-    dates: {
-      graph_cache: '2026-10-08T00:00:00+00:00',
-      practices: [{ practice: 'stories', master: '2026-10-08T00:00:00+00:00', worktree: '2026-10-08T00:00:00+00:00', code: '2026-10-08T00:00:00+00:00' }],
-    },
-  };
-}
-
-function staleMaster() {
-  const report = currentStaleness();
-  report.master_stale.older_than_code = comparison(true, { master: '2026-01-01T00:00:00+00:00', code: '2026-10-08T00:00:00+00:00' });
-  report.worktree_stale.older_than_master = comparison(true, { worktree: '2026-01-01T00:00:00+00:00', master: '2026-10-08T00:00:00+00:00' });
-  report.graph_cache_stale.older_than_worktree = comparison(true, {
-    graph_cache: '2026-01-02T00:00:00+00:00',
-    worktree: '2026-10-08T00:00:00+00:00',
-  });
-  return report;
-}
-
-// Graph.filter_choices as Python answers it, for the fixture graph's practices: filter_choices_record.py records
-// Python's answer to each request in filter-choices.json, so these tests hold no copy of the rule. A request with no
-// recorded answer fails, naming itself, until it is added there and recorded.
-function choicesFor(practices: string[], nodeTypes: string[], before: string[] | null) {
-  const request = { practices, node_types: nodeTypes, practices_before: before };
-  const found = filterChoices.answers.find((entry) => JSON.stringify(entry.request) === JSON.stringify(request));
-  if (!found) {
-    throw new Error(`no answer Python recorded for graph.filter_choices ${JSON.stringify(request)}: add it to filter-choices.json and run filter_choices_record.py`);
-  }
-  return found.answer;
-}
-
-// The tree with only the violating rules on each entry, as a filter for violations keeps them.
-function violationTree(node: Entry): Entry {
-  return { ...node, children: node.children.map(violationTree), rules: (node.rules ?? []).filter((rule) => rule.status === 'violating') };
 }
 
 // A rule as the fixtures write it: its slug and status, and the violations it found.
@@ -1447,45 +1136,16 @@ function* walked(entry: Entry): Generator<Entry> {
   for (const child of entry.children) yield* walked(child);
 }
 
-// Graph.explorer_trees as Python answers it: each named practice's tree, every practice's when none is named, keeping
-// its root, the nodes the filter matches with their rules, and the nodes on the way to them.
-function treesFor(practices: string[], types: string[], violations: boolean): Entry[] {
-  const matched = new Set(rowsFor(practices, types, violations).map((row) => row.node_id));
-  const loaded = inventoryBundle().practices as Record<string, { tree: Entry | null }>;
-  const shown = practices.length ? practices : Object.keys(loaded);
-  return shown.map((name) => loaded[name]?.tree && keptBy(loaded[name].tree!, matched)).filter((tree): tree is Entry => Boolean(tree));
+// Graph.explorer_trees as Python answers it: each practice's tree, keeping its root, the nodes of the types asked for with
+// their rules, and the nodes on the way to them.
+function treesFor(types: string[]): Entry[] {
+  return Object.values(practiceTrees).map((tree) => keptBy(tree, (entry) => !types.length || types.includes(entry.type))).filter((tree): tree is Entry => tree !== null);
 }
 
-function keptBy(node: Entry, matched: Set<string>): Entry | null {
-  const entries = node.children.map((child) => keptBy(child, matched)).filter((child): child is Entry => child !== null);
-  if (node.type === 'Practice' || matched.has(node.node_id)) {
-    return { ...node, children: entries };
-  }
+function keptBy(node: Entry, matches: (entry: Entry) => boolean): Entry | null {
+  const entries = node.children.map((child) => keptBy(child, matches)).filter((child): child is Entry => child !== null);
+  if (node.type === 'Practice' || matches(node)) return { ...node, children: entries };
   return entries.length > 0 ? { ...node, children: entries, rules: [] } : null;
-}
-
-function rowsFor(practices: string[], types: string[], violations = false) {
-  const trees: Record<string, Entry> = { clean_engineering: engineeringTree, ddd: domainTree, stories: storiesTree };
-  const rows: { practice: string; type: string; name: string; node_id: string; ancestors: string[]; children: string[] }[] = [];
-  const walk = (node: Entry, practice: string) => {
-    const violating = (node.rules ?? []).some((rule) => rule.status === 'violating');
-    if (
-      node.type !== 'Practice' &&
-      (types.length === 0 || types.includes(node.type)) &&
-      (!violations || violating)
-    ) {
-      rows.push({ practice, type: node.type, name: node.name, node_id: node.node_id, ancestors: [], children: [] });
-    }
-    for (const child of node.children) {
-      walk(child, practice);
-    }
-  };
-  for (const [practice, tree] of Object.entries(trees)) {
-    if (practices.length === 0 || practices.includes(practice)) {
-      walk(tree, practice);
-    }
-  }
-  return rows;
 }
 
 // B10: a node whose source the graph cannot give, or a source read that fails, says so in the Content Viewer.
@@ -1615,9 +1275,9 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
 
 it('should load the graph again when the practices on in the guidance panel change', async () => {
   const loads = () => calls.filter((call) => call.operation === 'load_practice_roots').length;
-  const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={null} />);
+  const { rerender } = render(<PanesOfPage practicesOn="stories" />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
-  rerender(<PanesOfPage practicesOn="stories,ux" nodeFilter={null} />);
+  rerender(<PanesOfPage practicesOn="stories,ux" />);
   await waitFor(() => expect(loads()).toBe(2));
 });
 
@@ -1648,12 +1308,72 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     await waitFor(() => expect(calls.filter((call) => call.operation === 'explorer_branch').at(-1)?.body.filter).toEqual({ formats: ['python'] }));
   });
 
-  it('should show no tree when the node type chosen in the pane is none the panel shows', async () => {
+  it('should show an opened entry again with the new filter once what the panel shows changes', async () => {
     const user = userEvent.setup();
-    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass'] })} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await user.selectOptions(screen.getByTestId('filter-node'), ['Operation']);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand clean_engineering' })).toBeNull());
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    expect(screen.getByText('AccountCredentials')).toBeTruthy();
+    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module'] })} />);
+    await waitFor(() => expect(screen.queryByText('AccountCredentials')).toBeNull());
+    expect(screen.getByText('account')).toBeTruthy();
+  });
+
+  it('should leave out the entries of the filter before when they arrive after it changed', async () => {
+    const user = userEvent.setup();
+    const held: (() => void)[] = [];
+    answeredInstead.set('explorer_branch', async (body) => {
+      if (!held.length) await new Promise<void>((resolve) => held.push(resolve));
+      return answer('explorer_branch', body);
+    });
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass'] })} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass', 'Operation'] })} />);
+    await waitFor(() => expect(filters()).toHaveLength(2));
+    await act(async () => held[0]!());
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'explorer_branch' && call.body.node_id === 'module-1').at(-1)?.body.filter).toEqual({ types: ['Module', 'OoadClass', 'Operation'] }));
+    expect(screen.getByText('AccountCredentials')).toBeTruthy();
+  });
+
+  it('should show no tree, say why, and ask for none while nothing is in what the panel has chosen', async () => {
+    render(<PanesOfPage practicesOn="stories" nodeFilter="null" />);
+    expect(await screen.findByText('Nothing is in the chosen stages, practices and formats.')).toBeTruthy();
+    expect([filters(), screen.queryByRole('button', { name: /^Expand/ })]).toEqual([[], null]);
+  });
+
+  it('should narrow the tree to the connectors chosen behind Filters, and keep them when the person comes back to the window', async () => {
+    const user = userEvent.setup();
+    render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.selectOptions(screen.getByRole('listbox', { name: 'Connector' }), ['contains']);
+    await waitFor(() => expect(filters().at(-1)).toEqual({ ...MODULES, relationships: ['contains'] }));
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(filters()).toHaveLength(3));
+    expect(filters().at(-1)).toEqual({ ...MODULES, relationships: ['contains'] });
+  });
+
+  it('should have no list of practices, patterns, nodes or rules, and no Violations switch', async () => {
+    const user = userEvent.setup();
+    await openPane(user);
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    expect([screen.getAllByRole('listbox').map((list) => list.getAttribute('aria-label')), screen.queryByRole('button', { name: 'Violations' }), screen.queryByText(/overlay/i)]).toEqual([['Connector'], null, null]);
+  });
+
+  it('should load the graph again when another pattern is laid over it', async () => {
+    const { rerender } = render(<PanesOfPage />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    rerender(<PanesOfPage patternsOn="lern_domain_driven" />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'load_practice_roots')).toHaveLength(2));
+  });
+
+  it('should load nothing until the panel has read what is on', async () => {
+    render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+    await act(async () => undefined);
+    expect(calls.filter((call) => call.operation !== 'progress' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
   });
 });
 
@@ -1791,7 +1511,7 @@ describe('the + on an entry of the tree', () => {
 
 // Opens the pane on its Stories tree alone.
 async function openStories(user: UserEvent) {
-  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage />);
   await screen.findByRole('button', { name: 'Expand stories' });
   await expand(user, 'stories');
 }

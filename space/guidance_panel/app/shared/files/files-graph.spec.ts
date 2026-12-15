@@ -9,9 +9,6 @@ import type { CddApi } from '@cdd/cdd-shared'
 import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
 
-import { NodeFilterLists } from '../filter/NodeFilterLists'
-import { NO_CHOICES, NO_FILTER } from '../filter/filter-selection'
-
 import { isFailing, ruleTitleOf } from './files-graph'
 import { FilesGraphView } from '../../file-explorer/files-graph-view'
 import { FilesPage } from './files-page'
@@ -143,7 +140,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
     if (path.endsWith('/graph-filter-choices') && this.isChoicesAnswered) return this.choicesAnswer as Result
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
-    if (path.endsWith('/graph-filter-choices')) return this.choices(body.node_types as string[]) as Result
+    if (path.endsWith('/graph-filter-choices')) return { node_types: [], offered_node_types: ['OoadClass', 'Operation'], relationships: ['owns', 'invokes'], rules: [] } as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path === '/graph/source') await this.heldSources.get(String(body.node_id))
     if (path === '/graph/source') return this.source(this.node(String(body.node_id))) as Result
@@ -186,7 +183,7 @@ class FakeFilesServer implements CddApi {
       is_stage_chosen: true,
       stages: Object.keys(FIDELITIES).map(name => ({ name, title: name, is_selected: this.stages.includes(name) })),
       covered_stages: this.stages,
-      practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key), fidelity_outputs: [] })),
+      practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
       formats: [],
       node_filter: {},
       fidelities,
@@ -248,17 +245,6 @@ class FakeFilesServer implements CddApi {
     }
     widen(node)
     return [...spans].map(([path, [start, end]]) => ({ path, start_line: start, end_line: end, content: '', anchor: `${path}:${start}-${end}` }))
-  }
-
-  // The choices Python's Filter offers for the node types chosen: operations sit on owns and invokes, and carry their rules.
-  private choices(nodeTypes: string[]) {
-    const operations = nodeTypes.includes('Operation')
-    return {
-      node_types: nodeTypes,
-      offered_node_types: ['OoadClass', 'Operation'],
-      relationships: operations ? ['owns', 'invokes'] : ['owns'],
-      rules: operations ? ['clean_engineering.Operation.keep-operations-small-focused'] : [],
-    }
   }
 
   posted(ending: string): { path: string; body: Record<string, unknown> }[] {
@@ -382,76 +368,50 @@ describe('Filter Graph Like The File List', () => {
   })
 })
 
-describe('Filter Graph By Node Type And Connector', () => {
+describe('Filter Graph By Connector', () => {
   describe("with checkout-flow's graph shown", () => {
-    async function filteredToOperations() {
+    async function narrowedToInvokes() {
       const shown = await showingGraph()
-      await shown.page.graph.filterTo({ ...shown.page.state.graph.filter, node_types: ['Operation'] })
+      shown.page.graph.chooseConnectors(['invokes'])
       await settled()
       return shown
     }
 
-    it('should offer the node types the graph holds once it is read', async () => {
+    it('should offer the connectors the graph holds once it is read', async () => {
       const { page, stop } = await showingGraph()
       stop()
-      expect(page.state.graph.choices.offered_node_types).toEqual(['OoadClass', 'Operation'])
+      expect(page.state.graph.offeredConnectors).toContain('invokes')
     })
 
-    it('should read the graph again for the files listed, narrowed to operations, when the Person filters to operations', async () => {
-      const { server, stop } = await filteredToOperations()
+    it('should read the graph again for the files listed, narrowed to the connectors chosen', async () => {
+      const { server, stop } = await narrowedToInvokes()
       stop()
-      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE, BOARD_CODE], node_filter: { types: ['Operation'], relationships: ['owns', 'invokes'] } })
+      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE, BOARD_CODE], node_filter: { relationships: ['invokes'] } })
     })
 
-    it('should offer the connectors and rules operations carry', async () => {
-      const { page, stop } = await filteredToOperations()
-      stop()
-      expect([page.state.graph.choices.relationships, page.state.graph.choices.rules]).toEqual([['owns', 'invokes'], ['clean_engineering.Operation.keep-operations-small-focused']])
-    })
-
-    it('should keep only the nodes on the invokes connector when the Person chooses it', async () => {
-      const { page, server, stop } = await filteredToOperations()
-      await page.graph.filterTo({ ...page.state.graph.filter, relationships: ['invokes'] })
-      await settled()
-      stop()
-      expect(server.posted('/graph-trees').at(-1)?.body.node_filter).toEqual({ types: ['Operation'], relationships: ['invokes'] })
-    })
-
-    it('should open a node with the same node filter', async () => {
-      const { page, server, stop } = await filteredToOperations()
+    it('should open a node with the same connectors', async () => {
+      const { page, server, stop } = await narrowedToInvokes()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
       await page.graph.toggle(entryNamed(page, 'Ticket'))
       stop()
-      expect(server.posted('/graph-branch').at(-1)?.body.node_filter).toEqual({ types: ['Operation'], relationships: ['owns', 'invokes'] })
+      expect(server.posted('/graph-branch').at(-1)?.body.node_filter).toEqual({ relationships: ['invokes'] })
     })
 
-    it('should keep the node filter when the file list changes to the changed files', async () => {
-      const { page, server, stop } = await filteredToOperations()
+    it('should keep the connectors when the file list changes to the changed files', async () => {
+      const { page, server, stop } = await narrowedToInvokes()
       page.showScope('session')
       await settled()
       stop()
-      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE], node_filter: { types: ['Operation'], relationships: ['owns', 'invokes'] } })
+      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE], node_filter: { relationships: ['invokes'] } })
     })
 
-    it('should send no node type once the Person clears the node types with None', async () => {
-      const { page, server, stop } = await filteredToOperations()
-      await page.graph.filterTo({ ...page.state.graph.filter, node_types: [] })
+    it('should read the graph again once another pattern is laid over it', async () => {
+      const { page, server, stop } = await showingGraph()
+      const before = server.posted('/graph-trees').length
+      page.graph.patternsChanged('lern_domain_driven')
       await settled()
       stop()
-      expect(server.posted('/graph-trees').at(-1)?.body.node_filter).toEqual({ relationships: ['owns'] })
-    })
-
-    it('should keep only violating nodes, of the rules chosen, once the Person turns on Violations', async () => {
-      const { page, server, stop } = await filteredToOperations()
-      await page.graph.filterTo({ ...page.state.graph.filter, violations: true })
-      await settled()
-      stop()
-      expect(server.posted('/graph-trees').at(-1)?.body.node_filter).toEqual({
-        types: ['Operation'],
-        relationships: ['owns', 'invokes'],
-        violations: true,
-        rules: ['clean_engineering.Operation.keep-operations-small-focused'],
-      })
+      expect(server.posted('/graph-trees')).toHaveLength(before + 1)
     })
   })
 })
@@ -477,7 +437,7 @@ describe('Collapse The Graph Node Filter', () => {
 
   const shownView = (page: FilesPage) => render(createElement(FilesGraphView, { page }))
   const filtersToggle = (view: ReturnType<typeof render>) => view.getByRole('button', { name: 'Filters' })
-  const nodeFilterShown = (view: ReturnType<typeof render>) => view.queryByLabelText('Node filter') !== null
+  const nodeFilterShown = (view: ReturnType<typeof render>) => view.queryByRole('group', { name: 'Connectors' }) !== null
 
   describe('with the Person never having opened the filters in this browser', () => {
     it('should show one closed Filters toggle above the trees', async () => {
@@ -488,7 +448,7 @@ describe('Collapse The Graph Node Filter', () => {
       view.unmount()
     })
 
-    it('should not show the node type, connector and rule lists', async () => {
+    it('should not show the connectors', async () => {
       const { page, stop } = await showingGraph()
       stop()
       const view = shownView(page)
@@ -823,7 +783,7 @@ describe('Show A Graph Read That Failed', () => {
     ["a failure's text", "ToolNotEnrolled: session.graph_filter_choices"],
     ['an error', { error: 'ToolNotEnrolled: session.graph_filter_choices' }],
     ['nothing', undefined],
-    ['choices without offered_node_types', { node_types: [], relationships: [], rules: [] }],
+    ['choices without connectors', { node_types: [], offered_node_types: [], rules: [] }],
   ] as const) {
     describe(`with session.graph_filter_choices answering ${said}`, () => {
       async function shownWithChoices() {
@@ -837,7 +797,7 @@ describe('Show A Graph Read That Failed', () => {
         const { page, stop } = await shownWithChoices()
         stop()
         expect(drawn(page)).not.toThrow()
-        expect(page.state.graph.choices).toEqual(NO_CHOICES)
+        expect(page.state.graph.offeredConnectors).toEqual([])
       })
 
       it('should keep the trees it read', async () => {
@@ -855,13 +815,6 @@ describe('Show A Graph Read That Failed', () => {
       }
     })
   }
-
-  describe('with a node filter given no lists to offer', () => {
-    it('should draw its lists empty rather than throw', () => {
-      const lists = { selection: NO_FILTER, nodeTypes: undefined, relationships: undefined, rules: undefined, onChange: () => {} }
-      expect(() => render(createElement(NodeFilterLists, lists)).unmount()).not.toThrow()
-    })
-  })
 })
 
 describe("Open A Relationship's Member In Its Own File", () => {

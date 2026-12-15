@@ -30,6 +30,8 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   useEffect(() => {
     if (page && isShown && guidance) void page.guidance.accept(guidance);
   }, [page, isShown, guidance]);
+  const patternsOn = panel.patterns?.on ?? '';
+  useEffect(() => page?.graph.patternsChanged(patternsOn), [page, patternsOn]);
   const isReady = isShown && guidance !== null;
   useEffect(() => (page && isReady ? page.start() : undefined), [page, isReady]);
   return page;

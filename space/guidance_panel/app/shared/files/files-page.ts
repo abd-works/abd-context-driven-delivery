@@ -4,7 +4,6 @@ import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
-import type { FilterSelection } from '../filter/filter-selection'
 import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '../sync/window-sync'
 
 import { ChatContext } from './chat-context'
@@ -65,7 +64,7 @@ export class FilesPage {
   readonly linkedFile: LinkedFile
   // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
   readonly fixSending: FixSending
-  // The page as one of the project's windows: it says what a person selects and filters in it, and follows the window
+  // The page as one of the project's windows: it says what a person selects in it, and follows the window
   // that drives it.
   readonly sync: WindowSync
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -134,10 +133,9 @@ export class FilesPage {
   }
 
   // Joins the project's windows and follows the one driving this page: a selection shows the nodes it names, or opens the
-  // first file it names, and a filter narrows the graph view as this page's own filter does.
+  // first file it names.
   private followWindows(): () => void {
     const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? undefined : this.followSelection(selection)))
-    const stopFilter = this.sync.onFilter(next => this.graph.filterTo(next))
     const leave = this.sync.start()
     return () => {
       stopSelection()
@@ -153,12 +151,6 @@ export class FilesPage {
     }
     const first = selection.files[0]
     if (first) await this.open(first.path)
-  }
-
-  // A person's change of the graph view's node filter, which every other window follows.
-  async filterGraph(next: FilterSelection): Promise<void> {
-    this.sync.filtered(next)
-    await this.graph.filterTo(next)
   }
 
   // Reads the graph view again whenever the files it lists change, and the open files again whenever the file view's

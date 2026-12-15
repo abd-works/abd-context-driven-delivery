@@ -13,7 +13,7 @@ import { FilesStore, NO_GRAPH } from './files-state'
 const SCENARIOS = 'story_tests/fill-cart/add_book_to_cart_story.test.md'
 const MODEL = '.context/domain-model.md'
 
-const entry = (path: string, fidelities: string[]): FileEntryData => ({ path, exists: true, is_changed: false, link: '', published_kind: '', published_name: '', format: '', fidelities, is_listed: true, is_session_work: false, hidden_by_formats: [] })
+const entry = (path: string, fidelities: string[]): FileEntryData => ({ path, exists: true, is_changed: false, link: '', published_kind: '', published_name: '', format: '', fidelities, is_listed: true, is_in_changes: false, hidden_by_formats: [] })
 const WORKPATH_FILES = [entry(SCENARIOS, ['stories-scenarios']), entry(MODEL, ['ddd-model'])]
 const section = (line: number, title: string, path: string) => ({ line, title, link: path, section: { path, start_line: 1, end_line: 2, content: title, anchor: '' }, missing: '' })
 
@@ -31,9 +31,9 @@ class ReadSession {
 }
 
 // The page's callouts with entries listed, the session's files read or not, and the connectors chosen in the graph view.
-function callouts(entries: FileEntryData[], relationships: string[] = [], workpathFiles: FileEntryData[] | null = WORKPATH_FILES): { callouts: FileCallouts; session: ReadSession; store: FilesStore } {
+function callouts(entries: FileEntryData[], connectors: string[] = [], workpathFiles: FileEntryData[] | null = WORKPATH_FILES): { callouts: FileCallouts; session: ReadSession; store: FilesStore } {
   const store = new FilesStore()
-  store.change(() => ({ workpathFiles, entries, graph: { ...NO_GRAPH, filter: { ...NO_GRAPH.filter, relationships } } }))
+  store.change(() => ({ workpathFiles, entries, graph: { ...NO_GRAPH, connectors } }))
   const session = new ReadSession()
   return { callouts: new FileCallouts(store, session as unknown as SessionClientGenerated), session, store }
 }
@@ -77,7 +77,7 @@ describe('File Callouts', () => {
     it('should name another read than the one made with every connector, so the page reads its open files again', () => {
       const { callouts: page, store } = callouts(WORKPATH_FILES)
       const before = page.readFor
-      store.change(({ graph }) => ({ graph: { ...graph, filter: { ...graph.filter, relationships: ['invokes'] } } }))
+      store.change(({ graph }) => ({ graph: { ...graph, connectors: ['invokes'] } }))
       expect(page.readFor).not.toBe(before)
     })
   })

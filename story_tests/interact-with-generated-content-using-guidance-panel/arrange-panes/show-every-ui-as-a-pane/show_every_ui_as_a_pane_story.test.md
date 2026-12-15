@@ -255,8 +255,8 @@ The person, 2026-12-15: "callouts work when file viewer is open; file viewer ope
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the Knowledge Graph app shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the practice trees of Stories and Clean Engineering only, the practices the panel has on
-*And* it keeps its site navigation, its overlay catalog and its node type and relationship lists
-*But* it draws no source of a node, which the Content Viewer shows, no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own
+*And* it keeps its site navigation and its list of connectors, behind one Filters button
+*But* it draws no source of a node, which the Content Viewer shows, no practice, pattern, node type or rules list, no Violations switch, no session choice, no failure toasts and no sync bar of its own
 
 
 #### Scenario: Load the graph of the session the panel switches to

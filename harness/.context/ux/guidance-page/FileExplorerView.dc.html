@@ -14,7 +14,7 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- FileExplorerView: the Files app as the File Explorer pane (harness/files_app/app/files/files-page-view.tsx FilesHeadView, FormatAlignmentView, ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the scope toggles, Cross-file, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees behind the node filter's Filters toggle. As a pane it leaves out the stage, practice and format toggles, Rules, Send fixes directly, its failure band and its sync bar -->
+<!-- FileExplorerView: the Files app as the File Explorer pane (harness/files_app/app/files/files-page-view.tsx FilesHeadView, FormatAlignmentView, ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the scope toggles, Cross-file, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees under a Filters toggle for their connectors. As a pane it leaves out the stage, practice and format toggles, Rules, Send fixes directly, its failure band and its sync bar -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">FILE EXPLORER</span>
@@ -37,7 +37,7 @@ body{margin:0}
 </sc-for>
 </div>
 <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #2A2A2A; padding-top: 4px; font-size: 11px">
-<span style="display: flex; gap: 6px; align-items: center"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; color: #E8E8ED">KNOWLEDGE GRAPH</span><span title="The node filter: node types and connectors" style="color: #9B9BA8">▶ Filters</span></span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; color: #E8E8ED">KNOWLEDGE GRAPH</span><span title="The connectors the trees show" style="color: #9B9BA8">▶ Filters</span></span>
 <sc-for list="{{trees}}" as="tree" hint-placeholder-count="2"><span style="{{tree.style}}">▸ {{tree.name}}</span></sc-for>
 </div>
 </div>

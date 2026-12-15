@@ -1385,6 +1385,8 @@ Requested (2026-12-07, "toggle practices ... but patterns need to be included"):
 
 Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
+The patterns sit at the right of the panes' buttons in the guidance panel, with Add folder, which turns on the pattern kept in a folder the person picks (the person, 2026-12-15, over the Knowledge Graph app's own Pattern Overlay list: "these don't make sense, they are part of the panel now"). The session keeps the choice (`ticket.choose_overlays`), so every pane and the chat bar follow it.
+
 ### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
 
 ## (E) Filter All UIs By Format
@@ -2065,7 +2067,7 @@ Observed: an example that demonstrates a class, a then step that observes an exa
 
 ### (S) Person --> Add Named Overlay From Catalog
 
-Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
+Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog"). Since 2026-12-15 the guidance panel offers the patterns, under Toggle Practices And Patterns, and the Knowledge Graph app has no list of them.
 
 ### (S) Person --> Add Overlay Folder
 

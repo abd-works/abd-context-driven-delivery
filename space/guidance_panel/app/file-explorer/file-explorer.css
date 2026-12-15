@@ -14,30 +14,17 @@
 .files-ui .file-tree .file-folder.is-changed { font-weight: 600; color: var(--accent); }
 .files-ui .file-entry.is-missing { font-style: italic; }
 .files-ui .file-entry-note { color: var(--muted); }
-/* The graph view's node filter: the Graph app's lists of node types, connectors and rules, and its Violations switch. */
-.files-ui .graph-node-filter { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border-bottom: 1px solid var(--border); }
-.files-ui .graph-node-filter .filter-heading { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.75rem; }
-.files-ui .graph-node-filter .filter-actions { display: flex; gap: 0.25rem; }
-.files-ui .graph-node-filter .filter-actions button { background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.7rem; padding: 0 0.4rem; }
-.files-ui .graph-node-filter select { width: 100%; min-height: 3.5rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 0.75rem; }
-.files-ui .graph-node-filter .filter-switch { background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.75rem; }
-.files-ui .graph-node-filter .filter-switch.is-on { border-color: var(--error); color: var(--error); }
 .files-ui .graph-tree,
 .files-ui .graph-tree ul { list-style: none; }
 .files-ui .graph-tree ul { padding-left: 1.25rem; }
 .files-ui .tree-row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2xs); min-width: 0; }
 .files-ui .tree-twist,
 .files-ui .tree-twist-spacer { width: var(--space-md); flex: 0 0 var(--space-md); padding: 0; border: none; background: transparent; color: var(--muted); font-size: var(--text-xs); }
-/* The Filters toggle opens like a tree row: no box, the arrow muted as a twist's, its label muted until pointed at. */
-.files-ui .graph-filters-toggle { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-2xs); padding: var(--space-2xs) 0; border: none; background: transparent; color: var(--muted); font-weight: 500; }
-.files-ui .graph-filters-toggle > span { width: var(--space-md); color: var(--muted); font-size: var(--text-xs); text-align: center; }
-.files-ui .graph-filters-toggle:hover,
-.files-ui .graph-filters-toggle[aria-expanded='true'] { color: var(--text); }
 /* Fix all beside the Filters toggle, and Fix this one and Fix rule beside a broken rule: small, so the tree stays readable. */
-.files-ui .graph-node-filter-bar > .violation-correct { float: right; }
+.files-ui .graph-filter-bar > .violation-correct { float: right; }
 .files-ui .graph-rule-fixes { display: inline-flex; gap: var(--space-2xs); margin-left: var(--space-xs); }
 .files-ui .graph-rule-fixes .copy-prompt,
-.files-ui .graph-node-filter-bar .copy-prompt { padding: 0 var(--space-xs); font-size: var(--text-xs); }
+.files-ui .graph-filter-bar .copy-prompt { padding: 0 var(--space-xs); font-size: var(--text-xs); }
 .files-ui .graph-node { display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; padding: var(--space-2xs) 0; border: none; background: transparent; font-weight: 500; text-align: left; }
 .files-ui .graph-node .node-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files-ui .graph-node.selected { color: var(--select); font-weight: 600; }

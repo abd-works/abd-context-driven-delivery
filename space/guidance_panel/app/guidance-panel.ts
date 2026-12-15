@@ -8,6 +8,7 @@ import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
 import type { SelectionPart } from '@session-practices/guidance-selection-view';
 
 import type { PageApi } from './page-api';
+import { SessionPatterns } from './session-patterns';
 import type { PageLink } from './page-link';
 
 // How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
@@ -22,6 +23,9 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 export class GuidancePanel {
   readonly sessions: SessionsClientGenerated;
   readonly layout: PaneLayoutClientGenerated;
+  // The open session's patterns; null until a session is open.
+  patterns: SessionPatterns | null = null;
+  private patternsAsked: Promise<void> = Promise.resolve();
   guidance: GuidanceSelectionData | null = null;
   // The session being opened, until its checkout answers; empty otherwise.
   opening = '';
@@ -94,7 +98,9 @@ export class GuidancePanel {
 
   // Reads the open session again when the person comes back to the page: another page or chat may have opened another.
   async refresh(): Promise<void> {
-    if (!this.opening) await this.open();
+    if (this.opening) return;
+    await this.open();
+    await this.readPatterns();
   }
 
   // Opens the session called name, which the person chose, so every pane shows it.
@@ -123,6 +129,35 @@ export class GuidancePanel {
   }
 
   // Turns the pane of kind on or off, for every checkout of the repository.
+  async togglePattern(pattern: string): Promise<void> {
+    await this.attempt(`Changing the pattern ${pattern}`, () => this.acceptPatterns((patterns) => patterns.toggled(pattern)));
+  }
+
+  async addPatternFolder(): Promise<void> {
+    await this.attempt('Adding a pattern folder', () => this.acceptPatterns((patterns) => patterns.withFolder()));
+  }
+
+  // Patterns that did not read count as none on, so the panes that wait for them still show the graph.
+  private async readPatterns(): Promise<void> {
+    const { patterns } = this;
+    const isRead = await this.attempt('Reading the patterns', () => this.acceptPatterns((open) => open.read()));
+    if (!isRead && patterns && this.patterns === patterns && !patterns.choices) this.patterns = new SessionPatterns(this.api, this.openSession?.name ?? '', []);
+    this.changed();
+  }
+
+  // Asks one after another, so two presses at once are both kept; an answer about the session before is dropped.
+  private acceptPatterns(asked: (patterns: SessionPatterns) => Promise<SessionPatterns>): Promise<void> {
+    const ask = async () => {
+      const { patterns } = this;
+      if (!patterns) return;
+      const answer = await asked(patterns);
+      if (this.patterns === patterns) this.patterns = answer;
+    };
+    const asking = this.patternsAsked.then(ask, ask);
+    this.patternsAsked = asking;
+    return asking;
+  }
+
   async turnPaneOn(kind: string, isOn: boolean): Promise<void> {
     await this.attempt(`Turning the ${kind} pane ${isOn ? 'on' : 'off'}`, async () => {
       const turned = await PaneClientGenerated.named(this.api, kind).turnOn(isOn);
@@ -134,6 +169,8 @@ export class GuidancePanel {
     return new SessionClientGenerated(this.api, this.openSession);
   }
 
+    this.patterns = new SessionPatterns(this.api, opened.name);
+    void this.readPatterns();
   private show(sessions: SessionsClientGenerated | null): void {
     const opened = sessions?.openSession ?? null;
     if (!opened || (opened.root === this.openSession?.root && opened.name === this.openSession.name)) return;

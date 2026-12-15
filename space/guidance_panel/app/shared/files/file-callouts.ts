@@ -1,12 +1,12 @@
 import type { SessionClientGenerated, SessionFileData } from '@cdd/space/session/session'
-import { nodeFilter } from '../filter/filter-selection'
+import { connectorFilter } from '../filter/connector-filter'
 import type { SourceCallout } from '../source/source-callouts'
 
 import type { FilesStore } from './files-state'
 import { calloutsOf, fileAnswered } from './source-of-file'
 
 // The file view's filters as the page sends them with each read of a file: the files its stages, practices and formats
-// list, none until the session's files are read, and the graph view's node filter as the session's graph takes it.
+// list, none until the session's files are read, and the graph view's connectors as the session's graph takes them.
 export type FileViewFilters = { paths: string[] | null; nodeFilter: Record<string, unknown> }
 
 // The files a file view shows, read through the session with the file view's filters (session.file), in the rendered
@@ -19,10 +19,10 @@ export class FileCallouts {
     private readonly session: SessionClientGenerated,
   ) {}
 
-  // The filters sent with a read: the files the page lists and the node filter the person chose in the graph view.
+  // The filters sent with a read: the files the page lists and the connectors the person chose in the graph view.
   get filters(): FileViewFilters {
     const { entries, workpathFiles, graph } = this.store.state
-    return { paths: workpathFiles ? entries.map(entry => entry.path) : null, nodeFilter: nodeFilter(graph.filter) }
+    return { paths: workpathFiles ? entries.map(entry => entry.path) : null, nodeFilter: connectorFilter(graph.connectors) }
   }
 
   // What a file was read for: the same text until a filter changes, so the page reads its open files again only then.

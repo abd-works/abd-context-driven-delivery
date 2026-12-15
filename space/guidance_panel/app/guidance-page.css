@@ -33,7 +33,12 @@
 .guidance-panel .format-toggle { padding: 1px var(--space-xs); font-family: var(--font-mono); color: var(--muted); }
 .guidance-panel .format-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-.pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); border-top: 1px solid var(--border-sub); }
+.guidance-panel-bar { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border-sub); }
+.pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); }
+.pattern-toggles { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; padding: 0 var(--space-md); }
+.guidance-panel .pattern-toggle { padding: 2px var(--space-2xs); border-color: transparent; border-radius: 0; color: var(--muted); font-size: var(--text-xs); }
+.guidance-panel .pattern-toggle:hover { color: var(--text); }
+.guidance-panel .pattern-toggle.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 .guidance-panel .pane-toggle { padding: var(--space-2xs) var(--space-sm); border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
 .guidance-panel .pane-toggle.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 .guidance-panel .pane-toggle:disabled { opacity: 0.5; cursor: default; }

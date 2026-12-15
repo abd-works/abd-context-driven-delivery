@@ -1,8 +1,6 @@
 import type { CddApi } from '@cdd/cdd-shared';
 import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
 
-import type { FilterSelection } from '../filter/filter-selection';
-
 // The kinds of UI that open as windows of their own and follow each other.
 const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'practice-explorer'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
@@ -25,7 +23,7 @@ export const FAILED_FOLLOWS_SHOWN = 10;
 type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
 // One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
-// what a person selected and filtered in it, and follows what the hub answers it should, which the hub decides from
+// what a person selected in it, and follows what the hub answers it should, which the hub decides from
 // whether synchronization is on and the parent a person chose. What a window does while it follows another is never
 // said back to the others, so two windows never answer each other for ever.
 export class WindowSync {
@@ -39,7 +37,7 @@ export class WindowSync {
   private hasJoined = false;
   private isStarted = false;
   private readonly listeners = new Set<() => void>();
-  private readonly followers = { selection: [] as Follower<SyncedSelection>[], filter: [] as Follower<FilterSelection>[] };
+  private readonly followers = { selection: [] as Follower<SyncedSelection>[] };
 
   constructor(
     api: CddApi,
@@ -90,17 +88,8 @@ export class WindowSync {
     this.say('selection', selection);
   }
 
-  // A person changed this window's node filter.
-  filtered(filter: FilterSelection): void {
-    this.say('filter', filter);
-  }
-
   onSelection(follower: Follower<SyncedSelection>): () => void {
     return this.add(this.followers.selection, follower);
-  }
-
-  onFilter(follower: Follower<FilterSelection>): () => void {
-    return this.add(this.followers.filter, follower);
   }
 
   // Turns synchronization on or off for every window of the project.
@@ -145,8 +134,9 @@ export class WindowSync {
 
   private async follow(message: WindowMessageData): Promise<void> {
     this.version = Math.max(this.version, message.version);
+    if (message.topic !== 'selection') return;
     const payload = JSON.parse(message.payload || '{}');
-    const followers: Follower<never>[] = message.topic === 'selection' ? this.followers.selection : this.followers.filter;
+    const followers: Follower<never>[] = this.followers.selection;
     this.following += 1;
     try {
       for (const follower of followers) await follower(payload as never, message.window);

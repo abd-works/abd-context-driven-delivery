@@ -939,7 +939,7 @@ describe("Show The Callouts The File View's Filters Select", () => {
   describe("that has observes left out of the graph view's connectors", () => {
     it('should read the open file again with the node filter chosen', async () => {
       const { page, server, stop } = await opened()
-      await page.graph.filterTo({ ...page.state.graph.filter, relationships: ['invokes'] })
+      page.graph.chooseConnectors(['invokes'])
       await settled()
       stop()
       expect(lastRead(server)?.node_filter).toEqual({ relationships: ['invokes'] })
@@ -951,7 +951,7 @@ describe("Show The Callouts The File View's Filters Select", () => {
     async function reading(): Promise<{ page: FilesPage; server: FakeFilesServer; readsBefore: number; stop: () => void }> {
       const { page, server, stop } = await opened()
       const readsBefore = server.posted('/file').length
-      page.store.change(({ graph }) => ({ graph: { ...graph, isReading: true, filter: { ...graph.filter, relationships: ['invokes'] } } }))
+      page.store.change(({ graph }) => ({ graph: { ...graph, isReading: true, connectors: ['invokes'] } }))
       await settled()
       return { page, server, readsBefore, stop }
     }
