@@ -371,7 +371,7 @@ let shownViolations = false;
 let activeOverlays: string[] = [];
 let reported = currentStaleness();
 // What one test makes the server answer an operation with, in place of its fixture's answer.
-const answeredInstead = new Map<string, () => unknown>();
+const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
 
 function inventoryBundle() {
   const practices =
@@ -408,7 +408,7 @@ beforeEach(() => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body });
       const instead = answeredInstead.get(operation);
-      const payload = instead ? await instead() : answer(operation, body);
+      const payload = instead ? await instead(body) : answer(operation, body);
       const serialized = JSON.stringify(payload);
       return {
         ok: true,
@@ -1563,14 +1563,17 @@ it('should load the graph again when the practices on in the guidance panel chan
 
 // The Stories tree with every node at its place in the story map, where its edits find it.
 function answerStoriesToEdit() {
+  const branches = new Map<string, ExplorerEntryData>();
   const placed = (shown: ExplorerEntryData, above: string): ExplorerEntryData => {
     const path = [above, shown.node.name.toLowerCase().replace(/ /g, '-')].filter(Boolean).join('/');
     const node = { ...shown.node, path, source: { file: '.context/story-map.md', start_line: 1, end_line: 1 } };
-    return { ...shown, node, children: shown.children.map((child) => placed(child, path)) };
+    const entry = { ...shown, node, children: shown.children.map((child) => placed(child, path)) };
+    branches.set(node.node_id, entry);
+    return entry;
   };
-  const epic = placed(sent(opened(storiesTree.children[0] as Entry)) as ExplorerEntryData, '');
+  const epic = placed(sent(storiesTree.children[0] as Entry) as ExplorerEntryData, '');
   answeredInstead.set('explorer_trees', () => [{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [epic] }]);
-  answeredInstead.set('explorer_branch', () => epic);
+  answeredInstead.set('explorer_branch', (body) => branches.get(String(body.node_id)));
 }
 
 describe('a Stories node in the Knowledge Graph', () => {
@@ -1581,6 +1584,25 @@ describe('a Stories node in the Knowledge Graph', () => {
     await user.click(screen.getByText('Onboard'));
     const editor = await screen.findByTestId<HTMLDetailsElement>('node-editor');
     expect([editor.open, editor.querySelector('summary')?.textContent]).toEqual([false, 'Edit Onboard']);
+  });
+
+  it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should show no empty box for what the page cannot read of %s, and say so', async (name, above) => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    for (const entry of above) await expand(user, entry);
+    await user.click(screen.getByText(name));
+    const editor = await screen.findByTestId('node-editor');
+    expect([editor.querySelectorAll('input, textarea, select').length, editor.querySelector('.node-editor-note')?.textContent]).toEqual([0, "The node's other values, such as its description, cannot be shown or changed here yet."]);
+  });
+
+  it('should keep what the page knows of the node, its name and the link to its file', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    const fields = (await screen.findByTestId('node-editor')).querySelector('.cdd-fields');
+    expect([fields?.textContent?.includes('NameOnboard'), fields?.textContent?.includes('.context/story-map.md')]).toEqual([true, true]);
   });
 });
 
