@@ -52,6 +52,7 @@ from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
+from .story_calls import says_no_code
 from .story_test_left import StoryTestLeft
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
@@ -1591,7 +1592,17 @@ class Step(CodeHeld):
         refused with StoryMapEditRefused: background.remove takes the background out."""
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_taken(self)
-        return super().remove()
+        code = self._code_taken_with_it()
+        saved = super().remove()
+        return saved.opened.code_taken_told(code) if code else saved
+
+    def _code_taken_with_it(self) -> List[str]:
+        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
+        story test (``code_told``): what a removal takes with it."""
+        losing: Dict[str, Dict[int, str]] = {}
+        for block in (block for parts in self._code_blocks_of([self]).values() for held in parts for block in held):
+            losing.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
+        return code_told([(file, sorted(lines.items())) for file, lines in losing.items()])
 
     @mcp
     @agent_tool
@@ -3181,8 +3192,9 @@ class Story(Grounded):
     def remove_story_test(self, language: str = "python", with_code: bool = False) -> "StoryMap":
         """Remove this story's own story test in language from the disk; its scenarios file is left as it is. Returns the
         story map. Refused with StoryMapEditRefused when no story test in language writes the story, when the file
-        writes another story too, and, unless with_code is true, when a step in it holds code, which would be lost where
-        no commit holds it."""
+        writes another story too, and, unless with_code is true, when it holds anything a person wrote, which would be
+        lost where no commit holds it: the code of a step, a helper, an import, a set-up outside the steps, a comment or a
+        test of their own. The refusal names the first such line."""
         return self.story_map.opened.story_test_removal_told(self, language, with_code)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:

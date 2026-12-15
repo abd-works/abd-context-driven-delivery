@@ -105,6 +105,11 @@ with description("a step of a scenario whose code holds a text written far to th
         expect(self.changed.text[PYTHON]).to(contain('            cart = Cart()\n        with then("the Cart total is 5"):\n            assert cart.total == 5\n'))
         expect(self.changed.text[TYPESCRIPT]).to(contain('      cart = new Cart();\n    });\n    then("the Cart total is 5", () => {\n'))
 
+    with it("should be told with each line of code it took, by its number in each story test"):
+        told = self.changed.answer["code_taken"].splitlines()
+        expect(told[:4]).to(equal([PYTHON, '13: cart.add("""', "14: Tiny Tales", '15: """)']))
+        expect(told).to(contain(TYPESCRIPT, "18: cart.add(`", JAVASCRIPT, "18: cart.add(tinyTales());"))
+
 
 with description("the givens of a Background") as self:
     with before.all:

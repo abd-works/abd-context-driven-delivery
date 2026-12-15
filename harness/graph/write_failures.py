@@ -64,8 +64,9 @@ class FailedWrite:
 
     @property
     def way_out(self) -> str:
-        """What is done so the change is written."""
-        return f"Fix the cause, then call graph.synch to write every change {self.format} missed."
+        """What is done so the change is written, or undone; a drawing is drawn from the graph, so it alone undoes none."""
+        undone = "" if Format(self.format).is_drawing_board_or_page else f" To undo the change in every file instead, call graph.discard with position={self.change.position}."
+        return f"Fix the cause, then call graph.synch to write every change {self.format} missed.{undone}"
 
 
 @dataclass(frozen=True)

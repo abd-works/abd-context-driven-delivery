@@ -7,7 +7,10 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_call, says_no_code, story_calls
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
+from cdd_guidance.practices.stories.model.story_test_kept import StoryTestKept
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -47,6 +50,20 @@ class OwnStoryTest:
         steps = [step for story in stories for holder in (*story.scenarios, *story.backgrounds) for first in holder.steps for step in (first, *first.ands)]
         # TypeScript and JavaScript mark a step nobody has written with a comment, which is read as its body.
         return [step.text for step in steps if not step.body.is_empty and step.body.text.strip() != model.writing.placeholder]
+
+    def refuse_lines_lost(self, path: Path, text: str) -> None:
+        """Refuse the removal of text, the story test at path (*StoryTestLeft*), when it holds a line a person wrote: one
+        that is no call of a story, a scenario, a background or a step, nor a line the story test made now would hold, such
+        as a helper, an import, what a person sets up outside the steps, a comment, or a test of their own."""
+        lines, is_python = text.splitlines(), path.suffix == ".py"
+        try:
+            calls = [call for call in every_call(story_calls(text, is_python)) if call.verb in ("story", "scenario")]
+        except CodeNotRead as unread:
+            raise StoryTestLeft(f"it does not read as code, so what a person wrote in it is not known: {unread}") from unread
+        made = {line.strip() for line in self.written(set())[1].splitlines()}
+        opened = {text.count("\n", 0, call.start) for call in calls}
+        given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or says_no_code(line)]
+        StoryTestKept(lines, [], is_python).refuse_lost(given_up, [call.said or "" for call in calls if call.verb == "scenario"])
 
     def other_stories(self, path: Path, text: str) -> list[str]:
         """The name of each other story text, the story test at path, writes."""

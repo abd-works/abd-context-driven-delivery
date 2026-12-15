@@ -55,7 +55,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         self.graph.changes.written(self._named(path), self._waiting_at(path))
 
     def may_write(self, path: Path) -> bool:
-        now = _on_disk(path)
+        now = text_on_disk(path)
         return now is None or not self._waiting_at(path) or any(same_text(now, each) for each in self._known(self._named(path)))
 
     def refused(self, path: Path, why: str) -> bool:
@@ -88,6 +88,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
                 self.graph.changes.waits(edit, file, why)
                 self._tell(file, edit)
             if was_away != is_away:
+                self.graph.file_texts.forget(path)
                 changed.append(path)
         return changed
 
@@ -109,7 +110,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
 
     def _written_or_why(self, path: Path, file: str, edit: EditInLog) -> str:
         """Write the file at path with the text edit left for it; empty once the file holds it, else why it does not."""
-        now, text, known = _on_disk(path), edit.text_left(file), self._known(file)
+        now, text, known = text_on_disk(path), edit.text_left(file), self._known(file)
         if now is None or text is None:
             return TAKEN_AWAY
         if not any(same_text(now, each) for each in known):
@@ -128,7 +129,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if edit.branch == branch:
             return False
         others = {write.file for write in edit.writes} - {file, *edit.waits}
-        return not all(edit.leaves(each, _on_disk(self._on_disk(each))) for each in others)
+        return not all(edit.leaves(each, text_on_disk(self._on_disk(each))) for each in others)
 
     def _tell(self, file: str, edit: EditInLog) -> None:
         self.graph.failures_told.failed(self._failure(file, edit))
@@ -138,7 +139,8 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         told = (edit.changes[-1] if edit.changes else None, Format.from_extension(Path(file).suffix).name, str(self._on_disk(file)), why)
         if why.startswith(_OTHER_BRANCH):
             return FileWaits(*told, "Nothing needs calling again.", "It is read as it is on disk until that branch is back, and written there then")
-        return FileWaits(*told, _WAYS_OUT.get(why, "Close the program that has it open; nothing needs calling again."))
+        way_out = _WAYS_OUT.get(why, "Close the program that has it open; nothing needs calling again.")
+        return FileWaits(*told, f"{way_out} To undo the edit in every file instead, call graph.discard with position={edit.changes[-1].position}." if edit.changes else way_out)
 
     ## the files as the log names them
 
@@ -165,7 +167,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         return Path(os.path.normpath(Path(self.graph.scope.folder) / file)).resolve()
 
 
-def _on_disk(path: Path) -> str | None:
+def text_on_disk(path: Path) -> str | None:
     """The text the file at path holds on disk; None for one that is not there."""
     try:
         return long_path(path).read_bytes().decode("utf-8", LOSSLESS)

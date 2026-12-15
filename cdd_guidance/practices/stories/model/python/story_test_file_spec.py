@@ -138,6 +138,26 @@ with description("a story's own story test in Python") as self:
             with it("should take the file away"):
                 expect((self.project.root / TEST).exists()).to(equal(False))
 
+    with context("whose steps nobody has written, with lines of a person's beside them, removed"):
+        with before.all:
+            self.added = {
+                "a helper": ("# Epic:", "def shop():\n    return Shop()\n\n\n# Epic:"),
+                "an import": ("# Epic:", "from shop import Shop\n\n# Epic:"),
+                "a comment": ("# Epic:", "# Ask Ann before changing the totals.\n# Epic:"),
+                "a set-up outside the steps": ('    with scenario("Close a board"):\n', '    with scenario("Close a board"):\n        self.board = opened()\n'),
+            }
+            self.answers = {}
+            for what, (before_it, with_it) in self.added.items():
+                project = BoardsProject({**FILES, TEST: MADE.replace(before_it, with_it, 1)})
+                self.answers[what] = (refusal(project, "story.remove_story_test"), (project.root / TEST).exists())
+
+        with it("should be refused, naming the first line the removal would lose"):
+            said = {what: next((line for line in ("def shop():", "from shop import Shop", "# Ask Ann", "self.board = opened()") if line in refused), "") for what, (refused, _) in self.answers.items()}
+            expect(said).to(equal({"a helper": "def shop():", "an import": "from shop import Shop", "a comment": "# Ask Ann", "a set-up outside the steps": "self.board = opened()"}))
+
+        with it("should leave the file"):
+            expect([there for _, there in self.answers.values()]).to(equal([True] * 4))
+
     with context("that writes another story too, removed"):
         with before.all:
             project = BoardsProject({**FILES, TEST: f'{MADE}\nwith story("Open Any Board"):\n    pass\n'})
@@ -174,6 +194,17 @@ with description("a story's own story test in TypeScript") as self:
         asked(self.project, "story.make_story_test", language="typescript")
         self.written = self.project.text_of(TYPESCRIPT)
         asked(self.project, "story.remove_story_test", language="typescript")
+
+    with context("holding a test of a person's own beside its scenarios, none of whose steps is written"):
+        with before.all:
+            (self.project.root / TYPESCRIPT).write_text(self.written.replace("  scenario(", "  it('keeps the board', () => {\n    expect(board()).toBe(1);\n  });\n  scenario(", 1), encoding="utf-8", newline="\n")
+            self.refused = refusal(self.project, "story.remove_story_test", language="typescript")
+
+        with it("should be refused a removal, naming that test"):
+            expect(self.refused).to(contain("it('keeps the board'"))
+
+        with it("should stay on the disk"):
+            expect((self.project.root / TYPESCRIPT).exists()).to(equal(True))
 
     with it("should be refused while the session has TypeScript switched off, saying so"):
         expect(self.switched_off).to(contain("typescript is switched off"))

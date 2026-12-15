@@ -2696,6 +2696,24 @@ class Graph(GraphExplorer):
         with CALLS_BEING_ANSWERED.answering(call):
             return GraphSynch(self, call, self.synch_turn_seconds).answered()
 
+    @long_call
+    @mcp
+    @agent_tool
+    def discard(self, position: int, format: str = "", call: ToolCall | None = None) -> FormatsSynched:
+        """Undo the edit that made the change at position of the change log, while it waits somewhere, such as for a file changed outside this session or a format that could not write it, as a FailedWrite or a waiting file told: every file it wrote is put back as it was before it, those that hold it too, all or none, and the changes of one batch are undone together. Refused, with nothing written, when a later edit or somebody else wrote one of its files since, naming that file. With format, such as "python", only that format stops waiting for the change, and no file is written. An edit nothing waits for is undone with the node tools instead. Answers what still waits, as graph.synch does, and writes none of it: call graph.synch for that."""
+        # These modules import this one, and a call is read before the graph's module at start.
+        from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+        from harness.graph.change_discarded import ChangeDiscarded
+
+        call = call or CALLS_BEING_ANSWERED.current or ToolCall()
+        with CALLS_BEING_ANSWERED.answering(call):
+            discarded = ChangeDiscarded(self, position)
+            if format:
+                discarded.in_format(format)
+            else:
+                discarded.whole(call)
+        return GraphSynch(self, call, None).formats_synched
+
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
         held as a batch's are (``ChangeLog.passes_held``) and its files kept in the log as one edit's: each format's last position is kept on disk once, when the
@@ -2824,7 +2842,9 @@ class Graph(GraphExplorer):
             if self._waits_in(written, change, synch):
                 continue
             self.files_reached_by(change, written)
-            if self._synched_change(written, change, synch):
+            with self.changes.writing(change.position):
+                is_written = self._synched_change(written, change, synch)
+            if is_written:
                 synch.moved_on()
         return len(behind) - len(self.changes.waiting_for(written))
 

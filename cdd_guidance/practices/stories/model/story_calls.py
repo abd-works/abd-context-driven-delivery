@@ -20,6 +20,8 @@ _NO_CODE = re.compile(
     re.DOTALL,
 )
 _BESIDE_WORDS = re.compile(r"(?:\s|//[^\n]*\n|/\*.*?\*/)*", re.DOTALL)
+# A line of a step that holds no code of its own: its call or its comment, what closes it, or what keeps it valid code.
+_SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_|background)[(.].*|(?:\}?\)?)\.(?:and|but)\(.*|[\]})\s;,:]*|pass|raise NotImplementedError|// TODO: implement step|(?:#|//)\s*background(?:-step)?:.*)$")
 _CLOSED_BY = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -59,6 +61,12 @@ class StoryCall:
 def every_call(calls: List[StoryCall]) -> Iterator[StoryCall]:
     for call in calls:
         yield from call.every()
+
+
+def says_no_code(line: str) -> bool:
+    """Whether line is only a call of a background or of a step, what closes one, or what a new one holds until a person
+    writes its code."""
+    return _SAYS_NO_CODE.match(line) is not None
 
 
 def story_calls(text: str, is_python: bool) -> List[StoryCall]:

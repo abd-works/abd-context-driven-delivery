@@ -142,6 +142,10 @@ class _GraphKept:
         # The file that still holds the node as it was once a format wrote an edit; none by default.
         self.left_in_file = ""
 
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [FidelityFormat("cart", "model", format) for format in self.active_formats]
+
     def refuse_left_in(self, change, format) -> None:
         if self.left_in_file:
             raise NodeLeftAsItWas(change, self.left_in_file)

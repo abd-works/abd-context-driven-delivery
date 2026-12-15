@@ -82,6 +82,7 @@ class _EditedGraph:
         self.answers_put_off = False
         # The practices the graph holds, Stories and Clean Engineering, none of them open.
         self.practices = GraphPractices(self, _HELD)
+        self.active_fidelity_formats = [_MARKDOWN, _DRAWIO]
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""

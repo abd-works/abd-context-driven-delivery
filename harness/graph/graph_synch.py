@@ -106,7 +106,8 @@ class GraphSynch:
         write of the last of those renames, and the synch goes on."""
         for kind, renames, format in self._graph.renames_left():
             try:
-                self._written_and_read(kind.names_left_written(self._graph, renames, format))
+                with self._graph.changes.writing(renames[-1].position):
+                    self._written_and_read(kind.names_left_written(self._graph, renames, format))
             except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
                 self._graph.failures_told.failed(FailedWrite(renames[-1], format, renames[-1].file, f"{type(raised).__name__}: {raised}"))
 
