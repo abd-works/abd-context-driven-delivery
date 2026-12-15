@@ -65,3 +65,14 @@ The person, 2026-12-15: once a graph has been read, its violations, measurements
 - What is missing: after a server restart nothing opens that saved check until something asks for a full check, so the page shows "unchecked" for files already checked. The saved check is the whole graph, 284 MB for this repository, of which the violations are only 11 MB (16,856 of them, measured 2026-12-15); the rest is nodes and links. The Graph robot looks at this after the page opens by names, and builds it then if it proves small.
 - What to build: keep each file's results small and apart, by the file's content: its broken rules, warnings and measurements. Opening by names loads them and draws them on the tree and its counts; a changed file's results are dropped and worked out when the file is read.
 - To work out first: rules and measurements that compare several files, such as how many classes use one, go stale when another file changes; and results must go stale when the rules themselves change.
+
+**The words around the nodes belong to nodes: descriptions, notes and evidence on the base node**
+
+The person, 2026-12-15, of "the prose around the nodes, which no node tool holds (module introductions, constraints, tables, evidence, member notes)": "why arent we adding these into either base node (evidence; notes is a common attribute of many nodes) or the specific nodes that need these". Until then that prose can only be changed by hand.
+
+- Today each practice writes its own. `edit_description` is written six or more times (class and module in Clean Engineering, aggregate in DDD, story map, its parts and scenario in Stories, screen in UX). Notes are read on class members (`card_notes`) and in UX files, evidence only in Stories. The base node has `edit_field` for the fields a node type declares editable (harness/graph/declared_tools.py), so a common place for this exists.
+- On the base node, once, for every practice: description, notes and evidence, each read from the source, kept as facts, and written back by one tool, with each format saying only where those words stand.
+- On the node types that need them: a module's introduction and constraints, and any other named section its practice's template has.
+- A table: one that lists nodes, such as a module's parts, is read as those nodes; any other stays as text inside the description or notes it stands in, kept word for word.
+- Words under no known heading: belong to the node above them as its notes, so nothing in a document is outside the graph.
+- It goes with "Move common graph logic out of the practices and into the knowledge graph" above, and should be designed with it.
