@@ -354,6 +354,23 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
+    # CDR 0007, kept by the whole check since a session's graph opens by names.
+    with context("checked whole for the first time, in a repository whose main session was"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            sessions.switch("main")
+            sessions.current().graph.reads.checked_whole().reads.save_whole()
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
+                self.found = {node.name for node in Sessions(self.session.checkout.root).current().graph.reads.checked_whole().member_nodes()}
+
+        with after.all:
+            self.home.close()
+
+        with it("should start from what the main session's check saved, reading nothing whole"):
+            expect(self.found).to(contain("Ticket", "Board"))
+
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
     # and screens, and nothing whole, so no graph saved is no reason to read the whole working copy.

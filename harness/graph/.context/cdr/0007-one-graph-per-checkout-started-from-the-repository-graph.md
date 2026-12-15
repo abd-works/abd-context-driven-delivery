@@ -36,6 +36,15 @@ but it starts from the repository's saved graph (the main clone's main session's
   pattern a project keeps in its own folder names the other checkout's folder, which this graph does not apply, so such
   a project's worktree is read whole once, saying why.
 
+**Kept for the whole checks, 2026-12-15 (card 300fb6bcbc31).** A session's graph now opens by names and saves nothing, so
+it starts from no other. The graph its whole checks read beside it (*WholeCheck*) is saved, and the first one of a new
+ticket worktree or session starts from the one the main clone's main session saved
+(`SessionGraph._start_whole_check_of`, `WholeCheck.starts_from`). So *SeedGraph* and `GraphReads.open_saved` stay when the
+graph's worker code is deleted: without them each new worktree's first validate reads the whole repository again, about
+four minutes here. A file that differs from the other checkout's in its line endings alone, as git writes them in a new
+worktree on Windows, counts as the same (`FileKey.moved_to`): 1,600 files of this repository did, which had the whole read
+again all the same.
+
 Measured on a scratch worktree of this repository (in one process, throwaway `CDD_HOME`): opening from the seed and
 saving it took 6.2 s, against a whole read of the repository.
 

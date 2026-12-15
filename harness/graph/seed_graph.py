@@ -16,7 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from harness.graph.graph_manifest import FileKey, GraphKey, GraphManifest
+from harness.graph.graph_manifest import GraphKey, GraphManifest
 from harness.graph.saved_graph import SavedGraph, SavedPractice, SavedRecordsTaker
 
 # How a graph key names a practice read under some folders of its root: "<root> under <folder>, <folder>".
@@ -59,10 +59,11 @@ class CheckoutMove:
 
     def manifest(self, manifest: GraphManifest) -> GraphManifest:
         """manifest as the reading checkout keeps it: its project and graph key moved, its files named from the reading
-        checkout, and every file to be hashed on the first check, as a manifest read from its record is."""
+        checkout (``FileKey.moved_to``), and every file to be hashed on the first check, as a manifest read from its
+        record is."""
         key = manifest.graph_key
         moved_key = GraphKey(key.shape, {name: self.read_from(root) for name, root in key.practices.items()}, key.overlays)
-        return GraphManifest(self.reading, moved_key, FileKey.from_record(self.reading, manifest.file_key.record), manifest.git_key, False)
+        return GraphManifest(self.reading, moved_key, manifest.file_key.moved_to(self.reading), manifest.git_key, False)
 
     def saved(self, saved: SavedGraph) -> SavedGraph:
         """saved as the reading checkout holds it: each practice's folder and its manifest moved."""
