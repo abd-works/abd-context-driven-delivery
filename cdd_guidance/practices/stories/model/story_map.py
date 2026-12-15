@@ -757,17 +757,20 @@ class StoryNode(PersistentNode, ABC):
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
         writes (*StoryTestLines*); a kind another format writes calls none."""
 
-    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any]) -> bool:
+    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any], skipping: str = "") -> bool:
         """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story
         test of format, a code format, rendered through the format's adapter at each place the graph holds it written at
         there, a story's call among them when a scenarios file beside the story test names the story
         (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
         has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
-        the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*)."""
+        the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*). A story test
+        whose file name holds skipping is passed by, its block left as it is, as the edit's answer tells."""
         left, refused_for = [], {}
         self._not_written.pop(format, None)
         for node, place in self.story_map.opened.code_places_of(path, format):
+            if skipping and skipping in place.file:
+                continue
             try:
                 written = self.rendered_on(node, place, operation, arguments)
             except StoryTestLeft as refused:
@@ -2503,6 +2506,8 @@ def _background_said(change: NodeChange) -> Dict[str, Any]:
 
 
 # What opens a scenario a story test writes once for each row of a list, its name saying the row.
+# A browser story test's test called by each row of a loop over an outline's examples, test(`Open by kind | ${row.kind}`.
+_TESTED_BY_ROW = re.compile(r"\btest\(\s*`[^`]*\$\{")
 _CALLED_BY_ROW = re.compile(r"\bscenario(?:\.\w+)?\(\s*(?:`[^`]*\$\{|f[\"'][^\"']*\{)")
 
 
@@ -2927,7 +2932,7 @@ class Scenario(Grounded):
         added = Example(named, row)
         added.sequential_order = len(self.examples) + 1
         self.examples[named] = added
-        return _told_left_alone(self.story_map.opened.save_example_added(self, added), self.browser_loops_lacking(added))
+        return _told_left_alone(self.story_map.opened.save_example_added(self, added), self.browser_tests_left_without(added))
 
     @mcp
     @agent_tool
@@ -3314,17 +3319,23 @@ class Scenario(Grounded):
             if self._left_by_browser_test(holder, at, step)
         ]
 
-    def browser_loops_lacking(self, example: "Example") -> List[str]:
-        """Each browser story test that runs this outline in a loop over rows its own code holds, with example for the
-        person to add to them, under which an edit's answer says so: CDD writes no row there, and the loop's test is
-        left as it is, holding back no later edit."""
+    def browser_tests_left_without(self, example: "Example") -> List[str]:
+        """Each browser story test that holds this outline, under which a new example's answer says the test was left as
+        it is, with example for the person to add: to the rows its own code holds, where it runs the outline in a loop
+        over them, its test's name saying a row's value (``${row.kind}``), else to the test of the outline that runs it
+        once. Each test is told once, whichever formats write it."""
         opened, cells = self.story_map.opened, ", ".join(f"{column}={cell}" for column, cell in example.cells().items()) or example.name
-        return [
-            f"{at.file}\n{at.line}: runs {self.name} in a loop over rows its own code holds, so add this example to them yourself: {cells}"
-            for format in opened.code_formats_written(self)
-            for _, at in opened.code_places_of(self.read_path, format)
-            if SCREEN_SPEC_STEM in at.file
-        ]
+        told: Dict[Tuple[str, int], str] = {}
+        for format in opened.code_formats_written(self):
+            for block in opened.story_test_blocks(self.read_path, format):
+                if SCREEN_SPEC_STEM not in block.file:
+                    continue
+                if _TESTED_BY_ROW.search("\n".join(block.text)):
+                    said = f"runs {self.name} in a loop over rows its own code holds, so add this example to them yourself: {cells}"
+                else:
+                    said = f"holds one test of {self.name}, no loop over its rows, so CDD writes no example there: add this one yourself: {cells}"
+                told.setdefault((block.file, block.line), f"{block.file}\n{block.line}: {said}")
+        return list(told.values())
 
     def steps_not_continued(self, step: Step) -> List[str]:
         """Each story test that writes steps of this scenario but none for step, under which an edit's answer says that
@@ -3342,9 +3353,11 @@ class Scenario(Grounded):
         each story test of format, or first in its block when it carries none, the scenario rendered through the
         format's adapter (``rendered_in_code``); whether every block was written. A fixture its story test takes from
         its examples module is written there already, in the import that names it, so it is none of them. A scenario no
-        story test writes has nothing to write."""
+        story test writes has nothing to write. A browser story test carries no examples on comment lines, so its block
+        is left as it is and holds back no later edit; a new example's answer says what the person adds there
+        (``browser_tests_left_without``)."""
         examples = {example.name: example.cells() or example.name for example in self._own_rows()}
-        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline})
+        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=SCREEN_SPEC_STEM)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]

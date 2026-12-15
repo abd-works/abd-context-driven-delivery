@@ -118,9 +118,7 @@ class ScreenSpanAsRead(BraceSpanAsRead):
             return self.step_put(arguments["step"], arguments.get("after"))
         elif operation == "remove":
             self.taken_out = True
-        elif operation != "examples_written":
-            # A loop over an outline's examples runs the rows the person's own code holds, carried on no comment lines,
-            # so it has none to write: the edit's answer names what the person adds there (Scenario.browser_loops_lacking).
+        else:
             return False
         return True
 
