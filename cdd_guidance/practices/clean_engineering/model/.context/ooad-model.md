@@ -330,7 +330,7 @@ The texts of a project's files as the graph's edits leave them, and those that n
 
 ## ModuleDrawings
 
-The drawings that show a module or the classes of its folder: what each drew before a move or a rename, kept with the change, and each drawn again after it, every cell a person placed where it was (module_drawings.py).
+The drawings that show a module or the classes of its folder: what each drew before a move or a rename, kept with the change, and each drawn again after it, every cell a person placed where it was. An edit of a module's card, such as its seam, is drawn only in a modules drawing that shows the module, from the cards of every module that drawing shows (module_drawings.py).
 
 ## BoxesOnDrawing
 

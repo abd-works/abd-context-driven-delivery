@@ -464,6 +464,36 @@ with description("a modules drawing once a module is added"):
         expect([boxes["desk"].overlaps(boxes["shop"]) for boxes in self.drawn.values()]).to(equal([False, False]))
 
 
+def _texts_drawn(drawing: str, cards: list[str], tool: str, module: str, **arguments: str) -> tuple[str, str]:
+    """The text of drawing, drawn from the module cards of the folders cards, before and after tool is called on module."""
+    project = _DrawnProject(_SHOP, ("markdown", "python", Format.from_extension(drawing[drawing.rindex("."):]).name))
+    project.draw(drawing, *(f"{folder}/{_CARD}" for folder in cards))
+    was = project.root.joinpath(drawing).read_text(encoding="utf-8")
+    project.call(tool, file=module, read_path=module, **arguments)
+    return was, project.root.joinpath(drawing).read_text(encoding="utf-8")
+
+
+# Card 92a30153e17a, 2026-12-15: module.edit_field of harness/markdown drew harness/markdown into the repository's
+# modules drawing, which shows only harness and cdd_guidance, in a box "harness, nested modules" over the box of harness.
+with description("a modules drawing once a module's card is edited"):
+    with before.all:
+        edit = {"tool": "module.edit_field", "module": "shop/ledger", "field": "seam", "text": "Book, Ledger"}
+        self.top = [_texts_drawn(drawing, ["shop", "desk"], **edit) for drawing in _DRAWINGS]
+        self.whole = [_texts_drawn(drawing, ["shop", "shop/ledger", "shop/ledger/audit", "shop/till", "desk"], **edit) for drawing in _DRAWINGS]
+
+    with after.all:
+        projects_closed()
+
+    with it("is left as it was when it does not show the module"):
+        expect([after == before for before, after in self.top]).to(equal([True, True]))
+
+    with it("draws no second box of a module it shows already"):
+        expect([after.count("nested modules") for _, after in self.whole]).to(equal([0, 0]))
+
+    with it("shows what the card now says"):
+        expect(["Ledger" in after for _, after in self.whole]).to(equal([True, True]))
+
+
 with description("a modules drawing once a module is taken away"):
     with before.all:
         self.drawn = {drawing: _drawn_after(drawing, "module.remove", "shop/stock") for drawing in _DRAWINGS}

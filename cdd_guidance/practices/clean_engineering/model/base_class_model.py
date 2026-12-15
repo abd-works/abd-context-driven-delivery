@@ -61,6 +61,8 @@ _CLEAN_ENGINEERING = "clean_engineering"
 _MEMBER_KINDS = ("Property", "Operation")
 # The edit that adds a module in a module's folder.
 _NEW_MODULE = "new_module"
+# The edits of a module the modules drawing draws from the cards of the modules it shows: one added, and its card's facts.
+_MODULES_DRAWN = (_NEW_MODULE, "edit_field", "edit_description", "set_dependencies")
 # The edits of a class's members its code is read again for.
 _MEMBER_EDITS = ("remove_member", "rename_member", "rename_override", "new_member", "edit_member", "move_member_before", "move_member_to")
 # The edits that give a member another name, its own and that of a member it overrides, which is renamed with it.
@@ -1842,12 +1844,20 @@ class Module(FolderNode):
         return self
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change as every node does; a module added is drawn in the modules drawing, which is drawn from its own
-        card, not this one's."""
-        if change.operation != _NEW_MODULE or format not in DRAWN_FORMATS:
+        """Write change as every node does; the modules drawing is drawn from the card of every module it shows: a
+        module added is drawn there from its own card, not this one's, and an edit of a module's card only when the
+        drawing shows the module, so it gains no box for a module it never showed, nor a second box, "nested modules",
+        for a parent it shows already (*ModuleDrawings*)."""
+        if format not in DRAWN_FORMATS or change.operation not in _MODULES_DRAWN:
+            return super().lines_written_in(format, change)
+        if change.operation != _NEW_MODULE and self._graph_node.type != Module._semantic_type_name:
             return super().lines_written_in(format, change)
         drawn = self._drawn_in(format)
-        return drawn is None or self._module_drawings.added(drawn[0], format, f"{self._folder}/{change.arguments['name']}")
+        if drawn is None:
+            return True
+        if change.operation == _NEW_MODULE:
+            return self._module_drawings.added(drawn[0], format, f"{self._folder}/{change.arguments['name']}")
+        return self._module_drawings.edited(drawn[0], format)
 
     @classmethod
     def kind_written_by(cls, adapter: "type[CleanEngineeringModel]") -> type:
