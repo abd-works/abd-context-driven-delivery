@@ -234,6 +234,8 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         self._read_text(text)
         for aggregate in self.every_aggregate:
             aggregate.keeps_order = True
+            for card in aggregate.classes:
+                card.keeps_constructors = True
         self.event_order = [entry.partition(":")[0].strip() for entry in self._event_map_entries()]
         return self
 
