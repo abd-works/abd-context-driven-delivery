@@ -1,6 +1,5 @@
 """The target notation the Performance overlay reads: a figure written in a Then step or on an operation's docstring
 line, with its measure type, limit and dataset; and the graph of a project outside git, read whole with its target."""
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -16,6 +15,7 @@ from harness.metrics.measure_types import SPEED
 from harness.metrics.measured_fact import PerformanceMeasurement
 from harness.metrics.spec_support.metrics_examples import seed_measurements
 from harness.metrics.target import Target
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 RENAME = "rename-story/rename-a-story/then-the-story-is-renamed"
 # A project's story map and the scenarios of its one story, whose Then step writes a target.
@@ -33,7 +33,7 @@ def _said_once_measured(then: Node, *figures: tuple[str, float]) -> list[str]:
     """What then's metrics say once each figure measured at a path, against 0.5 s, is put on its graph's nodes; then
     holds a target of 0.3 s."""
     facts = [PerformanceMeasurement(path, SPEED, figure, "c2", 0.5, product="cdd-knowledge-graph", dataset="cdd-story-map") for path, figure in figures]
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         measurements, _ = seed_measurements(Path(folder), *facts)
         PerformanceOverlay(Performance()).put_measured(then.graph, measurements, [Target(then.path, SPEED, 0.3, "cdd-story-map")])
     return [metric.said for metric in then.practice.reading.metrics_of(then)]

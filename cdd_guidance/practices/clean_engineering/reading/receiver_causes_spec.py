@@ -1,5 +1,4 @@
 import shutil
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,6 +7,7 @@ from expects import expect, contain, equal
 
 from cdd_guidance.practices.clean_engineering.reading import receiver_causes
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 IMPORTS_THE_TILL = "import shop.till\n"
 
@@ -15,7 +15,7 @@ IMPORTS_THE_TILL = "import shop.till\n"
 with description("the imports of the code read"):
     with context("with two files that import one module from outside the code"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp(prefix="receiver-causes-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="receiver-causes-"))
             self.imports = OutsideImports(lambda: self.root)
             self.imports.names_of("cart.py", IMPORTS_THE_TILL, False)
             # The module is written under the root after the first file asked, as a file the read has not named yet:
@@ -39,7 +39,7 @@ with description("the imports of the code read"):
 
     with context("that a read names a changed file of, while a read on another thread works out another file's"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp(prefix="receiver-causes-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="receiver-causes-"))
             self.till = self.root / "shop" / "till.py"
             self.till.parent.mkdir()
             self.imports = OutsideImports(lambda: self.root)
