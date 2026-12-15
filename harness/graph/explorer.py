@@ -144,7 +144,7 @@ class RuleOnNode:
     @property
     @data_field
     def status(self) -> str:
-        """``violating``, ``candidate``, ``prompt`` or ``passing`` on this node, as the rule's GraphRule says."""
+        """``violating``, ``candidate``, ``prompt``, ``unchecked`` or ``passing`` on this node, as the rule's GraphRule says."""
         return self._rule.status
 
     @property

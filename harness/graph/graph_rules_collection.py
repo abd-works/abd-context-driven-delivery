@@ -102,11 +102,14 @@ class GraphRule:
     @data_field
     def status(self) -> str:
         """``violating`` when it found a violation here, ``candidate`` when everything it listed here is for a judge to
-        read, ``prompt`` when no check runs it, else ``passing``."""
+        read, ``prompt`` when no check runs it, ``unchecked`` when its check has not run on a graph opened by names
+        (``Node.rules_have_run``), else ``passing``."""
         if self._violations:
             judged = self._requires_judge or all(violation.is_candidate for violation in self._violations)
             return "candidate" if judged else "violating"
-        return "passing" if self.executable else "prompt"
+        if not self.executable:
+            return "prompt"
+        return "passing" if self.node.rules_have_run else "unchecked"
 
     @property
     @data_field

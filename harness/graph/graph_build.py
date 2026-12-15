@@ -34,10 +34,11 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.edited_nodes import EditedNodes, EditedNodesDocument
-from harness.graph.file_lines import BuildReads
+from harness.graph.file_lines import BuildReads, FileNotUtf8, long_path
 from harness.graph.files_touched import FilesTouched
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
+from harness.graph.graph_sources import GraphSources
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.idle_worker import IdleWorkerStop
 from harness.graph.json_parts import JsonParts
@@ -1490,9 +1491,21 @@ class GraphBuild:
             self._carry_out(task)
             self._warming = False
             self._finish(task)
+        except UnicodeDecodeError as undecoded:
+            file = self._file_holding(undecoded.object)
+            if file is None:
+                raise
+            raise FileNotUtf8(file, undecoded) from undecoded
         finally:
             self._warming = self._checking = False
             self._reach_let_go()
+
+    def _file_holding(self, content: bytes) -> Path | None:
+        """The file this build read whose bytes are content, which a practice could not read as UTF-8: the failure
+        Python raises names no file, and each practice reads its files itself. None when no file holds them."""
+        named = self.graph.scope.edited_files
+        files = GraphSources(self.graph).files if named is None else named
+        return next((file for file in files if long_path(file).is_file() and long_path(file).read_bytes() == content), None)
 
     def _reach_let_go(self) -> None:
         """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps

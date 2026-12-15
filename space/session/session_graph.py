@@ -210,6 +210,7 @@ class SessionGraph(WriteFailuresTold):
             graph.reads.put_off.stop()
             graph.reads.saving.wait_until_saved()
             graph.build.stop_worker()
+            graph.reads.whole_check.let_go()
         with self._alone_lock:
             if self._alone is not None:
                 self._alone[1].stop_worker()

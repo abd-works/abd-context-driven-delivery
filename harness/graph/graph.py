@@ -401,6 +401,8 @@ class Node:
         self._children: list[Node] = []
         self._parent: Node | None = None
         self._rules = None
+        # Whether the rules that check this node ran on it (``rules_have_run``).
+        self._rules_ran = False
         self.tree = NodeTree(self)
 
     @property
@@ -706,6 +708,12 @@ class Node:
                 self.practice.reading.in_graph.rules_made(self)
         return self._rules
 
+    @property
+    def rules_have_run(self) -> bool:
+        """Whether the rules that check this node ran on it, so a rule that found nothing found it passing: on a graph
+        opened by names, which reads a file with no rule run, only once a check ran them; on any other, always."""
+        return self._rules_ran or self.practice is None or not self.practice.reading.graph.reads.opened_by_names
+
     def let_rules_go_unless_found(self) -> None:
         """Let this node's rules go when they found nothing here, as a check that ran them all leaves them: the next ask
         makes them again, and a node holding no violation reads as one whose rules were never made. Running the rules a
@@ -719,6 +727,10 @@ class Node:
         self._rules = None
         if self.practice is not None and self.practice.reading.in_graph is not None:
             self.practice.reading.in_graph.rules_let_go(self)
+
+    def rules_were_run(self) -> None:
+        """Every rule that checks this node just ran on it."""
+        self._rules_ran = True
 
     @property
     def has_rules_made(self) -> bool:
@@ -2250,6 +2262,8 @@ class PracticeRuleRun:
             for finding in rule.check(context):
                 rules.found(rule, finding)
         node.let_rules_go_unless_found()
+        if only is None:
+            node.rules_were_run()
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:
         """Whether node's lines overlap one of the class spans of its file."""

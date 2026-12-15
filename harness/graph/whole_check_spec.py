@@ -1,0 +1,179 @@
+"""A whole check of a graph opened by names (*WholeCheck*): the graph opened by names holds a name for everything and has
+run no rule, so a call that asks whether anything is broken is answered from a graph of the whole working copy, beside it."""
+
+from pathlib import Path
+
+from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
+from mamba import after, before, context, description, it
+
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.graph.file_lines import FileNotUtf8
+from harness.graph.graph import Graph
+from harness.graph.saved_graph import SavedGraph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+TOO_MANY_PARAMETERS = "limit-operation-parameters"
+OVER_LIMIT = "class Cart:\n    def add(self, title, author, price, count, shelf, shop, day):\n        return title\n"
+WITHIN_LIMIT = "class Cart:\n    def add(self, title):\n        return title\n"
+
+
+def broken_rules(graph: Graph) -> list[str]:
+    """The rules graph says are broken, as a validate reads them."""
+    return sorted({violation.rule for violation in SavedGraph.from_graph(graph).violations()})
+
+
+def broken_in(file: Path) -> list[str]:
+    """The rules the checked nodes a refresh wrote at file say are broken."""
+    return sorted({violation.rule for violation in SavedGraph.from_file(file).violations()})
+
+
+class NamedShop:
+    """A shop of one code file, shop/cart.py, whose one operation takes too many parameters, with a graph opened on it by
+    names and kept in a session's folder."""
+
+    def __init__(self) -> None:
+        self._folder = SPEC_FOLDERS.temporary()
+        self.root = Path(self._folder.name).resolve()
+        self.cart = self.root / "shop/cart.py"
+        self.cart.parent.mkdir()
+        self.cart.write_text(OVER_LIMIT, encoding="utf-8")
+        self.names = Graph([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key == "clean_engineering"])
+        self.names.kept_in = self.root / ".sessions/main"
+        self.names.kept_in.mkdir(parents=True)
+        self.names.reads.open_names(self.root)
+
+    def whole(self) -> Graph:
+        return self.names.reads.whole_check.held(apart=False)
+
+    def removed(self) -> None:
+        self.names.reads.let_go()
+        self._folder.cleanup()
+
+
+with description("a whole check of a graph opened by names") as self:
+    with before.all:
+        self.shop = NamedShop()
+        self.whole = self.shop.whole()
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should find what is broken in a file the graph opened by names has not read"):
+        expect(broken_rules(self.whole)).to(contain(TOO_MANY_PARAMETERS))
+
+    with it("should leave the graph opened by names without reading that file"):
+        expect(self.shop.names.reads.has_read(self.shop.cart)).to(be_false)
+
+    with it("should leave the graph opened by names with none of the violations it found, as it holds none of its nodes"):
+        expect(broken_rules(self.shop.names)).to(be_empty)
+
+    with it("should write no change log and no saved graph in the folder the graph opened by names is kept in"):
+        kept = self.shop.names.kept_in
+        expect([each.name for each in kept.iterdir() if each.is_file()]).to(be_empty)
+
+    with it("should hold the same graph for the next whole check"):
+        expect(self.shop.whole()).to(be(self.whole))
+
+with description("a whole check made again") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.shop.whole()
+
+    with after.each:
+        self.shop.removed()
+
+    with it("should find nothing broken in a file mended since"):
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+        expect(broken_rules(self.shop.whole())).not_to(contain(TOO_MANY_PARAMETERS))
+
+    with it("should find what is broken in a file written since"):
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+        (self.shop.root / "shop/till.py").write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+        found = [violation for violation in SavedGraph.from_graph(self.shop.whole()).violations() if violation.rule == TOO_MANY_PARAMETERS]
+        expect(found).to(have_len(1))
+
+    with it("should find the same after its graph was let go of, as an idle session's is"):
+        self.shop.names.reads.whole_check.let_go()
+        expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
+
+    with it("should refuse a file that is not UTF-8 by its name"):
+        self.shop.cart.write_bytes(b"export class Cart { /* caf\xe9 */ }\n")
+        module = self.shop.root / "shop/.context/module-context.md"
+        module.parent.mkdir()
+        module.write_bytes(b"# Shop\n\n## Purpose\n\nSells caf\xe9.\n")
+        expect(lambda: self.shop.whole()).to(raise_error(FileNotUtf8, contain("module-context.md is not UTF-8")))
+
+with description("a call reading whether anything is broken from a graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.saved = self.shop.names.saved_file.path
+
+    with after.each:
+        self.shop.removed()
+
+    with it("should be answered nothing when no graph is saved, so it checks what was written instead"):
+        expect(self.shop.names.reads.read_held(broken_rules)).to(be_none)
+
+    with it("should be answered nothing when a graph put there keeps no manifest, so it checks that file"):
+        SavedGraph.from_graph(self.shop.whole()).written_at(self.saved)
+        expect(self.shop.names.reads.read_held(broken_rules)).to(be_none)
+
+    with it("should be answered from a whole check when an earlier server saved the graph"):
+        whole = self.shop.whole()
+        whole.reads.save_whole()
+        self.saved.write_bytes(whole.saved_file.path.read_bytes())
+        expect(self.shop.names.reads.read_held(broken_rules)).to(contain(TOO_MANY_PARAMETERS))
+
+with description("a node of a graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+
+    with after.each:
+        self.shop.removed()
+
+    def status_of_add(self) -> str:
+        nodes = next(iter(self.shop.names.practices.opened.values())).reading.in_graph
+        return next(node for node in nodes.nodes() if node.name == "add").rules.of_slug(TOO_MANY_PARAMETERS).status
+
+    with it("should say its rules are not checked when its file was read for a view or an edit"):
+        self.shop.names.reads.open_files([self.shop.cart])
+        expect(self.status_of_add()).to(equal("unchecked"))
+
+    with it("should say they pass once the check after an edit ran them"):
+        self.shop.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json", joins=True)
+        expect(self.status_of_add()).to(equal("passing"))
+
+with description("a search by name on a graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+
+    with after.each:
+        self.shop.removed()
+
+    with it("should have the file that declares a class of that name read"):
+        self.shop.names.reads.open_files_naming("cart")
+        expect(self.shop.names.reads.has_read(self.shop.cart)).to(be_true)
+
+    with it("should leave a file that names nothing so not read"):
+        self.shop.names.reads.open_files_naming("till")
+        expect(self.shop.names.reads.has_read(self.shop.cart)).to(be_false)
+
+with description("files refreshed on a graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.checked = self.shop.root / "checked.json"
+
+    with after.each:
+        self.shop.removed()
+
+    with it("should be read by the whole check when the call asks for one"):
+        self.shop.names.reads.hold_whole()
+        self.shop.names.reads.refreshed(["shop/cart.py"], self.checked)
+        expect((TOO_MANY_PARAMETERS in broken_in(self.checked), self.shop.names.reads.has_read(self.shop.cart))).to(equal((True, False)))
+
+    with it("should be read by the graph opened by names for the check after an edit, with their rules run"):
+        self.shop.names.reads.refreshed(["shop/cart.py"], self.checked, joins=True)
+        expect((TOO_MANY_PARAMETERS in broken_in(self.checked), self.shop.names.reads.has_read(self.shop.cart))).to(equal((True, True)))

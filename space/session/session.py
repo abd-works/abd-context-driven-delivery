@@ -293,8 +293,9 @@ class SessionFilterTools:
     @agent_tool
     @noSessionLog
     def matching_nodes(self, text: str, call: ToolCall | None = None) -> list[AreaNode]:
-        """Find nodes to put in an area: at most 20 nodes of the whole graph, whatever the areas hold now, each with its practice, path, name and kind. text is a node's whole path, or part of its name in any case; the node of that very name comes first, then names starting with text, then names holding it, the highest in its tree first. Put one in an area with add_to_area, by its practice and path."""
+        """Find nodes to put in an area: at most 20 nodes of the whole graph, whatever the areas hold now, each with its practice, path, name and kind. text is a node's whole path, or part of its name in any case; the node of that very name comes first, then names starting with text, then names holding it, the highest in its tree first. A file nothing has read yet that names text is read first. Put one in an area with add_to_area, by its practice and path."""
         self.session_graph.current(call)
+        self.graph.reads.open_files_naming(text)
         return self.filter.matching(text)
 
     @long_call
