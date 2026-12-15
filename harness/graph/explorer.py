@@ -82,14 +82,21 @@ class GraphSaved:
 
 
 class FormatsSynched:
-    """What a synch wrote: how many changes the active formats were written, the last position the log holds, and each
+    """What a synch wrote: how many changes the active formats were written, the files it wrote and drew, each from the
+    folder the graph was read from (``files_written``), the last position the log holds, and each
     change a format could not write, so it still waits there (``waiting``): the fidelity's format, the change's position
     and what failed on its last write, empty when it waits behind no failure of its own."""
 
-    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None) -> None:
+    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None) -> None:
         self._written = written
         self._last_position = last_position
         self._waiting = list(waiting or [])
+        self._files_written = list(files_written or [])
+
+    @property
+    @data_field
+    def files_written(self) -> list[str]:
+        return list(self._files_written)
 
     @property
     @data_field

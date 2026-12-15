@@ -2766,7 +2766,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written and, under files_written, each file it wrote or drew. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
@@ -2802,7 +2802,7 @@ class Graph(GraphExplorer):
         Whether nothing is left to write."""
         synch.turn_begun()
         caught_up = None
-        with edit_whole(self), self.changes.passes_held(lambda passed, position: None):
+        with edit_whole(self) as edit, synch.files_noted(edit), self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:

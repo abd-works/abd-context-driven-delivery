@@ -292,13 +292,18 @@ with description("an edit of a class left to be written by the next cdd server t
             self.project = _ledger_started_again_with("Account")
             self.told = self.project.failure_of("python")
             _ledger_called(self.project.root, "Account", "Ledger")
-            self.left_once_put_back = self.project.synch()
+            self.synched = self.project.call_from_chat("graph.synch")
+            self.left_once_put_back = [each["failure"] for each in self.synched["waiting"]]
+            self.written_next = self.project.call_from_chat("graph.synch")["files_written"]
 
         with it("should tell that the code no longer holds the class"):
             expect(self.told).to(contain(f"{_LEDGER_PY} was changed by hand and no longer holds Ledger"))
 
         with it("should write the rename once the class is put back"):
             expect([self.left_once_put_back, self.project.text_of(_LEDGER_PY)]).to(equal([[], _SHOP[_LEDGER_PY].replace("Ledger", "Journal")]))
+
+        with it("should answer the class's file and the one that calls it, and none once nothing waits"):
+            expect([self.synched["files_written"], self.written_next]).to(equal([[_LEDGER_PY, "shop/desk.py"], []]))
 
     with context("with the class renamed on its card, then given the same name in its code by hand"):
         with before.all:
