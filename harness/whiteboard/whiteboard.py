@@ -95,6 +95,11 @@ class ElementId(str):
         return self.rsplit(self.SEPARATOR, 1)[-1]
 
     @property
+    def whole(self) -> str:
+        """The id of the element this one's element is a piece of (``<id>~2``); this id when it is whole."""
+        return self.split(PIECE_MARK, 1)[0]
+
+    @property
     def is_given_by_a_render(self) -> bool:
         """Whether a render gave the id, a role and then a key hashed from a node's names (``ElementId.of``), each piece
         of such an element alike; an id a person's element has, or one that does not tell, is none."""
@@ -127,7 +132,7 @@ def _keyed_by(element_id: str, keys: Collection[str]) -> Optional[str]:
 
 def _whole_key(element_id: str) -> str:
     """The key an element's id ends with, without the mark and number of a piece of it (``<id>~2``)."""
-    return ElementId.read(element_id).key.split(PIECE_MARK, 1)[0]
+    return ElementId.read(ElementId.read(element_id).whole).key
 
 @dataclass(frozen=True)
 class Box:
@@ -234,7 +239,7 @@ class BoardElement:
     @property
     def whole_id(self) -> str:
         """The id of the element this one is a piece of; its own id when it is whole."""
-        return self.id.split(PIECE_MARK, 1)[0]
+        return self.id.whole
 
     def pieces(self) -> List["BoardElement"]:
         """The elements a board draws this one as: itself, unless it is too big for one."""

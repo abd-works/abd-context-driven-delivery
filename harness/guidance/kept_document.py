@@ -28,7 +28,9 @@ told drawn again by its words: it is kept when the render drew at least half of 
 the file gives them, which is a format that keeps its names, and left out otherwise; a person's own, such as a sketch,
 is always kept. A cell or element the render names by its id as one it
 takes off (``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person
-moved it and whatever they wrote on it, and named as dropped. Nothing else here asks who made a cell or a line: whether
+moved it and whatever they wrote on it, and named as dropped. What is kept joins only what is in the file: a person's
+arrow on a card left out goes to the one drawn again in its place. With none, its end stays where it was in a draw.io
+drawing; a board's arrow has no end but the element it names, so it is left out and named as dropped. Nothing else here asks who made a cell or a line: whether
 a person added it or an earlier render drew it plays no part.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
@@ -45,11 +47,12 @@ from typing import Optional
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
-from harness.whiteboard import ElementId
+from harness.whiteboard import Arrow, ElementId
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
 _PLACE = ("x", "y")
+_ARROW_ENDS = ("from", "to")
 
 
 class ExistingFileUnreadable(ValueError):
@@ -139,10 +142,29 @@ class KeptDocument:
             return Reshaped(rendered, [], [], dropped=dropped)
         for name in moved:
             drawn[name].update({side: held[name][side] for side in _PLACE if side in held[name]})
+        only_in_file, gone = self._joined(held, drawn, only_in_file, again)
+        dropped += gone
         drawn.update({name: held[name] for name in only_in_file})
         after["order"] = [*after.get("order", []), *only_in_file]
         kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
         return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
+
+    def _joined(self, held: dict, drawn: dict, kept: list[str], again: dict[str, str]) -> tuple[list[str], list[str]]:
+        """The elements of kept once each arrow joins what the board holds, an end on an element drawn again under
+        another id on that one; and, named, each arrow left out because an end of it is gone."""
+        there, gone = {*drawn, *kept}, {}
+        for name in kept:
+            for end in _ARROW_ENDS:
+                joined = held[name].get(end) if held[name].get("type") == Arrow.TYPE else None
+                if joined is None or joined in there:
+                    continue
+                # A bar too wide for one element is drawn in pieces, and the render may draw fewer than the file held.
+                whole = ElementId.read(joined).whole
+                if joins := next((each for each in (again.get(joined), whole, again.get(whole)) if each in there), None):
+                    held[name] = {**held[name], end: joins}
+                else:
+                    gone[name] = f"{name} '{held[name].get('label', '')}', an arrow on {joined}, which is gone"
+        return [name for name in kept if name not in gone], list(gone.values())
 
     def _placed_new(self, held: dict, drawn: dict) -> list[str]:
         """Each element the render drew whose words no element of the file says, by its id and words: what may have
