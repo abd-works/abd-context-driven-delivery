@@ -90,16 +90,17 @@ class LinesOfEdits:
 
     def wrote(self, edit: str, file: str, said: str, branch: str, before: str | None, after: str | None) -> str | None:
         """Keep what edit, made for the changes said names, changed in file, from before to after; an edit it undid there
-        leaves with it, as once a class is renamed back. None when it changed no line. A file it made is nobody's old
+        leaves with it, as once a class is renamed back. None when it changed no line and undid no edit, as one that makes
+        an empty file taken away before does. A file it made is nobody's old
         copy, and one that names no change, as one that takes another back, is kept none of."""
         held = [each for each in self._by_file.get(file, ()) if each.is_kept]
         was, now = TextLines(before or ""), TextLines(after) if after is not None else None
         made = LinesOfEdit.between(edit, file, said, branch, was, now)
-        if made.is_empty:
-            return None
         undone = [each.edit for each in held if now is not None and each.is_undone_in(now)]
+        if made.is_empty and not undone:
+            return None
         over = [each.edit for each in held if now is not None and each.edit not in undone and not each.over and not each.is_in(now)]
-        line = {"lines_of": edit, "file": file, "undone": undone, "over": over, **(made.record if said and before is not None else {})}
+        line = {"lines_of": edit, "file": file, "undone": undone, "over": over, **(made.record if said and before is not None and not made.is_empty else {})}
         self.take(line)
         return json.dumps(line, ensure_ascii=False)
 

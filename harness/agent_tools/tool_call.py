@@ -256,6 +256,8 @@ class ToolCall:
         self.edited: object | None = None
         """The node an edit tool changed for this call, which a chat is sent in place of the whole model the tool
         answers (``PersistentNode.for_chat``); none for a call that edited no node."""
+        self.files_not_written: list[str] = []
+        """Each file the call's edits changed whose text waits to be written, as its answer says it, with why."""
         self._session: CallSession | None = None
         self._made_while_loading: dict[str, Any] | None = None
 

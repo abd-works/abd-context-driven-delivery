@@ -6,7 +6,7 @@ import traceback
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_empty, contain, equal, expect
+from expects import be_empty, contain, equal, expect, have_key
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
@@ -76,6 +76,28 @@ with description("an edit of a file another program holds open"):
 
         with it("should write both edits once the file is let go, the graph as the files are"):
             expect((self.written, self.differences, self.still)).to(equal((TASK_GO, set(), [])))
+
+    with context("edited again while it is held, by another chat too"):
+        with before.all:
+            shop = Shop()
+            shop.callers
+            with held_open(shop, CALLER, CARD):
+                first = shop.renamed()
+                shop.project.chat = "another-chat"
+                second = shop.member_renamed()
+            third = shop.called("ooad-class.rename_member", file="work/job.py", read_path="work/task", member="work/task/go", name="start")
+            self.said, self.third, self.told = [each.get("files_waiting") for each in (first, second)], third, shop.told
+
+        with it("should have each edit's answer say which files are not written yet, why, and what ends it"):
+            for said in self.said:
+                expect([line.partition(" is not written yet: ")[0] for line in said]).to(equal([CALLER, CARD]))
+                expect(said[0]).to(contain("Close the program that has it open; nothing needs calling again."))
+
+        with it("should tell the chat of each file once"):
+            expect(len(self.told)).to(equal(2))
+
+        with it("should say nothing of it once every file is written"):
+            expect(self.third).not_to(have_key("files_waiting"))
 
     with context("written by the next edit once it is let go"):
         with before.all:

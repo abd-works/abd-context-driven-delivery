@@ -277,6 +277,11 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         for file in alone + ([] if told_with else together[:1]):
             self._tell(file, edit)
 
+    def said_of(self, edit: EditInLog) -> list[str]:
+        """Each file edit changed that is not written yet, in one line with why and what ends the wait, as the edit's own
+        answer says it: also one the chat was told of before, since a caller who runs the code must know it is not there."""
+        return [f"{file} is not written yet: {why.rstrip(".")}. {self._failure(file, edit).way_out}" for file, why in sorted(edit.waits.items()) if edit in self._files.get(file, ())]
+
     @property
     def branch(self) -> str:
         """The branch checked out where the graph's folder is; empty for a folder in no checkout."""
