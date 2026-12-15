@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, Dict, List, Optional
 
 from cdd_guidance.practices.source_code import PYTHON
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
 from cdd_guidance.practices.stories.model.python.nodes import PythonEpic
+from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
 from cdd_guidance.practices.stories.model.python.shared_story_file import SHARED_SUFFIX, SharedStoryFile, is_shared_story_file
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
 from cdd_guidance.practices.stories.model.story_file import StoryFile, flat_steps
@@ -69,6 +70,15 @@ class PythonStoryMap(CodeStoryMap):
     epic_class = PythonEpic
     language = PYTHON
     writing_class = PythonStoryWriting
+
+    @classmethod
+    def replay_lists_beside(cls, file: Path, text_of: Callable[[Path], str]) -> Dict[Path, ReplayLists]:
+        """The lists of each Python file beside file, a shared story file, that replays it on a tier (*ReplayLists*)."""
+        if not file.name.endswith(SHARED_SUFFIX):
+            return {}
+        slug = file.name.removesuffix(SHARED_SUFFIX)
+        texts = {beside: text_of(beside) for beside in sorted(file.parent.glob(f"*{Path(SHARED_SUFFIX).suffix}")) if beside != file}
+        return {beside: ReplayLists(text, slug) for beside, text in texts.items() if slug in text}
 
     def story_file(self, path: str, content: str, project: Optional[Path] = None) -> StoryFile:
         """The story file at path: a shared story file, read from its scenario and step functions, or a story test,

@@ -221,6 +221,10 @@ class StoryTestLines:
         does, where no block of the story holds it; empty for a block written inside its story's, which names none."""
         return ""
 
+    def scenario_named_in(self, lines: List[str]) -> str:
+        """The scenario the decorator lines open with names, as a shared story file's does; empty for any other line."""
+        return ""
+
     def _parts_moved(self, read: "StoryTestLines", arguments: Dict[str, Any]) -> None:
         """Move read's parts from the one that begins at arguments' first through the one that begins at its last
         before the one that begins at its before, each counted from its span's first line; refused when one of them

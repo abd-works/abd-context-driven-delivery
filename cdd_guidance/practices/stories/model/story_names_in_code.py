@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from harness.graph.file_lines import long_path
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 
@@ -21,7 +23,6 @@ from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBloc
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangesSince, NodeChange
     from harness.graph.graph import Graph, Node
-    from harness.graph.location import Location
     from harness.guidance.guidance import PracticeGuidance
 
     from cdd_guidance.practices.stories.model.story_map import Scenario, StoryNode
@@ -77,6 +78,36 @@ class StoryNamesInCode:
         is (``block_beside``); where it is written."""
         written = self._written(self._scenario_of(block), block.node)
         return block.put_beside(written.block_beside(block.text, scenario, self._writing))
+
+    def replayed_as(self, file: str, old: str, new: str) -> None:
+        """Have every list beside file, a story test named from the source root, that names its scenario old so another
+        file runs it (``replay_lists_beside``), name it new, or name it no more for an empty new, before the scenario
+        itself is written so: a list naming a scenario file no longer holds stops the whole file it is in from loading.
+        A list keeps old where another story of file has a scenario of that name, since it names both."""
+        shared, texts = self._root / file, self._graph.file_texts
+        adapter = self._practice.formats.adapter_class(self._format)
+        beside = adapter.replay_lists_beside(shared, lambda path: "".join(texts.of(path)))
+        if not any(old in lists.names for lists in beside.values()):
+            return
+        written = self._adapter_scenario("")
+        if [written.scenario_named_in([line]) for line in texts.of(shared)].count(old) > 1:
+            return
+        for path, lists in beside.items():
+            text = lists.renamed(old, new) if new else lists.without(old)
+            if text != lists.text:
+                self._file_written(path, text)
+
+    def _file_written(self, path: Path, text: str) -> None:
+        """Write text as the whole file at path, the nodes each practice read from it moved with their lines."""
+        for practice in self._graph.practices.opened.values():
+            in_graph = practice.reading.in_graph
+            if in_graph is None or not in_graph.source_root or not path.is_relative_to(Path(in_graph.source_root).resolve()):
+                continue
+            named = path.relative_to(Path(in_graph.source_root).resolve()).as_posix()
+            if nodes := in_graph.naming_lines_of(named):
+                NodeLines(nodes[0], self._graph.file_texts, Location(named, 1, 1)).rewrite_file(text)
+                return
+        self._graph.file_texts.write(path, text.splitlines(keepends=True))
 
     def refuse_left(self, node: StoryNode, edit: str) -> None:
         """Refuse edit of node (*StoryNamedAsBefore*) when a story test still names its story, or node itself, as the map

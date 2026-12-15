@@ -196,6 +196,11 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         decorated = FunctionDecorator.read(lines[0]) if lines else None
         return decorated.story or "" if decorated is not None and decorated.call == "scenario" else ""
 
+    def scenario_named_in(self, lines: List[str]) -> str:
+        """The scenario the decorator lines open with names, as a shared story file's does; empty for any other line."""
+        decorated = FunctionDecorator.read(lines[0]) if lines else None
+        return decorated.name if decorated is not None and decorated.call == "scenario" else ""
+
     def block_beside(self, lines: List[str], scenario: "Scenario", writing: Any) -> List[str]:
         """scenario, another of its story's, as the function a shared story file writes it as beside lines, its own block
         there: its decorator called on what its own is, naming the story its own names, over a function taking the

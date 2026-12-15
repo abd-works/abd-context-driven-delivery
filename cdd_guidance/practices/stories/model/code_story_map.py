@@ -51,6 +51,9 @@ from cdd_guidance.practices.stories.model.story_file import StoryBlock, StoryFil
 from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, StoryFilePlace, StoryWriting, as_read
 
+if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
+
 
 class CodeStoryMapError(Exception):
     """Raised when a folder tree is not a valid code story map."""
@@ -463,6 +466,12 @@ class CodeStoryMap(StoryMap):
         and marks those only the file holds as no longer in the model (*ReshapedStoryFile*). The Render action asks
         it of the format's adapter before it writes onto a story file already there."""
         return ReshapedStoryFile(self, rendered, existing).reshaped()
+
+    @classmethod
+    def replay_lists_beside(cls, file: Path, text_of: Callable[[Path], str]) -> "Dict[Path, ReplayLists]":
+        """The lists that name the scenarios of file, a story test, in the other files that run them, each by its file,
+        whose text is text_of of it; none in a language whose story tests run the scenarios they write."""
+        return {}
 
     language: Optional[CodeLanguage] = None
 

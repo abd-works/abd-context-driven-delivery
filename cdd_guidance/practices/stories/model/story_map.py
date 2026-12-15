@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -2119,11 +2119,15 @@ class Scenario(Grounded):
         writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
-            return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
+            path = opened.path_now(self)
+            self._replayed_as([place.file for _, place in opened.code_places_of(path, format)], format, change.node_name, self.name)
+            return self.rendered_in_code(path, format, "rename", {"name": self.name})
         if change.operation == "new_step":
             return self.steps_put_in_code(format)
         if change.operation == "remove":
-            return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
+            blocks = [block for held in self._blocks_held(format)[:1] for block in held]
+            self._replayed_as([block.node.places[format].file for block in blocks], format, change.node_name, "")
+            return self.taken_out_of_code(blocks)
         if change.operation == "move_before":
             return self.moved_in_code(format)
         if change.operation == "make_outline":
@@ -2136,6 +2140,21 @@ class Scenario(Grounded):
             # A story test writes no note about its scenario.
             return True
         return super().code_edit_written(format, change)
+
+    def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
+        """Have the lists that name this scenario as old beside each of files, its story tests of format, name it new,
+        or no more when new is empty (*StoryNamesInCode* ``replayed_as``)."""
+        for file in dict.fromkeys(files):
+            self.story_map.opened.story_names_in(format).replayed_as(file, old, new)
+
+    @classmethod
+    def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
+        """Take the scenario change removed out of each story test of format that declared it, as every node
+        (*PersistentNode*), and first out of each list beside it that names the scenario (*StoryNamesInCode*
+        ``replayed_as``)."""
+        for file in change.written_at.code.get(format, []):
+            StoryNamesInCode(graph, graph.practices.named(change.practice), format).replayed_as(file, change.node_name, "")
+        return super().removed_from_code(graph, change, format)
 
     def without_steps(self) -> "Scenario":
         """This scenario, at its path, with none of its steps: what a story test writes for it before its steps are put
