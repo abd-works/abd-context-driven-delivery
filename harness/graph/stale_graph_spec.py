@@ -146,8 +146,8 @@ with description("a graph whose refresh failed"):
         with it("should read the whole working copy, never the saved graph"):
             expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
 
-        with it("should report that it rebuilds the whole graph, and why"):
-            expect(self.messages).to(contain("Rebuilding the whole graph: the last refresh failed: the heading cannot be read"))
+        with it("should report that it opens the graph again, and why"):
+            expect(self.messages).to(contain("Opening the graph again: the last refresh failed: the heading cannot be read"))
 
         with it("should say why in its answer"):
             expect(self.loaded.rebuilt_because).to(contain("the last refresh failed"))
@@ -215,11 +215,11 @@ with description("a load whose saved graph cannot be used"):
     with it("should read the whole working copy"):
         expect(self.build.steps).to(equal([BuildStep.READ]))
 
-    with it("should report that it rebuilds the whole graph, and why"):
-        expect(self.messages).to(contain("Rebuilding the whole graph: no graph is saved yet"))
+    with it("should report that it opens the graph again, and why"):
+        expect(self.messages).to(contain("Opening the graph again: no graph is saved yet"))
 
     with it("should say why in its answer"):
-        expect(self.loaded.message).to(equal("Loaded the working copies. Rebuilt the whole graph: no graph is saved yet."))
+        expect(self.loaded.message).to(equal("Loaded the working copies. Opened the graph again: no graph is saved yet."))
 
 
 with description("a load asked to read the working copy again"):

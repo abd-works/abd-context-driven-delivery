@@ -14,7 +14,7 @@ with description("a graph rebuilt whole"):
             self.rebuilt = GraphRebuilt("the saved graph is in shape 7, not 8")
 
         with it("should report its progress with the reason"):
-            expect(self.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph is in shape 7, not 8"))
+            expect(self.rebuilt.progress).to(equal("Opening the graph again: the saved graph is in shape 7, not 8"))
 
     with context("because the graph key differs in several ways"):
         with it("should name every difference"):
@@ -41,12 +41,12 @@ with description("a graph rebuilt whole"):
 
 
 with description("the answer of a load"):
-    with context("that rebuilt the whole graph"):
+    with context("that opened the graph again"):
         with before.all:
             self.loaded = GraphLoaded("Loaded the working copies.", GraphRebuilt("there is no saved graph"))
 
         with it("should say why in its message"):
-            expect(self.loaded.message).to(equal("Loaded the working copies. Rebuilt the whole graph: there is no saved graph."))
+            expect(self.loaded.message).to(equal("Loaded the working copies. Opened the graph again: there is no saved graph."))
 
         with it("should name the reason on its own"):
             expect(self.loaded.rebuilt_because).to(equal("there is no saved graph"))

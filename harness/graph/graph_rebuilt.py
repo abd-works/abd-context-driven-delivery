@@ -1,7 +1,9 @@
-"""GraphRebuilt. Why a graph is read whole from the working copy instead of from what was saved or held (CDR 0005 §5): no
+"""GraphRebuilt. Why a graph is opened again instead of made current from what it held or saved (CDR 0005 §5): no
 saved graph, one that cannot be read or is in another shape, one whose manifest is missing or names other roots,
-practices or overlays, a refresh that failed, or more than a quarter of the files changed. A rebuild is never silent:
-the reason goes in the progress a caller sees, in the answer of the load, and in a ``graph`` line of the session's log.
+practices or overlays, a refresh that failed, or more than a quarter of the files changed. A graph opened by names is
+opened by names again, reading only the files that hold the names (``GraphReads.open_names``), so the words say the graph
+was opened again, never that it was read whole. Opening again is never silent: the reason goes in the progress a caller
+sees, in the answer of the load, and in a ``graph`` line of the session's log.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ REBUILD_SHARE_OF_CHANGED_FILES = 0.25
 
 
 class GraphRebuilt:
-    """The reason a graph is rebuilt whole, one line of plain words, such as "the saved graph is in shape 7, not 8"."""
+    """The reason a graph is opened again, one line of plain words, such as "the saved graph is in shape 7, not 8"."""
 
     def __init__(self, reason: str) -> None:
         self.reason = " ".join(reason.split())
@@ -34,8 +36,8 @@ class GraphRebuilt:
 
     @property
     def progress(self) -> str:
-        """What a caller sees while the graph is rebuilt."""
-        return f"Rebuilding the whole graph: {self.reason}"
+        """What a caller sees while the graph is opened again."""
+        return f"Opening the graph again: {self.reason}"
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, GraphRebuilt) and other.reason == self.reason

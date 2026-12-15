@@ -764,8 +764,8 @@ class ChatLog:
         HANDED_LOG_LINES.hand_over(HandedToolLine(self._log, lambda rules: LogLine(_TOOL_VERB, subject=name, paths=named, rules=rules, chat=chat), LogTimestamp.now()))
 
     def graph_rebuilt(self, rebuilt: GraphRebuilt) -> None:
-        """Log that the session's graph was rebuilt whole from the working copy, and why, so a rebuild is never silent."""
-        self.graph_event(f"rebuilt the whole graph: {rebuilt.reason}")
+        """Log that the session's graph was opened again, and why, so that is never silent."""
+        self.graph_event(f"opened the graph again: {rebuilt.reason}")
 
     def graph_event(self, what: str) -> None:
         """Log what happened to the session's graph that is neither a failure nor asked for by a call, such as a warm

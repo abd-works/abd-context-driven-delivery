@@ -110,7 +110,7 @@ Unchanged files are never parsed again. **One gap to close first** (build step 1
 
 Each fallback:
 
-- reports progress, for example "Rebuilding the whole graph: the saved graph cannot be read";
+- reports progress, for example "Opening the graph again: the saved graph cannot be read" (a graph opened by names is opened by names again, so the words never say it is read whole);
 - writes a `graph` line to the session log;
 - puts the reason in the answer (`GraphLoaded.message`, and a `rebuilt_because` field on what `graph_trees` answers), which the Files app shows as a notice.
 

@@ -274,7 +274,7 @@ with description("a session's graph"):
             expect(self.rebuilt).to(be_none)
 
         with it("should write no line of a whole graph read in the session log"):
-            expect(self.logged).not_to(contain("graph rebuilt the whole graph"))
+            expect(self.logged).not_to(contain("graph opened the graph again"))
 
         with it("should be one first read, whose seconds the server watch leaves out, and the next read none"):
             expect(self.first_reads).to(equal([1, 1]))
@@ -284,7 +284,7 @@ with description("a session's graph"):
                 expect(self.again).to(be_none)
 
             with it("should write no graph line"):
-                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(0))
+                expect(self.logged_again.count("graph opened the graph again")).to(equal(0))
 
     # A chat's session warms its graph as it opens (card 8a1011e7fb93): the read runs on a thread of its own, and a view
     # asking while it runs waits for that read instead of starting a second one.
@@ -301,7 +301,7 @@ with description("a session's graph"):
             expect(self.rebuilt).to(be_none)
 
         with it("should read no whole graph, since it opens by names"):
-            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(0))
+            expect(self.logged.count("graph opened the graph again")).to(equal(0))
 
     # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
     # about 8 s of Python on this repository that every other call waited behind. The warm read places them.

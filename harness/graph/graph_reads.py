@@ -671,7 +671,7 @@ class GraphReads:
         rebuilt = self._stale_because
         if rebuilt is None:
             return None
-        report_progress(f"Opening the graph by names again: {rebuilt.reason}")
+        report_progress(rebuilt.progress)
         self.open_names(self._graph.scope.folder)
         return rebuilt
 

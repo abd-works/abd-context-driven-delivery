@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 class GraphLoaded:
     """What a load did: the saved graph read back, the working copies scanned, or the edited files read; and, when it
-    rebuilt the whole graph, why, so a rebuild is never silent."""
+    opened the graph again, why, so that is never silent."""
 
     def __init__(self, message: str, rebuilt: GraphRebuilt | None = None) -> None:
         self._message = message
@@ -40,12 +40,12 @@ class GraphLoaded:
     def message(self) -> str:
         if self._rebuilt is None:
             return self._message
-        return f"{self._message} Rebuilt the whole graph: {self._rebuilt.reason}."
+        return f"{self._message} Opened the graph again: {self._rebuilt.reason}."
 
     @property
     @data_field
     def rebuilt_because(self) -> str:
-        """Why the load rebuilt the whole graph; empty when it did not."""
+        """Why the load opened the graph again; empty when it did not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
@@ -74,7 +74,7 @@ class ExplorerTrees:
     @property
     @data_field
     def rebuilt_because(self) -> str:
-        """Why the graph was read whole again before the trees were kept; empty when it was not."""
+        """Why the graph was opened again before the trees were kept; empty when it was not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 

@@ -659,7 +659,7 @@ with description("a saved graph"):
                 self.unkept.kept_for(self.key)
             except SavedGraphUnusable as unusable:
                 self.refused = unusable
-            expect(self.refused.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph keeps no manifest of the files it was made from"))
+            expect(self.refused.rebuilt.progress).to(equal("Opening the graph again: the saved graph keeps no manifest of the files it was made from"))
 
 
 
