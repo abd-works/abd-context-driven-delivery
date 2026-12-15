@@ -120,6 +120,22 @@ class MemberEdits:
         local = Name(read.member_of(declaration).name).kebab
         return next((name for name in sorted(self._class.names_written(read)) if Name(name).kebab == local), "")
 
+    def refused_if_name_taken(self, renamed: "Node", name: str) -> None:
+        """Refuse name for renamed, a member of the class, when another of its members is at the path that name gives,
+        or its constructor assigns a field of that very name (*MemberNotRenamable*), naming the line of the member, or
+        of the class for such a field. A field kept behind a getter, `_total` behind `total`, is no other member, nor is
+        one no file writes beside renamed: the code renamed by hand writes the card's member under its new name."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable
+
+        files = {place.file for place in renamed.places.values()}
+        others = [each for each in self._members_of(self._node) if each.name != renamed.name and files & {place.file for place in each.places.values()}]
+        taken = next((each for each in others if each.local_name == Name(name).kebab), None)
+        fields = self._node.get_fact("held_fields") or {} if self._node.source.file in files else {}
+        if taken is None and (name == renamed.name or name not in fields):
+            return
+        source = (taken or self._node).source
+        raise MemberNotRenamable(self._class, renamed.name, name, f"{source.file}:{source.start_line}")
+
     def refused_if_held(self, read: "OoadClass", declaration: str, members: Optional[MemberLines] = None) -> None:
         """Refuse the member declaration writes when read, the class as the file its tools name it by writes it, holds
         it already (*MemberAlreadyHeld*), naming the line that does: the graph's line for the member in that file, or,

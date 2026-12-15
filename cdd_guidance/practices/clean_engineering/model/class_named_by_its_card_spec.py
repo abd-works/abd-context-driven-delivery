@@ -374,6 +374,27 @@ with description("a class's description, written on its card and as its code's d
             expect(self.project.text(_MODEL)).to(equal("# tools\n\n## Queue\n\nEvery card a chat queued, in order.\n\n------\n----\n+ show(): Queue\n\n## GivenAnswer\n\nAn answer to send.\n"))
 
 
+# ooad-model.md headed ClassCard `ClassCard (markdown/class_card.py)`, which the graph held as a class of its own beside
+# the code's (card e8ba6f4fecb3, from 3d9b1ed796bd).
+with description("a class whose card's heading names its file in brackets"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        self.project = _ToolsProject(("markdown", "python"), files={_MODEL: _FILES[_MODEL].replace("## Queue\n", "## Queue (prompt_queue/prompt_queue.py)\n")})
+        self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="close(): None")
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
+    with it("should be edited at the path its code gives it, its heading as it was"):
+        expect(self.project.text(_MODEL)).to(contain("## Queue (prompt_queue/prompt_queue.py)\n\nThe work a chat has queued.\n\n------\n----\n+ show(): Queue\n+ close(): None\n"))
+
+    with it("should have the member declared in its code"):
+        expect(self.project.text(_CODE)).to(contain("def close(self) -> None:"))
+
+
 # Session's robot added members to ReadFromPath, which only space/session's model markdown declares, and was answered
 # read-from-path, its folder lost: the edit reads the card again, and the answer stood on the node that read replaced
 # (card e8ba6f4fecb3).

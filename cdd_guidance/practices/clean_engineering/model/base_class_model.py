@@ -90,6 +90,16 @@ class MemberAlreadyHeld(ValueError):
         self.member = member
 
 
+class MemberNotRenamable(ValueError):
+    """A member was renamed to the name another member of its class has already; nothing is written. It names the line
+    that declares the other, so the caller renames one of them to a name of its own."""
+
+    def __init__(self, oclass: "OoadClass", member: str, name: str, at: str) -> None:
+        super().__init__(f"cannot rename {member} of {oclass.name} to {name}: it already holds {name}, at {at}, and a name is held once among a class's members; rename one of them to a name of its own")
+        self.member = member
+        self.name = name
+
+
 def _is_private(member: "Property | Operation") -> bool:
     """Whether member is private: named with a leading `_`, or declared private by its language."""
     return member.name.startswith("_") or member.is_private
@@ -315,8 +325,9 @@ class OoadClass(OoadNode):
         or reads it on an object of this class, in its own class or any other file, as the graph's edges to it keep them
         (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). A line
         that reaches the name on several objects, none of which the code says is of this class, is refused before any
-        line is written (*CallNotTold*)."""
+        line is written (*CallNotTold*), and so is the name another of its members has (*MemberNotRenamable*)."""
         held = self._member_at(member)
+        self.member_edits.refused_if_name_taken(held, name)
         # Asked before any line is written, so a call the code does not tell apart refuses the rename.
         callers, old = self.references.callers_of(held), held.name
         renamed = self._member_rendered("rename_member", member=member, name=name)

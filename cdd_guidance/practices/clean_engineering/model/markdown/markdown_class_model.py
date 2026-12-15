@@ -70,6 +70,9 @@ _CARD_HEADING = re.compile(r"^(#{2,6})\s+(?:\*\*[^*]+\*\*|[A-Za-z_]\w*\s*<<)")
 # A heading a class may be written under, in a card document or a plain model document: `## ChangeLog`.
 _CLASS_HEADING = re.compile(r"^#{2,6}\s+\S")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+# A class's name in a heading with the file that declares it in brackets after it, with a word before the file or none:
+# `ClassCard (markdown/class_card.py)`, `ThinSlice (new, stories/thin_slice.py)`.
+_NAME_AND_FILE = re.compile(r"^(?P<name>[A-Za-z_]\w*)\s+\((?P<file>(?:\w+,\s*)?[\w./\\-]+\.\w+)\)$")
 # A call code writes on a class in its words, `Ledger.record` or `Ledger.record(entry)`: the class, then the rest.
 _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<rest>[A-Za-z_].*)$")
 # An HTML comment written after a heading's words, as a template marks the fidelities that write the heading
@@ -89,13 +92,16 @@ class ClassHeading:
 
     The name comes first, then the class's stereotypes as `<<Mark>>`s, then its base classes after ` : `. A card may
     end with a note, which is kept as written so a card the model did not change reads the same. A card names its class
-    in bold unless it was read from a heading that named it plainly."""
+    in bold unless it was read from a heading that named it plainly. The file that declares the class, written in
+    brackets after its name, is no part of the name: read as one, `ClassCard (markdown/class_card.py)` was a class of
+    its own beside the code's `ClassCard` (card e8ba6f4fecb3, from 3d9b1ed796bd)."""
 
     name: str
     stereotypes: List[str] = field(default_factory=list)
     bases: List[str] = field(default_factory=list)
     note: str = ""
     bold: bool = True
+    file: str = ""
 
     @classmethod
     def read(cls, raw: str) -> "ClassHeading":
@@ -103,7 +109,7 @@ class ClassHeading:
         bold = re.match(r"^\*\*([^*]+)\*\*", text)
         if bold is None:
             name, _, bases = without_marks(text.replace("**", "")).partition(" : ")
-            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)
+            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)._file_apart()
         rest = without_marks(text[bold.end():])
         bases, note = (rest[1:], "") if rest.startswith(":") else ("", rest)
         if " — " in bases:
@@ -115,6 +121,13 @@ class ClassHeading:
         self.bases = [base.strip() for base in split_top_level(written) if base.strip()]
         return self
 
+    def _file_apart(self) -> "ClassHeading":
+        """This heading with the file written in brackets after its name kept apart from it."""
+        found = _NAME_AND_FILE.match(self.name)
+        if found is not None:
+            self.name, self.file = found["name"], found["file"]
+        return self
+
     def text(self) -> str:
         return f"{self.name}{self._tail()}"
 
@@ -124,7 +137,8 @@ class ClassHeading:
         return f"{name}{self._tail()}{note}"
 
     def _tail(self) -> str:
-        marks = "".join(f" <<{item}>>" for item in self.stereotypes)
+        file = f" ({self.file})" if self.file else ""
+        marks = file + "".join(f" <<{item}>>" for item in self.stereotypes)
         bases = f" : {', '.join(self.bases)}" if self.bases else ""
         return f"{marks}{bases}"
 
@@ -215,7 +229,7 @@ class MarkdownOoadClass(OoadClass):
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
         written = self._card_heading
-        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold)
+        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold, written.file)
 
     def keep_card(self, card: str, heading: ClassHeading) -> None:
         """Remember the card this class was read from, so an unchanged class writes it back as is, and a changed one
@@ -264,6 +278,7 @@ class MarkdownOoadClass(OoadClass):
         loaded = cls(name=heading.name, sequential_order=sequential_order)
         loaded.stereotypes = list(heading.stereotypes)
         loaded.bases = list(heading.bases)
+        loaded._card_heading.file = heading.file
         loaded.read_body(body)
         return loaded
 

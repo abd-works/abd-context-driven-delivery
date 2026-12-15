@@ -308,10 +308,12 @@ with description("an edit of a member a class cannot take"):
             "a setter added": refusal_of("new_member", _DESK, DESK, declaration="{setter} taken(amount: int): None"),
             "a field added as a class method": refusal_of("new_member", _DESK, DESK_CARD, declaration="opened: int {classmethod}"),
             "a property added with parameters": refusal_of("new_member", _DESK, DESK, declaration="first(at: int): Line {property}"),
+            "a member renamed to another's name": refusal_of("rename_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", name="record"),
+            "a member renamed on the card to another's name": refusal_of("rename_member", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", name="total"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
     with it("should be refused by name, with every file as it was"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
-        held = ("MemberAlreadyHeld", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, moved]))
+        held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, moved]))
