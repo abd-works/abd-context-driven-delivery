@@ -1,6 +1,6 @@
 # harness/panes
 
-The panes of the GuidancePage: every CDD UI is a pane under the guidance panel and a folder of the one master app (`space/guidance_panel/app`), and the person chooses which are on, lays them out, and names the parent the others follow (`.context/story-map.md`, (E) Arrange Panes and (E) Drive Child Windows From A Parent). It replaced the window hub that kept separate windows in step: a pane is not a window and passes no messages; the Session's version is the one notice the page follows. Views: `space/guidance_panel/.context/guidance-panel-model.md`, PaneTogglesView, PanesView and PaneView.
+The panes of the GuidancePage: every CDD UI is a pane under the guidance panel and a folder of the one master app (`space/guidance_panel/app`), and the person chooses which are on, lays them out, and names the parent the others follow (`.context/story-map.md`, (E) Arrange Panes and (E) Drive Child Windows From A Parent). It replaces the window hub of `harness/windows`: a pane is not a window and passes no messages; the Session's version is the one notice the page follows. Views: `space/guidance_panel/.context/guidance-panel-model.md`, PaneTogglesView, PanesView and PaneView.
 
 - **Purpose:** keep, for a project, which panes are on, their order and widths, which are stacked, which is the parent and which follow it.
 - **Seam (terms):** PaneLayout, Pane.
