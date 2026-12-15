@@ -86,6 +86,8 @@ class SettledHeap:
         self._guard = threading.Lock()
         # How many blocks, on any thread, keep the collector paused now, and whether it ran before the first of them.
         self._pauses = 0
+        # How many of them collect what is new as they begin (``paused``), so a restore beside a decode still collects.
+        self._collecting_pauses = 0
         self._was_on = False
 
     @contextmanager
@@ -94,20 +96,40 @@ class SettledHeap:
         after it: every few hundred objects made set off a collection walking every young object the process holds,
         and restoring this repository's saved graph of 97 000 nodes set off 6 000 of them, 6.4 s of a 10.4 s restore
         (#207). The collector, if it ran before, runs again once the last block that paused it ends, on any thread.
-        The first block collects what was made since the last freeze before it pauses the collector, since what such a
+        The first such block collects what was made since the last freeze before it pauses the collector, since what such a
         block makes is frozen without being walked (``settle_held``), and the garbage made before it, such as the board
         and tickets a call let go of, would be frozen with it (card 03161d30b750)."""
+        with self._paused(collects_first=True):
+            yield
+
+    @contextmanager
+    def paused_while_decoding(self) -> Iterator[None]:
+        """Keep the collector from running while the block decodes a saved document, such as a saved or checked graph
+        or a validation report's graph, as ``paused`` does, without collecting anything first: nothing a decode makes is
+        frozen without being walked, so the garbage made before it is collected as any other is. The whole collection a
+        pause began with held the interpreter for every call 1.5 s of a 5 s validate decoding its checked graph of 2.8 MB,
+        and the board reading each report's graph spent 4.9 s of 25 s in them (card 498e030004f5)."""
+        with self._paused(collects_first=False):
+            yield
+
+    @contextmanager
+    def _paused(self, collects_first: bool) -> Iterator[None]:
+        """Pause the collector for the block, collecting what is new first when collects_first and no other block that
+        collects is paused now."""
         with self._guard:
-            if self._pauses == 0:
+            if collects_first and self._collecting_pauses == 0:
                 self._collect_new()
+            if self._pauses == 0:
                 self._was_on = self._collector.isenabled()
                 self._collector.disable()
             self._pauses += 1
+            self._collecting_pauses += collects_first
         try:
             yield
         finally:
             with self._guard:
                 self._pauses -= 1
+                self._collecting_pauses -= collects_first
                 if self._pauses == 0 and self._was_on:
                     self._collector.enable()
 

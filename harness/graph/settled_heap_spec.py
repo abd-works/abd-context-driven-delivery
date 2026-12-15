@@ -26,6 +26,16 @@ class _Collector:
         self.unfrozen = False
         # The generations whose objects were listed, each listing an object of every object in it.
         self.listed: list[int] = []
+        self.enabled = True
+
+    def isenabled(self) -> bool:
+        return self.enabled
+
+    def disable(self) -> None:
+        self.enabled = False
+
+    def enable(self) -> None:
+        self.enabled = True
 
     def get_count(self) -> tuple[int, int, int]:
         return self.young, 0, 0
@@ -361,3 +371,37 @@ with describe("the heap settled after a graph is built"):
                 expect(gc.isenabled()).to(be_false)
             finally:
                 gc.enable()
+
+    # Card 498e030004f5: a validate decoding the checked graph it wrote, 2.8 MB, and the board reading each validation
+    # report's graph paused the collector as a restore does, collecting every generation first: 1.5 s of a 5 s validate on
+    # the cdd server, and 4.9 s of whole collections in 25 s on other threads, each holding the interpreter for every call.
+    # Nothing a decode makes is frozen without being walked, so it has no garbage of before to collect first.
+    with describe("with the collector paused while a saved document is decoded"):
+
+        with before.each:
+            self.collector = _Collector()
+            self.heap = SettledHeap(collector=self.collector)
+
+        with it("collects nothing as the block begins"):
+            heap = self.heap
+            with heap.paused_while_decoding():
+                pass
+            expect(self.collector.calls).to(equal([]))
+
+        with it("keeps the collector from running inside the block"):
+            heap = self.heap
+            with heap.paused_while_decoding():
+                expect(self.collector.enabled).to(be_false)
+
+        with it("runs the collector again after the block"):
+            heap = self.heap
+            with heap.paused_while_decoding():
+                pass
+            expect(self.collector.enabled).to(be_true)
+
+        with it("collects what is new first when a restore pauses the collector inside it, since the restore's objects are frozen unwalked"):
+            heap = self.heap
+            with heap.paused_while_decoding():
+                with heap.paused():
+                    pass
+            expect(self.collector.calls).to(equal(["collect new"]))
