@@ -95,15 +95,14 @@ class SectionsInGraph(StoryMovedInGraph):
         held = [edge.child for edge in index.from_parent("background", node) if edge.child.source is not None and edge.child.source.file == self._file]
         if [self._said_by(each) for each in held] == [(each.recorded_name, [step.recorded_name for top in each.steps for step in (top, *top.ands)]) for each in backgrounds]:
             return []
-        written = {each.name: (self._written_elsewhere([each])[0], self._written_elsewhere(self._givens_of(each))) for each in held}
+        written = {each.name: self._written_elsewhere([each, *self._givens_of(each)]) for each in held}
         self._drop([under for each in held for under in self._read_here_under(each)])
         taken = []
         for background in backgrounds:
             background.record(recording, self._file, node, owned)
             made = recording.node_of(background)
             steps = [recording.node_of(step) for top in background.steps for step in (top, *top.ands)]
-            own, theirs = written.get(background.recorded_name, (None, []))
-            self._keep_written_elsewhere([own, *theirs], [made, *steps])
+            self._keep_written_elsewhere(written.get(background.recorded_name, []), [made, *steps])
             taken.extend(step for step in steps if step is not None)
             for step in background.steps:
                 given = recording.node_of(step)

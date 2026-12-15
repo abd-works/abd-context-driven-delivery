@@ -16,6 +16,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, CodeBody
 from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 from cdd_guidance.practices.stories.model.name_facts_in_graph import NameFactsInGraph
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
@@ -170,6 +171,23 @@ class _HeldStep:
     step: StoryNode
     node: Node
     held: list
+
+
+@dataclass(frozen=True)
+class _OfOtherFiles:
+    """What the graph holds of a step from the files that write it besides the one an edit wrote: the facts that say
+    where, and the code of its block in its story test."""
+
+    places: dict
+    code: CodeBody
+
+
+def _code_of(step: Node) -> CodeBody:
+    """The code step's story test gives it, as the graph holds it: a node a saved graph made keeps its text alone."""
+    if (body := getattr(step, "body", None)) is not None:
+        return body
+    written = step.data.get(WRITTEN_IN_FACT) or {}
+    return CodeBody(str(step.data.get("body_text") or ""), next((language for language in CODE_LANGUAGES if language.name in written), None))
 
 
 class FileAsItReads:
@@ -430,22 +448,28 @@ class StoryMovedInGraph(MovedInGraph):
         """The steps the graph holds chained onto step, read from this file, in the order the file writes them."""
         return [edge.child for edge in self._nodes.edge_index.from_parent("ands", step) if edge.child.source is not None and edge.child.source.file == self._file]
 
-    def _written_elsewhere(self, nodes: list[Node]) -> list[dict]:
-        """Where each of nodes is written besides this file, such as a step's block in its story test, as the graph
-        holds it before the nodes are read again: the facts that say so, the one of a second story test that writes it
-        too among them."""
+    def _written_elsewhere(self, nodes: list[Node]) -> list[_OfOtherFiles]:
+        """What the graph holds of each of nodes from the other files that write it, such as a step's block in its story
+        test, before the nodes are read again from this one: the facts that say where it is written there, the one of a
+        second story test that writes it too among them, and the code of that block, which a step's links to the
+        examples it runs on are read from (``_links_read_again``)."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 
-        return [{fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT) if node.data.get(fact)} for node in nodes]
+        return [_OfOtherFiles({fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT) if node.data.get(fact)}, _code_of(node)) for node in nodes]
 
-    def _keep_written_elsewhere(self, written: list[dict], nodes: list[Node | None]) -> None:
-        """Give each of nodes, read again from this file, the places its node before was written in besides this file,
-        in order, so a story test that writes a step keeps being written there; a node read again past those the
-        graph held, such as a step just chained on, is written nowhere else yet."""
-        for places, node in zip(written, nodes):
-            if places and node is not None:
-                node.data.update(places)
+    def _keep_written_elsewhere(self, written: list[_OfOtherFiles], nodes: list[Node | None]) -> None:
+        """Give each of nodes, read again from this file, what its node before held from its other files
+        (``_written_elsewhere``), in order, so a story test that writes a step keeps being written there; a node read
+        again past those the graph held, such as a step just chained on, is written nowhere else yet."""
+        for held, node in zip(written, nodes):
+            if node is None:
+                continue
+            if not held.code.is_empty:
+                node.body = held.code
+                node.forget_rules()
+            if held.places:
+                node.data.update(held.places)
                 node.files_changed()
 
     def _step_held_at(self, scenario: str, place: int) -> _HeldStep | None:
