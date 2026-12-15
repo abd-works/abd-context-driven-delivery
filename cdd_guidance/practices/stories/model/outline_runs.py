@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.annotations.name import Name
 from harness.graph.change_log import RemovalPlaces
 
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
+from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_call, story_calls
 from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
 from cdd_guidance.practices.stories.model.written_in_every import written_in_every
 
@@ -154,7 +156,7 @@ class OutlineRuns:
 
     def outline_renamed(self, old: str, new: str) -> None:
         """Call the scenario of each row of the outline called old by its new name, the row's cells as they were."""
-        for run in dict.fromkeys(node.name for node in self.of(old)):
+        for run in dict.fromkeys(self._written(old).values()):
             self.renamed(run, f"{new}{run[len(old):]}")
 
     def outline_taken_out(self, change: NodeChange) -> bool:
@@ -177,23 +179,31 @@ class OutlineRuns:
 
     def of(self, outline: str) -> list[Node]:
         """The node of each scenario a story test writes a row of the outline called outline as."""
-        return [node for node in self._in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == self._story and node.name.startswith(f"{outline}{_PARTED}") and self._format in node.places]
+        return [node for node in self._of_story if node.name.startswith(f"{outline}{_PARTED}")]
+
+    @property
+    def _of_story(self) -> list[Node]:
+        """The node of each scenario of the story a story test of the format writes."""
+        return [node for node in self._in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == self._story and self._format in node.places]
 
     def renamed(self, run: str, now: str, outline: Scenario | None = None) -> None:
         """Call the scenario run now, in each story test that writes it, in each list that names it there, and on the
         graph; nothing once one is called now, as when a later edit of the row was written first, or where no story test
-        writes the row. Refused (*RunNotFound*) as ``_held`` is, for outline, the one that holds the row."""
+        writes the row. Which a story test calls it is read there, not on the graph, whose one node of a scenario written
+        in several languages has the new name once the first of them is written. Refused (*RunNotFound*) as ``_held`` is, for outline, the one that holds the row."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario
 
-        if run == now or any(node.path == self._path(now) for node in self.of(now.partition(_PARTED)[0])):
+        if run == now or now in self._written(now.partition(_PARTED)[0]).values():
             return
         held = self._held(run, outline)
         for node in held:
             self._names.replayed_as(node.places[self._format].file, run, now)
             Scenario(node.name).rendered_on(node, node.places[self._format], "rename", {"name": now})
-        if held:
-            MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed({held[0].path: now})
+        former = {node.path: now for node in held if node.name != now}
+        if former and not MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed(former):
+            # A scenario another language's story test is already read with the new name of takes these places too.
+            self._graph.reads.refresh([str(Path(self._in_graph.source_root) / node.places[self._format].file) for node in held], apart=False, checks=False)
 
     @staticmethod
     def called_by_row(outline: Scenario) -> dict[str, str]:
@@ -298,10 +308,28 @@ class OutlineRuns:
         when none does and one is written as a row of outline that no row gives its name, since that is most likely run,
         worded otherwise; outline is none where it has left the scenarios file too, and then nothing tells which is."""
         path = self._path(run)
-        held = [node for node in self.of(run.partition(_PARTED)[0]) if node.path == path]
+        held = [node for node, called in self._written(run.partition(_PARTED)[0]).items() if self._path(called) == path]
         if not held and outline is not None and (stray := self._stray(outline)) is not None:
             raise RunNotFound(run, stray.name, stray.places[self._format].file)
         return held
+
+    def _written(self, outline: str) -> dict[Node, str]:
+        """What a story test of the format calls each scenario it writes a row of the outline called outline as."""
+        written = {node: self._called_in_code(node) for node in self._of_story if _PARTED in node.name}
+        return {node: called for node, called in written.items() if called.startswith(f"{outline}{_PARTED}")}
+
+    def _called_in_code(self, node: Node) -> str:
+        """What the story test of the format calls the scenario node; its name on the graph where the call does not say
+        it in one piece."""
+        place = node.places[self._format]
+        lines = self._graph.file_texts.of(Path(self._in_graph.source_root) / place.file)
+        opened, text = sum(len(line) for line in lines[: place.line - 1]), "".join(lines)
+        try:
+            calls = story_calls(text, place.file.endswith(".py"))
+        except CodeNotRead:
+            return node.name
+        called = next((call.said for call in every_call(calls) if call.verb == "scenario" and call.start <= opened + len(lines[place.line - 1]) and call.start >= opened), None)
+        return called or node.name
 
     def _path(self, run: str) -> str:
         return f"{self._story}/{Name(run).kebab}"

@@ -255,7 +255,8 @@ class BraceBlock(StoryTestBlock):
 
 class BraceBlockWithComments(BraceBlock):
     """*BraceBlockWithComments* is a story's block in a story test in a brace language with the doc comment above it
-    that describes the story (`/** ... * Actor: Shopper ... */`), and any line comment or blank line between them."""
+    that describes the story (`/** ... * Actor: Shopper ... */`), and any line comment or blank line between them; where
+    none does, with the line right above it that carries the examples its scenarios share."""
 
     @property
     def _span(self) -> tuple[int, int]:
@@ -265,12 +266,14 @@ class BraceBlockWithComments(BraceBlock):
         while above >= 1 and (not lines[above - 1].strip() or lines[above - 1].strip().startswith("//")):
             above -= 1
         if above < 1 or not lines[above - 1].strip().endswith("*/"):
-            return start, end
+            return next((at for at in range(above + 1, start) if all(line.strip().startswith(f"// {SHARED_EXAMPLES}") for line in lines[at - 1:start - 1])), start), end
         while above > 1 and not lines[above - 1].strip().startswith("/*"):
             above -= 1
         return above, end
 
 
+# What the comment line that carries the examples a story's scenarios share opens with.
+SHARED_EXAMPLES = "background-examples:"
 # A line that opens a step chained onto the one before it: `.and(`, `.but(`, or the closing `})` of the step before, `)`
 # where a formatter wrapped that one.
 _CHAINED_CALL = re.compile(r"^(?:\}?\)\s*)?\.(?:and|but)\(", re.IGNORECASE)

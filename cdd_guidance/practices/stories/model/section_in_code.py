@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 from cdd_guidance.practices.stories.model.comment_background import CommentBackground
 from cdd_guidance.practices.stories.model.givens_in_code import Edits, GivenInCode, GivensInCode, SaidGiven
 from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, lines_with_code, story_calls
-from cdd_guidance.practices.stories.model.story_test_blocks import inside_long_texts
+from cdd_guidance.practices.stories.model.story_test_blocks import SHARED_EXAMPLES, inside_long_texts
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, story_description, story_notes_lines
 
@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 _STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*)Story:")
 # What each comment line that describes a story opens with after its comment mark.
 _DESCRIBED = re.compile(rf"^(?:Actor:|Kind:|{re.escape(FRONT_MATTER_MARK)}(?:\s|$)|{re.escape(NOTES_MARK)}(?:\s|$))")
-_SHARED_EXAMPLES = "background-examples:"
 
 
 class SectionInCode:
@@ -60,11 +59,11 @@ class SectionInCode:
         """The line that carries the examples its scenarios share written anew with rows, else put in on a comment line
         of its own just above the line that opens its block, as a story test written from its scenarios file carries
         them."""
-        written = f"{_SHARED_EXAMPLES} {json.dumps(rows, ensure_ascii=False)}"
-        at = next((at for at in range(self._span.opening) if _SHARED_EXAMPLES in self._lines[at]), None)
+        written = f"{SHARED_EXAMPLES} {json.dumps(rows, ensure_ascii=False)}"
+        at = next((at for at in range(self._span.opening) if SHARED_EXAMPLES in self._lines[at]), None)
         if at is not None:
             self._span.given_up = [self._lines[at]]
-            self._lines[at] = f"{self._lines[at].split(_SHARED_EXAMPLES, 1)[0]}{written}"
+            self._lines[at] = f"{self._lines[at].split(SHARED_EXAMPLES, 1)[0]}{written}"
             return self._lines
         opening = self._lines[self._span.opening]
         indent = opening[: len(opening) - len(opening.lstrip())]
