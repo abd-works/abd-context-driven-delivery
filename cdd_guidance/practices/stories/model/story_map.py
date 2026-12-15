@@ -2832,26 +2832,30 @@ class Story(Grounded):
                 example.record(recording, node, lines, self)
 
     def backgrounds_recorded(self) -> tuple[List["Background"], str]:
-        """The Backgrounds recorded under this story, and the file they are read from: its own that have steps, else
-        the Background its scenarios share, read from the scenarios file."""
+        """The Backgrounds recorded under this story, and the file they are read from: its own that have steps, read
+        from the story test that writes them when no markdown does, else the Background its scenarios share, read from
+        the scenarios file."""
         file = file_of(self)
         # A Background with no step is the place a reader keeps for one, not a Background anybody wrote.
         own = [background for background in self.backgrounds if background.steps]
         if own:
-            return own, file
+            return own, file_of(own[0]) or file
         # The shared Background is read from the scenarios file, which may not be the story map the story is in.
-        return self._shared_backgrounds(), file_of(self.scenarios[0]) or file if self.scenarios else file
+        shared = self.shared_backgrounds()
+        return shared, file_of(shared[0] if shared and shared[0].has_source_file else self.scenarios[0]) or file if self.scenarios else file
 
-    def _shared_backgrounds(self) -> List["Background"]:
+    def shared_backgrounds(self) -> List["Background"]:
         """The Background every one of this story's scenarios holds a copy of: a Background above the scenarios is the
         state they share, which the reader gives each scenario. It belongs to the story, so it is recorded once there,
         and its steps are in the graph with the scenarios'. A Background under one scenario's heading is that
-        scenario's alone and is not one of them."""
-        held = [scenario.backgrounds for scenario in self.scenarios]
+        scenario's alone and is not one of them. A scenario only a story test writes holds no copy of the one its
+        scenarios file writes, so it is asked only when no markdown writes a scenario of the story."""
+        scenarios = [scenario for scenario in self.scenarios if _written_in_markdown(scenario)] or self.scenarios
+        held = [scenario.backgrounds for scenario in scenarios]
         if not held or not all(held):
             return []
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
-        own = self.scenarios[0].own_backgrounds()
+        own = scenarios[0].own_backgrounds()
         return [background for background in held[0] if _held_by_all(background, keys) and not any(background is each for each in own)]
 
     @mcp
@@ -3778,11 +3782,16 @@ class StoryTestScenarios:
     def take(self, stories: List["Story"], file: str) -> None:
         """Merge the scenarios of each of stories, read from the story test file, into every Story of the same name,
         each scenario only the story test writes keeping it as its source; the story's backgrounds are the story test's
-        when the map gives it none. The line of file that writes the story itself, its story call, is kept among the
+        when neither the map nor the story's scenarios file gives it one with steps, each read from that story test. A
+        Background the scenarios file writes is the one every edit of it names, so the story test's, which says it
+        again, is never recorded in its place. The line of file that writes the story itself, its story call, is kept among the
         story's headings, so a view opens the story there from its node."""
         for read, story in self._same_stories(stories, file):
-            if not story.backgrounds:
+            if not story.backgrounds and not any(background.steps for background in story.shared_backgrounds()):
                 story.backgrounds = list(read.backgrounds)
+                for background in story.backgrounds:
+                    read_at = background.source or source_at(file)
+                    background.source = source_at(file, read_at.start_line, read_at.end_line)
             story.scenarios = self._merged(list(story.scenarios), read.scenarios, file)
             if read.source is not None and read.source.file == file:
                 story.headings.add(file, read.source.start_line)

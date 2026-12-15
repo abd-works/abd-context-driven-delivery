@@ -134,6 +134,9 @@ with description("a file written whole by staging its text beside it") as self:
         with it("should refuse the write"):
             expect(self.refused).to(be_a(PermissionError))
 
+        with it("should name the file it was asked to write, not the text staged beside it"):
+            expect([self.refused.filename, STAGED_SUFFIX in str(self.refused)]).to(equal([str(self.file), False]))
+
         with it("should refuse it at once, since waiting never makes the file writable"):
             expect(self.waited).to(be_below(_AT_ONCE_SECONDS))
 

@@ -329,6 +329,7 @@ class CodeStory(Story, CodeStoryNode):
         background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block."""
         backgrounds = block.backgrounds(scenarios)
         for background, item in zip(self.backgrounds, backgrounds):
+            background.source = source_at("", item.line_span[0] + 1, item.line_span[1] + 1)
             read_step_code(background, item.steps(scenarios))
         written = block.written(lead)
         written.inside, leads, written.closing = block.split_inside(scenarios)

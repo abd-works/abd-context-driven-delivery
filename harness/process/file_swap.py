@@ -131,14 +131,17 @@ class FileSwap:
 
     def swap_in(self, staged: Path) -> None:
         """Rename staged over the target. A target marked read-only refuses every try, so its refusal is raised at
-        once: waiting out the seconds only keeps the caller, such as a Story UI edit, from showing the failed save."""
+        once: waiting out the seconds only keeps the caller, such as a Story UI edit, from showing the failed save. The
+        refusal names the target, the file the caller asked to write, since nobody finds the staged one once it is
+        taken away."""
         deadline = time.monotonic() + self._seconds
         while True:
             try:
                 _replace(staged, self._target)
                 return
-            except PermissionError:
+            except PermissionError as refused:
                 if time.monotonic() >= deadline or self._is_read_only():
+                    refused.filename, refused.filename2 = str(self._target), None
                     raise
                 time.sleep(self._retry_seconds)
 

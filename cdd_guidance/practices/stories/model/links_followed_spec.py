@@ -222,6 +222,8 @@ with description("a link from a UX map to a story map's node") as self:
         with before.all:
             self.project = LinkedProject()
             self.project.opened_as_saved()
+            # A graph opened from its saved file reads the story's own files the first time a tool names the story.
+            self.project.session_graph.graph.reads.open_path("stories", STORY)
             self.refreshed = []
             refresh = GraphReads.refresh
             GraphReads.refresh = lambda reads, paths, apart, checks=True: (self.refreshed.append(paths), refresh(reads, paths, apart, checks))[1]
