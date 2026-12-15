@@ -8,10 +8,11 @@ import shutil
 import threading
 import time
 from contextlib import AbstractContextManager, nullcontext
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import contain, equal, expect
+from expects import contain, contain_exactly, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -53,6 +54,14 @@ class _UnwrittenNode(PersistentNode):
         return False
 
 
+class _RaisingNode(PersistentNode):
+    """A kind of node whose removal raises as it is written in a format, the node gone from the graph."""
+
+    @classmethod
+    def removal_replayed_in(cls, graph, change: NodeChange, format: str, call: ToolCall) -> bool:
+        raise LookupError("no scenario is called so")
+
+
 class _Told(WriteFailuresTold):
     """Who is told the graph's write failures, as a chat is: each kept to be read."""
 
@@ -85,6 +94,15 @@ class _ShopGraph(Graph):
 
     def _found_for(self, change: NodeChange, call: ToolCall):
         raise PersistentNodeNotFound(change.file, change.node_path, PersistentNode)
+
+
+class _FiledGraph(_ShopGraph):
+    """The shop map's graph, which places no node, so a change goes by the file its tools named."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder)
+        shop = SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: [])))
+        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={})
 
 
 class _BehindNode:
@@ -268,6 +286,24 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should tell it as a failed write, never as a hand edit to put back"):
             expect({type(failure).__name__ for failure in self.graph.failures_told.told}).to(equal({"FailedWrite"}))
+
+    # A removal of an example whose scenario a person had taken out raised as Stories wrote it, which ended graph.synch
+    # for every chat with nothing after it written.
+    with context("one of whose removals raises as its kind writes it"):
+        with before.all:
+            self.graph = _FiledGraph(self.folder / "raised")
+            for at, (kind, file) in enumerate([(_RaisingNode, "shop/map.json"), (_GoneNode, "shop/map.json"), (_GoneNode, "shop/other.json")], start=1):
+                self.graph.changes.append(replace(_removal(kind, at), file=file))
+            self.graph.synch(ToolCall())
+
+        with it("should keep why it was not written as each format's failed write"):
+            expect([failure.said for failure in self.graph.failures_told.told]).to(contain_exactly(contain("LookupError: no scenario is called so"), contain("LookupError: no scenario is called so")))
+
+        with it("should write the change of another file"):
+            expect([self.graph.changes.holds(_MARKDOWN, at) for at in (1, 3)]).to(equal([False, True]))
+
+        with it("should hold the later change of the same file behind it"):
+            expect(self.graph.changes.holds(_MARKDOWN, 2)).to(equal(False))
 
     # Card 02de9f06659d: a rename waiting behind a hand edit that renamed its node, synched before the person put the
     # name back, told only that no node was found, and kept the file as its change names it, from the project, so the

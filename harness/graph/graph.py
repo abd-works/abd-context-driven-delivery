@@ -2768,10 +2768,16 @@ class Graph(GraphExplorer):
         try:
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
-            if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
-                log.wrote(written, change.position)
-                return True
-            failed = self._not_found(change, format, gone, synch)
+            try:
+                if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
+                    log.wrote(written, change.position)
+                    return True
+                failed = self._not_found(change, format, gone, synch)
+            except GraphLetGo:
+                # The change waits for the graph its holder makes next, as ``_written_or_told`` has it wait.
+                raise
+            except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
+                failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
             log.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
             self.failures_told.failed(failed)
             synch.failed.add((written.key, change.position))
