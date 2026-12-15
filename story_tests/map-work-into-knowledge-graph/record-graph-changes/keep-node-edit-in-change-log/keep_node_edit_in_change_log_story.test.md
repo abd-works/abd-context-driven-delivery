@@ -61,13 +61,13 @@ story.persist(change)
 | UX | screen *Story Map* | `.context/ux-map.md` |
 | BDD | spec *change log* | `.context/bdd-behavior.md` |
 
-#### Scenario Outline: A single node edit answers the person before the formats' files are written
+#### Scenario Outline: A single node edit answers the person before its drawings are drawn
 
-*Given* the {practice} practice holds the {node} in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active; the person waits only for what the view shows, never for the formats' files  
+*Given* the {practice} practice holds the {node} in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active; the person waits for the markdown and code files the edit writes, never for a drawing  
 *When* the **Person** renames the {node} from the {view}  
 *Then* the {view} shows the renamed {node} (target: speed at most 1 s on dataset cdd-stories-every-practice)  
   *And* the change log holds the rename before the {view} answers, the record a load replays on top of the graph's saved JSON  
-  *And* the formats' files are written after the {view} answers, each badge yellow until its format holds the rename
+  *And* each markdown and code file holds the rename before the {view} answers, and the drawings are drawn after it, each badge yellow until its format holds the rename
 
 #### Examples
 

@@ -101,9 +101,11 @@ class NodeChange:
     the graph took the edit, when the path leads nowhere, finds it on the node's own lines. A rename keeps the path the
     graph gives the node under its new name (new_path, ``Node.path_named``), worked out when it is logged, which the
     paths after it follow (``path_after``), so the log and the graph join a node by one path however the graph names
-    it (card 4d716955f33b). A change keeps the file that wrote the node's own lines in each other format when it was made
-    (held_in, by format), so a format that finds the node in no file of its own later tells one lost from its file, by a
-    hand edit, from one it never held (card 5ae6eb761302)."""
+    it (card 4d716955f33b); so does a move whose node the graph names otherwise than by its parent's path and its own
+    name, as a module under a folder that gives no level of the path (card 92a30153e17a). A change keeps the file that
+    wrote the node's own lines in each other format when it was made (held_in, by format), so a format that finds
+    the node in no file of its own later tells one lost from its file, by a hand edit, from one it never held (card
+    5ae6eb761302)."""
 
     node_type: str
     node_path: str
@@ -149,15 +151,15 @@ class NodeChange:
         return path if head is None else head + path[len(changed):]
 
     def _head(self) -> str | None:
-        """The path this change gives the node it renamed or moved: a rename the path it recorded (new_path), else, for
-        a rename logged before renames recorded one, its own name under the same parent (``Name.kebab``); a move under
-        another parent the parent it names, a move before another node that node's parent; None for any other change,
-        and for a node whose path its place gives, as a step's ``step-2`` (``PersistentNode.path_names_it``), which a
-        rename or a move leaves as it was."""
+        """The path this change gives the node it renamed or moved: a rename, or a move under another parent, the path it
+        recorded (new_path), else, for a rename logged before renames recorded one, its own name under the same parent
+        (``Name.kebab``), and for a move that records none the parent it names; a move before another node that node's
+        parent; None for any other change, and for a node whose path its place gives, as a step's ``step-2``
+        (``PersistentNode.path_names_it``), which a rename or a move leaves as it was."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
-        if self.operation == "rename" and self.new_path:
+        if self.operation in ("rename", "move_under") and self.new_path:
             return self.new_path
         kind = PersistentNode.kinds.get(self.node_type)
         if kind is not None and not kind.path_names_it:
