@@ -2735,6 +2735,7 @@ class Graph(GraphExplorer):
         """Write change in a fidelity's drawings (written) as synch writes one (``_synched_change``), while no read of files
         changes the graph; nothing for one that waits behind an earlier change of its file (``_waits_in``)."""
         if not self._waits_in(written, change, synch):
+            self._reached_files_read(change, written)
             with self.reads.unchanging([change.practice or written.practice]):
                 self._synched_change(written, change, synch)
 
@@ -2746,9 +2747,26 @@ class Graph(GraphExplorer):
         for change in behind:
             if synch.is_turn_over:
                 break
-            if not self._waits_in(written, change, synch) and self._synched_change(written, change, synch):
+            if self._waits_in(written, change, synch):
+                continue
+            self._reached_files_read(change, written)
+            if self._synched_change(written, change, synch):
                 synch.moved_on()
         return len(behind) - len(self.changes.waiting_for(written))
+
+    def _reached_files_read(self, change: NodeChange, written: FidelityFormat) -> None:
+        """On a graph opened by names, read what change reaches before a fidelity's format (written) has it written, as
+        the edit that made it did: the files it was made in, then the files toward its node, at the path it names and the
+        one the node holds now (``GraphReads.open_path``). A server that had just started replayed its log with only the
+        story map read: the removal of a step was told as a failure, its scenario not found, and the rename of a story
+        was passed as written, the graph holding none of the story tests it had to be written in (card d8a4494eed73)."""
+        practice = change.practice or written.practice
+        if not self.reads.opened_by_names or practice not in self.practices.roots_by_key:
+            return
+        self.reads.open_files([self.file_on_disk(replace(change, file=file)) for file in (change.file, *change.held_in.values())])
+        for path in dict.fromkeys((change.node_path, self._path_now(change))):
+            if path is not None:
+                self.reads.open_path(practice, path)
 
     def _waits_in(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
         """Whether change waits in a fidelity's format (written): its write failed in synch already, or an earlier change

@@ -846,10 +846,15 @@ class StoryNode(PersistentNode, ABC):
         """Write change in the story tests of format, a code format, which write no description, so a description
         edit has nothing to write there (``code_edit_written``). Whether it could. An edit of a story, or of a node under
         it, that a story test still names as the map did before the story's rename is refused, since nothing is found
-        there under the new name (*StoryNamesInCode* ``refuse_left``)."""
+        there under the new name (*StoryNamesInCode* ``refuse_left``). A rename, and any edit replayed from the change
+        log as the graph loads on story tests read with the old name in them, writes the new name there first
+        (``left_over_written``)."""
         if change.operation == "edit_description":
             return True
-        self.story_map.opened.story_names_in(format).refuse_left(self, change.operation)
+        names = self.story_map.opened.story_names_in(format)
+        if change.operation == "rename" or self.persisted_on.replaying_log:
+            names.left_over_written(self)
+        names.refuse_left(self, change.operation)
         return self.code_edit_written(format, change)
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
@@ -2219,10 +2224,7 @@ class Scenario(Grounded):
         writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
-            path = opened.path_now(self)
-            self._replayed_as([place.file for _, place in opened.code_places_of(path, format)], format, change.node_name, self.name)
-            self.runs_in(format).outline_renamed(change.node_name, self.name)
-            return self.rendered_in_code(path, format, "rename", {"name": self.name})
+            return self._name_written_in_code(format, change)
         if change.operation == "new_step":
             return self.steps_put_in_code(format) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
         if change.operation == "remove":
@@ -2250,6 +2252,24 @@ class Scenario(Grounded):
         return super().code_edit_written(format, change)
 
     def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
+    def _name_written_in_code(self, format: str, change: NodeChange) -> bool:
+        """Write the scenario's name, which change, its rename, gave it, in each story test of format that writes it, in
+        the lists beside them that name it, and in the scenario each row of an outline is written as; whether each was
+        written. A story test read with the old name in it, as when the rename is replayed from the change log, holds
+        the scenario at the path that name gives it (*StoryNamesInCode* ``scenario_left_at``): it is written there, and
+        read again."""
+        opened = self.story_map.opened
+        left = opened.story_names_in(format).scenario_left_at(self, change.node_path.rpartition("/")[2])
+        path = left or opened.path_now(self)
+        files = [place.file for _, place in opened.code_places_of(path, format)]
+        self._replayed_as(files, format, change.node_name, self.name)
+        self.runs_in(format).outline_renamed(change.node_name, self.name)
+        written = self.rendered_in_code(path, format, "rename", {"name": self.name})
+        if left:
+            root = Path(self.persisted_on.practices.named(change.practice).reading.in_graph.source_root)
+            self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+        return written
+
         """Have the lists that name this scenario as old beside each of files, its story tests of format, name it new,
         or no more when new is empty (*StoryNamesInCode* ``replayed_as``)."""
         for file in dict.fromkeys(files):

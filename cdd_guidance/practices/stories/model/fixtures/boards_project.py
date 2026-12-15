@@ -80,9 +80,10 @@ def server_tier(wiring: str, left_out: str = "", shared: str = "open-boards") ->
 class BoardsProject:
     """A throwaway project holding files, the board map, Open Any Board's scenarios and its shared story file unless
     given, and the changes its session's Change Log keeps, which markdown has written and Python has written up to
-    python_passed, whose tools run on a ProjectToolsets as the cdd server answers a chat."""
+    python_passed, whose tools run on a ProjectToolsets as the cdd server answers a chat. shown_first is the file the
+    first call after the start names, whose nodes alone are read before the Change Log is replayed."""
 
-    def __init__(self, files: dict[str, str] = FILES, changes: tuple[NodeChange, ...] = (), python_passed: int = 0) -> None:
+    def __init__(self, files: dict[str, str] = FILES, changes: tuple[NodeChange, ...] = (), python_passed: int = 0, shown_first: str = SCENARIOS_FILE) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         # A format no fidelity writes, left at the log's start, keeps every change when the graph is saved, as draw.io
@@ -96,7 +97,7 @@ class BoardsProject:
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": "boards", "create": True})
-        self.server.invoke("story-map.show", {"file": SCENARIOS_FILE})
+        self.server.invoke("story-map.show", {"file": shown_first})
 
     def call_from_chat(self, tool: str, **arguments):
         """tool called as an agent in a chat calls it: answered while the call is being answered, and its writes in the

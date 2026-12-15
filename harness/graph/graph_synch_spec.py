@@ -156,8 +156,10 @@ def _is_free(turn: EditTurn) -> bool:
 
 
 class _ReadsSeen:
-    """The graph's reads, reading nothing: each read a synch asks for kept to be read, with whether the turn edits take
-    was free while it ran."""
+    """The reads of a graph that holds its whole working copy, reading nothing: each read a synch asks for kept to be
+    read, with whether the turn edits take was free while it ran."""
+
+    opened_by_names = False
 
     def __init__(self, changes: ChangeLog) -> None:
         self._changes = changes
