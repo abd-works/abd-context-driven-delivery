@@ -42,7 +42,7 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
-from cdd_guidance.practices.stories.model.story_folder import StoryFolder
+from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
@@ -472,17 +472,14 @@ class StoriesReading(PracticeReading):
         return list(dict.fromkeys(document for file in files if file.suffix == ".md" for document in documents_linked_in(file)))
 
     def files_behind(self, node: Node) -> list[Path]:
-        """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``), or
+        """A story's scenarios files and story tests, which sit in the folder of the epics above it (*StoryFilesBehind*), or
         still in that of the paths the story held before a rename or a move the change log keeps, which leaves its files
         where they are (``ChangeLog.former_paths``); any other node's are the file it was read from."""
         if node.type != "Story":
             return super().files_behind(node)
-        story_files = self._story_files()
-        held = (node.path, *self.graph.changes.former_paths(self.practice.key, node.path))
-        found = dict.fromkeys(path for each in held for path in StoryFolder(self._map_folder(node), each).files())
-        return [path for path in found if self._reads_as_a_story_file(path, story_files)]
+        return StoryFilesBehind(self).of(node)
 
-    def _map_folder(self, story: Node) -> Path:
+    def map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
         module's own; the practice's folder for a story no map writes."""
         file = story.source.file if story.source is not None else ""
@@ -501,17 +498,11 @@ class StoriesReading(PracticeReading):
         """What ``GraphReads.files_toward`` answers for each of paths together, each file once: every node on the way to
         one of them is asked for its files once, since what a node of the map holds is the same whatever lies below it.
         A screen links its stories and every scenario of them, so one edit of it listed the same story's folder again for
-        each scenario, 318 paths under 80 stories (card 33c0429ed024)."""
+        each scenario, 318 paths under 80 stories, and each story of a folder listed it again (card 33c0429ed024)."""
         ends = dict.fromkeys("/".join(parts[:end]) for path in paths for parts in [path.split("/")] for end in range(1, len(parts) + 1))
         nodes = {node.node_id: node for end in ends for node in self.in_graph.nodes_at_path(end)}
-        return list(dict.fromkeys(file for node in nodes.values() for file in self.files_behind(node)))
-
-    def _reads_as_a_story_file(self, path: Path, story_files) -> bool:
-        """Whether Stories reads the file at path as a scenarios file or a story test, story_files telling the code
-        formats it reads."""
-        if path.name.endswith(STORY_FILE_SUFFIXES) or may_hold_scenarios(path):
-            return True
-        return any(reader.is_story_file(path.as_posix()) for reader in story_files.code_readers)
+        behind = StoryFilesBehind(self)
+        return list(dict.fromkeys(file for node in nodes.values() for file in (behind.of(node) if node.type == "Story" else self.files_behind(node))))
 
     def read_names(self) -> None:
         """Record the story map alone, none of the scenarios files or story tests its stories are written in; a project

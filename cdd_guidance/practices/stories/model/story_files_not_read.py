@@ -1,5 +1,5 @@
 """StoryFilesNotRead. Where a story of the map is written while the graph, opened by names, has read none of its files:
-the folder the story's path names says which files can hold it (*StoryFolder*), and the story headings of a file that
+the folder the story's path names says which files can hold it (*StoryFilesBehind*), and the story headings of a file that
 several stories share say which of them it holds, so a drawing of the map links the story to its scenarios without
 reading them into the graph."""
 
@@ -15,6 +15,7 @@ from harness.markdown.markdown import MarkdownText
 from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.practices.stories.model.markdown.scenario_file import stories_headed
+from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -37,6 +38,7 @@ class StoryFilesNotRead:
 
     def __init__(self, stories: StoriesReading) -> None:
         self._stories = stories
+        self._behind = StoryFilesBehind(stories)
         # The stories each scenarios file writes, kept with the size and time the file had when its text was looked at: a
         # drawing of the map asks for every story of it, and several stories share one file.
         self._headed: dict[Path, tuple[tuple[int, int], tuple[_HeadedStory, ...]]] = {}
@@ -45,9 +47,12 @@ class StoryFilesNotRead:
         """The scenarios file that writes story, at its heading, with the heading's anchor when the file holds other
         stories too; else the story test in code in its own folder, or named for it; none for a story the map alone
         writes, or one whose files the graph has read, which its node then says."""
-        if not self._stories.graph.reads.opened_by_names or not self._stories.not_read_yet(story):
+        manifest = self._stories.graph.manifest
+        if not self._stories.graph.reads.opened_by_names or manifest is None:
             return None
-        files = sorted(self._stories.files_behind(story), key=lambda path: path.suffix.lower() != _MARKDOWN)
+        files = sorted(self._behind.of(story), key=lambda path: path.suffix.lower() != _MARKDOWN)
+        if all(manifest.file_key.keeps(file) for file in files):
+            return None
         return next((link for path in files for link in [self._link_in(path, story)] if link is not None), None)
 
     def _link_in(self, path: Path, story: Node) -> Optional[LinkTarget]:
