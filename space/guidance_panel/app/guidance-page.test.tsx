@@ -184,6 +184,12 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
     expect([within(explorer()).queryByTitle('docs/order.md') !== null, within(viewer()).getByText('Choose a file.').textContent, asked('/file')]).toEqual([true, 'Choose a file.', []]);
   });
 
+  it('should list every file while the files of the selection are still being worked out', async () => {
+    server.held.set('/ticket/graph-fixes/files-under-workpath', new Promise(() => undefined));
+    await openAsList();
+    expect(await within(explorer()).findByTitle('docs/cart.md')).toBeTruthy();
+  });
+
   it('should open a file pressed in the File Explorer in the Content Viewer', async () => {
     await openAsList();
     await press('docs/cart.md');

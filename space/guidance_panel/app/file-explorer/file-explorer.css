@@ -117,3 +117,5 @@
 .file-explorer .format-alignment-button.is-align { background: transparent; color: var(--accent); }
 .file-explorer .files-side { position: static; flex: 1; min-height: 0; max-height: none; padding: 0 var(--space-md) var(--space-md); }
 .file-explorer .file-bar-buttons { position: sticky; top: 0; z-index: 1; background: var(--surface); margin-left: calc(-1 * var(--space-2xs)); }
+.file-explorer .format-alignment-item { border-width: 0 0 0 3px; border-radius: 0; padding: 0 var(--space-xs); }
+.file-explorer .format-alignment-fix { padding: 0 var(--space-2xs); border-color: transparent; }
