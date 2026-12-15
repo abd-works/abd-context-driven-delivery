@@ -1,0 +1,36 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:39:35.366412+00:00",
+  "prompts": [
+    {
+      "id": "23b4b00b0916",
+      "text": "From card e483c43b84bf step 4(a) (the person, 2026-12-15: \"why the f would i read every file\", \"kill all these multiple routes\", \"make sure all dead code is removed!\"). Done looks like: the whole check (WholeCheck, whole_check.py ~118-122, made_whole -> _made_current(None, None); reached from checked_graph.py:363 hold_whole, read_held/read_saved graph_reads.py, render.py:284 read_whole, refreshed) reads through the one by-names route: the hierarchy, then only the files a check names plus what they use and what uses them (ChangedUses); a check of the repository is the check of the files changed since the last check, never a read of every file. Its read-everything path is deleted with specs that test only it. Also fix the message a reopen by names gives (\"Rebuilding the whole graph: ...\" is no longer true). Failing example first: a check named on one file reads only that file, the hierarchy and its uses. Update module-context.md's WholeCheck paragraph and CDR 0007 (re-read both first: another chat has edits in module-context.md). Keep out of persistent_node.py, node_links.py, links_to_removed.py and editable_facts.py (Graph robot).",
+      "steps": [
+        {
+          "text": "Trace and design: WholeCheck kept its own graph opened from the saved one (open_saved, seeded by SeedGraph) and made whole by made_whole; the lead chose design A on 2026-12-15: the whole check's graph opens by names, a check reads the files under its paths whose kept findings no longer stand, then what they use and what uses them; standing files are reported from the kept findings; a new worktree starts from the main clone's found.jsonl",
+          "state": "done"
+        },
+        {
+          "text": "Say a reopen truthfully: done in 0fcb0bed5 (GraphRebuilt.progress 'Opening the graph again: <reason>', GraphLoaded.message, the session log's line)",
+          "state": "done"
+        },
+        {
+          "text": "The check by names, failing example first: done and pushed in 814729b9c. whole_check_spec.py: 'a check of one file of a graph opened by names' (NamedShop(beside={till.py uses Cart, far.py unrelated}): reads cart and till, never far, no _read_whole) and 'a check of the repository after a restart, nothing changed since the last' (reads no file, reports cart's violation from found.jsonl), both green. Code: harness/graph/uses_around.py (UsesAround: linked files + git grep --no-index --exclude-standard -lw -F -f <names>, via new Git.found); GraphReads.checked_at(named, paths, practices, checked, apart) = _made_current_by_names + open_files(named) + open_files(UsesAround) + _read_around + CheckedFiles, answers waiting_among count; WholeCheck._checked/_files_under/_found_stands/_write_kept; WholeCheck._opened uses open_names; KeptFindings.add(judged, files) writes its header when missing; SavedGraph.with_violations; SavedFiles treats '.' as every file; FILES_READ_AROUND and _changed_since_held deleted. New property WholeCheck.graph.",
+          "state": "done"
+        },
+        {
+          "text": "Move every other route onto the check and delete the read-everything ones: done in 44139614d (a new worktree copies the main clone's whole-check found.jsonl, WholeCheck.starts_from_findings_of, called by SessionGraph._start_whole_check_of) and ade2bc88e (every held() caller checks '.'; CheckedGraph._session_saved checks a names graph by names; deleted WholeCheck.held/read_saved/starts_from/_keep_found/_findings_of, GraphReads.made_whole/_keep_rules_made_by/hold_whole's and read_held's names branches/open_saved's seed, seed_graph.py+spec, FileKey.moved_to/kept_text, changed_uses.py+spec (UsesAround keeps _NamedFile); files_left_said says 'N files were not read, so the rules that compare files did not see them'). Found and fixed on the way: a file whose kept findings stand was never read again when a changed file around it uses it (files_since_check_spec 'whose own file was checked again') - WholeCheck._changed_around reads the changed files UsesAround finds on the names graph; Violation.is_under treats '.' as every file; files_at sorted so found.jsonl order is stable. Left for a4716a83b308: hold_whole/_whole_held/read_held on graphs not opened by names (graph_spec:1591, stale_graph_spec:176, checked_graph._session_saved's non-names branch).",
+          "state": "done"
+        },
+        {
+          "text": "Correct harness/graph/.context/module-context.md's WholeCheck paragraph and CDR 0007 to the one by-names route: done in 30a13eb54 (also CDR 0008's SeedGraph lines and graph-populate-model.md's made_whole mention)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "The whole check reads by names",
+      "is_open": true
+    }
+  ]
+}

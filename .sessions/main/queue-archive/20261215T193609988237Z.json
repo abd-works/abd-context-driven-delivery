@@ -1,0 +1,147 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:36:09.988237+00:00",
+  "prompts": [
+    {
+      "id": "375e81706663",
+      "text": "From card 0b14034d3d3b step 5(a) (the person, 2026-12-15: \"fix the schema, the schema drives everything; the code and schema and json HAVE TO AGREE\" and, on a proposed mapping from whenStep to pair.when, \"no, make the schema match exactly\"). Done looks like: in the Stories, UX and BDD schemas every relationship a file writes is declared under the name and shape the file uses, with no mapping anywhere (no `written:` block, no per-kind table saying where a link is written): UX interaction pair.when / pair.thens (the pair declared as nested; harness/guidance/schema.py reads a nested relationship), screen scenario_keys / story_keys / domain_terms, storyDemoControl bound_property, BDD alignsWith and specifies under their file names, and every other one DeclaredLinks finds. Links whose shape no key holds (a link inside a step's words, an example table's headings, screen objects, the whole-or-nothing pair, BDD blocks) keep their writer class (ModelLinks, CellLinks, ScreenLinks, PairLinks, BlockLinks), named once in the schema and registered by name; the per-kind tables naming which class writes which relationship are deleted, and DeclaredTools, NodeToolCoverage, LinkEdit (node_links.py), _kind_writing (links_to_removed.py) and DeclaredLinks read the schema instead. Rules and code that used the old names use the file's names. Failing example first. Card 0b14034d3d3b step 5 text has the full trace. Report if a renamed name is used so widely it needs splitting.",
+      "steps": [
+        {
+          "text": "Split by name group (lead's answers to the three snags kept: graph-only links shownOn, pairedOn, invokes, uses, hasType and placings keep their names; the key check runs on json and drawio; a markdown or code link keeps its writer class): this card keeps group 1, screen and control shows -> story_keys and showsScenarios -> scenario_keys; group 2 domainTerms/boundField on f054c80586a2, group 3 whenStep/thenSteps -> pair.when/pair.thens on 25cd7522b515, group 4 showsSteps and BDD alignsWith/specifies on f944ac389b34, each right after this card",
+          "state": "done"
+        },
+        {
+          "text": "Group 1, what a screen or control shows: the name chosen is shows / shows_scenarios (a screen shows a story; story_keys names how it is stored). Failing example in graph_reading_spec.py (control fixture keys shows/shows_scenarios, get_fact and linked by those names); found every use across the schema, nodes.py, json/nodes.py, graph_slice.py, shown_links.py, ux.json files, docs, specs and fixtures",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Renamed to shows / shows_scenarios everywhere (69 files, 0c15240e8): UX schema declares only those two; ServesStories keeps one property per relationship (the written links), the node-returning pair is gone and the edges are followed by the UX reading from the links (read_kinds, UxReading.served_linked, new ModelNode._links_followed hook on sync and join); SAVED_SHAPE_VERSION 14; story steps through step.rename; ux-model.md through ooad-class.remove_member/rename_member and its drawio rendered again (issue #254 closed). No TypeScript, rule ids or explorer filters held the old names. Only mention left: the shape-14 history comment in saved_graph.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran 44 touched unit spec files: all green except node_tools_cover_the_schema_spec (Clean Engineering, not this change) and checked_graph_spec (green alone on 44139614d and on 0c15240e8 in a clean worktree; red in the shared checkout only, from others' uncommitted validate work). Committed with --only, merged origin/main, pushed 0c15240e8",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] [interruption] The person, 2026-12-15: \"remember if the code makes more sense, adjust the schema! and the opposite, likewise\". So \"the schema takes the file's name\" is not a rule: for each name group, choose the name that says best what the link is, in the domain's own words, whether the schema, the object model or the file has it, and change the others to it (the files through the node tools or a one-off rewrite of their keys, with the readers and writers changed in the same commit). Say in each commit which name won and why in one line. Applies to the split cards f054c80586a2, 25cd7522b515 and f944ac389b34 too.",
+          "state": "done",
+          "title": "Pick the better name, whichever side it is on"
+        },
+        {
+          "text": "Cards listed for the lead in the report: keep 2e797714f7f9, 553fc9c6c837 (rewrite its step 2 to the one source-node path), f054c80586a2 (drop showsScenarios/story_keys, already done), 0fdd09eed92b (rewrite to describe what is built once 2e797714f7f9 lands), d78046b87675 (keep; add ModelNode._links_followed, UxReading.served_linked)",
+          "state": "done",
+          "title": "Clear out cards this work makes unneeded"
+        },
+        {
+          "text": "All five practices: moved whole to f054c80586a2, which compares and renames every remaining name in Stories, UX, BDD, DDD and Clean Engineering in one pass",
+          "state": "done",
+          "title": "All five practices, not only Stories, UX and BDD"
+        },
+        {
+          "text": "node_tools_cover_the_schema_spec still red for Clean Engineering on 44139614d without this change and with it: missing 'module.stereotypes changed on Module', 'module.participants operation added on Module', 'package.participants module added on Package'. This card renamed names only; it did not make the tools read the schema (that is 2e797714f7f9), so it is not green here. Goes with 2e797714f7f9 or the Class tools robot",
+          "state": "done",
+          "title": "Clean Engineering node tools missing from the schema check"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Every practice uses one name for each link: schema, code and files"
+    },
+    {
+      "id": "370723f14282",
+      "text": "From the review of c8c38110f (card 6d6f0b9bd93e), against the person's 2026-12-15 \"kill all these multiple routes\". TestFileCalls now has two ways to carry a test file's walk over to the nodes a refresh read again: kept_through, by pairs of old and new nodes on the body-only path, and WalkedTestFile.found_again, by identity and identical code text. Done looks like: one rule, used by both paths, with the other deleted, and its spec examples covering the body-only change and a removed member. The speed of checking graph.py is unchanged or faster. Failing example first if the merged rule changes an answer. Code: cdd_guidance/practices/tdd/graph_overlay.py and test_file_calls_spec.py. Level 5 (backlog-sized clean-up of shared code), queued because the person asked for every second route gone.",
+      "steps": [
+        {
+          "text": "Read kept_through and found_again and choose the one rule (identity plus unchanged code text) both paths use",
+          "state": "pending"
+        },
+        {
+          "text": "Failing example first if the merged rule changes an answer; examples for a body-only change and a removed member",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "tdd"
+            ]
+          }
+        },
+        {
+          "text": "Merge into one rule, delete the other, run test_file_calls_spec.py and the touched TDD specs",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "tdd"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Slow check",
+      "title": "One rule decides when the TDD overlay keeps a test file's walk",
+      "is_open": true
+    },
+    {
+      "id": "2e5e57d6ef1e",
+      "text": "From the review of d786639ba (card 370723f14282).\n\n**What changed and what's safe.** The merged rule keeps a test file's walk when a member it calls is read again with the same identity and type, whatever its body. That is safe for a rewritten body: a test file's walk holds only the members its own text calls, and what those call in turn is worked out again by CodeUnderTest.\n\n**The gap.** On the `called` path, a changed signature can leave the walk stale. A changed return type can change where a chained call like Cart().items().first() lands, and `_may_call_others` and `changes_reach` look at changed names only.\n\n**Done looks like:**\n1. Two examples in test_file_calls_spec.py:\n   - a rewritten body that now calls another member keeps the walk, and the code under test reaches the new member;\n   - a changed return type under a chained call walks the file again.\n2. If the second fails, found_again also compares the member's signature line, not its body.\n3. One rule still decides \"same member\", with no second route.\n\nCode: cdd_guidance/practices/tdd/graph_overlay.py, test_file_calls_spec.py. Level 4 (a wrong coverage answer after a signature change, not yet seen in use).",
+      "steps": [
+        {
+          "text": "Example: a rewritten body calling another member keeps the walk and the code under test reaches it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "tdd"
+            ]
+          }
+        },
+        {
+          "text": "Example: a changed return type under a chained call walks the file again; if red, compare the signature line in found_again",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "tdd"
+            ]
+          }
+        },
+        {
+          "text": "Run the TDD specs, commit only my paths and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Slow check",
+      "title": "A test file's walk is redone when a member it calls changes its signature"
+    }
+  ]
+}

@@ -654,5 +654,12 @@
         "guidance-page/guidance-page"
       ]
     }
+  },
+  "guidance": {
+    "stages": [
+      "discovery",
+      "specification"
+    ],
+    "version": 1
   }
 }
