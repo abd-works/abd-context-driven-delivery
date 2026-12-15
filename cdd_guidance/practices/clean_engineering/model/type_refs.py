@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import List, Optional
 
+from cdd_guidance.practices.source_code import quotes_filled
+
 
 
 
@@ -46,7 +48,7 @@ def default_apart(written: str) -> tuple[str, Optional[str]]:
     """written, a member's or a parameter's `name: type = default`, as what stands before the default, and the default:
     none when it writes no `=`, and empty when it writes one with nothing after it."""
     depth = 0
-    for at, character in enumerate(written):
+    for at, character in enumerate(quotes_filled(written)):
         if character in "([{":
             depth += 1
         elif character in ")]}":

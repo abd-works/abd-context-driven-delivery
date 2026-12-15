@@ -3,6 +3,10 @@ every bracket pair. Every reader of brace-language code asks it, and the rule me
 
 from __future__ import annotations
 
+import re
+
+_QUOTED = re.compile(r"""(?s)"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
+
 
 class BracketStructure:
     """<<Value Object>> A span of text read for its brackets."""
@@ -81,8 +85,15 @@ class BracketStructure:
         return self._text[open_at + 1 : close] if close is not None else None
 
 
+def quotes_filled(text: str) -> str:
+    """text with each quoted text in it, quotes and all, filled in with `_`, every place kept, so a bracket or a comma a
+    default writes, as `sep: str = ","` does, is read as none of the list's own. A quote nothing closes stays."""
+    return _QUOTED.sub(lambda found: "_" * len(found.group()), text) if any(mark in text for mark in "\"'`") else text
+
+
 def split_top_level(text: str) -> list[str]:
-    """The comma-separated parts of a parameter list, keeping commas inside brackets or generics; blanks dropped."""
-    starts = [0] + [index + 1 for index in BracketStructure(text).top_level_indexes(",")]
+    """The comma-separated parts of a parameter list, keeping commas inside brackets, generics or a quoted text;
+    blanks dropped."""
+    starts = [0] + [index + 1 for index in BracketStructure(quotes_filled(text)).top_level_indexes(",")]
     ends = [index - 1 for index in starts[1:]] + [len(text)]
     return [text[start:end].strip() for start, end in zip(starts, ends) if text[start:end].strip()]

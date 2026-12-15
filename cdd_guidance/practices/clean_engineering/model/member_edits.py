@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.python.python_imports import
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from harness.annotations.name import Name
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.markdown.format import Format
 
@@ -44,7 +45,22 @@ class MemberEdits:
         why = self._not_redeclared(member, declared)
         if why:
             raise MemberNotRedeclarable(member.path, declared.line, why)
+        self._redeclared_in_each_code(member, declared)
         return declared
+
+    def _redeclared_in_each_code(self, member: "Node", declared: MemberDeclaration) -> None:
+        """Declare member again on the lines of each code that declares it, written nowhere, so a head that holds what
+        the declaration cannot write back refuses the edit before its card is written. Code that cannot be read as the
+        graph holds it, changed by hand since or with lines that do not parse, is told when the edit is written there."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+
+        for format, place in self._class.references.code_places.items():
+            try:
+                held = self._lines_in(format, place, "edit_member")
+            except (FileChangedOutside, UnreadableSource):
+                continue
+            if held is not None and held[1].holds(member.name):
+                held[1].redeclared(member.name, declared)
 
     def _not_redeclared(self, member: "Node", declared: MemberDeclaration) -> str:
         is_getter = member.has_fact("is_property") and bool(member.get_fact("is_property"))

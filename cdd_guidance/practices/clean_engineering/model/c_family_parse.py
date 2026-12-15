@@ -35,8 +35,9 @@ _NOT_MEMBERS = frozenset({"if", "for", "while", "switch", "catch", "return", "su
 # A class's heritage clause: `extends Basket implements Auditable, ICart`.
 _HERITAGE_RE = re.compile(r"\b(?:extends|implements)\s+(.+?)(?=\s+implements\b|$)", re.S)
 # A parameter list, whose parameters may hold brackets of their own one deep, as a function type does:
-# `(timed: (send: Send) => Send = send => send)`.
-_PARAMETERS = r"\(((?:[^()]|\([^()]*\))*)\)"
+# `(timed: (send: Send) => Send = send => send)`; a bracket in a comment or a quoted text is none of them.
+_UNREAD = r"""//[^\n]*|/\*(?:[^*]|\*(?!/))*\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+_PARAMETERS = rf"\(((?:{_UNREAD}|[^()]|\((?:{_UNREAD}|[^()])*+\))*+)\)"
 _METHOD_RE = re.compile(
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:public|private|protected|static|async|override)?\s*"

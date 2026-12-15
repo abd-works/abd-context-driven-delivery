@@ -84,7 +84,12 @@ class ClassReferences:
     @property
     def code_formats(self) -> list[str]:
         """The code formats the class is declared in."""
-        return [format for format in self._places if Format(format).is_code]
+        return list(self.code_places)
+
+    @property
+    def code_places(self) -> dict[str, "Location"]:
+        """Where each code format declares the class."""
+        return {format: place for format, place in self._places.items() if Format(format).is_code}
 
     ## the class's name
 

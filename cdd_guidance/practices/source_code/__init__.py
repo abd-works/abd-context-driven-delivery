@@ -3,7 +3,7 @@ a call graph written in a document, the imports of a script, a span of source me
 are test code. It depends on nothing in the practices, so Stories, BDD, DDD, the patterns, and space/session read code
 without loading Clean Engineering's class model."""
 
-from cdd_guidance.practices.source_code.bracket_structure import BracketStructure, split_top_level
+from cdd_guidance.practices.source_code.bracket_structure import BracketStructure, quotes_filled, split_top_level
 from cdd_guidance.practices.source_code.call_graph import CallGraph, CallGraphEntry, parse_arrow_line
 from cdd_guidance.practices.source_code.code_read_with import CodeReadWith
 from cdd_guidance.practices.source_code.code_body import (
@@ -54,5 +54,6 @@ __all__ = [
     "WrittenKey",
     "imported_files",
     "parse_arrow_line",
+    "quotes_filled",
     "split_top_level",
 ]
