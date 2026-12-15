@@ -138,17 +138,23 @@ class Watch:
         self._look_at_memories()
         now = self._clock.now()
         with self._lock:
-            # Those told first, so what they have grown to is what another of their cause is compared with.
-            for action in sorted(self._running, key=lambda each: not each.is_told):
-                if action.tell_again_from <= now and reaches(action.seconds_at(now), action.target.limit):
-                    self._note(action, action.seconds_at(now), is_running=True)
-            dues = [self._due(action, now) for action in self._running] + [memory.due for memory in self._memories]
+            self._note_running(now)
             to_tell, self._to_tell = self._to_tell, []
         for watched, each in to_tell:
             self._tell_of(watched, each)
-        if to_tell:
-            with self._lock:
-                dues += [self._due(action, now) for action in self._running]
+        with self._lock:
+            # Asked after the telling, since one nobody could be told of is due again.
+            return self._next_due(now)
+
+    def _note_running(self, now: float) -> None:
+        """Keep the break of each running action past its limit at now, those told first, so what they have grown to is
+        what another of their cause is compared with."""
+        for action in sorted(self._running, key=lambda each: not each.is_told):
+            if action.tell_again_from <= now and reaches(action.seconds_at(now), action.target.limit):
+                self._note(action, action.seconds_at(now), is_running=True)
+
+    def _next_due(self, now: float) -> float | None:
+        dues = [self._due(action, now) for action in self._running] + [memory.due for memory in self._memories]
         return min((due for due in dues if due is not None), default=None)
 
     def _look_at_memories(self) -> None:

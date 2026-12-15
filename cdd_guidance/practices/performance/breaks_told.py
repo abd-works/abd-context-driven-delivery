@@ -182,7 +182,8 @@ class BreaksTold:
         if not queue.is_kept or not queue.is_on:
             return None
         robots = [bot for bot in queue.bots if not bot.is_paused]
-        robot = next((bot.name for bot in robots if _PERFORMANCE in bot.name.casefold()), "") or next((bot.name for bot in robots if _PERFORMANCE in bot.theme.casefold()), "")
+        # The robot named for it first, else the first whose theme says it.
+        robot = next((bot.name for said in ("name", "theme") for bot in robots if _PERFORMANCE in getattr(bot, said).casefold()), "")
         if not robot:
             return None
         made = queue.new_bot(robot, "", [{"text": text, "title": _CARD_TITLES[measures]}])
