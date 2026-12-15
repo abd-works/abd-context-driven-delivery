@@ -18,7 +18,8 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
-from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, ShopProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, LISTED, OPENS, PICKS, SCENARIO, ShopProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import FILES as SHOP_FILES, TOOLSETS as UX_TOOLSETS  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
@@ -147,3 +148,47 @@ with description("a node a node tool removes") as self:
 
         with it("should leave no link to it anywhere in the map"):
             expect(re.findall(r'"path": "book-details"', json.dumps(self.map))).to(be_empty)
+
+    with description("a step a UX interaction's When→Then pair links, and a control shows"):
+        with before.all:
+            self.scenarios = next(file for file in SHOP_FILES if file.endswith("_story.test.md"))
+
+        with description("the When of the pair, removed"):
+            with before.all:
+                self.project = BoardsProject(SHOP_FILES, shown_first=self.scenarios, toolsets=UX_TOOLSETS[:-2])
+                self.project.call_from_chat("step.remove", file=self.scenarios, read_path=f"{SCENARIO}/step-4")
+                self.open = _control(json.loads(self.project.text_of(SHOP_MAP)), "Open")
+
+            with it("should leave the interaction it set off carrying out no pair"):
+                expect(_pair_of(self.open, "the Customer picks Dune")).to(be_empty)
+
+        with description("a Then of the pair, one of two, removed"):
+            with before.all:
+                self.project = BoardsProject(SHOP_FILES, shown_first=self.scenarios, toolsets=UX_TOOLSETS[:-2])
+                self.project.call_from_chat("step.remove", file=self.scenarios, read_path=f"{SCENARIO}/step-3/step-1")
+                self.map = json.loads(self.project.text_of(SHOP_MAP))
+
+            with it("should leave the pair its When and the other Then"):
+                expect(_pair_of(self.map["screens"][0], "the Customer opens the list")).to(equal({"when": OPENS, "thens": [LISTED]}))
+
+        with description("the only Then of the pair, removed"):
+            with before.all:
+                self.project = BoardsProject(SHOP_FILES, shown_first=self.scenarios, toolsets=UX_TOOLSETS[:-2])
+                self.project.call_from_chat("step.remove", file=self.scenarios, read_path=f"{SCENARIO}/step-5")
+                self.open = _control(json.loads(self.project.text_of(SHOP_MAP)), "Open")
+
+            with it("should leave the interaction carrying out no pair, half a pair being none"):
+                expect(_pair_of(self.open, "the Customer picks Dune")).to(be_empty)
+
+            with it("should keep what the control shows of the When"):
+                expect(self.open.get("step_keys")).to(equal([PICKS]))
+
+
+def _control(ux_map: dict, name: str) -> dict:
+    """The control called name, on any screen of ux_map."""
+    return next(control for screen in ux_map["screens"] for region in screen.get("regions") or [] for control in region.get("controls") or [] if control["name"] == name)
+
+
+def _pair_of(holder: dict, interaction: str) -> dict:
+    """The When→Then pair the interaction called interaction of holder, a screen or control, carries out; empty when none."""
+    return next(each for each in holder["interactions"] if each["name"] == interaction).get("pair") or {}

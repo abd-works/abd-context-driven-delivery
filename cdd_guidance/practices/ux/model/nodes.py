@@ -30,6 +30,7 @@ from harness.graph.graph import Graph, Node
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
+from .pair_links import PAIR_LINKS
 from .served import NavType, Served
 from .screen_links import ScreenLinks
 from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_LINKS
@@ -92,6 +93,8 @@ class Interaction(UxNode):
     graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
     editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
     editable_links = {"destination": ScreenLinks("destination", "destination")}
+    # Its pair, which its screen or control sets whole; a link of it is taken out as a step it links is removed.
+    links_written_elsewhere = PAIR_LINKS
     movable_under = ("Control", "StoryDemoControl", "Screen")
     ordered_under = ("Screen", "Control")
     tool_details = {

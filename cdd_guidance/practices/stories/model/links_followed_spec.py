@@ -120,8 +120,11 @@ class LinkedProject:
 
     @property
     def pair(self) -> dict:
-        """The path each link of the interaction's When→Then pair names, as the UX map writes it."""
-        written = json.loads((self.root / UX_FILE).read_text(encoding="utf-8"))["screens"][0]["interactions"][0]["pair"]
+        """The path each link of the interaction's When→Then pair names, as the UX map writes it; empty when it carries out
+        none."""
+        written = json.loads((self.root / UX_FILE).read_text(encoding="utf-8"))["screens"][0]["interactions"][0].get("pair")
+        if not written:
+            return {}
         path = lambda link: re.search(r"\]\(#([^)]*)\)", link).group(1)
         return {"when": path(written["when"]), "thens": [path(then) for then in written["thens"]]}
 
@@ -283,11 +286,12 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.call("story-map.show", file=SCENARIOS_FILE)
             self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-3")
 
-        with it("should leave the pair as it was written, since a When with no Then pairs nothing"):
-            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3"]}))
+        with it("should leave the interaction carrying out no pair, since a When with no Then pairs nothing"):
+            expect(self.project.pair).to(equal({}))
 
-        with it("should mark the graph's interaction broken, which interaction-carries-a-whole-pair reports"):
-            expect([bool(node.get_fact("step_pair_broken")) for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([True]))
+        with it("should leave the graph's interaction linked to no step"):
+            interaction = self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")[0]
+            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("whenStep", "thenSteps")]).to(equal([]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

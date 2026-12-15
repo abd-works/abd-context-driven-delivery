@@ -107,8 +107,10 @@ def _with_links_to_removed_taken_out(node: PersistentNode, removal: Callable[[],
     if not held:
         return removal()
     with FilesOfEdit(node.persisted_on).or_taken_back():
-        links.taken_out(held)
-        return removal()
+        left = links.taken_out(held)
+        answer = removal()
+        links.left_checked(left)
+        return answer
 
 
 def _noted(made: Callable[[], Answer], taken: list[bool]) -> Answer:
@@ -253,6 +255,10 @@ class PersistentNode(ModelNode):
     # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
     # (``linked``, *WrittenLinks*); none for a kind with no such tools.
     editable_links: Mapping[str, WrittenLinks] = {}
+    # The relations its formats write as links that another tool writes, not its own link tools, each with how its
+    # formats write them, such as an interaction's When→Then pair, which its screen or control sets whole; none for most
+    # kinds. The graph reads them as edges like any other, so a removal takes them out (``link_fields``).
+    links_written_elsewhere: Mapping[str, WrittenLinks] = {}
     # The types of node its kind's ``new_<type>`` tools add under it, each as its practice's schema names it, with the
     # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
     # (``added``, *NodeAdd*); none for a kind with no such tools.
@@ -413,7 +419,7 @@ class PersistentNode(ModelNode):
     def load(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
         """The node at read_path read from file, as the knowledge graph of the session the call works in holds it now:
         the graph's own object when the graph holds the one its practice read, else this kind of node standing on the
-        plain node a graph built in a worker or loaded from its saved JSON holds (``from_graph_node``). A file outside
+        plain node a graph loaded from its saved JSON holds (``from_graph_node``). A file outside
         the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it."""
         session = call.session
         held = session.paths.path_named(file)
@@ -679,7 +685,7 @@ class PersistentNode(ModelNode):
         rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
-        if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.editable_links):
+        if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.link_fields):
             return self._renders_in(format, edit)
         if format == self.lines_format and not (code and edit in _HEADING_EDITS):
             return EditWrite.OWN_LINES
@@ -757,6 +763,13 @@ class PersistentNode(ModelNode):
         """Give read, this node as a format read it, the value the text of a field edit writes as the field it names."""
         field = arguments["field"]
         setattr(read, field, FieldText(self, field, arguments["text"]).value)
+
+    @property
+    def link_fields(self) -> Mapping[str, WrittenLinks]:
+        """Every relation its formats write as links, each with how they write it: those its link tools edit
+        (``editable_links``) and those another tool writes (``links_written_elsewhere``). A link edit of any of them is
+        written on its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
+        return {**self.editable_links, **self.links_written_elsewhere}
 
     def linked(self, relation: str, target: str) -> PersistentNode:
         """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target

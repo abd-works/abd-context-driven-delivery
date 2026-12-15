@@ -68,9 +68,9 @@ class LinkText:
 
 
 class RelationNotEditable(NotEditable):
-    """A link edit names a relation this kind of node does not write as links: one another of its tools edits, one the
-    graph works out from the source, or one it has no tool for yet; the refusal says which, so the caller knows what to
-    call."""
+    """A link edit names a relation this kind of node does not write as links: one the graph works out from the source,
+    or one it has no tool for yet; or it puts in a link another of its tools writes (``links_written_elsewhere``), which
+    an edit may only take out; the refusal says which, so the caller knows what to call."""
 
     part = "relation"
     parts_named_in = "editable_links"
@@ -80,7 +80,7 @@ class LinkNotHeld(ValueError):
     """A link edit names a link the node does not write; the refusal names those it writes."""
 
     def __init__(self, node: PersistentNode, relation: str, link: str) -> None:
-        held = ", ".join(node.editable_links[relation].held_by(node))
+        held = ", ".join(node.link_fields[relation].held_by(node))
         super().__init__(f"{type(node).__name__} {node.name!r} has no {relation} link {link!r}; its {relation} links are {held or 'none'}")
         self.relation = relation
         self.link = link
@@ -319,7 +319,7 @@ class LinkEdit:
         the node's type no link of it (*LinkNotWritable*), it writes no
         link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
-        if self._relation not in self._node.editable_links:
+        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.editable_links):
             raise RelationNotEditable(self._node, self._relation)
         if why := self._refused_of_type():
             raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
@@ -341,7 +341,7 @@ class LinkEdit:
     def _refused_of_type(self) -> str:
         """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of
         node too, as DDD's kind edits those of every building block; empty when one does."""
-        kind, editable = self._node._graph_node, self._node.editable_links
+        kind, editable = self._node._graph_node, self._node.link_fields
         held = [relation for relation, links in editable.items() if links.types_for(kind.schema, kind.type)]
         if self._relation in held:
             return ""
@@ -391,7 +391,7 @@ class LinkEdit:
 
     @property
     def _links(self) -> WrittenLinks:
-        return self._node.editable_links[self._relation]
+        return self._node.link_fields[self._relation]
 
     @property
     def _path_out(self) -> str:
