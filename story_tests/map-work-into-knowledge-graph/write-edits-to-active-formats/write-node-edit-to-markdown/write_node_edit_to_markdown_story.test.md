@@ -322,7 +322,7 @@ node.persist(change)
 
 *Given* the markdown format is active for the {practice} practice  
 *When* the **Agent** {edit} the {node} through its node tool  
-*Then* `{file}` writes {heading} as the {node}'s heading, every other line as it was  
+*Then* `{file}` writes {heading} as the {node}'s heading, every other line as it was but for each link to that heading, which still leads to it  
   *And* the knowledge graph holds the fact as a read of the file does now  
   *And* the markdown format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
