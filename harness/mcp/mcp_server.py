@@ -836,9 +836,10 @@ class McpHost:
         return self._checkout_toolsets
 
     def warm_open_sessions(self) -> None:
-        """Start making the graph of every session open in the checkout this host serves current, in a worker process,
-        as the server starts: after a restart the first view a chat opens there, and its first edit, find the whole
-        read under way, or done, instead of starting it. It is a run in the background (``BACKGROUND_RUNS``): a saved
+        """Start making the graph of the session open in the checkout this host serves current, main's in the
+        repository's own folder, as the server starts: after a restart the first view a chat opens there, and its first
+        edit, find the read under way, or done, instead of starting it. Every other session's graph is read when a call
+        first asks for it. It is a run in the background (``BACKGROUND_RUNS``): a saved
         graph it restores gives way to the calls beside it, and the server watch names it (#207)."""
         with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
             SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))

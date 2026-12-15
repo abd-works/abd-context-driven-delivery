@@ -11,7 +11,6 @@ from pathlib import Path
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
-from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import mcp
@@ -444,13 +443,11 @@ class CallSessions:
         return self.of_project(call.project).current(call)
 
     def warm_open_in(self, call: ToolCall) -> None:
-        """Start making the graph of every session open in the call's checkout current, each on a thread of its own
-        (``SessionGraph.warm``): the one the call's chat has open, and the one each chat recorded as working there has
-        open. Chats on one session warm it once."""
+        """Start making the graph of the session the call's chat has open in its checkout current, on a thread of its own
+        (``SessionGraph.warm``): main's, for the cdd server's start, which names no chat. Every other session's graph
+        is made when a call first asks for it: warming the session of every chat working there held about 1,700 MB on
+        2026-12-14 that nothing had asked for in 25 minutes (card 03161d30b750)."""
         self.open_in(call).session_graph.warm(call)
-        for chat in WorkState(call.project).chats_working_here():
-            each = ToolCall(call.arguments, call.project, call.request.sent_by(ChatPointer(chat)))
-            self.open_in(each).session_graph.warm(each)
 
     def graphs_open(self) -> list[OpenGraph]:
         with self._lock:

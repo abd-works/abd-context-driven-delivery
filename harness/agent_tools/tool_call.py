@@ -61,9 +61,9 @@ class SessionOpener(Protocol):
         """The session whose session.json is session_file, a path from the call's project or an absolute one."""
 
     def warm_open_in(self, call: ToolCall) -> None:
-        """Start making the graph of every session open in the call's project current in the background, the one open
-        for no chat and the one each chat working there has open, so a chat's first view or edit after a restart finds
-        its session's graph read, or its read under way."""
+        """Start making the graph of the session the call's chat has open in its project current in the background, so
+        the first view or edit after a restart finds it read, or its read under way. Every other session's graph is made
+        when a call first asks for it."""
 
     def graphs_open(self) -> list[OpenGraph]:
         """Each graph held now for a session, of every checkout this process works in."""
@@ -201,8 +201,8 @@ class SessionOpening:
         return self._opener.named_in(session_file, call)
 
     def warm_open_in(self, call: ToolCall) -> None:
-        """Start making the graph of every session open in the call's project current in the background, as a cdd
-        server does for the checkout it serves when it starts; nothing when no sessions are registered."""
+        """Start making the graph of the session the call's chat has open in its project current in the background, as a
+        cdd server does for the checkout it serves when it starts, for main's; nothing when no sessions are registered."""
         if self._opener is not None:
             self._opener.warm_open_in(call)
 

@@ -9,13 +9,16 @@ interpreter, and none of them gave way to the calls beside them. Here three sess
 hold a saved graph of a few megabytes, chats have each one open, and the warm runs as ``McpHost.warm_open_sessions``
 starts it, with real kept workers, while board.overview and server-health.report are asked again and again as a chat's
 calls. The run holds a memory budget, this process and its workers together: with graphs of some 170 MB each it took
-14 GB, left the machine 1 GB and starved the live cdd server (#227)."""
+14 GB, left the machine 1 GB and starved the live cdd server (#227).
+
+Since card 03161d30b750 the server warms main's graph alone, and each other session's graph is read when a call first
+asks for it: warming every chat's session held about 1,700 MB on 2026-12-14 that nothing had asked for in 25 minutes."""
 import json
 import threading
 import time
 from pathlib import Path
 
-from expects import be_below, contain, expect
+from expects import be_below, contain, equal, expect
 from mamba import after, before, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -43,7 +46,7 @@ TILL = "import { Cart } from './cart';\n\nexport class Till {\n  charge(cart: Ca
 SHOP = "shop/src/"
 # How many files of the shop no catch-up reads again.
 UNCHANGED_FILES = 8
-# The sessions chats have open, each warmed as the server starts.
+# The sessions chats have open; only main's is warmed as the server starts.
 SESSIONS = ("main", "second", "third")
 # The longest board.overview or server-health.report may take by the clock while the sessions warm.
 CALL_BUDGET_SECONDS = 2.0
@@ -157,7 +160,7 @@ def _warmed(spec) -> None:
     spec.calls.asked_until_warmed()
 
 
-with description("a restarted cdd server warming several open sessions' saved graphs at once") as self:
+with description("a restarted cdd server, with chats on several sessions, warming main's saved graph") as self:
     with before.all:
         with ProcessTreeMemory() as self.memory:
             _warmed(self)
@@ -166,8 +169,11 @@ with description("a restarted cdd server warming several open sessions' saved gr
         SERVED_SESSIONS.forget_under(self.project.root.resolve())
         self.project.close()
 
-    with it("should warm each open session"):
-        expect(self.calls.runs_seen).to(contain(*(f"warm-graph-{session}" for session in SESSIONS)))
+    with it("should warm main's graph"):
+        expect(self.calls.runs_seen).to(contain("warm-graph-main"))
+
+    with it("should leave the graph of every other session a chat has open until a call asks for it"):
+        expect([run for run in self.calls.runs_seen if run.startswith("warm-graph-") and run != "warm-graph-main"]).to(equal([]))
 
     with it("should catch up the file changed since the graphs were saved"):
         expect(self.calls.runs_seen).to(contain("put-off-reads"))

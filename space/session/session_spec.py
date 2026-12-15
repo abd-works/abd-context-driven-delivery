@@ -42,6 +42,7 @@ from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
 from space.session.session import MainStaysOpenError
 from space.session.sessions import SERVED_SESSIONS
+from space.session.session_graph import SessionGraph
 from space.work_state import WorkState
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
@@ -161,6 +162,20 @@ with description("a session"):
 
             with it("should be the one session its sessions hold, whichever call reads it"):
                 expect(ToolCall({}, self.repo).session is ToolCall({}, self.repo).session).to(equal(True))
+
+        # Card 03161d30b750: at its start the cdd server opened a whole graph for every session a chat had open, about
+        # 1,700 MB on 2026-12-14 that nothing had asked for in 25 minutes.
+        with context("with a chat working there on another session, as the cdd server starts"):
+            with before.each:
+                self.home.sessions(self.repo).switch("alpha", self.repo / "work", create=True)
+                self.home.sessions(self.repo).switch("main")
+                WorkState(self.repo, "chat-on-alpha").session = "alpha"
+                self.warmed = []
+                with patch.object(SessionGraph, "warm", autospec=True, side_effect=lambda graph, call=None: self.warmed.append(graph._session.name)):
+                    SESSION_OPENING.warm_open_in(ToolCall(project=self.repo, request=ToolRequest(answers_a_chat=True)))
+
+            with it("should open only the graph of the session open in the checkout, leaving the chat's until it is asked for"):
+                expect(self.warmed).to(equal(["main"]))
 
         # Reported 2026-12-02 from pml-web: a session created with workpath "systems" saved
         # "C:/Users/jeffa/.cdd/runtime/systems", the folder read from the cdd server's own working folder, so its root
