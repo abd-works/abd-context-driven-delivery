@@ -1,0 +1,6 @@
+{
+  "name": "guided-guidance-builder",
+  "title": "Guided Guidance Builder",
+  "scope": "feature",
+  "workpath": "cdd_guidance/builders"
+}
