@@ -40,11 +40,12 @@ class StoryTestsOffTheMap:
         return any(story_path_in(relative, found.name) not in self._held_stories for found in self._stories.names_in_text.of(file))
 
 
-def story_names_in(reader, text: str) -> list[NameInText]:
-    """The story each story written in text, the text of a story test reader reads, names, at the line that names it; none
-    for a file no code reader reads."""
+def story_names_in(reader, file: Path, text: str) -> list[NameInText]:
+    """The story each story written in text, the text of the story test file reader reads, names, at the line that names
+    it, read as a whole read reads the file (``story_file``): a browser story test names its stories by its
+    ``test.describe(...)`` and a shared tier file by each ``@shared_stories.scenario("Story", ...)``, which the syntax of
+    a story test alone found none of; none for a file no code reader reads."""
     if reader is None:
         return []
-    syntax = reader.epic_class.story_class.syntax
-    names = [syntax.story_name(piece) for piece in syntax.story_texts(text)]
-    return names_found(sorted((name, max(text.find(name), 0), "Story") for name in names if name), text) if names else []
+    names = list(dict.fromkeys(story.name for story in reader.story_file(file.as_posix(), text).stories if story.name))
+    return names_found(sorted((name, max(text.find(name), 0), "Story") for name in names), text) if names else []

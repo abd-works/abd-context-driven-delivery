@@ -20,11 +20,19 @@ ADD_BOOK = "story_tests/sell-books/fill-cart/add_book_story.test.md"
 REMOVE_BOOK = "story_tests/sell-books/fill-cart/remove-book/remove_book_story.test.py"
 # A story only its story test holds, under a sub-epic only story tests give, under an epic the map holds.
 PAY_BY_CARD = "story_tests/sell-books/pay-for-books/pay-by-card/pay_by_card_story.test.py"
+# A story only a browser story test holds, named by its test.describe, under a sub-epic the map holds.
+CHECK_OUT = "story_tests/sell-books/fill-cart/check-out/check-out.story.ui.spec.ts"
+# Two stories only a shared tier file holds, each named by its @shared_stories.scenario("Story", ...).
+SHARED = "story_tests/sell-books/fill-cart/keep-cart/keep-cart.story.shared.py"
 FILES = {
     ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n### (S) Shopper --> Empty Cart\n",
     ADD_BOOK: "# Add Book\n\n## Scenario: Add one book\n\n- Given a shopper\n- When the shopper adds a book\n- Then the cart holds one book\n",
     REMOVE_BOOK: _story_test("Remove Book"),
     PAY_BY_CARD: _story_test("Pay By Card"),
+    CHECK_OUT: "import { test } from '@playwright/test'\n\ntest.describe('Check Out Cart', () => {\n  test('Check out one book', async () => {})\n})\n",
+    SHARED: 'from story_tests.shared_stories import SharedStories\n\nshared_stories = SharedStories("Keep Cart")\n\n\n'
+    '@shared_stories.scenario("Save Cart", "Save a cart of one book")\ndef _(s):\n    @s.when("the Shopper saves the cart")\n    def _(world):\n        pass\n\n\n'
+    '@shared_stories.scenario("Restore Cart", "Restore a saved cart")\ndef _(s):\n    @s.when("the Shopper opens a saved cart")\n    def _(world):\n        pass\n',
 }
 
 
@@ -32,7 +40,7 @@ class _Page:
     """The Graph app's page opened on the bookshop, by its names alone."""
 
     def __init__(self) -> None:
-        self.project = EditedProject(FILES, is_read=False)
+        self.project = EditedProject(FILES, formats=("markdown", "python", "typescript"), is_read=False)
         self.trees = {each["node"]["node_id"].split(":")[0]: each for each in self.project.call("graph.explorer_trees", filter={})}
 
     def opened(self, node_type: str, path: str) -> dict[str, Any]:
@@ -63,6 +71,15 @@ with description("a story only its story test holds, on the Graph app's page ope
 
     with it("should show under the sub-epic of the map its folder names, once that sub-epic is opened"):
         expect(_names(self.page.opened("SubEpic", "sell-books/fill-cart"))).to(contain("Add Book", "Remove Book"))
+
+    with it("should show the story a browser story test names by its describe, and those a shared tier file names by its scenarios"):
+        reading = self.page.project.graph.practices.named("stories").reading
+        expect([node.path for node in reading.in_graph.nodes("Story")]).to(contain("sell-books/fill-cart/check-out/check-out-cart", "sell-books/fill-cart/keep-cart/save-cart", "sell-books/fill-cart/keep-cart/restore-cart"))
+
+    with it("should give those stories the ids a whole read gives them"):
+        expect([self.page.id_of("Story", "sell-books/fill-cart/check-out/check-out-cart"), self.page.id_of("Story", "sell-books/fill-cart/keep-cart/save-cart")]).to(
+            equal([f"stories:Story:{CHECK_OUT}:Check Out Cart", f"stories:Story:{SHARED}:Save Cart"])
+        )
 
     with it("should keep the id a whole read gives it"):
         expect(self.page.id_of("Story", "sell-books/fill-cart/remove-book")).to(equal(f"stories:Story:{REMOVE_BOOK}:Remove Book"))

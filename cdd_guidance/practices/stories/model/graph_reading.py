@@ -489,7 +489,7 @@ class StoriesReading(PracticeReading):
 
     def names_found_in(self, file: Path, text: str) -> list[NameInText]:
         """The stories a story test in code names (``story_names_in``)."""
-        return story_names_in(self._story_files().reader_of(file), text)
+        return story_names_in(self._story_files().reader_of(file), file, text)
 
     def map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
