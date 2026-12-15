@@ -243,6 +243,44 @@ with description("a Background") as self:
             expect(self.changed.text[PYTHON]).to(contain('            shop = stocked_shop()\n        with given("two Clerks"):\n            clerk = Clerk()\n'))
             expect(self.changed.text[TYPESCRIPT]).to(contain("      shop = stockedShop();\n    });\n    given(\n      'two Clerks',\n      () => {\n      clerk = new Clerk();\n"))
 
+    with context("whose story tests write a given's words many lines below its call, under comments"):
+        with before.all:
+            files = _with_backgrounds()
+            files[PYTHON] = files[PYTHON].replace('with given("a Clerk"):', 'with given(\n            # new\n\n            # today\n\n            "a Clerk",\n        ):')
+            files[TYPESCRIPT] = files[TYPESCRIPT].replace('given("a Clerk", () => {', 'given(\n      // new\n\n      // today\n\n      "a Clerk",\n      () => {')
+            self.changed = GivensChanged(("step.rename", f"{SHARED}/step-2", {"name": "two Clerks"}), files=files)
+
+        with it("should say the new words there"):
+            expect(self.changed.failed).to(be_empty)
+            expect(self.changed.text[PYTHON]).to(contain('            # today\n\n            "two Clerks",\n        ):\n            clerk = Clerk()\n'))
+            expect(self.changed.text[TYPESCRIPT]).to(contain("      // today\n\n      'two Clerks',\n      () => {\n"))
+
+    with context("reworded where its story tests write its words in pieces, or name them"):
+        with before.all:
+            files = _with_backgrounds()
+            files[PYTHON] = files[PYTHON].replace('with given("a Clerk"):', 'with given("a " "Clerk"):')
+            files[TYPESCRIPT] = files[TYPESCRIPT].replace('given("a Clerk", () => {', "given(CLERK, () => {")
+            self.files, self.changed = files, GivensChanged(("step.rename", f"{SHARED}/step-2", {"name": "two Clerks"}), files=files)
+
+        with it("should leave both as they were"):
+            expect(self.changed.text[PYTHON]).to(equal(self.files[PYTHON]))
+            expect(self.changed.text[TYPESCRIPT]).to(equal(self.files[TYPESCRIPT]))
+
+        with it("should tell the file, the line and what to write there"):
+            expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces: write 'two Clerks' there"))
+            expect(self.changed.failed[1]).to(contain(f"{TYPESCRIPT}: line 20, `given(CLERK, () => {{`"))
+
+    with context("that lost one a comment about the next one stands under"):
+        with before.all:
+            files = _with_backgrounds()
+            files[PYTHON] = files[PYTHON].replace('        with given("a Clerk"):', '        # the Clerk is new\n        with given("a Clerk"):')
+            files[TYPESCRIPT] = files[TYPESCRIPT].replace('    given("a Clerk", () => {', '    // the Clerk is new\n    given("a Clerk", () => {')
+            self.changed = GivensChanged(("step.remove", f"{SHARED}/step-1/step-1", {}), files=files)
+
+        with it("should keep the comment above the next one"):
+            expect(self.changed.text[PYTHON]).to(contain('            shop = stocked_shop()\n        # the Clerk is new\n        with given("a Clerk"):'))
+            expect(self.changed.text[TYPESCRIPT]).to(contain('      shop = stockedShop();\n    });\n    // the Clerk is new\n    given("a Clerk"'))
+
     with context("whose edits a story test takes later, its format chosen after they were made"):
         with before.all:
             edits = [

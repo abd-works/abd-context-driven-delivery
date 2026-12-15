@@ -51,6 +51,7 @@ from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
+from .givens_in_code import GivenWordsNotWritten
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
@@ -614,7 +615,11 @@ class StoryNode(PersistentNode, ABC):
         (``names_declared``); whether it could."""
         format_name = Format.from_extension(Path((place or node.source).file).suffix).name
         written = type(self).kind_written_by(node.practice.formats.adapter_class(format_name)).named(self.name).standing_on(node)
-        if not written._span_rendered(format_name, place, operation, arguments):
+        try:
+            rendered = written._span_rendered(format_name, place, operation, arguments)
+        except GivenWordsNotWritten as refused:
+            raise refused.counted_from(written.span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line)
+        if not rendered:
             return False
         written.names_declared(place, operation)
         return True
@@ -630,18 +635,22 @@ class StoryNode(PersistentNode, ABC):
         (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
         has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
-        the failure is told for (``file_in``)."""
-        left = []
+        the failure is told for (``file_in``), with what it says of the line in its way (*GivenWordsNotWritten*)."""
+        left, refused_for = [], {}
         self._not_written.pop(format, None)
         for node, place in self.story_map.opened.code_places_of(path, format):
             try:
                 written = self.rendered_on(node, place, operation, arguments)
+            except GivenWordsNotWritten as refused:
+                written, refused_for[place.file] = False, refused
             except OwnLinesNotWritten:
                 written = False
             if not written:
                 left.append(place.file)
         if left:
             self._not_written[format] = left[0]
+            if left[0] in refused_for:
+                raise refused_for[left[0]]
         return not left
 
     @property
@@ -1666,6 +1675,11 @@ class Step(CodeHeld):
         outline = next((each for each in self.scenarios_edited() if isinstance(each, Scenario) and each.is_outline), None)
         return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
 
+    @property
+    def _not_written(self) -> Dict[str, str]:
+        """Those of the background it is a given of, whose owner's block its edits are written on; else its own."""
+        return self._held_in._not_written if isinstance(self._held_in, Background) else super()._not_written
+
     def _edit_put_in_code(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
         keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
@@ -2103,6 +2117,11 @@ class Background(CodeHeld):
             return None
         graph.reads.open_path(change.practice, now[0])
         return StoryMap.load(now[1], call=call).part_with(now[0])
+
+    @property
+    def _not_written(self) -> Dict[str, str]:
+        """Those of its owner, whose block its edits are written on."""
+        return self.parent._not_written
 
     def said_in_code(self) -> "Background":
         """A copy of it whose givens say their words as a story test in code does, without their links."""
