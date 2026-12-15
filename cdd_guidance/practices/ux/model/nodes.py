@@ -1120,6 +1120,7 @@ class UxComponent(UxNode):
     """A structural peer of the screens on the map: a transition, a content type, or a nav component."""
 
     _semantic_type_name = "UxComponent"
+    facts_not_edited = {"belongsTo": "a transition, content type or nav component belongs to the one map its file holds, as a screen does"}
 
 
 @agent_toolset
