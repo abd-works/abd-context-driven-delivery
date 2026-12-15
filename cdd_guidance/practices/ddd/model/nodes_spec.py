@@ -17,7 +17,7 @@ from mamba import before, context, description, it
 from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.graph.graph import Graph
 
-from cdd_guidance.practices.clean_engineering.model import OoadClass
+from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, Entity, NoBuildingBlockNamed, ValueObject
@@ -165,6 +165,11 @@ with description("a module holding a value object"):
             expect([item.name for item in self.cloned.operations]).to(equal(["add"]))
 
 
+# The tools a module publishes that a context and an aggregate publish too: a tool added to a module is left out of both,
+# unless it is added here.
+_SHARED_WITH_A_MODULE = {"edit_description", "edit_field", "move_under", "remove", "rename", "set_dependencies"}
+
+
 # The tools a context and an aggregate publish of what a module card says: what it keeps true, and what it depends on.
 with description("the tools of a DDD section"):
     with context("that is an aggregate"):
@@ -174,8 +179,8 @@ with description("the tools of a DDD section"):
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("edit_description"))
 
-        with it("should add no module card in it"):
-            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("new_module"))
+        with it("should have no other tool of a module, such as one that adds a module or a package in it"):
+            expect(ToolsetMembers.of(Aggregate).tool_names & ToolsetMembers.of(Module).tool_names).to(equal(_SHARED_WITH_A_MODULE))
 
     with context("that is a bounded context"):
         with it("should edit the contexts it depends on"):
@@ -183,3 +188,6 @@ with description("the tools of a DDD section"):
 
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("edit_description"))
+
+        with it("should have no other tool of a module, such as one that adds a module or a package in it"):
+            expect(ToolsetMembers.of(BoundedContext).tool_names & ToolsetMembers.of(Module).tool_names).to(equal(_SHARED_WITH_A_MODULE))
