@@ -10,7 +10,7 @@
     "lern_domain_driven"
   ],
   "practice_folders": {
-    "stories": ".",
+    "stories": ".context",
     "clean_engineering": ".",
     "bdd": ".",
     "ddd": ".",
