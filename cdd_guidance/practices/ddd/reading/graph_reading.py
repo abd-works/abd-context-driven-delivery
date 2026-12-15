@@ -298,6 +298,13 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
             self.sections_read_again(file, {path for path, written in edited.cards.items() if cards.get(path) != written})
         return True
 
+    def in_the_way(self, node: Node, file: str, edit: "Callable[[DescribedSections], None]") -> str:
+        """Why file does not take edit (``document_edited``), and what to write there so that it does; empty when no line
+        of it is in the way."""
+        lines, before, edited = self._document_edit(node, file, edit)
+        unheld = RenderedOver(before, lines.text).not_held(edited.lines)
+        return f"it writes `{unheld.strip()}` in other words or at another place than a render of it does, so the edit does not find the line it changes; write that line so there, then make the edit again" if unheld else ""
+
     @contextmanager
     def sections_edited(self, file: str) -> Iterator[None]:
         """Run an edit of the sections file, a document that describes the domain, heads, with the own file of each
@@ -1881,6 +1888,10 @@ class DescribedSections:
     def card(self, line: int) -> OoadClass:
         """The card whose heading is on line, under the aggregate that draws it (``holder_of``)."""
         return next(card for aggregate in self.map.every_aggregate for card in aggregate.classes if card.line == line)
+
+    def card_at(self, path: str) -> OoadClass | None:
+        """The first card whose block stands at path; none when no aggregate draws one there."""
+        return next((card for each in self.map.every_aggregate for card in each.classes if f"{self.path_of(each)}/{Name(card.name).kebab}" == path), None)
 
     def holder_of(self, card: OoadClass) -> Aggregate:
         """The aggregate that draws card."""

@@ -110,6 +110,8 @@ class RenderedOver:
             span = self._held_span(start, end)
             if span is None and start == end:
                 span, written = self._put_in_after_unwritten(start, written)
+            if span is None and not written:
+                span = self._span_parted_by_blanks(start, end)
             if span is None:
                 return None
             found.append((span[0], span[1], written))
@@ -151,6 +153,23 @@ class RenderedOver:
         if not found or None in found or found != list(range(found[0], found[0] + len(found))):
             return None
         return found[0], found[-1] + 1
+
+    def _span_parted_by_blanks(self, start: int, end: int) -> tuple[int, int] | None:
+        """The file's lines that write rendered lines start to end, which an edit takes out, when the file holds lines
+        of its own between them and a blank line the render writes at either end of them, such as a rule below a card;
+        with the blank line above them, when they would leave two that meet."""
+        first, last = _without_blank_ends(self._before, start, end)
+        span = self._held_span(first, last) if first < last else None
+        if span is None:
+            return None
+        has_two_blanks = 0 < span[0] and span[1] < len(self._held) and not self._held[span[0] - 1].strip() and not self._held[span[1]].strip()
+        return (span[0] - 1, span[1]) if has_two_blanks else span
+
+    def not_held(self, after: list[str]) -> str:
+        """The first line, not blank, that the edit to after changes or takes out and the file words otherwise or does
+        not write, as the render words it; empty when the file writes each."""
+        changed = (index for tag, start, end, _after_start, _after_end in _opcodes(self._before, after) if tag != "equal" for index in range(start, end))
+        return next((self._before[index] for index in changed if self._before[index].strip() and (index not in self._at or self._held[self._at[index]] != self._before[index])), "")
 
     def _put_in_at(self, start: int) -> tuple[int, int] | None:
         """Where lines rendered just before rendered line start go in the file: before the line that writes it, else
