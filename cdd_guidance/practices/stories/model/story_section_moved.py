@@ -144,6 +144,19 @@ class StorySectionMoved:
         text = "".join(lines).rstrip() + "\n"
         return self._links_named_anew(text)
 
+    def joined_to(self, text: str) -> tuple[str, int]:
+        """text, another scenarios file of the story's sub-epic, with the story's section put in after what it holds:
+        the story's own file but its front matter (``own_file``), each heading moved to the level text writes its
+        stories at, else the level a story's own file writes them at; and the line (1-based) it heads the story at
+        there. A file with no text is the story's own file."""
+        if not text.strip():
+            return self.own_file, self.own_heading_line
+        lines = self.own_file.splitlines(keepends=True)[len(self._front_matter()):]
+        levels = (len(heading.group("marks")) for line in text.splitlines() if (heading := _HEADING.match(line)) and _STORY.match(heading.group("words")))
+        shift = next(levels, _STORY_LEVEL) - _STORY_LEVEL
+        above = text.rstrip() + "\n\n"
+        return above + "".join(_shifted(line, shift) for line in lines), above.count("\n") + 1
+
     def _front_matter(self) -> list[str]:
         if not self._lines or self._lines[0].strip() != "---":
             return []

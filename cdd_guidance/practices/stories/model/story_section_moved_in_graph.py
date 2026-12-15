@@ -99,11 +99,12 @@ class StorySectionMovedInGraph:
 
         as_read = FileAsItReads(self._nodes, self._own)
         read = as_read.story_map()
-        part = next((each for each in read.written_parts if isinstance(each, Story)), None)
+        # own may head other stories of the sub-epic before it, when the section was put in after them.
+        part = next((each for each in read.written_parts if isinstance(each, Story) and as_read.path_of(each) == self._story_path), None)
         if part is None:
             return False
         with read.batch_schema_sync():
             part.record_backgrounds(StoryRecording(read, self._practice, None), story)
         added = StoryMovedInGraph(self._nodes, self._own)
-        scenarios = [as_read.path_of(each) for each in read.written_parts if isinstance(each, Scenario)]
+        scenarios = [path for each in read.written_parts if isinstance(each, Scenario) and (path := as_read.path_of(each)).startswith(f"{self._story_path}/")]
         return all(added.scenario_added(path, self._story_path, self._practice) for path in scenarios)

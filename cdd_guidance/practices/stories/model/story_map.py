@@ -23,6 +23,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
+from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
 from harness.graph.node_links import LinkText, WrittenLinks
@@ -2611,6 +2612,26 @@ class Story(Grounded):
         (``OpenedStoryMap.save_heading_changed``). Any other kind is refused with StoryMapEditRefused."""
         self.story_type = _story_kind(kind, self, "change_kind")
         return self.story_map.opened.save_heading_changed(self, "change_kind", {"kind": self.kind})
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_scenarios_to(self, into: str) -> "StoryMap":
+        """Move this story's scenarios, with its heading and notes, out of the scenarios file of its sub-epic that holds
+        them into into, another scenarios file of the same sub-epic's folder or of the story's own folder under it,
+        named from the project: put in after the stories it holds, or making it when it is not there; and with them
+        what the file they leave writes above its stories that they use, each domain term, Examples table and the
+        Background (``OpenedStoryMap.scenarios_moved_to``). Save and return the story map. The story keeps its path,
+        so its story tests stay as they are. A file outside those folders is refused with StoryMapEditRefused."""
+        return self.story_map.opened.scenarios_moved_to(self, into)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit: a move of the story's scenarios to another file is written in the scenarios files
+        alone, as it is made, and nothing else changes, since the story keeps its path and its story tests their
+        blocks; any other edit as every node's (``PersistentNode.writes_edit_in``)."""
+        if edit == "move_scenarios_to":
+            return EditWrite.OWN_LINES if format == self.lines_format else EditWrite.NOTHING
+        return super().writes_edit_in(format, edit)
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its name on its block's opening line and the comment

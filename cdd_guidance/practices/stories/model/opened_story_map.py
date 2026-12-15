@@ -537,23 +537,65 @@ class OpenedStoryMap(OpenedSections):
         if self._leaves_sub_epic(old_path, new_path) and any(not line for _, line in self._sections_shared(old_path, old_path)):
             raise OwnLinesNotWritten(moved, "move", 0)
 
-    def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str]) -> None:
+    def scenarios_moved_to(self, story: StoryNode, file: str) -> StoryMap:
+        """Move story's section out of each markdown scenarios file of its sub-epic's folder, or its own folder under
+        it, that heads it, into file, another scenarios file there, named from the project: put in after what file holds,
+        with what the file it left writes above its stories that the section links (*StorySectionMoved* ``joined_to``),
+        or as the story's own file when file is not there yet; have the knowledge graph take the move in place
+        (*StorySectionMovedInGraph*) and answer the map as it then holds it. Refused (*StoryMapEditRefused*), before any
+        line is written, when file is no scenarios file in those folders or no other file there heads the story; and
+        (*OwnLinesNotWritten*) when one heads it at no line."""
+        into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
+        if not into.name.endswith(STORY_FILE_SUFFIXES) or into.resolve().parent not in folders:
+            names = " or ".join(self._session.paths.from_project(folder) for folder in folders)
+            raise StoryMapEditRefused(story, "move_scenarios_to", f"{file} is no scenarios file in {names}, where the scenarios of {story.name} are kept")
+        headed = self._headed_in_folders(story, folders, into)
+        if not headed:
+            raise StoryMapEditRefused(story, "move_scenarios_to", f"no scenarios file in its sub-epic's folder but {file} heads {story.name}")
+        if any(not line for _, line in headed):
+            raise OwnLinesNotWritten(story, "move_scenarios_to", 0)
+        for heading in headed:
+            self._story_section_moved(story, heading, (story.read_path.rpartition("/")[0], story.read_path, story.read_path), into)
+        return self._shown_as_held()
+
+    def _sub_epic_folders(self, story: StoryNode) -> tuple[Path, ...]:
+        """The folders under story_tests that keep story's scenarios files: its sub-epic's, and its own under it."""
+        story_tests = self._story_tests_folder
+        if story_tests is None:
+            return ()
+        sub_epic = (story_tests / story.read_path.rpartition("/")[0]).resolve()
+        return sub_epic, sub_epic / Name(story.name).kebab
+
+    def _headed_in_folders(self, story: StoryNode, folders: tuple[Path, ...], into: Path) -> list[tuple[str, int]]:
+        """Each markdown scenarios file in folders but into, and the line it heads story at, as the graph holds it."""
+        in_graph = self._practice.reading.in_graph
+        node = next((each for each in in_graph.nodes_at_path(story.read_path) if each.type == "Story"), None)
+        if node is None:
+            return []
+        root, markdown = Path(in_graph.source_root), Format("markdown").extension
+        held = [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(markdown)]
+        return [(file, line) for file, line in held if (root / file).resolve().parent in folders and (root / file).resolve() != into.resolve()]
+
+    def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str], into: Path | None = None) -> None:
         """Move story's section headed at heading, a file named from the source root and a line, as
-        ``story_sections_moved`` moves each."""
+        ``story_sections_moved`` moves each into the story's own file, or into into, another scenarios file, as
+        ``scenarios_moved_to`` moves it."""
         in_graph, texts = self._practice.reading.in_graph, self._session.graph.file_texts
         root, story_tests = Path(in_graph.source_root), self._story_tests_folder
-        shared, own = root / heading[0], self._session.paths.path_named(self.story_file_of(story.name, story.parent))
-        if long_path(own).exists():
+        shared, own = root / heading[0], into or self._session.paths.path_named(self.story_file_of(story.name, story.parent))
+        there = long_path(own).exists()
+        if there and into is None:
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the section of {story.name} in {shared} has nowhere to go")
         folders = tuple(folder.resolve().relative_to(story_tests.resolve()).as_posix() for folder in (shared.parent, own.parent))
         moved = StorySectionMoved("".join(texts.of(shared)), heading[1], paths, folders, self._shared_examples(heading[0]))
+        joined, own_line = moved.joined_to("".join(texts.of(own)) if there else "")
         held = in_graph.file_node(heading[0])
         for first, last in moved.taken_out:
             lines = list(texts.of(shared))
             NodeLines(held, texts).rewrite_file("".join(lines[:first - 1] + lines[last:]))
         long_path(own.parent).mkdir(parents=True, exist_ok=True)
-        texts.write(own, moved.own_file.splitlines(keepends=True))
-        made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), moved.own_heading_line), moved.examples_taken_out)
+        texts.write(own, joined.splitlines(keepends=True))
+        made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), own_line), moved.examples_taken_out)
         self._session.session_graph.changed_in_place([shared, own], made.made, [self._practice.key])
 
     def story_blocks_moved(self, story: StoryNode, old_path: str, new_path: str, format: str) -> bool:

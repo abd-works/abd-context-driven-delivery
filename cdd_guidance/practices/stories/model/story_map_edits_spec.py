@@ -95,6 +95,10 @@ SHARED_STORY_OWN_FILE = (
     + "### Examples\n\n" + _EDITOR_TABLE.replace("### ", "#### ") + _PANEL_TABLE.replace("### ", "#### ") + _BACKGROUND
     + "#### Scenario: Press opens the editor\n\n*When* the Person presses the [story ui panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/story-ui-panel) in the [wide panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/wide-panel)\n*Then* the ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n"
 )
+# Another scenarios file in the same sub-epic's folder, holding its heading alone, that a story's scenarios move into
+# (card df1025fcc70a).
+JOINED_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open_side_panels_story.test.md"
+_JOINED_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n"
 # The chat bar's story test in Python shared by the same two stories, each written as its own block (card c2d6d17c39bf).
 SHARED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.py"
 _SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\nfrom story_test import scenario, story, when\n\n"
@@ -2706,6 +2710,50 @@ with description("a story map edited through its tools") as self:
             with it("should hold the other story's scenario at its line in the shared file"):
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        with context("with a story's scenarios moved to another scenarios file of its sub-epic, out of the file it shares with the sub-epic's other story (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.story = f"{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar"
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in markdown for nothing"):
+                expect(self.changes.failure_of("markdown")).to(equal(""))
+
+            with it("should write its section after what the other file holds, with the term, the table and the Background it uses"):
+                expect(self.project.text(JOINED_SCENARIOS_FILE)).to(equal(_JOINED_HEAD + "\n" + SHARED_STORY_OWN_FILE.replace("deploy-story-ui-app/", f"{CHAT_BAR_FOLDER}/")))
+
+            with it("should leave in the file it shared only the other story and what it uses"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(SHARED_SCENARIOS_LEFT))
+
+            with it("should hold its scenario in the knowledge graph at its path, read from the other file"):
+                expect(_scenario_files(self.project, f"{self.story}/press-opens-the-editor")).to(equal([JOINED_SCENARIOS_FILE]))
+
+            with it("should hold nothing of the story read from the file it shared"):
+                expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file == SCENARIO_FILE and node.path.startswith(self.story)]).to(equal([]))
+
+            with it("should hold the other story's scenario at its line in the file it shared"):
+                held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
+                expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        with context("with a story's scenarios moved to a scenarios file of another sub-epic (card df1025fcc70a)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.elsewhere = "story_tests/move-work-forward-from-chat-bar/open-apps-in-chat-bar/open_apps_in_chat_bar_story.test.md"
+                self.project.write(self.elsewhere, "# Sub-epic: Open Apps In Chat Bar\n")
+                self.moving = lambda: self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=self.elsewhere)
+
+            with it("should be refused, naming the sub-epic's folder"):
+                expect(self.moving).to(raise_error(StoryMapEditRefused, contain(f"story_tests/{CHAT_BAR_FOLDER}")))
+
+            with it("should leave the file it shares as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(SHARED_SCENARIOS))
 
         # A read of a node at no line reads nothing; only an edit of it is refused.
         with context("with a story moved out of the story test in Python it shares with a story the graph also holds at no line of it"):
