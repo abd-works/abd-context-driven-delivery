@@ -55,9 +55,8 @@ class StoryFilesMovedInGraph:
     def practices(self) -> list[str]:
         """The keys of the practices whose nodes the move changes: each practice that read a node from a moved file the
         graph takes in place (``held``), or from a folder under the old folder; worked out once, before the move is
-        made, as ``held`` is. The edit is made beside the views while the rest of a whole read is read only when the
-        graph holds them all, read first (``GraphReads.changed_in_place``): a story test in code is read by Clean
-        Engineering as well as Stories, so naming Stories alone made the move on a graph that held none of its code."""
+        made, as ``held`` is: a story test in code is read by Clean Engineering as well as Stories, so the graph takes the
+        move in place only when some practice read what moves."""
         old_folder = self._folders[0].resolve()
         return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder) or any(self._read_of(nodes, file) for file in self._taken_away)]
 
@@ -195,9 +194,7 @@ class StoryLinksMovedInGraph:
 
     @property
     def practices(self) -> list[str]:
-        """The keys of the practices whose nodes the rewrite changes: each that read a node from the file. The edit is
-        made beside the views while the rest of a whole read is read only when the graph holds them all, read first
-        (``GraphReads.changed_in_place``)."""
+        """The keys of the practices whose nodes the rewrite changes: each that read a node from the file."""
         return [key for key, practice in self._graph.practices.opened.items() if self._read_from_file(practice.reading.in_graph)]
 
     def _read_from_file(self, nodes: PracticeNodes | None) -> list[Node]:

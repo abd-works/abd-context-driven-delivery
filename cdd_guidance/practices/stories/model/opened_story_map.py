@@ -444,7 +444,7 @@ class OpenedStoryMap(OpenedSections):
             long_path(file.parent).mkdir(parents=True, exist_ok=True)
             self._file_rewritten(file, text)
         read_own = None if place is not None else lambda: self._session.session_graph.read_again([own])
-        self._session.session_graph.changed_in_place(list(files), lambda: made.made(read_own), [self._practice.key])
+        self._session.session_graph.changed_in_place(list(files), lambda: made.made(read_own))
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
         return self._made_from_graph() if self.text_left else self._shown_as_held()
 
@@ -660,7 +660,7 @@ class OpenedStoryMap(OpenedSections):
         # The old folder is gone, so a node read from a folder under it, such as a package of story tests, is read from
         # the new folder now, though the graph read none of the files themselves.
         if in_graph.held or in_graph.practices:
-            self._session.session_graph.changed_in_place([place for pair in in_graph.held for place in pair], in_graph.made, in_graph.practices)
+            self._session.session_graph.changed_in_place([place for pair in in_graph.held for place in pair], in_graph.made)
         return in_graph
 
     def _links_led(self, moved: Moved) -> bool:
@@ -681,7 +681,7 @@ class OpenedStoryMap(OpenedSections):
             self._file_rewritten(file, text)
             in_graph = StoryLinksMovedInGraph(self._session.graph, file, rewritten)
             if in_graph.practices:
-                self._session.session_graph.changed_in_place([file], in_graph.made, in_graph.practices)
+                self._session.session_graph.changed_in_place([file], in_graph.made)
         return is_led
 
     def _links_to_headings_led(self, before: dict[Path, dict[int, str]]) -> bool:
@@ -977,12 +977,10 @@ class OpenedStoryMap(OpenedSections):
         joined = ScenariosFileJoined(left, into)
         renames = joined.renames()
         in_graph = StoryFilesMovedInGraph(self._session.graph, renames, (left.parent, left.parent), taken_away=[left])
-        # Worked out, with the moves the graph takes, before any file moves.
-        practices = in_graph.practices
         for old, new in renames:
             texts.move(old, new, joined.text_renamed("".join(texts.of(old)), renames))
         texts.take_away(left)
-        self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
+        self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made)
         self._links_led(FilesMoved(left.resolve(), into.resolve()))
         return ""
 
@@ -1042,7 +1040,7 @@ class OpenedStoryMap(OpenedSections):
         long_path(own.parent).mkdir(parents=True, exist_ok=True)
         texts.write(own, joined.splitlines(keepends=True))
         made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), own_line), moved.examples_taken_out)
-        self._session.session_graph.changed_in_place([shared, own], made.made, [self._practice.key])
+        self._session.session_graph.changed_in_place([shared, own], made.made)
         self._links_led(HeadingsMoved(shared.resolve(), own.resolve(), anchors_followed(before, heading[1], joined, own_line)))
 
     def story_blocks_moved(self, story: StoryNode, old_path: str, new_path: str, format: str) -> bool:
@@ -1205,7 +1203,7 @@ class OpenedStoryMap(OpenedSections):
         long_path(own.parent).mkdir(parents=True, exist_ok=True)
         block = [line if line.endswith(("\n", "\r")) else line + "\n" for line in lines[first - 1:last]]
         texts.write(own, [*header, *block])
-        self._session.session_graph.changed_in_place([shared, own], moved.made, [self._practice.key])
+        self._session.session_graph.changed_in_place([shared, own], moved.made)
 
     def _block_written(self, kind: type, name: str, node: Node, place: Location) -> StoryNode:
         """The story called name as the story test at place, node's place there, writes it: a story of kind, written by

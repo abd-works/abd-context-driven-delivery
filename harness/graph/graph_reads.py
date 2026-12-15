@@ -984,7 +984,7 @@ class GraphReads:
         finally:
             self.changing.release()
 
-    def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None) -> bool:
+    def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change
         made on the graph what reading them would. Whether change was made; when it was not, files are left to be read.

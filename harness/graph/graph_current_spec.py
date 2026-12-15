@@ -485,7 +485,7 @@ with description("a graph made current before it is read"):
             self.graph, self.build = _read_whole(self.folder)
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
-            self.graph.reads.changed_in_place([self.written], lambda: True, ["clean_engineering"])
+            self.graph.reads.changed_in_place([self.written], lambda: True)
             self.graph.reads.saving.wait_until_saved()
             self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
 
@@ -499,7 +499,7 @@ with description("a graph made current before it is read"):
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
-                self.graph.reads.changed_in_place([self.written], lambda: True, ["clean_engineering"])
+                self.graph.reads.changed_in_place([self.written], lambda: True)
             self.graph.reads.saving.wait_until_saved()
             self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
 

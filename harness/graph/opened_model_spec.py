@@ -76,7 +76,7 @@ class FakeSessionGraph:
     def read_again(self, paths: list[Path]) -> None:
         self.read_again_files.extend(paths)
 
-    def changed_in_place(self, paths: list[Path], change, practices: list[str]) -> bool:
+    def changed_in_place(self, paths: list[Path], change) -> bool:
         self.changed_files.extend(paths)
         return change()
 
