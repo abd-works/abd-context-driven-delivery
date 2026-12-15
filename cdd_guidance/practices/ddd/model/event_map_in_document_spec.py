@@ -43,7 +43,11 @@ _EDITS = {
 
 def _edited(event_map: str, edit: tuple, kind: type = DomainOnGraph) -> tuple[str, bool]:
     """The document, which ends with event_map, once edit is made, and whether the graph then holds what a read does."""
-    shop = kind(text=_ABOVE + event_map)
+    return _edited_in(_ABOVE + event_map, edit, kind)
+
+
+def _edited_in(document: str, edit: tuple, kind: type = DomainOnGraph) -> tuple[str, bool]:
+    shop = kind(text=document)
     path, tool, *arguments = edit
     shop.edited(path, tool, *arguments)
     edited = shop.text, kind is DomainOpenedByNames or shop.held == shop.read_afresh
@@ -94,9 +98,9 @@ with description("the event map of a domain document") as self:
             expect(self.refused).to(contain("has no event map entry for OrderPlaced, and `consumes events:` of Basket names the event in words alone"))
 
     with context("beside an aggregate that lists its events above its cards"):
-        with it("should have an event added to that list, not below it"):
+        with before.all:
             listed = "emits events:\n  - OrderPlaced\n\n"
-            text = _ABOVE.replace(listed, "", 1).replace("#### Order <<", f"{listed}#### Order <<", 1) + _TABLE
-            shop = DomainOnGraph(text=text)
-            shop.edited(_ORDER, "new_domain_event", "OrderCancelled", ["orderId: OrderId"])
-            expect(shop.text).to(contain("emits events:\n  - OrderPlaced\n  - OrderCancelled\n\n#### Order <<"))
+            self.text, _ = _edited_in(_ABOVE.replace(listed, "", 1).replace("#### Order <<", f"{listed}#### Order <<", 1) + _TABLE, _EDITS["joined by another"][0])
+
+        with it("should have an event added to that list, not below it"):
+            expect(self.text).to(contain("emits events:\n  - OrderPlaced\n  - OrderCancelled\n\n#### Order <<"))
