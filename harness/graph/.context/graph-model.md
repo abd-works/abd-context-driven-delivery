@@ -123,6 +123,7 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + read_landed()
 - _landed_files(changed: list[str]): list[str]
 - _landed_kept()
+- _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
 
