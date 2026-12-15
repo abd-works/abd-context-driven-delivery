@@ -432,6 +432,21 @@ class WalkedTestFile:
         walked.record = self.record
         return walked
 
+    def found_again(self, in_graph, held: set[int]) -> WalkedTestFile:
+        """This walk with each member no longer held, by its id among held, moved to the node of its identity in_graph
+        read in its place, when that node's code is written as the member's was. A refresh reads every node of a changed
+        file again, so a member the code of its file does not change stays what the test calls; one rewritten, or gone,
+        is left, and the file is walked again. A check of graph.py walked every test file calling a Graph member again
+        after a change elsewhere in it, 8 to 21 s (card 6d6f0b9bd93e)."""
+        moved: dict[int, Node] = {}
+        for member in self.members:
+            if id(member) in held:
+                continue
+            now = in_graph.node(member.node_id)
+            if now is not None and id(now) in held and now.type == member.type and now.source.text == member.source.text:
+                moved[id(member)] = now
+        return self.moved(moved) if moved else self
+
     def is_of(self, text: str) -> bool:
         """Whether the file was walked as text."""
         if self._text is None and text_digest(text).hex() == self.digest:
@@ -446,8 +461,8 @@ class TestFileCalls:
     changed. A refresh walks a test file again only when what it calls may have changed: its text changed, Clean
     Engineering's read links the file again, the file names a class or a module function the read changed, or it called,
     or looked up and missed, a member of a changed name on a class related to one declaring it (*ChangedDeclarations*),
-    or a member it called is gone from the graph, as one a refresh read again is. A whole read of the code walks every
-    file again."""
+    or a member it called is gone from the graph or rewritten; a member a refresh read again with its code as it was is
+    the same member (``WalkedTestFile.found_again``). A whole read of the code walks every file again."""
 
     def __init__(self) -> None:
         self._in_graph: object | None = None
@@ -470,6 +485,8 @@ class TestFileCalls:
             kept = self._calls.get(file)
             if kept is None and _KEPT_WORDS(text).isdisjoint(named):
                 continue
+            if kept is not None:
+                kept = kept.found_again(in_graph, held)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
                 members = list(dict.fromkeys(reach.members))

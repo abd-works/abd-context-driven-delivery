@@ -138,3 +138,51 @@ with description("the calls of test files kept across a refresh with no rules in
 
     with it("should find the member the test file calls now"):
         expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "total")))
+
+
+# Card 6d6f0b9bd93e: a refresh reads every node of a changed file again, each a new node of the identity it replaces, so a
+# test file that called any member of it counted that member as gone and was walked again: a check of graph.py after a
+# change elsewhere in it walked every test file calling a Graph member, 8 to 21 s against its 5 s limit.
+_CART_WITH_COUNT = _CART + "\n    def count(self) -> int:\n        return 1\n"
+_CART_COUNT_CHANGED = _CART + "\n    def count(self) -> int:\n        return len(str(2))\n"
+_CART_TOTAL_CHANGED = "class Cart:\n    def total(self) -> int:\n        return len(str(3))\n\n    def count(self) -> int:\n        return len(str(2))\n"
+
+with description("the calls of test files kept across a refresh that reads again the file of a member they call") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART_WITH_COUNT, "tests/cart_spec.py": _CART_SPEC})
+        self.reading = self.fixture.practice.reading
+        self.tests = {"tests/cart_spec.py": _CART_SPEC}
+        self.calls = TestFileCalls()
+        self.calls.called(self.reading, self.tests)
+        self.walked: list[str] = []
+
+    def refreshed_with(self, text: str) -> list:
+        cart = self.fixture.root / "shop/cart.py"
+        cart.write_text(text, encoding="utf-8")
+        self.reading.graph.refresh([str(cart)])
+        self.walked.clear()
+        walk = self.reading.code_index.file
+        with patch.object(self.reading.code_index, "file", lambda file: (self.walked.append(file), walk(file))[1]):
+            return self.calls.called(self.reading, self.tests)
+
+    with context("whose change leaves the member the test file calls as it was"):
+        with before.all:
+            self.called = self.refreshed_with(_CART_COUNT_CHANGED)
+
+        with it("should not walk the test file again"):
+            expect(self.walked).not_to(contain("tests/cart_spec.py"))
+
+        with it("should find the member it calls among the nodes read again"):
+            total = next(member for member in self.called if member.name == "total")
+            expect(self.reading.in_graph.node(total.node_id)).to(be(total))
+
+    with context("whose change rewrites the member the test file calls"):
+        with before.all:
+            self.called = self.refreshed_with(_CART_TOTAL_CHANGED)
+
+        with it("should walk the test file again"):
+            expect(self.walked).to(contain("tests/cart_spec.py"))
+
+        with it("should find the member it calls among the nodes read again"):
+            total = next(member for member in self.called if member.name == "total")
+            expect(self.reading.in_graph.node(total.node_id)).to(be(total))
