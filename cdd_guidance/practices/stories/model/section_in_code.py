@@ -57,11 +57,17 @@ class SectionInCode:
         return [*kept[:named + 1], *story_description(story, lead), *story_notes_lines(story, lead), *kept[named + 1:]]
 
     def _shared_examples_written(self, rows: Dict[str, Any]) -> List[str]:
-        """The line that carries the examples its scenarios share written anew with rows; a story test that carries none
-        builds them in its own code, so it is left as it is."""
-        at = next((at for at, line in enumerate(self._lines) if _SHARED_EXAMPLES in line), None)
+        """The line that carries the examples its scenarios share written anew with rows, else put in on a comment line
+        of its own just above the line that opens its block, as a story test written from its scenarios file carries
+        them."""
+        written = f"{_SHARED_EXAMPLES} {json.dumps(rows, ensure_ascii=False)}"
+        at = next((at for at in range(self._span.opening) if _SHARED_EXAMPLES in self._lines[at]), None)
         if at is not None:
-            self._lines[at] = f"{self._lines[at].split(_SHARED_EXAMPLES, 1)[0]}{_SHARED_EXAMPLES} {json.dumps(rows, ensure_ascii=False)}"
+            self._lines[at] = f"{self._lines[at].split(_SHARED_EXAMPLES, 1)[0]}{written}"
+            return self._lines
+        opening = self._lines[self._span.opening]
+        indent = opening[: len(opening) - len(opening.lstrip())]
+        self._lines.insert(self._span.opening, f"{indent}{self._span.writing.language.line_comment} {written}")
         return self._lines
 
     def _background_put(self, background: "Background") -> List[str]:

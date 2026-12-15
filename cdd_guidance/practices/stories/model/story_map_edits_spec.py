@@ -591,7 +591,33 @@ SHELF_OUTLINES = (
     "*When* the Customer cancels the order for them\n*Then* the books are back on sale\n\n#### Examples\n\n"
     "| scenario | count |\n| --- | --- |\n| one book | 3 |\n"
 )
-ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
+# The same two stories, the first keeping an Examples table its scenarios share, each with a story test in Python of
+# its own, the first carrying the table's rows on its examples line (card d929f8c5fa3a).
+SHELF_EXAMPLES_TABLE = "### Examples\n\n| book | price |\n| --- | --- |\n| Tiny Tales | 5 |\n\n"
+SHELF_EXAMPLES = SHELF_SCENARIOS.replace("## Story: Place Order\n\n", "## Story: Place Order\n\n" + SHELF_EXAMPLES_TABLE, 1)
+PLACE_ORDER_TEST_FILE = "story_tests/sell-books/take-orders/place-order/place_order_story.test.py"
+PLACE_ORDER_TEST = (
+    'from story_test import given, scenario, story\n\n# Story: Place Order\n'
+    '# background-examples: {"Tiny Tales": {"book": "Tiny Tales", "price": "5"}}\n'
+    'with story("Place Order"):\n    with scenario("Kept"):\n        with given("a book on its shelf"):\n            pass\n'
+)
+CANCEL_ORDER_TEST_FILE = "story_tests/sell-books/take-orders/cancel-order/cancel_order_story.test.py"
+CANCEL_ORDER_TEST = (
+    'from story_test import given, scenario, story\n\n# Story: Cancel Order\n'
+    'with story("Cancel Order"):\n    with scenario("On its shelf"):\n        with given("a book on its shelf"):\n            pass\n'
+)
+
+
+def _shelf_examples_project() -> "StoryMapProject":
+    """The shelf's two stories, the first keeping an Examples table, each with its story test in Python."""
+    project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+    project.write(SHELF_SCENARIOS_FILE, SHELF_EXAMPLES)
+    project.write(PLACE_ORDER_TEST_FILE, PLACE_ORDER_TEST)
+    project.write(CANCEL_ORDER_TEST_FILE, CANCEL_ORDER_TEST)
+    return project
+
+
+ORDERS_MAP ='# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
 ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
 ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
 ORDERS_SCENARIOS = '# Sub-epic: Take Orders\n\nNotes paragraph a person wrote.\n\n## Story: Submit Order 1\n\n#### Scenario: A customer submits an order\n\n*Given* a cart with two items  \n*When* the customer submits it  \n*Then* an order is placed\n\n#### Scenario: An empty cart is refused\n\n*Given* an empty cart  \n*When* the customer submits it  \n*Then* the order is refused\n\n## Story: Withdraw Order\n\n#### Scenario: A placed order is withdrawn\n\n*Given* a placed order  \n*When* the customer withdraws it  \n*Then* the order is cancelled\n'
@@ -3698,6 +3724,69 @@ with description("a story map edited through its tools") as self:
 
         with it("should give each scenario and step of the file the id a fresh read gives, once a story holding one of the two is renamed"):
             expect(self.ids[3][0]).to(equal(self.ids[3][1]))
+
+    # Card d929f8c5fa3a: no node tool added an example to a story's own Examples table, which its scenarios share, so
+    # the scenarios file and the story test's examples line could only be written by hand.
+    with context("holding a story whose scenarios file keeps an Examples table and whose story test carries its examples, given an example"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            started = time.monotonic()
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order", cells={"book": "Grand Atlas", "price": "20"}))
+            self.took = time.monotonic() - started
+
+        with it("should take the example within a second"):
+            _again(self.adding)
+            expect(self.took < 1.0).to(equal(True))
+
+        with it("should write only the example's row, after the last row of the story's table"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("| Tiny Tales | 5 |\n", "| Tiny Tales | 5 |\n| Grand Atlas | 20 |\n", 1)))
+
+        with it("should write the example on the line its story test carries the story's examples on"):
+            expect(self.project.text(PLACE_ORDER_TEST_FILE)).to(equal(PLACE_ORDER_TEST.replace('"price": "5"}}', '"price": "5"}, "Grand Atlas": {"book": "Grand Atlas", "price": "20"}}', 1)))
+
+        with it("should fail in Python for nothing"):
+            expect(ToolCall({}, self.project.root).session.graph.changes.failure_of("python")).to(equal(""))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+    with context("holding a story with no Examples table and a story test, given its first example in a table of its own"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            started = time.monotonic()
+            self.adding = _failure(lambda: self.project.call("story.new_example", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order", cells={"book": "Night Trains", "reason": "changed mind"}, table="cancelled books"))
+            self.took = time.monotonic() - started
+
+        with it("should take the example within a second"):
+            _again(self.adding)
+            expect(self.took < 1.0).to(equal(True))
+
+        with it("should write an Examples heading under the story, the table's group heading, its columns and its row, before its first scenario"):
+            table = "### Examples\n\n#### cancelled books\n\n| book | reason |\n| --- | --- |\n| Night Trains | changed mind |\n\n"
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES.replace("## Story: Cancel Order\n\n", "## Story: Cancel Order\n\n" + table, 1)))
+
+        with it("should write the example on a line of its own above the story's block in its story test"):
+            line = '# background-examples: {"Night Trains": {"book": "Night Trains", "reason": "changed mind", "group": "cancelled books"}}\n'
+            expect(self.project.text(CANCEL_ORDER_TEST_FILE)).to(equal(CANCEL_ORDER_TEST.replace('with story("Cancel Order")', line + 'with story("Cancel Order")', 1)))
+
+        with it("should hold the example under the story, with the ids a fresh read gives"):
+            expect(_held_ids(self.project, SHELF_SCENARIOS_FILE)).to(equal(_fresh_ids(self.project, SHELF_SCENARIOS_FILE)))
+
+    with context("holding a story whose scenarios file keeps an Examples table, given examples its table cannot take"):
+        with before.all:
+            self.project = _shelf_examples_project()
+            story = {"file": SHELF_SCENARIOS_FILE, "read_path": "sell-books/take-orders/place-order"}
+            self.unknown = _failure(lambda: self.project.call("story.new_example", **story, cells={"book": "Grand Atlas", "weight": "2 kg"}))
+            self.taken = _failure(lambda: self.project.call("story.new_example", **story, cells={"book": "Tiny Tales", "price": "7"}))
+
+        with it("should refuse a column the table does not have, naming its columns"):
+            expect(lambda: _again(self.unknown)).to(raise_error(StoryMapEditRefused, contain("no column weight; its columns are book, price")))
+
+        with it("should refuse a name another of its rows has"):
+            expect(lambda: _again(self.taken)).to(raise_error(StoryMapEditRefused, contain("already has an example called Tiny Tales")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(SHELF_SCENARIOS_FILE)).to(equal(SHELF_EXAMPLES))
 
     # Card 53fd2e4e3b1a: the map an edit saved is kept for the next call by the session's graph, in a table of weak
     # keys (*MapsKeptAfterEdits*), and a kept map that held the graph would keep a graph whose story map was edited

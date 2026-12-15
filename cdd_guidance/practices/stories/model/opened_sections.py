@@ -67,6 +67,16 @@ class OpenedSections(OpenedModel["StoryMap"]):
         holding = self._scenarios_file_holding(owner) if is_story_map_file(self._path) else self
         return list(holding.shown().part_with(owner.read_path).backgrounds) if holding is not None else []
 
+    def examples_shared_by(self, story: StoryNode) -> dict[str, dict]:
+        """The examples the scenarios of story share, as the knowledge graph holds them under the story's node: each
+        name beside the cells of its row, as a story test carries them."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Example
+
+        index = self._practice.reading.in_graph.edge_index
+        held = [edge.child for node in self._graph_nodes(story) for edge in index.from_parent("examples", node)]
+        return {example.name: example.cells() for example in held if isinstance(example, Example)}
+
     def line_of_background(self, background: Background) -> int:
         """The line of its scenarios file that heads background."""
         node = next((node for node in self._graph_nodes(background) if node.source is not None and self._holds_own_lines(node.source.file)), None)

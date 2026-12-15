@@ -5,7 +5,7 @@ as a person wrote it. EpicLines does the same for the estimate a story map write
 from __future__ import annotations
 
 import re
-from typing import Callable, List, NamedTuple, Optional, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, TABLE_LINE, strip_markup, table_cells
@@ -165,6 +165,53 @@ class SectionLines:
                 after += 1
             del self.lines[at:after]
         self._trimmed()
+
+    ## the examples its scenarios share
+
+    def example_put(self, group: str, name: str, cells: Dict[str, str]) -> None:
+        """Put in a row of the story's own Examples table of group, or of its only table when group is empty, saying
+        cells, its name, when given, in the column that names each row (``example`` or ``name``, else the first): after
+        that table's last row, under its columns; a table of a group the story has none of after its last table, under
+        a heading of the group; the story's first under an Examples heading of its own after its notes, before its
+        backgrounds and scenarios, as the scenarios template writes it. Refused for a column the table does not have, a
+        row that names no example, and the name of another of the story's examples."""
+        tables = [] if self.is_scenario else self.tables()
+        found = [each for each in tables if each.group == group] if group else tables
+        if len(found) > 1:
+            raise SectionLinesRefused(f"it writes several examples tables: name one of {', '.join(each.group or 'one under no group' for each in found)}")
+        headers = self.headers(found[0]) if found else [*(["example"] if name and name not in cells.values() else []), *cells]
+        unknown = [column for column in cells if column not in headers]
+        if unknown:
+            raise SectionLinesRefused(f"its table has no column {', '.join(unknown)}; its columns are {', '.join(headers)}")
+        row = {header: str(cells.get(header, "")) for header in headers}
+        naming = _naming_column(headers)
+        row[naming] = name or row.get(naming, "")
+        if not row[naming].strip():
+            raise SectionLinesRefused(f"an example of it is named in its {naming} column: give the example a name")
+        if row[naming] in self._names_in(tables):
+            raise SectionLinesRefused(f"it already has an example called {row[naming]}")
+        written = [row[header].replace("|", "/") for header in headers]
+        if found:
+            self.lines.insert(found[0].last + 1, _row(written, self.lines[found[0].last]))
+            return
+        table = [_row(headers, ""), _row(["---"] * len(headers), ""), _row(written, "")]
+        examples = next((at for at in range(self.heading + 1, self.end) if heading_of(self.lines[at])[0] == "examples"), None)
+        if examples is None:
+            grouped = [f"{'#' * min(self.level + 2, 6)} {group}", ""] if group else []
+            notes_end = next((at for at in range(self.heading + 1, self.end) if ends_story_notes(self.lines[at])), self.end)
+            self._put(notes_end, [f"{'#' * min(self.level + 1, 6)} Examples", "", *grouped, *table])
+            return
+        level = next((_level(self.lines[at]) for at in range(examples + 1, self.end) if heading_of(self.lines[at])[0] == "heading"), _level(self.lines[examples]) + 1)
+        self._put(tables[-1].last + 1 if tables else examples + 1, [*([f"{'#' * min(level, 6)} {group}", ""] if group else []), *table])
+
+    def _names_in(self, tables: List[TablePlace]) -> List[str]:
+        """The name of each example the rows of tables write, in the column that names each."""
+        names = []
+        for table in tables:
+            at = _naming_column(self.headers(table))
+            place = self.headers(table).index(at)
+            names.extend(strip_markup((table_cells(self.lines[row]) or [""] * (place + 1))[place]) for row in range(table.header + 2, table.last + 1))
+        return names
 
     ## the columns of its examples tables
 
@@ -364,6 +411,12 @@ def _linked(words: str, target: str) -> str:
     """words as a link to target, the marks that underline a term kept around the link."""
     underlined = words.startswith("++") and words.endswith("++") and len(words) > 4
     return f"++[{words[2:-2]}]({target})++" if underlined else f"[{words}]({target})"
+
+
+def _naming_column(headers: List[str]) -> str:
+    """The column of a table of examples a story's scenarios share that names each row: its example or name column,
+    else its first, as a scenarios file's reading names them (*ExamplesTable* ``label``)."""
+    return next((header for header in ("example", "name") if header in headers), headers[0] if headers else "example")
 
 
 def _row(cells: List[str], read: str) -> str:

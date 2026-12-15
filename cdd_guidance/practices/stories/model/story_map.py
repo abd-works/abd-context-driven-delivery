@@ -2484,6 +2484,28 @@ class Story(Grounded):
         self.scenarios.append(added)
         return self.story_map.opened.save_added(added, self)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def new_example(self, cells: Dict[str, str], name: str = "", table: str = "") -> "StoryMap":
+        """Add an example this story's scenarios share, cells giving the text of each column, to its own Examples table
+        of the group table names, or to its only table when table is empty; save its story map and return it. The row
+        goes after the table's last row, under its columns, a column cells does not name left empty; a table of a group
+        it has none of goes after its last table, under a heading of the group; its first table under an Examples
+        heading of its own after its notes, its columns those cells names, with an example column first when name is
+        given and no cell says it. name, when given, is written in the column that names each row (``example`` or
+        ``name``, else the first). Each story test that writes the story carries it on the line it carries the story's
+        examples on. Refused with StoryMapEditRefused for a column the table does not have, an example with no name, or
+        the name of another of its examples."""
+        return self.story_map.opened.save_section(self, lambda lines: lines.example_put(table.strip(), name.strip(), {column: str(text) for column, text in dict(cells).items()}))
+
+    def examples_written_in_code(self, format: str) -> bool:
+        """Write the examples this story's scenarios share, as the knowledge graph holds them once its scenarios file was
+        written, on the line each story test of format carries them on above the story's block (``rendered_in_code``);
+        whether each took them."""
+        rows = self.story_map.opened.examples_shared_by(self)
+        return self.rendered_in_code(self.read_path, format, "shared_examples_written", {"rows": rows})
+
     def load_map_facts(self) -> None:
         """A story is sized by its scenarios, against no band; its name may hide a generic handler or repeat a later
         sibling's."""
@@ -2675,6 +2697,8 @@ class Story(Grounded):
             return self.rendered_in_code(self.read_path, format, "described", {"story": self.now()})
         if change.operation == "new_background":
             return self.background_written_in_code(format, change)
+        if change.operation == "new_example":
+            return self.examples_written_in_code(format)
         if change.operation == "new_scenario":
             return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)
