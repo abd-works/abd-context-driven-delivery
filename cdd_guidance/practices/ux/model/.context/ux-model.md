@@ -327,6 +327,7 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 + invariants: list[str]
 ----
 + remove(): UxContext
++ emptied(): UxContext
 
 ## UxComponentCollection
 
@@ -455,6 +456,11 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 	// any line outside the scope, or a bullet under any other heading, is a note
 + render(canonical: UxMap): str
 + context_written(text: str, invariants: list[str], notes: list[str]): str
++ context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]
+
+## MarkdownUxContext
+
+The context of a map kept in its context file alone, as a project whose information architecture is kept in markdown keeps it. An edit of it writes the file once, only the lines of the notes and invariants it changes; a rename is refused, since the file writes no name for it.
 
 ## ClaudeDesignUxMap : UxMap
 
