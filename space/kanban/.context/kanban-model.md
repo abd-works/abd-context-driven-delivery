@@ -948,7 +948,7 @@ Marked `@identity("title")`. Its two order tools, `move_before` and `move_after`
 	// `backlog-item.edit_text`: rewrites the text under its file's heading, which keeps its title; committed on main and pushed
 	-> IdeaFile.rewrite_text
 + delete()
-	// `backlog-item.delete`: Delete on its selected card, after one confirmation; its file goes, or its whole folder for a parent or a ticket moved back; committed on main and pushed. Its file opens in the Files app through main's session, since it has none of its own
+	// `backlog-item.delete`: Delete on its selected card, after one confirmation; its file goes, or its whole folder for a parent or a ticket moved back; committed on main and pushed. Its file opens in the guidance page through main's session, since it has none of its own
 	-> IdeaPlace.remove
 	-> SessionSaves.later
 + move_before(other: BacklogItem): BacklogItem

@@ -69,12 +69,12 @@ export class BacklogItemClient extends BacklogItemClientGenerated {
     await (drop === 'before' ? dragged.moveBefore(this.title) : dragged.moveAfter(this.title))
   }
 
-  // Its file in the Files app, as a ticket's text file opens there. The Files app reads every file through a session, and
+  // Its file in the guidance page, as a ticket's text file opens there. The page reads every file through a session, and
   // an item has none until it starts, so it opens through main's, the board's default session.
   async openInFiles(): Promise<void> {
     const main = this.page.board.mainTicket
-    if (!main) return this.page.failures.fail(`${this.path} did not open: the board has no main session for the Files app to read it through.`, `Opening ${this.title}'s file in the Files app`)
-    await this.page.editorApp.openFilesOn(main, { folder: 'session', file: this.path })
+    if (!main) return this.page.failures.fail(`${this.path} did not open: the board has no main session for the guidance page to read it through.`, `Opening ${this.title}'s file in the guidance page`)
+    await this.page.editorApp.openFilesOn(main, { file: this.path })
   }
 
   // Deleted, the item is no longer selected, and the board is read again to draw the Backlog without it.

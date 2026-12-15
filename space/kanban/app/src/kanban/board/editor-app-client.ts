@@ -19,9 +19,9 @@ const LINE_QUERY = 'line'
 // are sent to.
 export type FilesTicket = { name: string; workingChat: { id: string } | null }
 
-// What a press on the board is about: some of a ticket's fidelities, by slug, or a folder of its session; and the file to
-// open, at a line, such as a violation's. The page opens on the file alone: its guidance panel selects which files are listed.
-export type FilesPlace = ({ fidelities: string[] } | { folder: 'session' | 'workpath' }) & { file?: string; line?: number }
+// The file a press on the board opens, at a line, such as a violation's; none opens the session's files alone. The page's
+// guidance panel selects which files are listed, so a link never narrows them to a fidelity or a folder.
+export type FilesPlace = { file?: string; line?: number }
 
 // Opens any App in a window of its own on a project: a ticket's worktree, where that ticket's session is the open one, or
 // the board's own project from the header, whose open session is the board's active ticket. Every call the app then
@@ -46,7 +46,7 @@ export class EditorAppClient {
 
   // Opens the guidance page on the ticket's session, its File Explorer and Content Viewer on, with the file place names
   // open: the board shows no file itself.
-  async openFilesOn(ticket: FilesTicket, place: FilesPlace): Promise<void> {
+  async openFilesOn(ticket: FilesTicket, place: FilesPlace = {}): Promise<void> {
     const file: [string, string][] = place.file ? [[FILE_QUERY, place.file], ...(place.line ? [[LINE_QUERY, String(place.line)] as [string, string]] : [])] : []
     await this.openOn(this.graph, this.project(), ticket.workingChat?.id ?? '', [[SESSION_QUERY, ticket.name], [PANES_QUERY, FILES_PANES], ...file])
   }

@@ -1,7 +1,7 @@
 /**
  * States each behavior of Open Validation Report once, and of List Ticket Files and View Fidelity Files as the cdd server
  * answers them. Reaches the tier only through its driver. The sentences match kanban_tools_spec.py. The board's page
- * shows no file itself, so its tier runs the report behavior alone; the Files app shows the files.
+ * shows no file itself, so its tier runs the report behavior alone; the guidance page shows the files.
  */
 import { shareBehavior } from 'test-utils/behavior-test/behavior-test'
 

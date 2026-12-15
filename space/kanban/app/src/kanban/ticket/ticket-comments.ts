@@ -37,7 +37,7 @@ export class BoardComments {
 }
 
 // A ticket's comments on what the board shows of it, the ticket itself and each violation its reports list, kept in its
-// session with its file comments (file-comments), so the board and the Files app keep, send, edit and clear them alike.
+// session with its file comments (file-comments), so the board and the guidance page keep, send, edit and clear them alike.
 // Python names each subject and says what it is (comment_subject); a comment goes to the ticket's own chat.
 export class TicketComments implements CommentHandling {
   constructor(

@@ -13,7 +13,7 @@ const OPENING_FROM_A_LINK = 'Opening the Kanban board from a chat bar link'
 type LinkedFidelity = { ticket: TicketClient; progress: FidelityProgressClient }
 
 // The links a chat bar opens the board with: each names a ticket, and some a fidelity of it, and opens what a press on
-// the board would open, once the board has been read. A ticket's files open in the Files app, which the chat bar links
+// the board would open, once the board has been read. A ticket's files open in the guidance page, which the chat bar links
 // itself. A link naming nothing opens nothing; one naming what the
 // board does not show says so.
 export class PageLinks {

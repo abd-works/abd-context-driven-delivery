@@ -22,7 +22,7 @@ function serverRefusing(posted: Posted[]): Send {
 
 const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === CHAT_SEND && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
 
-// Every failure on the board page goes to the chat that opened it, as the Files app sends its own.
+// Every failure on the board page goes to the chat that opened it, as the guidance page sends its own.
 describe('Send A Board Failure To The Opening Chat', () => {
   describe('with a page a chat opened', () => {
     it('should send a refused call and where it happened to that chat', async () => {

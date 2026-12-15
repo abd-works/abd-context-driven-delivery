@@ -382,7 +382,7 @@ test.describe('Display Connected Status', () => {
   })
 
   // The ticket a violation belongs to is gone, so fidelity-progress.accept_violation really refuses it. (A violation's
-  // place opens the Files app, which the board shows no file of, so the refusal comes from accepting it.)
+  // place opens the guidance page, which the board shows no file of, so the refusal comes from accepting it.)
   test('should show a tool failure in a toast', async ({ page }) => {
     await card(page, 'checkout-flow').getByRole('button', { name: 'Run next: validate' }).first().click()
     const accept = page.locator('[data-panel="report"]').getByRole('button', { name: 'Accept .context/story-map.md:6', exact: true })

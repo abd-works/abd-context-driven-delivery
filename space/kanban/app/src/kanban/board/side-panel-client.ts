@@ -10,7 +10,7 @@ const DEFAULT_WIDTH = 640
 export const SMALLEST_WIDTH = 360
 const LARGEST_WIDTH = 1200
 
-// The panels beside the board, the report and help panels. A ticket's files open in the Files app, never beside the board.
+// The panels beside the board, the report and help panels. A ticket's files open in the guidance page, never beside the board.
 export class SidePanelClient {
   constructor(
     private readonly store: BoardStore,
