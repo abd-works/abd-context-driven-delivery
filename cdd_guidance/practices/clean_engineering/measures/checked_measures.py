@@ -60,6 +60,8 @@ class CheckedCodeMeasures:
         # Each checked production code file, by its path from the source root.
         self._files = {relative: file for relative, file in named.items() if relative and self._is_production_code(relative, file)}
         self._root = root
+        # Whether the rules run next on every production file of the working copy, worked out when first asked.
+        self._whole: bool | None = None
 
     def take(self) -> None:
         """Keep each measure of each function, class and module read from the checked files on its node."""
@@ -129,7 +131,7 @@ class CheckedCodeMeasures:
             self._measure_file(module, files[relative], by_file, answered[relative])
         self._measure_classes_of([relative for relative in asked if relative not in self._files])
         module.set_fact(FILES_MEASURED_FACT, {relative: answers for relative, answers in answered.items() if answers})
-        taken = [measure for measure in measures if len(asked) == len(unmeasured) and (self._checking or not measure.over_every_file)]
+        taken = [measure for measure in measures if len(asked) == len(unmeasured) and (self._names_whole_working_copy or not measure.over_every_file)]
         for measure in measures:
             if measure not in taken:
                 module.forget_fact(measure.name)
@@ -139,6 +141,15 @@ class CheckedCodeMeasures:
             else:
                 self._measure_as_one(module, measure, self._by_language(files.values()))
         module.set_fact(MEASURES_TAKEN_FACT, [measure.name for measure in taken])
+
+    @property
+    def _names_whole_working_copy(self) -> bool:
+        """Whether the rules run next on every production code file of the working copy, as a hardening validate of the
+        repository's top folder names them: only then is a measure that compares a module's files with every other
+        production file taken (``CodeMeasure.over_every_file``)."""
+        if self._whole is None:
+            self._whole = self._checking and self._reading.production_files_under("").keys() <= self._files.keys()
+        return self._whole
 
     def _files_of(self, module: "Node", nested: list[str]) -> dict[str, Path]:
         """The module's production code files, by path from the source root: those on disk and those the read names."""

@@ -87,8 +87,10 @@ class CodeMeasure:
     # How the answers for a module written in several languages, each from the tool chosen in that language, make one:
     # the first answer, unless the measure says otherwise, such as the longest of each language's longest files.
     combined: Callable[[list], float | int] | None = field(default=None, compare=False)
-    # True for a measure of a module that compares its files with every other production file, so it is taken only when
-    # the rules run next, never for a body changed by hand.
+    # True for a measure of a module that compares its files with every other production file, so it is taken only by a
+    # check that names the whole working copy, as a hardening validate of the repository's top folder does: a narrower
+    # check would count only the copies among what it named, and comparing every file at each check held the server's
+    # memory and time (card e2a4ea8ed09c).
     over_every_file: bool = False
 
     @property

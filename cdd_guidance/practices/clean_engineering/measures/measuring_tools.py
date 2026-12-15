@@ -220,7 +220,8 @@ class ReaderTool(MeasuringTool):
 
     def __init__(self) -> None:
         super().__init__()
-        # Every production file's lines, read when a module's copied blocks are first asked for, once for this taking.
+        # Each run of five lines of every production file, by one hash, indexed when a module's copied blocks are first
+        # asked for, once for this taking, and dropped with it.
         self._copied: CopiedBlocks | None = None
         # Each module's production classes, by the module's ``id``, found once for this taking.
         self._module_classes: dict[int, list[Node]] = {}
@@ -288,7 +289,8 @@ class ReaderTool(MeasuringTool):
 
     def _copied_code_blocks(self, measured: MeasuredNode) -> int:
         """The blocks of code the module's files repeat from another file, compared with every production file on
-        disk, whether or not the graph read it, since a copy shows only when files are compared; the module keeps where the first is."""
+        disk, whether or not the graph read it, since a copy shows only when files are compared; the module keeps where
+        the first is. It is asked only of a check that names the whole working copy (``CodeMeasure.over_every_file``)."""
         root = Path(measured.reading.in_graph.source_root).resolve()
         if self._copied is None:
             self._copied = CopiedBlocks(measured.reading.production_files_under(""))

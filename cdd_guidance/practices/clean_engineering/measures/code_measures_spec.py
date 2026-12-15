@@ -681,13 +681,16 @@ with description("a module's measures after a refresh of one of its files") as s
         with it("should then say the module's longest file"):
             expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
 
+    # Card e2a4ea8ed09c: a block is found only by comparing every production file, so it is measured only by a check
+    # that names the whole working copy, as a hardening validate of the repository's top folder does; a narrower check
+    # would count only the copies among what it named, a figure that changes with what was checked.
     with context("with a block of code the refreshed file's module repeats in a file the refresh did not read"):
         with before.all:
             files = {**_COPIED_ACROSS_MODULES, "shop/till.py": "class Till:\n    def open(self) -> int:\n        return 0\n"}
             self.fixture = _refreshed_measures(files, "shop/till.py", _READER_ALONE)
 
-        with it("should still count the block on the module"):
-            expect(_kept(self.fixture, "Module", "shop", ["copied_code_blocks"])).to(equal({"copied_code_blocks": 1}))
+        with it("should say the module's copied blocks are not measured yet, since the check named one file"):
+            expect(_said_of_module(self.fixture)).to(contain(f"{COPIED_CODE_BLOCKS.label}: not measured yet, limit 0"))
 
     with after.all:
         made = getattr(self, "made_describe", None)
