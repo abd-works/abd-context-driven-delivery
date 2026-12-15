@@ -460,3 +460,66 @@ with description("a class diagram of one module drawn over a drawing whose page 
 
     with it("should write the drawing with its two pages in their order"):
         expect([page.get("name") for page in self.written.findall("diagram")]).to(equal(["CleanEngineering Model", "sales"]))
+
+
+_BILLING = """# billing
+
+## Invoice
+
+------
++ number: str
+----
++ send(): None
+---<<reads>>--> Payment
+
+## Payment
+
+------
++ << composition >> invoice: Invoice
+----
+
+## Receipt
+
+------
++ number: str
+----
+"""
+# A base of another module with the arrow to it, as an earlier render drew them on the page.
+_BASE_CARD = '<mxCell id="records--document" value="&lt;b&gt;Document&lt;/b&gt;" vertex="1" parent="1"><mxGeometry x="900" y="40" width="200" height="80" as="geometry" /></mxCell>'
+_TO_BASE = '<mxCell id="{number}" value="" style="endArrow=block;endFill=0;" edge="1" source="billing--invoice" target="records--document" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>'
+
+
+def _drawn_over(card: str, drawing: str = "") -> str:
+    """The class diagram of card saved onto drawing."""
+    from harness.guidance.kept_document import KeptDocument
+    from harness.guidance.rewritten_lines import RewrittenLines
+    from harness.markdown.format import Format
+
+    with RewrittenLines.gathering() as taken_off:
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        drawn = channel.render(MarkdownCleanEngineeringModel().parse(card), Written(previous=drawing or None))
+    return KeptDocument(Format("drawio"), rewritten=tuple(taken_off)).onto(drawing, drawn).text if drawing else drawn
+
+
+def _with_base(drawing: str) -> str:
+    """drawing with the base's card and the arrow to it, numbered after its own arrows."""
+    number = max([int(arrow) for arrow in _arrow_ids(drawing)], default=10) + 1
+    return drawing.replace("</root>", f"{_BASE_CARD}{_TO_BASE.format(number=number)}</root>")
+
+
+def _joined(drawing: str) -> list:
+    """The classes each arrow of drawing joins."""
+    return sorted((source.split("--")[-1], target.split("--")[-1]) for _, source, target in _arrow_ends(drawing))
+
+
+# Card 1d425694db9c: drawing the repository's 42 class drawings again took off 44 arrows whose class still names the other.
+with description("a class diagram drawn over the drawing an earlier render left") as self:
+    with context("that holds an arrow to a base of another module"):
+        with before.all:
+            self.card = _BILLING.replace("## Invoice", "## Invoice : Document")
+            self.earlier = _with_base(_drawn_over(self.card))
+
+        with it("should keep it when the class names a relationship the drawing lacks, the two arrows under numbers of their own"):
+            now = _drawn_over(f"{self.card}---<<settles>>--> Payment\n", self.earlier)
+            expect((_joined(now), len(set(_arrow_ids(now))))).to(equal(([("invoice", "document"), ("payment", "invoice"), ("receipt", "payment")], 3)))
