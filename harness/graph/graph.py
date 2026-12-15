@@ -1473,7 +1473,9 @@ class GraphExplorer:
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
         """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them; a session's graph keeps only the nodes in the session's areas when it holds any (``GraphPractices.narrowed``). Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
         wanted = Filter(self, self.practices.narrowed(filter))
-        if wanted.name:
+        if wanted.name or wanted.formats:
+            # A node not read yet is kept for a format by the files its names tell, so a server that has not listed
+            # them yet showed a filter of code an empty tree, saying nothing.
             self.reads.list_every_name()
         self.reads.whole_check.look_again()
         opened = self.practices.opened

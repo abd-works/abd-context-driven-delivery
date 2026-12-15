@@ -20,10 +20,11 @@ FILES = {
 class _Shop:
     """A shop of a module with a card and a class model, and a store of code alone, on a graph opened by names."""
 
-    def __init__(self) -> None:
+    def __init__(self, names_listed: bool = True) -> None:
         self.project = EditedProject(FILES, is_read=False)
         self.project.call("graph.load_practice_roots")
-        self.project.graph.reads.list_every_name()
+        if names_listed:
+            self.project.graph.reads.list_every_name()
         self.in_graph = self.project.graph.practices.named("clean_engineering").reading.in_graph
 
     def modules(self, *formats: str) -> list[str]:
@@ -65,6 +66,13 @@ with description("a filter of formats alone, on a graph whose files nobody read"
         found = self.shop.project.call("graph.return_nodes", filter={"name": "put", "types": ["Operation"], "formats": ["markdown"]})
         expect([each["node"]["name"] for each in found if not each["not_read"]]).to(be_empty)
         expect(" ".join(each["not_read"] for each in found)).not_to(contain(SHELF))
+
+    with context("with the names its files give not listed yet, as a server just started holds them"):
+        with before.all:
+            self.unlisted = _Shop(names_listed=False)
+
+        with it("should still show both modules for the code, as the way to their classes"):
+            expect(self.unlisted.modules("code")).to(equal(["shop", "store"]))
 
     with context("once the code and the class model are read"):
         with before.all:
