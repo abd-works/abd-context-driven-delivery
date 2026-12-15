@@ -161,7 +161,7 @@ class RunStoryTests:
 
     def _fill_givens(self, story_test: Path) -> None:
         """Write in the body of each given the tools wrote what the steps beside it do."""
-        written = re.compile(r"(\('([^']*)', \(\) => \{\n\s*)// TODO: implement step")
+        written = re.compile(r'''(\('([^']*)', \(\) => \{\n\s*)throw new Error\("not implemented"\);''')
         story_test.write_text(written.sub(r'\1ran.push("\2");', story_test.read_text(encoding="utf-8")), encoding="utf-8")
 
     def ran(self, kept: str) -> list[str]:

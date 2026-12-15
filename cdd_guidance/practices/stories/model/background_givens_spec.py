@@ -140,10 +140,10 @@ with description("the givens of a Background") as self:
         with it("should write them in the TypeScript and JavaScript story tests beside the code of the others"):
             for file in (TYPESCRIPT, JAVASCRIPT):
                 expect(self.changed.text[file]).to(contain(
-                    "        shop.till.open();\n      })\n      .but('no Customer', () => {\n        // TODO: implement step\n      });\n    given(\"a Clerk\", () => {\n      clerk = new Clerk();\n    });\n"
-                    "    given('a full shelf', () => {\n      // TODO: implement step\n    });\n  });\n"
+                    "        shop.till.open();\n      })\n      .but('no Customer', () => {\n        throw new Error(\"not implemented\");\n      });\n    given(\"a Clerk\", () => {\n      clerk = new Clerk();\n    });\n"
+                    "    given('a full shelf', () => {\n      throw new Error(\"not implemented\");\n    });\n  });\n"
                 ))
-                expect(self.changed.text[file]).to(contain("        sky.rain();\n      })\n        .and('a cold wind', () => {\n          // TODO: implement step\n        });\n    });\n"))
+                expect(self.changed.text[file]).to(contain("        sky.rain();\n      })\n        .and('a cold wind', () => {\n          throw new Error(\"not implemented\");\n        });\n    });\n"))
 
         with it("should leave the graph holding what a read of the files anew gives"):
             expect(self.changed.failed + self.changed.unlike_a_read).to(be_empty)

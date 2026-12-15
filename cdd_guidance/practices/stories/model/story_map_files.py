@@ -33,6 +33,8 @@ CONTEXT_FOLDER = ".context"
 # A project keeps its story map in its `.context` and the map's scenarios and story tests in `story_tests` beside it,
 # one folder per epic and sub-epic.
 STORY_TESTS_FOLDER = "story_tests"
+# How a browser story test's name ends before its language's extension.
+SCREEN_SPEC_STEM = ".story.ui.spec"
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")

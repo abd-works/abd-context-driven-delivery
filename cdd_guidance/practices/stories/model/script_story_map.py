@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from cdd_guidance.practices.stories.model.brace_story import BraceStory, BraceStoryMap, BraceStoryWriting
-from cdd_guidance.practices.stories.model.screen_spec_file import SCREEN_SPEC_STEM, ScreenSpecFile, is_screen_spec
+from cdd_guidance.practices.stories.model.screen_spec_file import ScreenSpecFile, is_screen_spec
 from cdd_guidance.practices.stories.model.story_file import StoryFile
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM
 
 # How a story file's name ends before its language's extension; the first is the one a language writes.
 _STORY_FILE_STEMS = ("_story.test", "_story.spec", ".story.shared", SCREEN_SPEC_STEM)

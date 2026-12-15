@@ -73,7 +73,7 @@ with description("a Background whose scenarios stand in its block") as self:
 
         with it("should write them before the scenarios"):
             expect(self.edited.text[PYTHON]).to(contain(PYTHON_GIVEN + '        with and_("a hat"):\n            raise NotImplementedError\n        with given("a full shelf"):\n            raise NotImplementedError\n\n        with scenario('))
-            expect(self.edited.text[JAVASCRIPT]).to(contain("      // domain state only\n    })\n      .and('a hat', () => {\n        // TODO: implement step\n      });\n    given('a full shelf', () => {\n      // TODO: implement step\n    });\n\n    scenario("))
+            expect(self.edited.text[JAVASCRIPT]).to(contain("      // domain state only\n    })\n      .and('a hat', () => {\n        throw new Error(\"not implemented\");\n      });\n    given('a full shelf', () => {\n      throw new Error(\"not implemented\");\n    });\n\n    scenario("))
 
         with it("should write them above the realization block that sets the givens up"):
             expect(self.edited.text[SCENARIOS]).to(contain("*Given* a customer has a cart  \n  *And* that cart holds a bookmark  \n  *And* a hat  \n*Given* a full shelf\n\n```realization\n"))

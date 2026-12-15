@@ -1,0 +1,169 @@
+"""An edit of a story whose browser story test (``*.story.ui.spec.ts``) writes it with ``test.describe``, ``test`` and
+``step``: a story, a scenario, an outline and a step's words renamed there, where the test kept the old ones and nobody
+was told; and a Background, which only the person can write there, told (card d8a4494eed73)."""
+
+from pathlib import Path
+
+from expects import contain, equal, expect
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
+
+FOLDER = "story_tests/show-boards/open-boards/open-any-board"
+SCENARIOS, TEST = f"{FOLDER}/open_any_board_story.test.md", f"{FOLDER}/open_any_board.story.ui.spec.ts"
+STORY = "show-boards/open-boards/open-any-board"
+BACKGROUND = "### Background\n\n*Given* a session is open\n\n"
+
+
+def step(words: str, code: str) -> str:
+    return f"    await step(page, {words}, async () => {{\n      await {code};\n    }});\n"
+
+
+def opened_by(kind: str) -> str:
+    return f'  test("Open by kind | {kind}", async ({{ page }}) => {{\n' + step(f'"When the Person opens a {kind}"', f'page.click("#{kind}")') + step(f'"Then the {kind} shows"', f'see("{kind}")') + "  });\n"
+
+
+OPENING = (
+    'import { expect, test } from "@playwright/test";\nimport { step } from "../../../test-utils/step-capture";\n\ntest.describe("Open Any Board", () => {\n'
+    "  test.beforeEach(async ({ page }) => {\n" + step('"Given a session is open"', "page.goto(BOARDS)") + "  });\n\n"
+)
+PLAIN = "  test('Open a board', async ({ page }) => {\n" + step('"When the Person presses it"', "page.click()") + step('"Then the board opens"', "expect(page).toBeOpen()") + "  });\n\n"
+NAMED = OPENING + PLAIN + opened_by("drawing") + "\n" + opened_by("table") + "});\n"
+LOOPED = (
+    OPENING
+    + "  for (const row of rows) {\n    test(`Open by kind | ${row.kind}`, async ({ page }) => {\n"
+    + step("`When the Person opens a ${row.kind}`", "page.click(row.kind)")
+    + step("`Then the ${row.kind} shows`", "see(row.kind)")
+    + "    });\n  }\n});\n"
+)
+GROUPED = OPENING + '  test.describe("Open a board", () => {\n    test("When the Person presses it", async () => {\n      await press();\n    });\n    test("Then the board opens", async () => {\n      await seen();\n    });\n  });\n});\n'
+WRITTEN = (
+    f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the board opens\n\n"
+    "#### Scenario Outline: Open by kind\n\n*When* the Person opens a {kind}\n*Then* the {kind} shows\n\n#### Examples\n\n| kind |\n|---|\n| drawing |\n| table |\n"
+)
+
+
+class BrowserTestEdit:
+    """One edit of the story whose browser story test is test: what the test says after it and after two synchs, what its
+    answer says of it, and the changes that wait."""
+
+    def __init__(self, test: str, tool: str, path: str = "", written: str = WRITTEN, **arguments) -> None:
+        self._read = test
+        self._project = BoardsProject(
+            {MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n", SCENARIOS: written, TEST: test},
+            toolsets=("cdd_guidance.practices.stories.model.story_map:Background",),
+        )
+        self._project.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+        self._project.call_from_chat(tool, file=SCENARIOS, read_path=f"{STORY}/{path}".rstrip("/"), **arguments)
+        self.told, self.waits = self._project.sent.get("givens_not_run", ""), self._project.failure_of("typescript")
+        self.lines = [self._changed()]
+        for _ in range(2):
+            self._project.synch()
+            self.lines.append(self._changed())
+
+    def _changed(self) -> list[str]:
+        """Each line of the test the edit wrote anew."""
+        held = self._read.splitlines()
+        return [line.strip() for line in self._project.text_of(TEST).splitlines() if line not in held]
+
+
+def three_times(*lines: str) -> list[list[str]]:
+    return [list(lines)] * 3
+
+
+with description("a browser story test of a story") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with context("whose story is renamed"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "story.rename", name="Open One Board")
+
+        with it("should call its describe by the new name, also after each synch"):
+            expect(self.edit.lines).to(equal(three_times('test.describe("Open One Board", () => {')))
+
+    with context("whose scenario is renamed"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "scenario.rename", "open-a-board", name="Open the Person's board")
+            self.grouped = BrowserTestEdit(GROUPED, "scenario.rename", "open-a-board", name="Open it")
+
+        with it("should call its test by the new name, in the quote marks it is written in"):
+            expect(self.edit.lines).to(equal(three_times("test('Open the Person\\'s board', async ({ page }) => {")))
+
+        with it("should call the describe that groups its steps by the new name"):
+            expect(self.grouped.lines).to(equal(three_times('test.describe("Open it", () => {')))
+
+    with context("whose outline is renamed"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "scenario.rename", "open-by-kind", name="Open each kind")
+            self.looped = BrowserTestEdit(LOOPED, "scenario.rename", "open-by-kind", name="Open each kind")
+
+        with it("should call the test of each example by the new name"):
+            expect(self.edit.lines).to(
+                equal(three_times('test("Open each kind | drawing", async ({ page }) => {', 'test("Open each kind | table", async ({ page }) => {'))
+            )
+
+        with it("should keep the example a loop over them ends the name with"):
+            expect(self.looped.lines).to(equal(three_times("test(`Open each kind | ${row.kind}`, async ({ page }) => {")))
+
+    with context("whose example's cell is changed"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "example.edit_field", "open-by-kind/example-1", field="kind", text="sketch")
+
+        with it("should say the new value in that example's test and steps"):
+            expect(self.edit.lines).to(
+                equal(three_times('test("Open by kind | sketch", async ({ page }) => {', 'await step(page, "When the Person opens a sketch", async () => {', 'await step(page, "Then the sketch shows", async () => {'))
+            )
+
+    with context("whose step is said anew"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "step.rename", "open-by-kind/step-1", name="the Person picks a {kind}")
+            self.looped = BrowserTestEdit(LOOPED, "step.rename", "open-by-kind/step-1", name="the Person picks a {kind}")
+
+        with it("should say it in the test of each example"):
+            expect(self.edit.lines).to(
+                equal(three_times('await step(page, "When the Person picks a drawing", async () => {', 'await step(page, "When the Person picks a table", async () => {'))
+            )
+
+        with it("should say the column as the value a loop over the examples gives it"):
+            expect(self.looped.lines).to(equal(three_times("await step(page, `When the Person picks a ${row.kind}`, async () => {")))
+
+    with context("whose edit puts a step in, which only the person can write for a page"):
+        with before.all:
+            self.edit = BrowserTestEdit(NAMED, "scenario.new_step", "open-a-board", step_type="then", text="it stays")
+
+        with it("should keep the test as it is and tell that the change waits"):
+            expect(self.edit.lines[0]).to(equal([]))
+            expect(self.edit.waits).to(contain("cannot write one Scenario's own lines yet"))
+
+    with context("whose Background is edited, which sets its tests up as the person wrote it"):
+        with before.all:
+            self.added = BrowserTestEdit(NAMED, "background.new_given", "background", given="a board is new")
+            self.reworded = BrowserTestEdit(NAMED, "step.rename", "background/step-1", name="a session waits")
+            self.taken_out = BrowserTestEdit(NAMED, "background.remove", "background")
+            self.given_one = BrowserTestEdit(NAMED, "story.new_background", written=WRITTEN.replace(BACKGROUND, ""), name="background", givens=["Given a cart is open"])
+
+        with it("should tell where the person changes it, when a given is added"):
+            expect(self.added.told).to(contain(f"{TEST}: CDD writes no Background in a browser story test: make its set-up on line 5"))
+
+        with it("should tell it when a given is said anew"):
+            expect(self.reworded.told).to(contain("its set-up on line 5"))
+
+        with it("should tell it when the Background is taken out"):
+            expect(self.taken_out.told).to(contain("its set-up on line 5"))
+
+        with it("should tell it when the story is given one"):
+            expect(self.given_one.told).to(contain("its set-up on line 5"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

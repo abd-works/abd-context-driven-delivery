@@ -709,8 +709,10 @@ class OpenedStoryMap(OpenedSections):
             raise StoryMapEditRefused(story, "make_story_test", f"{self.file} holds no scenario of {story.name}: open it from its scenarios file")
         tested = sorted(self._story_tests_naming(story, format))
         path, _ = self._own_story_test(story, format).written(set())
-        if tested or long_path(self._root_of_files / path).exists():
-            raise StoryMapEditRefused(story, "make_story_test", f"{', '.join(tested) or path} writes it already: story.write_missing_scenarios writes there what it lacks")
+        if tested:
+            raise StoryMapEditRefused(story, "make_story_test", f"{', '.join(tested)} writes it already: story.write_missing_scenarios writes there what it lacks")
+        if long_path(self._root_of_files / path).exists():
+            raise StoryMapEditRefused(story, "make_story_test", f"{path} is there already and writes no story called {story.name}: move what it holds to another file, or write the story in it yourself")
         return self._scenarios_left_told([scenario for scenario in story.scenarios if scenario.tested_apart_from(format)])
 
     def story_test_made(self, story: StoryNode, format: str) -> bool:
@@ -782,7 +784,7 @@ class OpenedStoryMap(OpenedSections):
         reading = self._practice.reading
         node = reading.in_graph.node_at_path(story.read_path)
         file = self._path.resolve().relative_to(self._root_of_files.resolve()).as_posix()
-        return OwnStoryTest(self._practice.formats.adapter_class(format), story, file, reading.story_tree.order_of(node) if node is not None else "")
+        return OwnStoryTest(self._practice.formats.adapter_class(format), story, self._root_of_files, file, reading.story_tree.order_of(node) if node is not None else "")
 
     @property
     def _root_of_files(self) -> Path:
@@ -1102,6 +1104,10 @@ class OpenedStoryMap(OpenedSections):
         placed = [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
         again = [(node, place.file) for node in self._practice.reading.in_graph.nodes_at_path(path) for place in self._practice.reading.written_again_at(node, format)]
         return [*placed, *(StoryTestBlock(node, texts, format, writing, again_in=file) for node, file in again)]
+
+    def browser_tests_of(self, story: StoryNode) -> list[str]:
+        """Each browser story test, in each code format an edit is written in now, that holds a scenario of story."""
+        return [file for format in self._code_formats() if format in story.formats_active for file in self.story_names_in(format).browser_tests_of(story.read_path)]
 
     def step_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block of each step the story tests of format write under the scenario at path, and of each chained onto one."""

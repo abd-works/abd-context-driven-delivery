@@ -157,19 +157,19 @@ TS_STORY_TEST_TEXT = '''import { scenario, story } from "../../../story-test";
 story("Add Book", () => {
   scenario("Add one book", ({ when, then }) => {
     when("the Shopper adds a book", () => {
-      // TODO: implement step
+      throw new Error("not implemented");
     });
     then("the cart holds the book", () => {
-      // TODO: implement step
+      throw new Error("not implemented");
     });
   });
 
   scenario("Add two books", ({ when, then }) => {
     when("the Shopper adds two books", () => {
-      // TODO: implement step
+      throw new Error("not implemented");
     });
     then("the cart holds both", () => {
-      // TODO: implement step
+      throw new Error("not implemented");
     });
   });
 });
