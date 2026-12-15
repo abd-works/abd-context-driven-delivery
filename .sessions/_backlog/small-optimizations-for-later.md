@@ -18,6 +18,13 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
 
+**Cases no real code holds, or one or two places do** (counted 2026-12-15)
+- Moving a module neither rewrites nor names a Python import continued with a backslash, or written on the line of its `if`. None in real code.
+- Renaming or editing an example of an outline tested in both Python and TypeScript leaves the TypeScript file waiting or on the old name. One real outline.
+
+**Renaming a member whose name is used in more than 100 files**
+- CodePlace.line takes about 49 seconds and Graph.reads over 75, at 410fc1ca1. An ordinary member takes 6 to 8.
+
 **Move common graph logic out of the practices and into the knowledge graph** (the person, 2026-12-15: put on the Backlog; larger than the rest of this list)
 - Remembering what things were called before an edit is common graph logic. Today the graph keeps the old name of the node edited, and asks each practice for the others (`names_before_edit` in harness/graph/persistent_node.py), which answers nothing unless the practice fills it in. A forgotten case then fails without saying so. Wanted: the graph takes the picture from before every edit itself, and a practice only says how its format writes a name.
 - A file changed by hand on the same words as an edit is handled three ways: Class tools wait and tell the person once, Stories refuses, DDD refuses and names no way out. Wanted: one way, in the graph.
