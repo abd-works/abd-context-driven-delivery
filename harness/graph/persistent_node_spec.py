@@ -16,7 +16,7 @@ from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, No
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
-from harness.graph.refused_writes_spec_support import NoFilesWait
+from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.node_rename import NodeNotRenamable
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, NodeLeftAsItWas, WriteFailuresTold
@@ -134,6 +134,7 @@ class _GraphKept:
         self.reads = _Reads()
         self.file_texts = FileTexts()
         self.files_waiting = NoFilesWait()
+        self.edits_taken_out = NothingTakenOut()
         # Whether the graph replays its log as it loads, as Graph.replayed_from_log marks it.
         self.replaying_log = False
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.

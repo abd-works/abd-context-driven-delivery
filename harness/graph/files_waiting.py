@@ -9,16 +9,16 @@ import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from harness.git.git_facts import GitFolder
 from harness.graph.edit_in_log import LOSSLESS, EditInLog, same_text, with_endings_of
 from harness.graph.file_lines import long_path
-from harness.graph.file_texts import WritesWaiting
+from harness.graph.file_texts import FilesNoted, WritesWaiting
 from harness.graph.graph_manifest import hash_of
 from harness.graph.join_checked import JoinChecked
 from harness.graph.text_join import JoinedText
-from harness.graph.write_failures import FileWaits, OldNameLeft
+from harness.graph.write_failures import CodeFilesInConflict, FileWaits, OldNameLeft
 from harness.markdown.format import Format
 from harness.process.texts_waiting import TextsWaiting
 
@@ -28,13 +28,26 @@ if TYPE_CHECKING:
 # Why a file waits, as the log keeps it and the chat is told it, where it is not what the system said as it refused.
 _OUTSIDE = "it was changed outside this session"
 _SAME_LINES = "where the edit wrote too"
+# What a code file waits for that could be written, while another of its edit's cannot.
+_TOGETHER = "it is written together with"
 CHANGED_OUTSIDE = f"{_OUTSIDE}, {_SAME_LINES}"
 TAKEN_AWAY = "it was taken away outside this session"
 # What git starts the lines of a merge with that nobody settled yet.
 _MERGE_MARK = "<<<<<<< "
 _OTHER_BRANCH = "it was edited on the branch"
 _WAYS_OUT = {_OUTSIDE: "Put the edit's words in the file beside what was changed there, then call graph.synch.",
-             TAKEN_AWAY: "Put the file back, then call graph.synch."}
+             TAKEN_AWAY: "Put the file back, then call graph.synch.",
+             _TOGETHER: "Settle that file, and this one is written with it; nothing needs doing here."}
+
+
+class _TextToWrite(NamedTuple):
+    """The text to write in a file that waits, or why it cannot be; joined, when it is one with what was written there
+    outside, with the names an edit took away that those lines still say, each with their numbers."""
+
+    text: str = ""
+    why: str = ""
+    joined: JoinedText | None = None
+    names_left: dict[str, list[int]] = {}
 
 
 class FilesWaiting(TextsWaiting, WritesWaiting):
@@ -47,6 +60,11 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
     the edit's text is then joined with the file's own, line by line (*JoinedText*): written when that text works
     (*JoinChecked*), else the file waits, its own words in it and the edit's on every screen. For that the text of each
     file the graph reads is kept, packed, from its read on.
+
+    The code files one edit changes work together only, so they are written together: while the edit runs their new texts
+    are held (``held_for_edit``), and as it is over every one is looked at before the first is written
+    (``written_together``). While one waits for what was changed there outside, the others wait with it, and so do those
+    of a later edit that shares one of them.
 
     An edit made on another branch than the one checked out is written only while the edit's other files hold what it
     wrote there, as after ``git checkout -m``; else its file is read as the disk has it until that branch is back."""
@@ -130,12 +148,59 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
             return now is None or same_text(now, self._as_read[file])
         return now is None or not self._waiting_at(path) or any(same_text(now, each) for each in self._known(file))
 
+    def held_for_edit(self, path: Path) -> bool:
+        edit, file = self.graph.changes.edit_made_here, self._named(path)
+        if edit is None or not _is_code(file):
+            return False
+        self._as_read.pop(file, None)
+        if file not in edit.waits:
+            edit.held.add(file)
+        return True
+
+    def is_unwritten(self, path: Path) -> bool:
+        edit, file = self.graph.changes.edit_made_here, self._named(path)
+        return edit is not None and (file in edit.held or file in edit.waits)
+
+    def unwritten_put_back(self, path: Path) -> None:
+        edit, file = self.graph.changes.edit_made_here, self._named(path)
+        writes = [write for write in edit.writes if write.file == file]
+        if same_text(writes[0].before, writes[-1].after):
+            self._as_read.pop(file, None)
+            self.graph.changes.written(file, [edit])
+
+    def written_together(self, noted: FilesNoted | None = None) -> None:
+        """Write each code file held for the edit running now, when each can be; else have all of them wait until the
+        edit is answered, when those changed outside are joined (``joined_since``). With noted, what the edit did to each
+        file, an edit that cannot be written whole fails here, to be taken back: one the system refuses a file, and one
+        that makes, moves or takes away code files while another is in conflict (*CodeFilesInConflict*)."""
+        edit = self.graph.changes.edit_made_here
+        if edit is None:
+            return
+        if noted is not None and any(_is_code(path.name) for path in noted.made_or_taken_away):
+            whys = {file: why for file in {*edit.held, *edit.waits} if _is_code(file) and (why := self._text_or_why(file, self._files[file]).why)}
+            if whys:
+                raise CodeFilesInConflict(whys)
+        held = sorted(edit.held)
+        texts = {file: self._text_or_why(file, self._files[file]) for file in held}
+        held_back = self._held_back(texts)
+        if held_back.keys() & texts or any(each.joined is not None for each in texts.values()):
+            for file in held:
+                self.graph.changes.waits(edit, file, texts[file].why or f"{_TOGETHER} {held_back.get(file, '')}")
+            return
+        for file, each in texts.items():
+            try:
+                self.graph.file_texts.write_for_edit(self._on_disk(file), each.text)
+            except OSError as refused:
+                if noted is not None:
+                    raise
+                self.graph.changes.waits(edit, file, refused.strerror or str(refused))
+
     def refused(self, path: Path, why: str) -> bool:
         edit, file = self.graph.changes.edit_made_here, self._named(path)
         if edit is None:
             return False
         self._as_read.pop(file, None)
-        before = [each.waits[file] for each in self._waiting_at(path)]
+        before = [each.waits[file] for each in self._waiting_at(path) if file in each.waits]
         self.graph.changes.waits(edit, file, why or (before[-1] if before else CHANGED_OUTSIDE))
         return True
 
@@ -148,7 +213,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
 
     def joined_since(self, edit: EditInLog) -> list[Path]:
         """Write each file edit changed that was changed outside too, where the two texts join; answer those files."""
-        files = [file for file, why in edit.waits.items() if why == CHANGED_OUTSIDE]
+        files = [file for file, why in edit.waits.items() if why == CHANGED_OUTSIDE or why.startswith(_TOGETHER)]
         return self.tried(files) if files else []
 
     def tried(self, files: list[str] | None = None) -> list[Path]:
@@ -157,35 +222,60 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         that branch is checked out or left."""
         if not self._holds_any:
             return []
-        branch, changed = self.branch, []
-        for file, edits in self._files.items():
-            if files is not None and file not in files:
-                continue
-            path, edit = self._on_disk(file), edits[-1]
+        branch, changed, told = self.branch, [], []
+        texts: dict[str, _TextToWrite] = {}
+        waiting = {file: edits for file, edits in self._files.items() if files is None or file in files}
+        for file, edits in waiting.items():
+            edit = edits[-1]
             was_away, is_away = (edit.id, file) in self._away, self._is_away(edit, file, branch)
             (self._away.add if is_away else self._away.discard)((edit.id, file))
-            why = f"{_OTHER_BRANCH} {edit.branch}, and {branch} is checked out" if is_away else self._written_or_why(path, file, edit)
-            if why == CHANGED_OUTSIDE:
-                why = self._joined_or_why(path, file, edits)
-                if not why:
-                    changed.append(path)
-                    continue
+            texts[file] = _TextToWrite(why=f"{_OTHER_BRANCH} {edit.branch}, and {branch} is checked out") if is_away else self._text_or_why(file, edits)
+            if was_away != is_away:
+                self.graph.file_texts.forget(self._on_disk(file))
+                changed.append(self._on_disk(file))
+        held_back = self._held_back(texts)
+        for file, edits in waiting.items():
+            path, edit, text = self._on_disk(file), edits[-1], texts[file]
+            why = text.why or (f"{_TOGETHER} {held_back[file]}" if file in held_back else self._written_or_why(path, text, edits))
+            if not why and text.joined is not None:
+                changed.append(path)
             before = edit.waits.get(file, "")
             if why and why != before:
                 self.graph.changes.waits(edit, file, why)
-                # One that waits for what was changed outside is told once, whatever keeps the two from being joined now.
-                if not (why.startswith(_OUTSIDE) and before.startswith(_OUTSIDE)):
-                    self._tell(file, edit)
-            if was_away != is_away:
-                self.graph.file_texts.forget(path)
-                changed.append(path)
-        return changed
+                # One that waits for what was changed outside is told once, whatever keeps the two from being joined now;
+                # one that waits for another file of its edit is told with that one.
+                if not (why.startswith(_OUTSIDE) and before.startswith(_OUTSIDE)) and not why.startswith(_TOGETHER):
+                    told.append((file, edit))
+        for file, edit in told:
+            self._tell(file, edit)
+        return list(dict.fromkeys(changed))
+
+    def _held_back(self, texts: dict[str, _TextToWrite]) -> dict[str, str]:
+        """Each code file that waits while one of its edits', or one of another edit's that shares a file with that one, waits
+        for somebody to settle it, with that file: as texts says of those just looked at, else as the log does."""
+        waiting = {file: edits for file, edits in self._files.items() if _is_code(file)}
+        whys = {file: texts[file].why if file in texts else edits[-1].waits.get(file, "") for file, edits in waiting.items()}
+        back = {file: file for file, why in whys.items() if why.startswith(_OUTSIDE) or why == TAKEN_AWAY}
+        groups = {edit.id: sorted(file for file in waiting if edit in waiting[file]) for edits in waiting.values() for edit in edits} if back else {}
+        grown = True
+        while grown:
+            grown = False
+            for group in groups.values():
+                cause, left = next((back[file] for file in group if file in back), None), [file for file in group if file not in back]
+                if cause is not None and left:
+                    back.update(dict.fromkeys(left, cause))
+                    grown = True
+        return back
 
     def tell_those_of(self, edit: EditInLog) -> None:
-        """Tell the chat each file that waits since edit, and waited for nothing before it."""
-        for file, edits in self._files.items():
-            if edits == [edit]:
-                self._tell(file, edit)
+        """Tell the chat each file that waits since edit, and waited for nothing before it; those that wait for another code
+        file only with that one, or once when that one waited before."""
+        new = {file: edit.waits[file] for file, edits in self._files.items() if edits == [edit]}
+        together = [file for file, why in new.items() if why.startswith(_TOGETHER)]
+        alone = [file for file in new if file not in together]
+        told_with = [file for file in alone if any(new[each] == f"{_TOGETHER} {file}" for each in together)]
+        for file in alone + ([] if told_with else together[:1]):
+            self._tell(file, edit)
 
     @property
     def branch(self) -> str:
@@ -197,32 +287,29 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         git = self._git[1]
         return git.head_branch() if git is not None else ""
 
-    def _written_or_why(self, path: Path, file: str, edit: EditInLog) -> str:
-        """Write the file at path with the text edit left for it; empty once the file holds it, else why it does not."""
-        now, text, known = text_on_disk(path), edit.text_left(file), self._known(file)
+    def _text_or_why(self, file: str, edits: list[EditInLog]) -> _TextToWrite:
+        """The text to write in file for edits, those it waits for: the one the last of them left, while the file holds a
+        text the log knows, else what it holds joined with what they changed in it; or why there is none: the two changed
+        the same lines, or the text they give does not work."""
+        path = self._on_disk(file)
+        now, text, known = text_on_disk(path), edits[-1].text_left(file), self._known(file)
         if now is None or text is None:
-            return TAKEN_AWAY
-        if not any(same_text(now, each) for each in known):
-            return CHANGED_OUTSIDE
-        try:
-            self.graph.file_texts.write_waiting(path, text if now in known else with_endings_of(text, now))
-        except OSError as refused:
-            return refused.strerror or str(refused)
-        return ""
-
-    def _joined_or_why(self, path: Path, file: str, edits: list[EditInLog]) -> str:
-        """Write the file at path with what it holds and what edits, those it waits for, changed in it, joined; empty
-        once that is done, else why it is not: the two changed the same lines, or the text they give does not work."""
-        now, tools = text_on_disk(path), edits[-1].text_left(file)
+            return _TextToWrite(why=TAKEN_AWAY)
+        if any(same_text(now, each) for each in known):
+            return _TextToWrite(text if now in known else with_endings_of(text, now))
         beginning = next(write.before for write in edits[0].writes if write.file == file)
-        joined, why_not = joined_or_why(path, beginning, tools, now)
+        joined, why_not = joined_or_why(path, beginning, text, now)
         if joined is None:
-            return f"{_OUTSIDE}, {why_not}"
+            return _TextToWrite(why=f"{_OUTSIDE}, {why_not}")
+        return _TextToWrite(with_endings_of(joined.text, now), joined=joined, names_left=joined.names_left(beginning, text))
+
+    def _written_or_why(self, path: Path, text: _TextToWrite, edits: list[EditInLog]) -> str:
+        """Write text at path for edits; empty once the file holds it, else why the system refuses it."""
         try:
-            self.graph.file_texts.write_waiting(path, with_endings_of(joined.text, now))
+            self.graph.file_texts.write_waiting(path, text.text)
         except OSError as refused:
             return refused.strerror or str(refused)
-        self._tell_names_left(path, edits, joined.names_left(beginning, tools))
+        self._tell_names_left(path, edits, text.names_left)
         return ""
 
     def _tell_names_left(self, path: Path, edits: list[EditInLog], left: dict[str, list[int]]) -> None:
@@ -268,8 +355,11 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         told = (edit.changes[-1] if edit.changes else None, Format.from_extension(Path(file).suffix).name, str(self._on_disk(file)), why)
         if why.startswith(_OTHER_BRANCH):
             return FileWaits(*told, "Nothing needs calling again.", "It is read as it is on disk until that branch is back, and written there then")
-        way_out = _WAYS_OUT.get(_OUTSIDE if why.startswith(_OUTSIDE) else why, "Close the program that has it open; nothing needs calling again.")
-        return FileWaits(*told, f"{way_out} To undo the edit in every file instead, call graph.discard with position={edit.changes[-1].position}." if edit.changes else way_out)
+        way_out = _WAYS_OUT.get(next((each for each in (_OUTSIDE, _TOGETHER) if why.startswith(each)), why), "Close the program that has it open; nothing needs calling again.")
+        with_it = sorted({each for each, edits in self._files.items() for one in edits if one.waits.get(each) == f"{_TOGETHER} {file}"})
+        if with_it:
+            return FileWaits(*told, _undoing(way_out, edit), f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}")
+        return FileWaits(*told, _undoing(way_out, edit))
 
     ## the files as the log names them
 
@@ -287,13 +377,21 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if not self._holds_any:
             return []
         file = self._named(path)
-        return [edit for edit in self._files.get(file, ()) if (edit.id, file) not in self._away]
+        return [edit for edit in self.graph.changes.waiting_at(file) if (edit.id, file) not in self._away]
 
     def _named(self, path: Path) -> str:
         return self.graph.file_in_log(Path(path).resolve())
 
     def _on_disk(self, file: str) -> Path:
         return Path(os.path.normpath(Path(self.graph.scope.folder) / file)).resolve()
+
+
+def _is_code(file: str) -> bool:
+    return Format.from_extension(Path(file).suffix).is_code
+
+
+def _undoing(way_out: str, edit: EditInLog) -> str:
+    return f"{way_out} To undo the edit in every file instead, call graph.discard with position={edit.changes[-1].position}." if edit.changes else way_out
 
 
 def _by_path(path: Path) -> str:

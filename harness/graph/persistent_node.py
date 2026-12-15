@@ -43,7 +43,7 @@ from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
+from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
@@ -1666,6 +1666,9 @@ class PersistentNode(ModelNode):
             return
         except NodeLeftAsItWas as left:
             self._told_failed(FailedWrite(change, format, left.file, str(left)), log)
+            return
+        except CodeFilesInConflict as conflict:
+            self._told_failed(FailedWrite(change, format, conflict.file, str(conflict)), log)
             return
         if not written:
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)

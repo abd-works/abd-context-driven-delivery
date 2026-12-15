@@ -2,21 +2,35 @@
 later changes of that file, and each change written meanwhile is written once (card 5ae6eb761302, issue 243: one change
 kept every later card edit of the repository waiting)."""
 
+import errno
+from unittest.mock import patch
+
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import NodeChange
+from harness.graph.persistent_node import PersistentNode
 from harness.graph.two_module_shop_spec_support import CART, CART_CARD, CART_CODE, CODE, TILL, TILL_CARD, TILL_CODE, VOUCHER, ShopOfTwoModules
 from harness.graph.write_failures import EditWaitsInChangeLog
 
 
 def _waiting_for_cart_card() -> ShopOfTwoModules:
-    """The shop with a member of Cart waiting for the markdown, a person having renamed its card by hand."""
+    """The shop with a member of Cart waiting for the markdown, whose write of its card failed."""
     shop = ShopOfTwoModules()
     shop.new_member(CART_CODE, CART, "open(): bool")
-    shop.by_hand(CART_CARD, "## Cart", "## Basket")
-    shop.new_member(CART_CODE, CART, "total(): int")
+    with patch.object(PersistentNode, "_lines_written_where_held", _markdown_failing(PersistentNode._lines_written_where_held)):
+        shop.new_member(CART_CODE, CART, "total(): int")
     return shop
+
+
+def _markdown_failing(written: object) -> object:
+    """written, failing for each write of a change in markdown."""
+    def failing(node: PersistentNode, format: str, change: object) -> bool:
+        if format == "markdown":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return written(node, format, change)
+
+    return failing
 
 
 def _times_written(shop: ShopOfTwoModules, *files: str) -> list[int]:
@@ -24,7 +38,7 @@ def _times_written(shop: ShopOfTwoModules, *files: str) -> list[int]:
     return [shop.text(file).count("total(") for file in files]
 
 
-with description("a change waiting for one model document, changed by hand"):
+with description("a change waiting for one model document, whose write failed"):
     with before.all:
         self.shop = _waiting_for_cart_card()
 
@@ -43,7 +57,7 @@ with description("a change waiting for one model document, changed by hand"):
             expect(self.waiting).to(equal([CART]))
 
         with it("should still tell why the first change waits"):
-            expect(self.told).to(contain("changed by hand"))
+            expect(self.told).to(contain("No space left on device"))
 
     with context("then that class given another member, named by its code"):
         with before.all:
@@ -60,12 +74,11 @@ with description("a change waiting for one model document, changed by hand"):
         with it("should write the other document's change no second time"):
             expect(self.written).to(equal([1, 1]))
 
-        with it("should still leave only the first change waiting"):
-            expect(self.waiting).to(equal([CART]))
+        with it("should write the change that waited, its card now one that can be written"):
+            expect((self.waiting, _times_written(self.shop, CART_CARD, CART_CODE))).to(equal(([], [1, 1])))
 
-    with context("then the person put the card back, and graph.synch called"):
+    with context("then graph.synch called, once the card can be written"):
         with before.all:
-            self.shop.by_hand(CART_CARD, "## Basket", "## Cart")
             self.shop.synched()
 
         with it("should hold each member once on its card and in its code"):
@@ -90,9 +103,8 @@ with description("a change waiting for a model document, then another class of t
     with it("should have it wait behind the first, and say so"):
         expect(self.refused).to(contain("has not written an earlier change"))
 
-    with context("then the person put the card back, and graph.synch called"):
+    with context("then graph.synch called, once the card can be written"):
         with before.all:
-            self.shop.by_hand(CART_CARD, "## Basket", "## Cart")
             self.shop.synched()
 
         with it("should write both changes once, in the order made, with nothing left waiting"):

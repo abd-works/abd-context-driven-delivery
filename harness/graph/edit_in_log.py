@@ -65,12 +65,12 @@ class FileWrite:
     def said(self) -> dict:
         """The write as a line of the log says it: the text before whole, and of the text after only the lines between
         those both texts begin and end with, so a story map of 380 KB with one line changed is kept once, not twice."""
-        said: dict = {"file": self.file, "before": _packed(self.before)}
+        said: dict = {"file": self.file, "before": packed(self.before)}
         if self.after is None or self.before is None:
-            said["after"] = _packed(self.after)
+            said["after"] = packed(self.after)
         else:
             head, tail, between = _between(self.before, self.after)
-            said["after"] = [head, tail, _packed(between)]
+            said["after"] = [head, tail, packed(between)]
         if self.folder_made:
             said["folder_made"] = self.folder_made
         if self.at:
@@ -79,12 +79,12 @@ class FileWrite:
 
     @classmethod
     def from_said(cls, said: dict) -> FileWrite:
-        before, after = _unpacked(said["before"]), said["after"]
+        before, after = unpacked(said["before"]), said["after"]
         if isinstance(after, list):
             lines, (head, tail, between) = before.splitlines(keepends=True), after
-            after = "".join(lines[:head]) + _unpacked(between) + "".join(lines[len(lines) - tail:])
+            after = "".join(lines[:head]) + unpacked(between) + "".join(lines[len(lines) - tail:])
         else:
-            after = _unpacked(after)
+            after = unpacked(after)
         return cls(str(said["file"]), before, after, str(said.get("folder_made", "")), int(said.get("at", 0)))
 
 
@@ -99,11 +99,11 @@ def _between(before: str, after: str) -> tuple[int, int, str]:
     return head, tail, "".join(now[head:len(now) - tail])
 
 
-def _packed(text: str | None) -> str | None:
+def packed(text: str | None) -> str | None:
     return None if text is None else base64.b64encode(zlib.compress(text.encode("utf-8", LOSSLESS), 1)).decode("ascii")
 
 
-def _unpacked(packed: str | None) -> str | None:
+def unpacked(packed: str | None) -> str | None:
     return None if packed is None else zlib.decompress(base64.b64decode(packed)).decode("utf-8", LOSSLESS)
 
 
@@ -166,6 +166,8 @@ class EditInLog:
     writes: list[FileWrite] = field(default_factory=list)
     places: list[str] = field(default_factory=list)
     waits: dict[str, str] = field(default_factory=dict)
+    # The code files whose new text is in the log alone until the edit is over, when all are written or all wait.
+    held: set[str] = field(default_factory=set)
     later: dict[str, str] = field(default_factory=dict)
     left: list[str] = field(default_factory=list)
     undoes: tuple[str, list[int]] | None = None

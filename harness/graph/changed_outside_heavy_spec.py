@@ -3,6 +3,7 @@ names. Every screen shows the tool's edit, before and after the cdd server start
 written over; and what joins is joined (card 8821c7a75dd6)."""
 
 import json
+from unittest.mock import patch
 
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
@@ -13,6 +14,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.session_graph import SessionGraph
 from space.session.spec_support.throwaway_project import SERVED_SESSIONS, ThrowawayProject
 
 MAP = ".context/story-map.md"
@@ -230,3 +232,29 @@ with description("a story test a person changed by hand, whose scenarios file a 
 
         with it("should leave the person's words in the story test"):
             expect(self.shop.headings(STORY_TEST, "then(")).to(equal(['        with then("the cart holds one gift"):']))
+
+
+with description("a story map and its scenarios file open in an editor while tools edit them, then saved as they were opened") as self:
+    with before.all:
+        self.shop, self.told = HandEditedShop(), []
+        self.shop.scenarios_opened()
+        with patch.object(SessionGraph, "_told", lambda _, said, context, chat="": self.told.append(said)):
+            self.shop.call("story.edit_description", file=MAP, read_path=_SUB_EPIC + "empty-cart", description="Leaves the cart empty.")
+            self.shop.call("epic.new_story", file=MAP, read_path="sell-books/fill-cart", name="Shopper --> Count Books")
+            self.shop.call("scenario.rename", file=SCENARIOS, read_path=ADD_BOOK + "/add-one-book", name="Add one novel")
+            for file in (MAP, SCENARIOS):
+                (self.shop.root / file).write_text(FILES[file], encoding="utf-8")
+            self.shop.call("story-map.show", file=MAP)
+            self.shop.call("story-map.show", file=MAP)
+            self.shop.server_started_again()
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should leave the files as they were saved, and show them so"):
+        expect([self.shop.text(file) for file in (MAP, SCENARIOS)]).to(equal([FILES[MAP], FILES[SCENARIOS]]))
+        expect(self.shop.story_names()).to(equal(["Add Book", "Empty Cart", "Pay By Card"]))
+
+    with it("should tell the chat once, naming each edit, also once the server started again"):
+        expect(len(self.told)).to(equal(1))
+        expect(self.told[0]).to(contain("edit_description", "new_story", "Count Books", "Add one novel", MAP, SCENARIOS))
