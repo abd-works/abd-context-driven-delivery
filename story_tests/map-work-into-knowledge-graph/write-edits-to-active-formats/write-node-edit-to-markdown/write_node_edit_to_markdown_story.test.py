@@ -182,7 +182,7 @@ with story("Write Node Edit To Markdown"):
         with then("harness/graph/.context/change-log-persistence-model.md holds the new name on the class ChangeLog's own lines"):
             expect(self.project.written.splitlines()[2]).to(equal("## ChangeJournal"))
         with and_("every other line of harness/graph/.context/change-log-persistence-model.md is as it was"):
-            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeJournal")]))
+            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeJournal"), ("The session's record of every edit, see [ChangeLog](#changelog).", "The session's record of every edit, see [ChangeJournal](#changejournal).")]))
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 

@@ -18,7 +18,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass
+from cdd_guidance.practices.clean_engineering.model.base_class_model import CardListsNoMembers
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
@@ -892,14 +892,14 @@ with description("an operation a card lists with no line of dashes above it, ren
         try:
             project.call("ooad-class.rename_member", file="tools/work/.context/work-model.md", read_path="tools/work/job", member="tools/work/job/run", name="go")
             self.refused = ""
-        except MemberNotOnClass as refused:
+        except CardListsNoMembers as refused:
             self.refused = str(refused)
 
     with after.all:
         _projects_closed()
 
     with it("should refuse, naming the line and what the card lacks"):
-        expect(self.refused).to(contain("its card writes `+ run(): None` with no `------` above it"))
+        expect(self.refused).to(contain("+ run(): None has no `------` above it"))
 
 
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read

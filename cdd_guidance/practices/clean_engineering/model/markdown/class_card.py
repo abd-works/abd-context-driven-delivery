@@ -367,7 +367,14 @@ class ClassCardLines(HeadingNodeLines):
         rest = under[ClassCard(under).description_length:]
         paragraph = ["", *description.strip().splitlines()] if description.strip() else []
         ending = [""] * (len(under) - len(without_blank_end(under)))
-        self.write_over([heading, *paragraph, *(["", *rest] if rest else ending)])
+        self._written_over([heading, *paragraph, *(["", *rest] if rest else ending)])
+
+    def _written_over(self, lines: List[str]) -> None:
+        """Write lines in place of the card's own, moving each member of the card by the lines put in or taken out above
+        it: its lines written over as one block would leave every member where it was (card e8ba6f4fecb3)."""
+        start, end = self._span
+        held, ending = self._file_lines, self._texts.new_line(self._path)
+        self.rewrite_file("".join([*held[: start - 1], *(f"{line}{ending}" for line in lines), *held[end:]]))
 
 
 def _operation_lines(operation: Operation) -> List[str]:

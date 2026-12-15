@@ -355,7 +355,7 @@ _RULE, _RULE_FILE, _RULE_CARD = "till/rule", "till/rule.py", "till/.context/till
 _RETYPED = {
     "till/line.py": "class Line:\n    def __init__(self, n: int) -> None:\n        self.n = n\n\n\nclass Coin:\n    def __init__(self, n: int) -> None:\n        self.n = n\n",
     _RULE_FILE: "from till.line import Coin, Line\n\n\nclass Rule:\n    def holds(self, line: int) -> int:\n        return line\n",
-    _RULE_CARD: "# Till\n\n**module:** till\n\n## Rule\n\n+ holds(line: int): int\n",
+    _RULE_CARD: "# Till\n\n**module:** till\n\n## Rule\n\n------\n----\n+ holds(line: int): int\n",
 }
 
 

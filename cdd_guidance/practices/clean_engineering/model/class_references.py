@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
+from harness.annotations.name import Name
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_sources import GraphSources
+from harness.graph.skipped_folders import WALKS, scanned_files
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
@@ -27,6 +29,9 @@ if TYPE_CHECKING:
 _CLEAN_ENGINEERING = "clean_engineering"
 # The file of a spec or a test, by its name without its ending.
 _TEST_FILE = re.compile(r"(?:_spec|[._](?:spec|test))$")
+# The line above a card's members, and a member's line.
+_SECTIONS = re.compile(r"-{6}\s*$")
+_LISTED = re.compile(r"\s*[+#~]\s*(?:<<[^>]*>>\s*)?(?P<name>[\w$]+)\s*[:(]")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
 # Where code says what a name is: `name: hint`, `name = what it is given`, `name(...) -> what it answers`.
 _TYPED = re.compile(r"\b(?P<name>[A-Za-z_$][\w$]*)(?=[?!]?\s*(?::(?!:)\s*(?P<hint>[^\n,)=]+(?:\[[^\]\n]*\])?)|=(?![=>])\s*(?P<given>[^\n]+)|\((?:[^()]|\([^()]*\))*\)\s*(?:->|:)\s*(?P<answered>[^\n{]+)))")
@@ -290,6 +295,22 @@ class ClassReferences:
                     found.append(f"{self.relative(path)} line {at}: {line.strip()}")
         return found
 
+    def listed_above_sections(self, member: str = "") -> list[str]:
+        """Each line of the class's own card that writes member, or any member but the constructor when none is asked
+        for, with no `------` above it, as `work/.context/job-model.md line 4: + run(): None`: a card lists its members
+        under that line, so these are read as none, and no edit writes them."""
+        place = self.card
+        if place is None:
+            return []
+        found = []
+        for at, line in enumerate(self.document_lines(self.file_at(place.file))[place.line : place.end_line or None], place.line + 1):
+            listed = _LISTED.match(line)
+            if line.startswith("#") or _SECTIONS.match(line):
+                break
+            if listed is not None and (listed["name"] == member if member else listed["name"] != self._node.name):
+                found.append(f"{place.file} line {at}: {line.strip()}")
+        return found
+
     def _is_another_card(self, path: Path, at: int, name: str) -> bool:
         """Whether the card headed at that line of path, for a class called name, is the class's and not one the graph
         holds: a card it holds is this class's own, or another class's of that name, and so is one in a module whose
@@ -318,6 +339,12 @@ class ClassReferences:
 
         return [path for path in GraphSources(self._persisted_on).files if path.name.endswith(MODEL_DOCUMENT_ENDING)]
 
+    def documents_writing(self, writing: re.Pattern[str]) -> list[Path]:
+        """Every markdown document of the project, whether a practice reads it or not, whose text writing finds."""
+        with WALKS.walked_once():
+            documents = scanned_files(self._root, {".md"}, entering_context=True)
+        return [path for path in documents if writing.search(self.text_of(path))]
+
     @property
     def nodes_named(self) -> "list[Node]":
         """The class's node, and for a node of another practice a class of the code is, that class's."""
@@ -336,6 +363,27 @@ class ClassReferences:
     def classes_named(self, name: str) -> "list[Node]":
         """Every class of the code or of a card called name."""
         return self.code_index.classes_named(name) if self.code_index is not None else []
+
+    def classes_called(self, name: str) -> "list[Node]":
+        """Every class of the code or of a card called name, a graph opened by names having read the files that declare
+        one."""
+        self.read(self.file_at(file) for file in self.files_declaring(name)) if self.is_opened_by_names else None
+        return self.classes_named(name)
+
+    def classes_it_is(self, node: "Node") -> "list[Node]":
+        """The class of the code or of a card that node, of another practice, is."""
+        return [edge.child for edge in self._persisted_on.edges.from_parent(_IS_A, node)]
+
+    def cards_read(self, headed: "set[tuple[Path, int]]") -> None:
+        """Have a graph opened by names read each document of headed, the headings of cards by document and line, with the
+        code that declares the classes these card."""
+        self.read(sorted({document for document, _line in headed}))
+        if self._clean_engineering is None:
+            return
+        for document in {document for document, _line in headed}:
+            lines = self.document_lines(document)
+            carded = {word for at in (line for each, line in headed if each == document) for word in _WORD.findall(lines[at - 1])[:1]}
+            self.read(self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded}))
 
     def document_lines(self, path: Path) -> list[str]:
         """The lines of the model document at path, as the graph's edits leave them, a batch's still held among them."""
