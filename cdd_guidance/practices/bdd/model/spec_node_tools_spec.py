@@ -225,6 +225,14 @@ def _edit_made(edit, written: dict[str, str], gone: tuple[str, ...] | list[str] 
         shop.removed()
 
 
+def _made_while_writes_held(shop: SpecsOnGraph, edit):
+    """What edit answers, made while the shop's graph holds every write until it ends, as graph.batch holds them."""
+    # Mamba reads a `with` whose call is on an attribute as a block of its own, so the holding is named first.
+    writes_held = shop.practice.reading.graph.file_texts.held()
+    with writes_held:
+        return edit()
+
+
 def _unlike(made: dict[str, tuple[list[str], list[str]]], which: int) -> dict[str, list[str]]:
     """The edits of made that left something, each with what: its files unlike the table, or the graph unlike a read."""
     return {change: left[which] for change, left in made.items() if left[which]}
@@ -328,6 +336,25 @@ with description("the specs of a shop, edited by BDD's node tools"):
 
         with it("should leave the files as they were"):
             expect([self.shop.text_of(file) for file in (CART_SPEC, CART_REALIZATION)]).to(equal([FILES[CART_SPEC], FILES[CART_REALIZATION]]))
+
+    # graph.batch holds every write until its last edit, so a new spec's file is not yet on disk when the graph reads it
+    # (card 000a78a7ea66: spec.new_spec in a batch answered StopIteration and still wrote the file).
+    with context("with a spec file added while a batch holds its writes"):
+        with before.all:
+            self.shop = SpecsOnGraph()
+            self.answered = _made_while_writes_held(self.shop, lambda: self.shop.standing(BddModel, "cart").new_spec("shop/till_spec.py", "a till"))
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should answer the spec it was asked of"):
+            expect(self.answered.name).to(equal("cart"))
+
+        with it("should hold the new spec and its describe on the graph"):
+            expect(self.shop.names_held("till-spec")).to(equal(["a till"]))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(self.shop.behind).to(equal([]))
 
     with context("asked for a spec file that cannot be one"):
         with before.all:
