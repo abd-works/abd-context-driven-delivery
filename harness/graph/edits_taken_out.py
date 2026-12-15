@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.file_lines import long_path
 from harness.graph.files_waiting import text_on_disk
 from harness.graph.lines_of_edits import LinesOfEdit
 from harness.process.whole_path import whole_path
@@ -50,6 +51,8 @@ class EditsTakenOut:
         self._one_at_a_time = threading.Lock()
         # The files read since they were last looked at.
         self._read: set[str] = set()
+        # The time and size of each file as it was last looked at.
+        self._looked_at: dict[str, tuple[int, int] | None] = {}
 
     def were_read(self, files: Iterable[Path]) -> None:
         """Look at each of files tools edited, now or once the edit being made is over."""
@@ -64,6 +67,14 @@ class EditsTakenOut:
         log = self._log
         if log is not None:
             self._read.update(log.files_with_lines)
+            self.told()
+
+    def after_edit(self) -> None:
+        """Look at each file tools edited that changed since it was last looked at, once an edit is over: nothing reads
+        an old copy saved beside it until a screen shows the file, and a chat editing on hears of it now."""
+        log = self._log
+        if log is not None:
+            self._read.update(file for file in log.files_with_lines if self._stamp_of(file) != self._looked_at.get(file))
             self.told()
 
     def told(self) -> None:
@@ -86,7 +97,8 @@ class EditsTakenOut:
         out, branch, waiting = [], self._graph.files_waiting.branch, log.files_waiting
         for file in sorted(files - set(waiting)):
             try:
-                now = text_on_disk(Path(os.path.normpath(Path(self._graph.scope.folder) / file)))
+                self._looked_at[file] = self._stamp_of(file)
+                now = text_on_disk(self._on_disk(file))
             except PermissionError:
                 # Another program holds it open: it is looked at with the next file read.
                 self._read.add(file)
@@ -94,6 +106,16 @@ class EditsTakenOut:
             if now is not None:
                 out += log.taken_out_of(file, now, branch)
         return out
+
+    def _on_disk(self, file: str) -> Path:
+        return Path(os.path.normpath(Path(self._graph.scope.folder) / file))
+
+    def _stamp_of(self, file: str) -> tuple[int, int] | None:
+        try:
+            status = os.stat(long_path(self._on_disk(file)))
+        except OSError:
+            return None
+        return status.st_mtime_ns, status.st_size
 
     @property
     def _log(self) -> ChangeLog | None:

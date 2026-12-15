@@ -83,6 +83,24 @@ with description("a file somebody saves after tools edited it") as self:
             moved, unmoved = self.map.text, self.map.text.replace("### (S) Shopper --> Empty Cart\n\nLeaves the cart empty.\n\n### (S) Shopper --> Add Novel\n\nAdds one book.\n", "### (S) Shopper --> Add Novel\n\nAdds one book.\n\n### (S) Shopper --> Empty Cart\n\nLeaves the cart empty.\n")
             expect((self.map.taken_out_by(moved), self.map.taken_out_by(unmoved))).to(equal(([], ["move"])))
 
+    # An editor's save of an old copy often holds new words of the person's where the tool added its own: at the end.
+    with context("whose last lines a tool added"):
+        with before.each:
+            self.map = _EditedMap()
+            self.map.edit("add last", "Pays the order.\n", "Pays the order.\n\n### (S) Shopper --> Print Receipt\n\nPrints what was paid.\n")
+
+        with it("should have taken them out, from an old copy with other words at its end"):
+            expect(self.map.taken_out_by(_MAP + "\nA note.\n")).to(equal(["add last"]))
+
+        with it("should not have taken them out once somebody wrote them again in other words"):
+            expect(self.map.taken_out_by(self.map.text.replace("### (S) Shopper --> Print Receipt\n\nPrints what was paid.", "### (S) Clerk --> Print Receipt Twice\n\nPrints it."))).to(be_empty)
+
+    with context("from an old copy, which a tool edited since"):
+        with it("should have taken out each edit that copy was without, and not the one made on it"):
+            self.map.text = _MAP
+            self.map.edit("on the old copy", "Pays the order.", "Pays it.")
+            expect(self.map.taken_out_by(self.map.text)).to(equal(["rename", "describe", "add", "remove"]))
+
     with context("on another branch than the edits were made on"):
         with it("should have taken out none, since the branch holds its own text"):
             expect(self.map.taken_out_by(_MAP, "fix-cart")).to(be_empty)

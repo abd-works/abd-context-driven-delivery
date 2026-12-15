@@ -3267,7 +3267,8 @@ class Graph(GraphExplorer):
         applies: the Graph app's whole load, with no folder or practice named by the caller. It holds the nodes
         ``load_files`` gives for the same files, each node's file named from the project's root. A session's graph holds
         every practice the session has, and shows only those switched on (``graph.practices.shown``), so a practice
-        turned off is not read here and offers no tree, no roots, and no filter choice. A practice no session works in
+        turned off offers no tree, no roots, and no filter choice. Made again, the load reads only the files changed or
+        added since, and an edit made after it leaves the graph holding what it gave. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
         return self.reads.practice_roots(_builds_apart(call))
 

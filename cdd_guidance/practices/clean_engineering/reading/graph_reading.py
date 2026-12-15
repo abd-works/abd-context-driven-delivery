@@ -513,6 +513,8 @@ class CodeIndex:
         # The code files' texts, for a reading of no graph, and the classes a file's text imports, kept from one read to
         # the next: a refresh asks them of every file the graph holds, and a file is read again only when it changed since.
         self._own_kept_files = KeptCodeFiles()
+        # Whether a package's `__init__.py` that no read took still passes on what it imports (*CodeApart*).
+        self.follows_files_not_read = False
         self._kept_imports = KeptReads(self._imports_read)
         # What each file declares at its top, and the names it imports from outside the code, kept by its path from one
         # read to the next while its text stays the same: each after-edit check worked them out again for every test
@@ -623,6 +625,11 @@ class CodeIndex:
                 folder.set_fact("imported_classes_by_file", {**kept, relative: sorted(references)})
                 self._imports = None
                 self._files.pop(relative, None)
+
+    def follows_imports_of(self, relative: str) -> bool:
+        """Whether an import is followed through the file at relative to the class it passes on: one the read keeps the
+        imports of, or, for a graph of some files alone, any, as its text writes them."""
+        return self.follows_files_not_read or self.has_imports(relative)
 
     def has_imports(self, relative: str) -> bool:
         """Whether the read keeps the imports of the file at relative, as it does for each production file it read."""

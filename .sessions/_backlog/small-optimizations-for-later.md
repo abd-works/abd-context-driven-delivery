@@ -18,11 +18,24 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
 
+**Cases no real code holds, or one or two places do** (counted 2026-12-15)
+- Moving a module neither rewrites nor names a Python import continued with a backslash, or written on the line of its `if`. None in real code.
+- Renaming or editing an example of an outline tested in both Python and TypeScript leaves the TypeScript file waiting or on the old name. One real outline.
+
+**Renaming a member whose name is used in more than 100 files**
+- CodePlace.line takes about 49 seconds and Graph.reads over 75, at 410fc1ca1. An ordinary member takes 6 to 8.
+
 **Move common graph logic out of the practices and into the knowledge graph** (the person, 2026-12-15: put on the Backlog; larger than the rest of this list)
 - Remembering what things were called before an edit is common graph logic. Today the graph keeps the old name of the node edited, and asks each practice for the others (`names_before_edit` in harness/graph/persistent_node.py), which answers nothing unless the practice fills it in. A forgotten case then fails without saying so. Wanted: the graph takes the picture from before every edit itself, and a practice only says how its format writes a name.
 - A file changed by hand on the same words as an edit is handled three ways: Class tools wait and tell the person once, Stories refuses, DDD refuses and names no way out. Wanted: one way, in the graph.
 - The check after a write that names each line still holding the old name exists for domain events only (EventMentions, cdd_guidance/practices/ddd/model/event_mentions.py). Wanted: in the graph, for every kind.
 - By a pattern search, not by reading each function, about 17% of the practices' function lines (8,700 of 50,000) handle graph nodes, places or file lines: Stories 17%, Clean Engineering 14%, DDD 31%, UX 14%, BDD 26%. Some of it belongs to the practices.
+- What a first look found (2026-12-15, stopped early, at e5844e820): the faults followed to their lines sit in cases this repository holds once or never, and the common cases run were right, so faults alone do not justify a new way of writing. The reason to do this is the repeated code it would delete, which is not yet proven.
+  - Cause read and reproduced: a write that finds nothing to change counts as written (`write_in`, `_rendered_in`, `_nothing_to_write_in`, `_code_renamed` in persistent_node.py, `rendered_in_code` in stories/model/story_map.py). Renaming an outline tested in Python and TypeScript leaves the TypeScript file on the old name, with nothing said; one real outline is in both.
+  - Suspected only: each tool searches for where a name is used in its own way; the open graph is patched by hand after a write; a node's lines are worked out twice, by the reader and the writer.
+  - To the graph: `names_before_edit` (base_class_model.py, story_map.py), the general half of stories/model/moved_in_graph.py, written_in_every.py. By their headers only: sections_in_graph.py, story_files_moved_in_graph.py, story_section_moved_in_graph.py, links_followed.py, ddd/reading/context_file_links.py.
+  - To the shared code reading, by their headers only: class_references.py, code_names.py, names_left.py, member_reads.py, member_callers.py, the import part of moved_folder.py. EventMentions needs names_left.py moved first.
+  - Steps: 1) the graph keeps the picture from before every edit, and `names_before_edit` goes; 2) a write answers "written", "holds nothing of this node" or "not found"; 3) the graph is updated once, after all files; 4) each written file is read back before the answer; 5) practices move over one at a time. Steps 1 and 2 can stand alone. Not worked out: how long reading back takes, the classes, how much code goes.
 
 **Memory**
 - The server holds 500 to 970 MB for each open repository, limit 500 MB.

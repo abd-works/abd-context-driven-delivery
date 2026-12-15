@@ -5,14 +5,17 @@ copy from an editor, which takes out every edit made since the copy was opened, 
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cached_property
 
 from harness.graph.edit_in_log import packed, plain_text, unpacked
 
 # How long an edit's lines are kept: an editor left open overnight still has the copy of the day before.
 _KEPT_SECONDS = 24 * 60 * 60
+_WORD = re.compile(r"\w+")
 
 
 class TextLines:
@@ -23,6 +26,10 @@ class TextLines:
         lines = [line for line in map(str.rstrip, plain_text(text).split("\n")) if line]
         self.lines = frozenset(lines)
         self.pairs = frozenset(zip(["", *lines], [*lines, ""]))
+
+    @cached_property
+    def words(self) -> frozenset[str]:
+        return frozenset(word for line in self.lines for word in _WORD.findall(line))
 
 
 @dataclass
@@ -43,12 +50,15 @@ class LinesOfEdit:
     gone_pairs: frozenset[tuple[str, str]] = frozenset()
     took_file: bool = False
     over: str = ""
+    # The words only the edit brought, kept of one that put lines in and took none out.
+    words: frozenset[str] = frozenset()
 
     @classmethod
     def between(cls, edit: str, file: str, said: str, branch: str, before: TextLines, after: TextLines | None) -> LinesOfEdit:
         if after is None:
             return cls(edit, file, said, branch, time.time(), took_file=True)
-        return cls(edit, file, said, branch, time.time(), after.lines - before.lines, before.lines - after.lines, after.pairs - before.pairs, before.pairs - after.pairs)
+        return cls(edit, file, said, branch, time.time(), after.lines - before.lines, before.lines - after.lines, after.pairs - before.pairs, before.pairs - after.pairs,
+                   words=after.words - before.words if before.lines <= after.lines else frozenset())
 
     @property
     def is_empty(self) -> bool:
@@ -64,21 +74,27 @@ class LinesOfEdit:
 
     def is_undone_in(self, text: TextLines) -> bool:
         """Whether text has none of what the edit brought and is as it was before it again: two lines follow each other
-        that the edit parted, or a line it took away is back."""
-        return not self.is_in(text) and (self.took_file or not (self.gone.isdisjoint(text.lines) and self.gone_pairs.isdisjoint(text.pairs)))
+        that the edit parted, or a line it took away is back. Of lines it put at the start or the end of the file, where
+        somebody else's may stand in text, none of the words they brought are left."""
+        if self.is_in(text):
+            return False
+        if self.took_file or not (self.gone.isdisjoint(text.lines) and self.gone_pairs.isdisjoint(text.pairs)):
+            return True
+        return bool(self.words) and self.words.isdisjoint(text.words) and any("" in pair and not text.lines.isdisjoint(pair) for pair in self.gone_pairs)
 
     ## as the log keeps it
 
     @property
     def record(self) -> dict:
-        lines = json.dumps([sorted(self.new), sorted(self.gone), sorted(self.new_pairs), sorted(self.gone_pairs)], ensure_ascii=False)
+        lines = json.dumps([sorted(self.new), sorted(self.gone), sorted(self.new_pairs), sorted(self.gone_pairs), sorted(self.words)], ensure_ascii=False)
         return {"said": self.said, "branch": self.branch, "at": self.at, "lines": packed(lines), **({"took_file": True} if self.took_file else {}), **({"written_over_by": self.over} if self.over else {})}
 
     @classmethod
     def from_record(cls, edit: str, file: str, record: dict) -> LinesOfEdit:
-        new, gone, new_pairs, gone_pairs = json.loads(unpacked(record["lines"]))
+        new, gone, new_pairs, gone_pairs, *words = json.loads(unpacked(record["lines"]))
         return cls(edit, file, str(record["said"]), str(record["branch"]), float(record["at"]), frozenset(new), frozenset(gone),
-                   frozenset(map(tuple, new_pairs)), frozenset(map(tuple, gone_pairs)), bool(record.get("took_file")), str(record.get("written_over_by", "")))
+                   frozenset(map(tuple, new_pairs)), frozenset(map(tuple, gone_pairs)), bool(record.get("took_file")), str(record.get("written_over_by", "")),
+                   frozenset(words[0] if words else ()))
 
 
 class LinesOfEdits:
@@ -90,16 +106,17 @@ class LinesOfEdits:
 
     def wrote(self, edit: str, file: str, said: str, branch: str, before: str | None, after: str | None) -> str | None:
         """Keep what edit, made for the changes said names, changed in file, from before to after; an edit it undid there
-        leaves with it, as once a class is renamed back. None when it changed no line and undid no edit, as one that makes
+        leaves with it, as once a class is renamed back. One that before was without already was taken out by somebody's
+        save, not by this edit, so it stays to be told (``taken_out``). None when it changed no line and undid no edit, as one that makes
         an empty file taken away before does. A file it made is nobody's old
         copy, and one that names no change, as one that takes another back, is kept none of."""
         held = [each for each in self._by_file.get(file, ()) if each.is_kept]
         was, now = TextLines(before or ""), TextLines(after) if after is not None else None
         made = LinesOfEdit.between(edit, file, said, branch, was, now)
-        undone = [each.edit for each in held if now is not None and each.is_undone_in(now)]
+        undone = [each.edit for each in held if now is not None and each.is_undone_in(now) and not (before is not None and each.is_undone_in(was))]
         if made.is_empty and not undone:
             return None
-        over = [each.edit for each in held if now is not None and each.edit not in undone and not each.over and not each.is_in(now)]
+        over = [each.edit for each in held if now is not None and each.edit not in undone and not each.over and each.is_in(was) and not each.is_in(now)]
         line = {"lines_of": edit, "file": file, "undone": undone, "over": over, **(made.record if said and before is not None and not made.is_empty else {})}
         self.take(line)
         return json.dumps(line, ensure_ascii=False)

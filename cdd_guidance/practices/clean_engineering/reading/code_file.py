@@ -644,7 +644,7 @@ class CodeFile:
         if found is not None:
             return found
         for path in sorted(imported):
-            if path not in seen and self._index.has_imports(path):
+            if path not in seen and self._index.follows_imports_of(path):
                 found = self._index.file(path)._passed_on(candidates, name, seen | {path})
                 if found is not None:
                     return found

@@ -18,6 +18,7 @@ from harness.graph.skipped_folders import CONTEXT_FOLDER, WALKS, scanned_files
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
 
 _SCRIPTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"})
 # The files that hold code of a class, whether a read of the graph reads them or not.
@@ -47,8 +48,10 @@ class NamesLeft:
     what they mean by the name: settled are the lines, by file, that name another class's, or that the answer tells
     already."""
 
-    def __init__(self, references: "ClassReferences", old: str, owners: Iterable[str], settled: dict[Path, set[int]]) -> None:
+    def __init__(self, references: "ClassReferences", old: str, owners: Iterable[str], settled: dict[Path, set[int]], code_index: "CodeIndex | None" = None) -> None:
         self._references = references
+        # The classes and members of the code: those read to find the callers, else those the graph holds.
+        self._code_index = code_index or references.code_index
         self._old = old
         self._owners = list(dict.fromkeys(owners))
         self._is_class = old == self._owners[0]
@@ -209,7 +212,7 @@ class NamesLeft:
         of owners."""
         if called in self._owners or not called:
             return False
-        index = self._references.code_index
+        index = self._code_index
         return index is not None and bool(index.classes_named(called) or index.members_named(called))
 
     def _written_at(self, at: int, line: str, found: re.Match) -> Mention:

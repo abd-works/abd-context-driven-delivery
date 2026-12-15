@@ -1340,6 +1340,7 @@ class DomainEvent(DomainNode, Property):
 
         def taken() -> None:
             NodeNames(node.practice.reading.in_graph).call(node, name)
+            self.name = name
 
         return self.event_edited("rename", lambda event: event.renamed(name), taken, ClassRenamedInCode(node, name))
 
