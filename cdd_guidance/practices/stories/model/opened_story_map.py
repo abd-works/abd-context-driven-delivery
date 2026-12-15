@@ -33,6 +33,7 @@ from cdd_guidance.practices.stories.model.scenarios_file_joined import Scenarios
 from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
+from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
@@ -115,6 +116,9 @@ class OpenedStoryMap(OpenedSections):
         self._names_shown: list[tuple[str, str]] = []
         # Whether the map was last shown once an edit saved it, and kept for the next call (*MapsKeptAfterEdits*).
         self._kept_after_save = False
+        # What a move of a story's scenarios left in the scenarios file they left, and why, as its answer says it
+        # (``scenarios_moved_to``); empty when it left nothing.
+        self.text_left = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -544,7 +548,8 @@ class OpenedStoryMap(OpenedSections):
         with what the file it left writes above its stories that the section links (*StorySectionMoved* ``joined_to``),
         or as the story's own file when file is not there yet; have the knowledge graph take the move in place
         (*StorySectionMovedInGraph*) and answer the map as it then holds it. A file the move leaves heading no story is
-        joined to file (``_scenarios_file_joined``). Refused (*StoryMapEditRefused*), before any line is written, when
+        joined to file (``_scenarios_file_joined``); one that writes text file has no place for stays, and the map
+        answered names it and that text (``text_left``). Refused (*StoryMapEditRefused*), before any line is written, when
         file is no scenarios file in those folders or no other file there heads the story; and (*OwnLinesNotWritten*)
         when one heads it at no line."""
         into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
@@ -559,18 +564,22 @@ class OpenedStoryMap(OpenedSections):
         for heading in headed:
             self._story_section_moved(story, heading, (story.read_path.rpartition("/")[0], story.read_path, story.read_path), into)
         root = Path(self._practice.reading.in_graph.source_root)
-        for left in dict.fromkeys(file for file, _line in headed):
-            self._scenarios_file_joined(root / left, into)
-        return self._shown_as_held()
+        kept = [self._scenarios_file_joined(root / left, into) for left in dict.fromkeys(file for file, _line in headed)]
+        self.text_left = " ".join(said for said in kept if said)
+        # What is left is said by the answer of this move alone, so the map is not kept for the next call.
+        return self._made_from_graph() if self.text_left else self._shown_as_held()
 
-    def _scenarios_file_joined(self, left: Path, into: Path) -> None:
-        """Take left, a scenarios file a move of scenarios into into left heading no story, off the disk, and give each
+    def _scenarios_file_joined(self, left: Path, into: Path) -> str:
+        """Take left, a scenarios file a move of scenarios into into left heading no story, off the disk, once into writes
+        the text left still wrote (``_text_left_put_in``), and give each
         story test of its folder named for it into's name, naming into where it named left (*ScenariosFileJoined*);
         have the knowledge graph take both in place, reading nothing again (*StoryFilesMovedInGraph*). A file still
-        heading a story is left as it is."""
+        heading a story is left as it is, and so is one writing text that has no place in into, which is answered."""
         texts = self._session.graph.file_texts
         if not heads_no_story("".join(texts.of(left))):
-            return
+            return ""
+        if kept := self._text_left_put_in(left, into):
+            return kept
         # A write of left still held would put it back once the writes held are made.
         texts.write_held()
         joined = ScenariosFileJoined(left, into)
@@ -584,6 +593,24 @@ class OpenedStoryMap(OpenedSections):
             long_path(old).unlink()
         long_path(left).unlink()
         self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
+        return ""
+
+    def _text_left_put_in(self, left: Path, into: Path) -> str:
+        """Have into write, above its stories, each text left, heading no story now, writes that into does not
+        (*TextLeftInScenariosFile*), every node of into below it moved by as many lines. Text with no place in into
+        is put nowhere, left keeping all it writes: what the person is told of it then, empty when none is kept. A
+        file in the story's own folder has a place for none, since what left writes is its whole sub-epic's."""
+        texts, in_graph = self._session.graph.file_texts, self._practice.reading.in_graph
+        text = TextLeftInScenariosFile("".join(texts.of(left)), "".join(texts.of(into)))
+        files = [self._session.paths.from_project(file) for file in (left, into)]
+        in_one_folder = left.resolve().parent == into.resolve().parent
+        if kept := text.with_no_place if in_one_folder else [*text.with_no_place, *text.put_in]:
+            return f"{files[0]} heads no story now and is kept, since it still writes text {files[1]} has no place for: {'; '.join(kept)}. Put that text where it belongs, then delete the file."
+        into_node = in_graph.file_node(self._named_in_graph(into.resolve()))
+        for start, end, lines in text.changes:
+            held = list(texts.of(into))
+            NodeLines(into_node, texts).rewrite_file("".join([*held[:start], *lines, *held[end:]]))
+        return ""
 
     def _sub_epic_folders(self, story: StoryNode) -> tuple[Path, ...]:
         """The folders under story_tests that keep story's scenarios files: its sub-epic's, and its own under it."""
@@ -1522,6 +1549,7 @@ class UnopenedStoryMap:
 
     file = ""
     refusal = "it was opened from no file"
+    text_left = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:

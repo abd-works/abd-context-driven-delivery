@@ -12,14 +12,15 @@ from pathlib import Path
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES
 
 # A heading of a story, or of a scenario a story's own file writes under no story heading.
-_STORY_OR_SCENARIO = re.compile(r"^#{1,6}\s+(Story(?!\s+Background\b)|Scenario|Scenario Outline)\s*[:\-]", re.IGNORECASE | re.MULTILINE)
+STORY_OR_SCENARIO = re.compile(r"^#{1,6}\s+(Story(?!\s+Background\b)|Scenario|Scenario Outline)\s*[:\-]", re.IGNORECASE | re.MULTILINE)
 _FENCED = re.compile(r"^\s*(```|~~~).*?^\s*(```|~~~)", re.MULTILINE | re.DOTALL)
 
 
 def heads_no_story(text: str) -> bool:
     """Whether text, a markdown scenarios file, heads no story and no scenario outside a fenced block: what is left of a
-    file whose last story's scenarios moved out, such as its sub-epic's heading, domain terms and Examples."""
-    return _STORY_OR_SCENARIO.search(_FENCED.sub("", text)) is None
+    file whose last story's scenarios moved out, such as its sub-epic's heading, domain terms and Examples, which go to
+    the file they moved into (*TextLeftInScenariosFile*)."""
+    return STORY_OR_SCENARIO.search(_FENCED.sub("", text)) is None
 
 
 class ScenariosFileJoined:
@@ -41,14 +42,22 @@ class ScenariosFileJoined:
 
     def text_renamed(self, text: str, renames: list[tuple[Path, Path]]) -> str:
         """text, a story test renamed, naming into where it named left: left's file name, the name of each story test
-        of renames, and left's kebab stem quoted, as a story test loads the shared file of its name
+        of renames, and left's kebab stem where it loads the shared file of its name
         (``load_shared(__file__, "work-in-a-session")``)."""
         text = text.replace(self._left.name, self._into.name)
         for old, new in renames:
             text = text.replace(old.name, new.name)
-        for quote in ('"', "'"):
-            text = text.replace(f"{quote}{_kebab(self._old)}{quote}", f"{quote}{_kebab(self._new)}{quote}")
-        return text
+        return self._shared_loaded_anew(text, renames)
+
+    def _shared_loaded_anew(self, text: str, renames: list[tuple[Path, Path]]) -> str:
+        """text with each ``load_shared`` call of left's kebab stem naming into's, when the shared file it loads is one
+        of renames; a shared file left where it is, its new name taken, is still loaded by its old one, and the same
+        words quoted anywhere else, such as a step's, are the person's."""
+        stem = _kebab(self._old)
+        if not any(old.name.startswith(f"{stem}.story.shared.") for old, _new in renames):
+            return text
+        loaded = re.compile(rf"(\bload_shared\(\s*[^,()]+,\s*)([\"']){re.escape(stem)}\2")
+        return loaded.sub(lambda call: f"{call.group(1)}{call.group(2)}{_kebab(self._new)}{call.group(2)}", text)
 
     def _named_for_left(self) -> list[Path]:
         if not self._left.parent.is_dir():

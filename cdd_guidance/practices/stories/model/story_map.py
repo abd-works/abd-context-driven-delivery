@@ -2653,9 +2653,11 @@ class Story(Grounded):
         named from the project: put in after the stories it holds, or making it when it is not there; and with them
         what the file they leave writes above its stories that they use, each domain term, Examples table and the
         Background (``OpenedStoryMap.scenarios_moved_to``). Save and return the story map. The story keeps its path,
-        so its story tests stay in their folder; a file the move leaves heading no story is taken away, and each story
-        test named for it is given the name of into, naming into where it named that file. A file outside those
-        folders is refused with StoryMapEditRefused."""
+        so its story tests stay in their folder; a file the move leaves heading no story is taken away, the notes,
+        domain terms and examples it still writes put above into's stories, and each story test named for it is given
+        the name of into, naming into where it named that file. When it writes text into has no place for, such as a
+        Background or a term into words otherwise, it is kept as it is and ``text_left`` names it and that text. A file
+        outside those folders is refused with StoryMapEditRefused."""
         return self.story_map.opened.scenarios_moved_to(self, into)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
@@ -3205,6 +3207,13 @@ class StoryMap(StoryNode, FormatAdapter):
         """Why an edit to it is not saved, such as a scenario file opened to be read, or two of its stories a person
         gave one name (``same_named_stories``); empty when edits are saved."""
         return self.opened.refusal or next((self._called_alike(held, copy) for held, copy in self.same_named_stories), "")
+
+    @property
+    @data_field
+    def text_left(self) -> str:
+        """The scenarios file a move of a story's scenarios (``Story.move_scenarios_to``) left heading no story yet kept,
+        and the text in it the other file has no place for; empty on every other answer."""
+        return self.opened.text_left
 
     @mcp
     @agent_tool

@@ -17,7 +17,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import be_false, contain, equal, expect, have_key, have_length, match, raise_error
+from expects import be_false, be_true, contain, equal, expect, have_key, have_length, match, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -101,6 +101,20 @@ SHARED_STORY_OWN_FILE = (
 # (card df1025fcc70a).
 JOINED_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open_side_panels_story.test.md"
 _JOINED_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n"
+# What a person wrote in that shared file that no story of it links: a note on the sub-epic, a term and an examples
+# table; and a Background below its stories, which none of them starts from (card b49f00b5b0f2).
+_NOTE_LEFT = "> Evidence for this sub-epic: the Chat Bar's own notes.\n"
+_TERM_LEFT = "- ++dock++ — where a side panel sits.\n"
+_TABLE_LEFT = "### docks\n\n| dock | side |\n| --- | --- |\n| left dock | left |\n\n"
+_BACKGROUND_LEFT = "## Background: Docked\n\n*Given* the chat is docked\n"
+_SCENARIOS_WITH_TEXT_LEFT = SHARED_SCENARIOS.replace("### Domain terms", _NOTE_LEFT + "\n### Domain terms").replace(_KANBAN_TERM, _KANBAN_TERM + _TERM_LEFT, 1).replace(_BACKGROUND, _TABLE_LEFT + _BACKGROUND)
+
+
+def _loading_shared(stem: str) -> str:
+    """A story test that loads the shared stories of stem, and quotes the chat bar's sub-epic in a step."""
+    return f'from space.kanban.story_test import load_shared\n\nSHARED = load_shared(__file__, "{stem}")\nSTEP = "integrate-practice-content-editor-apps-in-chat-bar"\n'
+
+
 # The chat bar's story test in Python shared by the same two stories, each written as its own block (card c2d6d17c39bf).
 SHARED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.py"
 _SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\nfrom story_test import scenario, story, when\n\n"
@@ -2884,6 +2898,70 @@ with description("a story map edited through its tools") as self:
             with it("should head the sub-epic in no file taken away"):
                 headed = [file for node in self.stories.nodes_at_path(CHAT_BAR_FOLDER) for file, _line in node.get_fact("headed_in") or []]
                 expect(headed).not_to(contain(SCENARIO_FILE))
+
+        with context("with the last story moved out of a scenarios file that still writes a note, a term and an examples table no story links (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SCENARIOS_WITH_TEXT_LEFT)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Story UI Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                with _no_file_read_again():
+                    self.answer = self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+
+            with it("should write each above the other file's stories"):
+                above = self.project.text(JOINED_SCENARIOS_FILE).partition("## Story:")[0]
+                expect(above).to(equal(_JOINED_HEAD + "\n" + _NOTE_LEFT + "\n## Domain terms\n\n" + _TERM_LEFT + "\n## Examples\n\n" + _TABLE_LEFT))
+
+            with it("should take away the scenarios file it left"):
+                expect((self.project.root / SCENARIO_FILE).exists()).to(be_false)
+
+            with it("should hold each scenario at its line in the other file"):
+                lines = self.project.text(JOINED_SCENARIOS_FILE).splitlines()
+                held = [node.source.start_line for node in self.stories.nodes("Scenario") if node.source is not None and node.source.file == JOINED_SCENARIOS_FILE]
+                expect(sorted(held)).to(equal([at for at, line in enumerate(lines, 1) if line.startswith("#### Scenario:")]))
+
+            with it("should say in its answer that nothing is left"):
+                expect(self.answer["text_left"]).to(equal(""))
+
+        with context("with the last story moved out of a scenarios file that still writes a Background its stories never started from (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION + "\n" + _BACKGROUND_LEFT)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.project.write(SHARED_STORY_TEST_FILE, SHARED_STORY_TEST)
+                self.answer = self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+
+            with it("should keep the scenarios file it left, with the Background"):
+                expect(self.project.text(SCENARIO_FILE)).to(contain(_BACKGROUND_LEFT))
+
+            with it("should name in its answer the file kept and the Background left in it"):
+                expect(self.answer["text_left"]).to(contain(SCENARIO_FILE, 'Background: Docked: "*Given* the chat is docked"'))
+
+            with it("should leave the story test named for that file its name"):
+                expect((self.project.root / SHARED_STORY_TEST_FILE).exists()).to(be_true)
+
+        with context("with the last story moved out of a scenarios file whose name a story test quotes where it loads its shared stories and in a step (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.folder, self.old, self.new = self.project.root / "story_tests" / CHAT_BAR_FOLDER, "integrate-practice-content-editor-apps-in-chat-bar", "open-side-panels"
+                self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/{self.old}.story.shared.py", "shared_stories = None\n")
+                self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/{self.old}.story.domain.spec.py", _loading_shared(self.old))
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+
+            with it("should name the other file where it loads its shared stories, and leave the step's words"):
+                expect((self.folder / f"{self.new}.story.domain.spec.py").read_text(encoding="utf-8")).to(equal(_loading_shared(self.new)))
+
+        with context("with the last story moved to its own folder out of a scenarios file that still writes a term no story links (card b49f00b5b0f2)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + _TERM_LEFT + "\n" + _KANBAN_SECTION)
+                self.project.call_from_chat("story.move_scenarios_to", **self.project.named("Open Kanban Side Panel From Chat Bar"), into=f"story_tests/{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/open_kanban_side_panel_from_chat_bar_story.test.md")
+
+            with it("should keep the scenarios file of the sub-epic, with the term"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(_SHARED_HEAD + _TERM_LEFT))
 
         with context("with a story's scenarios moved to a scenarios file of another sub-epic (card df1025fcc70a)"):
             with before.all:

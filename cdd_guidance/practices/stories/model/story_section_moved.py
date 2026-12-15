@@ -14,23 +14,23 @@ from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.story_folder_moved import relative_links_moved
 
 _HEADING = re.compile(r"^(?P<marks>#{1,6})\s+(?P<words>.*?)\s*$")
-_FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(```|~~~)")
 _STORY = re.compile(r"^Story(?!\s+Background\b)\s*[:\-]", re.IGNORECASE)
-_DOMAIN_TERMS = re.compile(r"^Domain terms$", re.IGNORECASE)
-_EXAMPLES = re.compile(r"^Examples$", re.IGNORECASE)
-_BACKGROUND = re.compile(r"^Background\b", re.IGNORECASE)
+DOMAIN_TERMS = re.compile(r"^Domain terms$", re.IGNORECASE)
+EXAMPLES = re.compile(r"^Examples$", re.IGNORECASE)
+BACKGROUND = re.compile(r"^Background\b", re.IGNORECASE)
 # A heading one level below Examples that heads no table: a Background or the domain terms written after the tables.
-_OTHER_THAN_TABLE = re.compile(r"^(Background\b|Domain terms$)", re.IGNORECASE)
+OTHER_THAN_TABLE = re.compile(r"^(Background\b|Domain terms$)", re.IGNORECASE)
 # A heading of the section that its scenarios start at: what the shared Examples and Background go before.
 _SCENARIOS_START = re.compile(r"^(Scenario|Scenario Outline|Background|Story Background|Behaviors)\b", re.IGNORECASE)
-_BULLET = re.compile(r"^\s*[-*]\s+")
+BULLET = re.compile(r"^\s*[-*]\s+")
 _LINK_TARGET = re.compile(r"\]\((?P<target>[^)\s]+)\)")
 # The heading level a story's own scenarios file writes its story at, and its Domain terms, Examples and Background.
-_STORY_LEVEL = 2
+STORY_LEVEL = 2
 
 
 @dataclass(frozen=True)
-class _Heading:
+class Heading:
     at: int
     level: int
     words: str
@@ -56,7 +56,7 @@ class StorySectionMoved:
         self._lines = text.splitlines(keepends=True)
         self._old_parent, self._old_story, self._new_story = paths
         self._old_folder, self._new_folder = folders
-        self._headings = self._headings_of()
+        self._headings = headings_in(self._lines)
         self._section = self._section_at(heading_line - 1)
         others = [self._section_of(heading) for heading in self._headings if _STORY.match(heading.words) and heading.at != self._section.start]
         self._others = "".join(line for block in others for line in self._lines[block.start:block.end])
@@ -64,7 +64,7 @@ class StorySectionMoved:
         first_story = min((heading.at for heading in self._headings if _STORY.match(heading.words)), default=len(self._lines))
         self._terms = self._terms_above(first_story)
         self._tables = self._tables_above(first_story, examples)
-        self._background = self._block_above(first_story, _BACKGROUND)
+        self._background = self._block_above(first_story, BACKGROUND)
         self._only_story = not others
 
     # -- what goes -------------------------------------------------------------------------------------------------
@@ -100,8 +100,8 @@ class StorySectionMoved:
         terms, tables = self._terms_used(), self._tables_used()
         gone_terms = [term for term in terms if self._left(term, _targets_of(self._others))]
         gone_tables = [table for table in tables if self._left(table, _example_paths_of(self._others))]
-        blocks.extend(self._with_heading(gone_terms, self._terms, _DOMAIN_TERMS))
-        blocks.extend(self._with_heading(gone_tables, self._tables, _EXAMPLES))
+        blocks.extend(self._with_heading(gone_terms, self._terms, DOMAIN_TERMS))
+        blocks.extend(self._with_heading(gone_tables, self._tables, EXAMPLES))
         if self._background is not None and self._only_story:
             blocks.append(self._background)
         return sorted(((block.start + 1, block.end) for block in blocks if block.end > block.start), reverse=True)
@@ -132,9 +132,9 @@ class StorySectionMoved:
         link reaching from the new folder what it reached, and each link to an example by its path naming the path it
         has now."""
         section = self._lines[self._section.start:self._section.end]
-        shift = _STORY_LEVEL - self._level_at(self._section.start)
+        shift = STORY_LEVEL - self._level_at(self._section.start)
         body = [_shifted(line, shift) for line in section[1:]]
-        heading = "#" * _STORY_LEVEL + " " + _HEADING.match(section[0]).group("words") + "\n"
+        heading = "#" * STORY_LEVEL + " " + _HEADING.match(section[0]).group("words") + "\n"
         start = self._scenarios_start(body)
         lines = [*self._front_matter(), heading, "\n"]
         lines.extend(self._own_terms_lines(body[:start]))
@@ -153,22 +153,21 @@ class StorySectionMoved:
             return self.own_file, self.own_heading_line
         lines = self.own_file.splitlines(keepends=True)[len(self._front_matter()):]
         levels = (len(heading.group("marks")) for line in text.splitlines() if (heading := _HEADING.match(line)) and _STORY.match(heading.group("words")))
-        shift = next(levels, _STORY_LEVEL) - _STORY_LEVEL
+        shift = next(levels, STORY_LEVEL) - STORY_LEVEL
         above = text.rstrip() + "\n\n"
         return above + "".join(_shifted(line, shift) for line in lines), above.count("\n") + 1
 
     def _front_matter(self) -> list[str]:
-        if not self._lines or self._lines[0].strip() != "---":
-            return []
-        end = next((at for at in range(1, len(self._lines)) if self._lines[at].strip() == "---"), None)
-        return [*self._lines[:end + 1], "\n"] if end is not None else []
+        """The shared file's front matter, with a blank line after it."""
+        front, _below = front_matter_of(self._lines)
+        return [*front, "\n"] if front else []
 
     def _scenarios_start(self, body: list[str]) -> int:
         """Where in body, the section under its heading, its scenarios start: its first Scenario, Background or
         Behaviors heading; its end when it has none."""
         fenced = False
         for at, line in enumerate(body):
-            fenced = fenced != bool(_FENCE.match(line))
+            fenced = fenced != bool(FENCE.match(line))
             heading = _HEADING.match(line)
             if not fenced and heading and _SCENARIOS_START.match(heading.group("words")):
                 return at
@@ -183,11 +182,11 @@ class StorySectionMoved:
             notes.pop(0)
         if not terms:
             return notes
-        own = next((at for at, line in enumerate(notes) if (heading := _HEADING.match(line)) and _DOMAIN_TERMS.match(heading.group("words"))), None)
+        own = next((at for at, line in enumerate(notes) if (heading := _HEADING.match(line)) and DOMAIN_TERMS.match(heading.group("words"))), None)
         if own is None:
-            return ["#" * (_STORY_LEVEL + 1) + " Domain terms\n", "\n", *terms, "\n", *notes]
+            return ["#" * (STORY_LEVEL + 1) + " Domain terms\n", "\n", *terms, "\n", *notes]
         last = own + 1
-        while last < len(notes) and (not notes[last].strip() or _BULLET.match(notes[last])):
+        while last < len(notes) and (not notes[last].strip() or BULLET.match(notes[last])):
             last += 1
         while last > own + 1 and not notes[last - 1].strip():
             last -= 1
@@ -199,10 +198,10 @@ class StorySectionMoved:
         tables = self._tables_used()
         if not tables:
             return []
-        lines = ["#" * (_STORY_LEVEL + 1) + " Examples\n", "\n"]
+        lines = ["#" * (STORY_LEVEL + 1) + " Examples\n", "\n"]
         for table in tables:
             held = self._lines[table.start:table.end]
-            shift = _STORY_LEVEL + 2 - self._level_at(table.start)
+            shift = STORY_LEVEL + 2 - self._level_at(table.start)
             lines.extend(_shifted(line, shift) for line in held)
             if held and held[-1].strip():
                 lines.append("\n")
@@ -212,7 +211,7 @@ class StorySectionMoved:
         if self._background is None:
             return []
         held = self._lines[self._background.start:self._background.end]
-        shift = _STORY_LEVEL + 1 - self._level_at(self._background.start)
+        shift = STORY_LEVEL + 1 - self._level_at(self._background.start)
         lines = [_shifted(line, shift) for line in held]
         return lines if lines and not lines[-1].strip() else [*lines, "\n"]
 
@@ -235,17 +234,6 @@ class StorySectionMoved:
 
     # -- reading the shared file -----------------------------------------------------------------------------------
 
-    def _headings_of(self) -> list[_Heading]:
-        found, fenced = [], False
-        for at, line in enumerate(self._lines):
-            if _FENCE.match(line):
-                fenced = not fenced
-                continue
-            heading = None if fenced else _HEADING.match(line)
-            if heading:
-                found.append(_Heading(at, len(heading.group("marks")), heading.group("words")))
-        return found
-
     def _level_at(self, at: int) -> int:
         return next(heading.level for heading in self._headings if heading.at == at)
 
@@ -255,7 +243,7 @@ class StorySectionMoved:
             raise ValueError(f"no Story heading at line {at + 1}")
         return self._section_of(heading)
 
-    def _section_of(self, heading: _Heading) -> _Block:
+    def _section_of(self, heading: Heading) -> _Block:
         """The lines from heading to the next heading of its level or above, or the end of the file."""
         end = next((each.at for each in self._headings if each.at > heading.at and each.level <= heading.level), len(self._lines))
         return _Block(heading.at, end)
@@ -271,13 +259,13 @@ class StorySectionMoved:
     def _terms_above(self, first_story: int) -> list[_Block]:
         """Each domain term the Domain terms block above the first story lists, a bullet with the lines it carries on,
         with the link targets it writes; a term that writes none links nothing a section can be joined by."""
-        block = self._block_above(first_story, _DOMAIN_TERMS)
+        block = self._block_above(first_story, DOMAIN_TERMS)
         if block is None:
             return []
         terms: list[_Block] = []
         for at in range(block.start + 1, block.end):
             line = self._lines[at]
-            if _BULLET.match(line):
+            if BULLET.match(line):
                 terms.append(_Block(at, at + 1, _targets_of(line)))
             elif terms and line.strip() and line[:1].isspace() and terms[-1].end == at:
                 terms[-1].end, terms[-1].targets = at + 1, terms[-1].targets | _targets_of(line)
@@ -286,17 +274,39 @@ class StorySectionMoved:
     def _tables_above(self, first_story: int, examples: dict[str, list[str]]) -> list[_Block]:
         """Each table under the Examples heading above the first story, from its heading to the next of its level or
         above, with the paths of the examples it holds (examples, by the table's heading words)."""
-        block = self._block_above(first_story, _EXAMPLES)
+        block = self._block_above(first_story, EXAMPLES)
         if block is None:
             return []
         level = self._level_at(block.start)
         under = [each for each in self._headings if block.start < each.at < block.end and each.level == level + 1]
-        stop = next((each.at for each in under if _OTHER_THAN_TABLE.match(each.words)), block.end)
+        stop = next((each.at for each in under if OTHER_THAN_TABLE.match(each.words)), block.end)
         tables = []
         for heading in (each for each in under if each.at < stop):
             end = next((each.at for each in self._headings if each.at > heading.at and each.level <= heading.level), len(self._lines))
             tables.append(_Block(heading.at, min(end, stop), {f"{self._old_parent}/{tail}" for tail in examples.get(heading.words, [])}))
         return tables
+
+
+def headings_in(lines: list[str]) -> list[Heading]:
+    """Each heading of lines, a markdown file's, outside a fenced block."""
+    found, fenced = [], False
+    for at, line in enumerate(lines):
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        heading = None if fenced else _HEADING.match(line)
+        if heading:
+            found.append(Heading(at, len(heading.group("marks")), heading.group("words")))
+    return found
+
+
+def front_matter_of(lines: list[str]) -> tuple[list[str], list[str]]:
+    """The front matter lines, a markdown file's, open with, from its first ``---`` to its last, and the lines below it;
+    no front matter when they open with none, or with one nothing closes."""
+    if not lines or lines[0].strip() != "---":
+        return [], lines
+    end = next((at for at in range(1, len(lines)) if lines[at].strip() == "---"), None)
+    return (lines[:end + 1], lines[end + 1:]) if end is not None else ([], lines)
 
 
 def _shifted(line: str, shift: int) -> str:
