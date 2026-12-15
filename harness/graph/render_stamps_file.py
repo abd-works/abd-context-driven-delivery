@@ -60,8 +60,21 @@ class RenderStampsFile:
     def keep(self, drawing: Path, stamp: RenderStamp | None) -> None:
         """Write that stamp is now the drawing's, none for one whose stamp was let go."""
         long_path(self._folder).mkdir(parents=True, exist_ok=True)
+        self._end_at_whole_line()
         with open(long_path(self._file), "ab") as kept:
             kept.write(self._line(drawing, stamp))
+
+    def _end_at_whole_line(self) -> None:
+        """Take off the end of the file a line its server was stopped before it finished: the next line would join it,
+        and every read then refuse both."""
+        if not long_path(self._file).is_file():
+            return
+        with open(long_path(self._file), "r+b") as kept:
+            size = kept.seek(0, os.SEEK_END)
+            kept.seek(max(size - 1, 0))
+            if kept.read() not in (b"", b"\n"):
+                kept.seek(0)
+                kept.truncate(kept.read().rfind(b"\n") + 1)
 
     def _written_again(self, stamps: dict[Path, RenderStamp | None]) -> None:
         written = b"".join(self._line(drawing, stamp) for drawing, stamp in stamps.items() if stamp is not None)

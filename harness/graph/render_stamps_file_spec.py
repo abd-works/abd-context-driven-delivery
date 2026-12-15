@@ -87,6 +87,16 @@ with description("the stamps of a project's drawings, kept on disk"):
                 kept.write(line[20:])
             expect((before_whole, list(server.kept()))).to(equal(([self.drawing.resolve()], [self.drawing.resolve(), (self.root / "plan.drawio").resolve()])))
 
+    with context("with a line its server was stopped before it finished"):
+        with before.each:
+            with open(self.file, "ab") as kept:
+                kept.write(self.file.read_bytes().splitlines()[-1][:20])
+
+        with it("should keep each stamp taken since, and those before it"):
+            plan = self.root / "plan.drawio"
+            _server(self.root).write(plan, "drawn after")
+            expect(list(_server(self.root).kept())).to(equal([self.drawing.resolve(), plan.resolve()]))
+
     with context("with a line that is no stamp"):
         with it("should refuse, naming the file and the line"):
             with open(self.file, "ab") as kept:
