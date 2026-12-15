@@ -3,6 +3,14 @@
 What the robots of this session's run follow.
 
 
+## Big problems first; small speed and memory overruns wait, even over target
+
+- The person, 2026-12-15: "I don't care about small performance or memory improvements, even if they are above targets. Fix big problems first and leave optimizations for later." This comes before every line in the global and project instructions, and in `mcp-fail-loud.md`, that calls work over its target a hard failure or puts it ahead of other cards.
+- Work in this order: first what loses, breaks or wrongly shows the person's content, and tools that refuse, fail or write nothing without saying so; then broken tests and unfinished tools; then, last of all, speed and memory.
+- A speed or memory problem is big only when it stops work: a call that never ends or fails for lack of time, the server hanging or running out of memory, or a wait of about half a minute or more. An edit that takes 1 to 10 seconds, or memory a little over 500 MB, is small, whatever its target says.
+- For a small overrun, do not stop, profile, design a fix or send the lead a message. Name it in one line of your card's report and go on. Its card waits at the bottom of the queue.
+- Do not make anything slower on purpose, and keep the tests' own time limits as they are.
+
 ## Back-end work is reviewed by an independent judge, not the person
 
 - The person, 2026-12-15, of the back-end fixes on this queue: "im not looking at any of them, don't send for review for me, send to independent judge". Back-end work is whatever changes no screen the person uses: node tools, the knowledge graph, readers and writers, the cdd server, specs and speed. This comes before every line below, and in the global and project instructions, that asks for a `[human review]` step.
