@@ -118,24 +118,6 @@ reads the views' practices first (*ViewsFirst*); the graph's tools work it out f
 + apply_overlays(overlays, apart): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
 
-## ViewsFirst (views_first.py)
-
-The practices a whole read for a chat's call reads first, held while the rest is read after the call answers.
-
-+ ViewsFirst()
-------
-+ under_way: bool
-----
-+ began(keys), shown()
-+ ended(): list[Callable]
-	// what waited for the rest, for the read to call once it has read it
-+ after_rest(then): bool
-	// keep then for the read under way; false when none is
-+ shows(practices): bool
-	// whether the graph holds every practice named, read first, while the rest is read
-+ wait(practices=None): None
-	// until the practices read first are held, when all those named were; else until the rest is read
-
 ## GraphPractices (graph_practices.py)
 ------
 + held: dict[str, PracticeGuidance]
