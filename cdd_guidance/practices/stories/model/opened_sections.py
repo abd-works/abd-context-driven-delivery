@@ -174,6 +174,7 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines("an epic's estimate is written on the story map")
         lines = EpicLines(self._text_of(self._path), nodes[0].source.start_line)
         lines.estimated(epic.estimate)
+        self.text_taken = self._taken_from(self._path, lines.taken)
         return self._save_text(epic, self._path, lines.text, lambda in_graph: in_graph.estimated(epic.read_path, epic.estimate))
 
     def save_front_matter(self, story: Story, front_matter: str) -> StoryMap:
@@ -201,14 +202,14 @@ class OpenedSections(OpenedModel["StoryMap"]):
             lambda in_graph, node: in_graph.related_stories(node, "retires", [story.read_path for story in increment.retires]),
         )
 
-    def save_stories_ordered(self, increment: Increment) -> StoryMap:
-        """Save the stories increment delivers, changed or put in another order, on its bullets of the thin slice; a
-        story another increment delivered is taken off that one."""
+    def save_stories_ordered(self, increment: Increment, given: Story | None = None) -> StoryMap:
+        """Save the stories increment delivers, changed or put in another order, on its bullets of the thin slice; given,
+        the story the edit gives it, if any, is taken off every other increment."""
         names, known = [story.name for story in increment.stories], set(self._model.descendants.stories_by_name())
         return self._save_increment_section(
             increment,
-            lambda lines: lines.ordered(increment, names, known),
-            lambda in_graph, node: in_graph.delivers(node, [story.read_path for story in increment.stories]),
+            lambda lines: lines.ordered(increment, names, known, given.name if given is not None else ""),
+            lambda in_graph, node: in_graph.delivers(node, [story.read_path for story in increment.stories], given.read_path if given is not None else ""),
         )
 
     def _save_increment_section(self, increment: Increment, change: Callable[[DeliveredLines], str | None], take: Callable) -> StoryMap:
@@ -262,12 +263,15 @@ class OpenedSections(OpenedModel["StoryMap"]):
             text = change(lines)
             if text is None:
                 return False
-            taken = [f"line {number}, `{line.strip()}`" for number, line in (lines.taken if named else lines.words_taken)]
-            self.text_taken = f"{self._session.paths.from_project(path)}: {'; '.join(taken)}" if taken else ""
+            self.text_taken = self._taken_from(path, lines.taken if named else lines.words_taken)
             self._file_rewritten(path, text)
             return True
 
         return path, write
+
+    def _taken_from(self, path: Path, taken: list[tuple]) -> str:
+        """Each of taken, a line number and the line an edit took out of path, as the edit's answer says it."""
+        return f"{self._session.paths.from_project(path)}: {'; '.join(f'line {number}, `{line.strip()}`' for number, line in taken)}" if taken else ""
 
     def _increment_nodes(self, increment: StoryNode) -> list[Node]:
         """The knowledge graph's node of increment read from the thin slice beside the file; none when it keeps none."""

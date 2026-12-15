@@ -221,12 +221,26 @@ with description("a session loop"):
             Sessions(repo).switch("alpha", repo, create=True)
             self.session = Sessions(repo).current()
             self.session.log.record(LogLine("---", subject="3", chat=ChatPointer("chat-a")))
-            self.session.log.record(LogLine("x" * LOG_SIZE_LIMIT_BYTES))
+            self.session.log.record(LogLine("generate", practices=["stories"], fidelities=["scenarios"]))
+            self.session.log.record(LogLine("validate", practices=["Stories"], fidelities=["scenarios"], detail="graph-rule broken"))
+            self.session.log.record(LogLine("validate", practices=["Stories"], fidelities=["scenarios"], detail="passed"))
+            self.session.log.record(LogLine("moved-into", subject="Hardening"))
+            self.session.log.record(LogLine("tool", subject="x" * LOG_SIZE_LIMIT_BYTES))
             self.session.log.record(LogLine("tool", subject="board.show"))
             self.folder = repo / ".sessions" / "alpha"
 
         with it("should keep the earlier lines in session.log.1"):
             expect((self.folder / "session.log.1").read_text(encoding="utf-8")).to(contain("--- 3 chat-a"))
+
+        # A board reads a ticket's progress and moves from session.log alone.
+        with it("should start the new session.log with the work and moves a board reads, each with its latest validate"):
+            expect([line.written for line in self.session.log.reading.lines if line.verb != "---"]).to(equal(
+                ["generate stories scenarios", "validate Stories scenarios passed", "moved-into Hardening"]))
+
+        with it("should keep the work and moves when the new session.log is full in its turn"):
+            self.session.log.record(LogLine("tool", subject="x" * LOG_SIZE_LIMIT_BYTES))
+            self.session.log.record(LogLine("tool", subject="board.show"))
+            expect([line.verb for line in self.session.log.reading.lines if line.verb != "---"]).to(equal(["generate", "validate", "moved-into"]))
 
         with it("should start the new session.log in the loop it was in"):
             expect(self.session.log.loop_at(3).entries[-1]).to(contain("tool board.show"))

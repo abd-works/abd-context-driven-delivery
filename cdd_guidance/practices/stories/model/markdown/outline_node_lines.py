@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Optional
 
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines, without_blank_end
 
+from cdd_guidance.practices.stories.model.estimate_line import estimate_on
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
-from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN, opens_section_beside
+from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN, estimate_places, heads_outline, opens_section_beside, outline_level
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ends_story_notes
@@ -28,7 +29,9 @@ class OutlineNodeLines(HeadingNodeLines):
     """*OutlineNodeLines* are the lines an outline story map writes one epic or story on: its heading, and the lines
     under it up to the next epic or story heading, to the first of the document's own sections after the map, or to a
     section a person wrote beside it (``opens_section_beside``), as the outline's read takes them (*OutlineMapReading*). The lines under the heading hold its description, and an
-    epic's estimate, which a description edit keeps."""
+    epic's estimate, which a description edit keeps. An estimate written after an epic's last story is the epic's, not the
+    story's (``estimate_places``): it stays where the epic's stories end when the story is moved, removed or described, and
+    a story put last under the epic goes before it."""
 
     def heads_next(self, line: str) -> bool:
         return _heads_next(line)
@@ -41,11 +44,91 @@ class OutlineNodeLines(HeadingNodeLines):
 
     @property
     def _span(self) -> tuple[int, int]:
-        return self._up_to_section_beside(*super()._span)
+        return self._up_to_estimate(*self._up_to_section_beside(*super()._span))
 
     @property
     def _span_with_under(self) -> tuple[int, int]:
-        return self._up_to_section_beside(*super()._span_with_under)
+        return self._up_to_estimate(*self._up_to_section_beside(*super()._span_with_under))
+
+    @property
+    def _is_story(self) -> bool:
+        return _OUTLINE_STORY_PATTERN.match(self._stripped[self._start - 1]) is not None
+
+    def _last_line_under(self, parent: Node) -> int:
+        """The line the last node under parent ends on, which this one goes after: a story before parent's estimate, when
+        that is written after its stories."""
+        end = super()._last_line_under(parent)
+        at = self.of(parent)._estimate_after_stories(self.start_of(parent), end) if self._is_story else 0
+        return at - 1 if at else end
+
+    def _up_to_estimate(self, start: int, end: int) -> tuple[int, int]:
+        """The lines from start to end, a story's, up to the estimate of its epic, with the blank lines above that, when
+        nothing is written after it."""
+        at = self._estimate_after(start, end)
+        return (start, at - 1) if at and not any(line.strip() for line in self._stripped[at:end]) else (start, end)
+
+    def _estimate_after(self, start: int, end: int) -> int:
+        """The line among start to end, a story's, that its epic's estimate is written on; 0 when none is, or when they
+        are an epic's."""
+        lines = self._stripped
+        if not self._is_story or not any(map(estimate_on, lines[start:end])):
+            return 0
+        return next((at + 1 for at in estimate_places(lines).values() if start <= at < end), 0)
+
+    def _estimate_after_stories(self, start: int, end: int) -> int:
+        """The line of the estimate of this epic, written on lines start to end, when it is written after its last story
+        and no epic is under it; 0 otherwise."""
+        lines = self._stripped
+        headed = [at for at in range(start, end) if heads_outline(lines[at])]
+        at = estimate_places(lines).get(start - 1, 0)
+        return at + 1 if headed and headed[-1] < at and _OUTLINE_STORY_PATTERN.match(lines[headed[-1]]) is not None else 0
+
+    def _estimate_set_apart(self) -> None:
+        """Have the estimate written among the lines of this story, or after the stories of this epic, stand after them
+        all, between blank lines, so they are one run of lines an edit takes and puts beside it."""
+        lines = self._stripped
+        start, end = self._up_to_section_beside(*super()._span_with_under)
+        at = self._estimate_after(start, end) or self._estimate_after_stories(start, end)
+        if not at:
+            return
+        above, below = without_blank_end(lines[start:at - 1]), without_blank_end(lines[at:end])
+        if lines[at - 2].strip() or below:
+            ending = [""] if end < len(lines) else [""] * (end - at - len(below))
+            self._replace(start + len(above) + 1, end, [*below, "", lines[at - 1], *ending])
+
+    @property
+    def text(self) -> list[str]:
+        """Its lines, the estimate of its epic left out when text of its own is written after that."""
+        start, end = self._span
+        at = self._estimate_after(start, end)
+        return super().text if not at else [line for number, line in enumerate(super().text, start) if number != at]
+
+    def write_over(self, lines: list[str]) -> None:
+        self._estimate_set_apart()
+        super().write_over(lines)
+
+    def described(self, description: str) -> None:
+        self._estimate_set_apart()
+        super().described(description)
+
+    def taken_out_with_under(self) -> None:
+        self._estimate_set_apart()
+        lines, (start, end) = self._stripped, self._span_with_under
+        if self._is_story and end < len(lines) and estimate_on(lines[end]) and self._listed_above(lines, start):
+            # The last of a list of stories: the blank line after it goes on parting the list from the estimate.
+            self._replace(start, start + len(without_blank_end(lines[start:end])), [])
+            return
+        super().taken_out_with_under()
+
+    def moved_before(self, other: Node) -> bool:
+        self._estimate_set_apart()
+        return super().moved_before(other)
+
+    def moved_under(self, parent: Node, before: Node | None = None) -> bool:
+        self._estimate_set_apart()
+        if self._is_story:
+            self.of(parent)._estimate_set_apart()
+        return super().moved_under(parent, before)
 
     def _up_to_section_beside(self, start: int, end: int) -> tuple[int, int]:
         """The lines from start to end, up to a section a person wrote beside the epic or story."""
@@ -63,6 +146,8 @@ class OutlineNodeLines(HeadingNodeLines):
         own heading and the lines under it, or after every epic or story under it too when under; every line below it
         moves down. A story's heading points from its actor, or from no one when it names none (``--> name``). Answer
         the line the heading is put on."""
+        if self._is_story:
+            self._estimate_set_apart()
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
         mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
@@ -101,13 +186,6 @@ class NotesNodeLines(HeadingNodeLines):
         read back."""
         own = self.level_of(self.text[0])
         return next((line for line in description.splitlines() if self.heads_next(line) or self.level_of(line) <= own), None)
-
-
-def outline_level(line: str) -> int:
-    """How high the epic or story heading line stands: its count of heading marks, or, for an outline written as
-    indented lines, below every marked heading by its indent."""
-    found = _OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line)
-    return len(found.group("marks")) if found.group("marks") else MARKED_LEVELS + 1 + len(found.group("indent"))
 
 
 def _heads_next(line: str) -> bool:

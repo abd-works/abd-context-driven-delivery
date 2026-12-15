@@ -7,7 +7,7 @@ from threading import Event
 from typing import Callable
 from unittest.mock import patch
 
-from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
+from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -15,7 +15,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.measures.code_measures import PATHS_THROUGH
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
-from harness.graph.file_lines import FileNotUtf8
 from harness.graph.graph import Graph, Node
 from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
@@ -111,12 +110,15 @@ with description("a whole check made again") as self:
         self.shop.names.reads.whole_check.let_go()
         expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
 
-    with it("should refuse a file that is not UTF-8 by its name"):
-        self.shop.cart.write_bytes(b"export class Cart { /* caf\xe9 */ }\n")
+    with it("should tell of a file that is not UTF-8 by its name, once, and find what is broken in the others"):
         module = self.shop.root / "shop/.context/module-context.md"
         module.parent.mkdir()
         module.write_bytes(b"# Shop\n\n## Purpose\n\nSells caf\xe9.\n")
-        expect(lambda: self.shop.whole()).to(raise_error(FileNotUtf8, contain("module-context.md is not UTF-8")))
+        told: list[str] = []
+        self.shop.names.failures_told.not_utf8 = told.extend
+        expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
+        self.shop.whole()
+        expect(told).to(equal([f"{module} is not UTF-8: byte 0xe9 at position 29 starts no UTF-8 character. Save it as UTF-8."]))
 
 # CDR 0007: the first whole check of a checkout read this repository whole, over four minutes, though the main checkout
 # had saved one that held nearly all of it (a session.file with cross_file took 308 s on 2026-12-15).

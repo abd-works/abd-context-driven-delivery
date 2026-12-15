@@ -162,8 +162,10 @@ class SectionsInGraph(StoryMovedInGraph):
         self._tree_placed_again()
         return True
 
-    def delivers(self, increment: Node, paths: list[str]) -> bool:
-        """Have increment deliver the stories at paths, in their order, and no other increment deliver one of them."""
-        stories = {id(node) for node in (self._nodes.node_at_path(path) for path in paths) if node is not None}
-        self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.parent is not increment and id(edge.child) in stories)
+    def delivers(self, increment: Node, paths: list[str], given: str) -> bool:
+        """Have increment deliver the stories at paths, in their order, and no other increment deliver the one at given,
+        which the edit gives it; none is given by an empty path."""
+        story = self._nodes.node_at_path(given) if given else None
+        if story is not None:
+            self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.parent is not increment and edge.child is story)
         return self.related_stories(increment, "stories", paths)
