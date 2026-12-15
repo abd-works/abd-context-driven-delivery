@@ -1307,7 +1307,8 @@ class OpenedStoryMap(OpenedSections):
         """Save a scenario added to a story by putting in its heading after the story's scenario
         before it (*ScenarioNodeLines* ``scenario_put_after``), or a step added to a scenario by putting in its line after
         the scenario's last step (``step_put_after_its_steps``), and having the knowledge graph take it on its nodes
-        (*MovedInGraph* ``scenario_added``, ``step_added``). Refused (``_refused_off_own_lines``) when the graph holds no
+        (*MovedInGraph* ``scenario_added``, ``step_added``). A scenario a story test already writes is put in with the
+        steps it has there (``_save_taken_from_code``). Refused (``_refused_off_own_lines``) when the graph holds no
         node read from this file to put it after, as for a story's first scenario."""
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
@@ -1317,10 +1318,41 @@ class OpenedStoryMap(OpenedSections):
         else:
             added.read_path = self._path_under(parent.read_path, added)
             nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.read_path else []
+            tests = self._story_tests_holding(added.read_path)
+            if nodes and tests:
+                return self._save_taken_from_code(added, nodes[0], tests)
             put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.read_path, parent.read_path, self._practice))
         if not nodes:
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(added, nodes, put, change))
+
+    def _save_taken_from_code(self, added: StoryNode, before: Node, tests: list[str]) -> StoryMap:
+        """Save added, a scenario that only tests, its story's story tests, write so far, by putting it in after the
+        lines of before, the story's scenario above it, with the steps and examples the first of tests gives it, and
+        having the knowledge graph read this file and tests again; the tests are left as they are. The file is put back
+        when it cannot be read again."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        written = self._scenario_in(tests[0], added.read_path)
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
+            was = {self._path: "".join(self._session.graph.file_texts.of(self._path))}
+            try:
+                self._lines_of(before).scenario_put_after(written)
+                self._session.session_graph.read_again([self._path, *(root / test for test in tests)])
+            except BaseException:
+                self._put_back(was)
+                raise
+        return self.shown()
+
+    def _story_tests_holding(self, path: str) -> list[str]:
+        """Each story test in code the knowledge graph read a scenario at path from, as the graph names it."""
+        held = self._practice.reading.in_graph.nodes_at_path(path)
+        return list(dict.fromkeys(node.source_file for node in held if Format.from_extension(Path(node.source_file).suffix).is_code))
+
+    def _scenario_in(self, test: str, path: str) -> StoryNode:
+        """The scenario at path as test, a story test of the project, writes it."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        return OpenedStoryMap(root / test, self._session).shown().part_with(path)
 
     def _scenario_added_on(self, holding: OpenedStoryMap, story: StoryNode, added: StoryNode) -> StoryMap:
         """Save added, a scenario added to story through this story map, in holding, the scenarios file that holds
@@ -1332,7 +1364,8 @@ class OpenedStoryMap(OpenedSections):
     def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
         """Save the first scenario of story, a story of this map no scenarios file holds, by writing its scenarios file in
         the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
-        map left as it was, and having the knowledge graph read that one file. Refused (``_refused_off_own_lines``) when a
+        map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
+        the steps it has there. Refused (``_refused_off_own_lines``) when a
         file is already there, since it holds what the graph did not read as this story's."""
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
@@ -1340,11 +1373,16 @@ class OpenedStoryMap(OpenedSections):
         file = self._session.paths.path_named(self.story_file_of(story.name, story.parent))
         if file.exists():
             self._refused_off_own_lines()
+        path = self._path_under(story.read_path, story.scenarios[0])
+        tests = self._story_tests_holding(path)
+        if tests:
+            story.scenarios = [self._scenario_in(tests[0], path)]
         with self._taking_turns:
             file.parent.mkdir(parents=True, exist_ok=True)
             long_path(file).write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
             try:
-                self._session.session_graph.read_again([file])
+                root = Path(self._practice.reading.in_graph.source_root)
+                self._session.session_graph.read_again([file, *(root / test for test in tests)])
             except Exception:
                 file.unlink()
                 raise

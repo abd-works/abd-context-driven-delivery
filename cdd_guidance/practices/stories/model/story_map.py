@@ -2735,7 +2735,8 @@ class Story(Grounded):
     @agent_tool
     @persisted
     def new_scenario(self, name: str) -> "StoryMap":
-        """Add a scenario called name after this story's scenarios; save its story map and return it."""
+        """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
+        name only a story test of the story writes is taken in with its steps and examples, the story test left as it is."""
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
         self.scenarios.append(added)
         return self.story_map.opened.save_added(added, self)

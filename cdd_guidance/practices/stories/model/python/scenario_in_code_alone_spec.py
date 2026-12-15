@@ -69,6 +69,41 @@ with description("a scenario that only a Python story test writes") as self:
         with it("should be called by its new name in both"):
             expect([self.project.text_of(TEST), self.project.text_of(OWN_TEST)]).to(equal([RENAMED, RENAMED]))
 
+    # A scenario the story test holds could not be added to the scenarios file at all: the graph held its path already.
+    with context("that is added to its story"):
+        with before.all:
+            self.project = project_of(**{TEST: TEXT})
+            self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=STORY, name="Share a board")
+            self.texts = [self.project.text_of(TEST), self.project.text_of(SCENARIOS_FILE)]
+            self.waiting = self.project.synch()
+
+        with it("should be written in the scenarios file after the story's others, with the steps its story test gives it"):
+            expect(self.texts[1]).to(equal(f"{FILES[SCENARIOS_FILE].rstrip()}\n\n#### Scenario: Share a board\n\n*When* the Person shares the board\n"))
+
+        with it("should leave the story test as it was"):
+            expect(self.texts[0]).to(equal(TEXT))
+
+        with it("should leave nothing waiting"):
+            expect([self.waiting, self.project.python_failure]).to(equal([[], ""]))
+
+        with context("and then has a step reworded"):
+            with before.all:
+                self.project.call_from_chat("step.rename", file=SCENARIOS_FILE, read_path=f"{STORY}/share-a-board/step-1", name="the Person lends the board")
+
+            with it("should say it in both"):
+                expect([self.project.text_of(TEST), self.project.text_of(SCENARIOS_FILE)]).to(equal([text.replace("shares the board", "lends the board") for text in self.texts]))
+
+    with context("that is added to a story with no scenarios file"):
+        with before.all:
+            self.project = BoardsProject({MAP_FILE: FILES[MAP_FILE], TEST: TEXT}, shown_first=MAP_FILE)
+            self.project.call_from_chat("story.new_scenario", file=MAP_FILE, read_path=STORY, name="Share a board")
+
+        with it("should start the story's scenarios file, with the steps its story test gives it"):
+            expect(self.project.text_of(OWN_TEST.replace(".py", ".md"))).to(contain("#### Scenario: Share a board\n\n*When* the Person shares the board\n"))
+
+        with it("should leave the story test as it was"):
+            expect([self.project.text_of(TEST), self.project.python_failure]).to(equal([TEXT, ""]))
+
 with description("a scenario that its scenarios file writes, renamed through its Python story test") as self:
     with before.all:
         self.project = project_of(**{TEST: TEXT})

@@ -119,17 +119,21 @@ class ScenarioNodeLines(NodeLines):
             self._node.source.end_line = at + 1
 
     def scenario_put_after(self, scenario: Scenario) -> None:
-        """Put in scenario's heading, at the level of its own heading, just after its lines and the blank line that
-        parts it from the next; every line below moves down."""
+        """Put in scenario, its heading at the level of its own heading and the steps and examples it has under it as
+        the scenarios template writes them, just after its lines and the blank line that parts it from the next; every
+        line below moves down."""
         start, end = self._span
         lines = self._stripped
         marks = _HEADING_MARKS.match(lines[start - 1])
-        kind = "Scenario Outline" if scenario.is_outline else "Scenario"
-        heading = f"{marks.group(0) if marks else '###'} {kind}: {scenario.name}"
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
+
+        written = MarkdownScenario.copy_of(scenario)
+        put = [written.heading(marks.group(0) if marks else "###"), *(written.template_lines()[1:-1] if scenario.steps else [])]
         if end < len(lines) and not lines[end].strip():
-            self._replace(end + 2, end + 1, [heading, ""])
+            self._replace(end + 2, end + 1, [*put, ""])
             return
-        self._replace(end + 1, end, ["", heading])
+        self._replace(end + 1, end, ["", *put])
 
 
 
