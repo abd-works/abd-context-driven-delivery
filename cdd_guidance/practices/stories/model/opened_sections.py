@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 from abc import abstractmethod
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -199,10 +200,21 @@ class OpenedSections(OpenedModel["StoryMap"]):
             text = change(DeliveredLines(self._text_of(path)))
             if text is None:
                 return False
-            self._file_rewritten(path, text)
+            self._lines_rewritten(path, text.splitlines(keepends=True))
             return True
 
         return path, write
+
+    def _lines_rewritten(self, path: Path, lines: list[str]) -> None:
+        """Write path as lines, one changed run of lines at a time, the lowest first, so the graph's nodes read from the
+        lines between two runs move by what changed above them: a bullet put in under one increment and taken out under
+        another writes as many lines as were there, and written as one run left every heading between them at its old
+        line, so the next edit of one was refused (card 9b99bbcde8f2)."""
+        held = self._session.graph.file_texts.of(path)
+        for same, start, end, first, last in reversed(SequenceMatcher(None, held, lines, autojunk=False).get_opcodes()):
+            if same != "equal":
+                held = [*held[:start], *lines[first:last], *held[end:]]
+                self._file_rewritten(path, "".join(held))
 
     def _increment_nodes(self, increment: StoryNode) -> list[Node]:
         """The knowledge graph's node of increment read from the thin slice beside the file; none when it keeps none."""

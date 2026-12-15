@@ -160,7 +160,9 @@ class StoriesFormats(PracticeFormats):
         written as those files, each by the path the fidelity declares for it."""
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
-            return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_thin_slice_layout)
+            with RewrittenLines.gathering() as rewritten:
+                content = request.drawn.drawn_by(diagram, request.written)
+            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout, rewritten=tuple(rewritten))
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn
             with RewrittenLines.gathering() as rewritten:

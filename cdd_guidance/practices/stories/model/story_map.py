@@ -1237,12 +1237,6 @@ class Increment(StoryNode):
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
     }
-    on_the_thin_slice = False
-
-    def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
-        """Every cell: the id of each card in the increment's lane holds the increment's name, which the card's key, the
-        story's path, does not name, so a rename pairs each card anew."""
-        return before
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
@@ -1363,8 +1357,15 @@ class Increment(StoryNode):
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """Draw the increments again in the drawing of the thin slice in format, when there is one: a story map's own
-        drawing draws no increment."""
-        self.story_map.opened.slice_drawn_again(format)
+        drawing draws no increment. A rename keeps the lane and each of its cards where a person placed them, and a
+        removal takes them off (``OpenedStoryMap.slice_renamed`` and ``slice_taken_out``)."""
+        opened = self.story_map.opened
+        if change.operation == "rename":
+            opened.slice_renamed(format, _slice_before(change, format), opened.path_now(self))
+        elif change.operation == "remove":
+            opened.slice_taken_out(format, _slice_before(change, format))
+        else:
+            opened.slice_drawn_again(format)
         return True
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
@@ -2251,7 +2252,6 @@ class Scenario(Grounded):
             return True
         return super().code_edit_written(format, change)
 
-    def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
     def _name_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write the scenario's name, which change, its rename, gave it, in each story test of format that writes it, in
         the lists beside them that name it, and in the scenario each row of an outline is written as; whether each was
@@ -2270,6 +2270,7 @@ class Scenario(Grounded):
             self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], apart=False, checks=False)
         return written
 
+    def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
         """Have the lists that name this scenario as old beside each of files, its story tests of format, name it new,
         or no more when new is empty (*StoryNamesInCode* ``replayed_as``)."""
         for file in dict.fromkeys(files):

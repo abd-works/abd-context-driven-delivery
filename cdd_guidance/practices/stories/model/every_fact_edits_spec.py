@@ -2,261 +2,24 @@
 of cases, each naming the tool's call and what each file that holds the node says after it. A new fact is one more case
 in ``CASES``."""
 
-import json
 import time
-from pathlib import Path
 from typing import NamedTuple
 
 from expects import be_empty, equal, expect
 from mamba import after, before, description, it
 
-from harness.agent_tools.agent_tools import ToolsetReference
-from harness.installation.repository_toolsets import RepositoryToolsets
-
-RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
-
-import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from harness.graph.graph import Graph  # noqa: E402
-from harness.installation.data_class import data_of  # noqa: E402
-from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
-
-_NODES = "cdd_guidance.practices.stories.model.story_map"
-TOOLSETS = (
-    *(f"{_NODES}:{kind}" for kind in ("StoryMap", "Epic", "Story", "Scenario", "Step", "Background", "Example", "Increment")),
-    "space.session.practices.practice_session_output:FidelitySessionOutput",
-    "space.session.sessions:Sessions",
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import (
+    BARE_STORY, COPIES, DRAWIO, EDIT_TARGET_SECONDS, EPIC, FIRST, JAVASCRIPT, MAP, ONE_BOOK, OPENED, OTHER_STORY, PAYING, PYTHON, SCENARIOS, SECOND, SLICE, STORY,
+    TYPESCRIPT, WHITEBOARD, Shop,
 )
-SESSION = ".sessions/shop/session.json"
-MAP = ".context/story-map.md"
-SLICE = ".context/thin-slice.md"
-MODEL = ".context/domain-model.md"
-FOLDER = "story_tests/sell-books/fill-cart"
-SCENARIOS = f"{FOLDER}/fill_cart_story.test.md"
-PYTHON = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.py"
-TYPESCRIPT = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.ts"
-JAVASCRIPT = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.js"
-DRAWIO = ".context/story-map.drawio"
-WHITEBOARD = ".context/story-map.whiteboard"
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-FILES = {
-    MAP: """# Story Map
-
-# (E) Sell Books
-
-A Customer buys a Book.
-
-* approx 2 more stories (gift cards)
-
-## (E) Fill Cart
-
-### (S) Customer --> Add Book To Cart
-### (S) Customer --> Change Quantity
-### (S) Customer --> Empty Cart
-
-## (E) Check Out
-
-### (S) Customer --> Pay For Cart
-
-## (E) Return Books
-""",
-    SLICE: """# Thin slicing
-
-## Increments
-
-### Increment 1: Walking Skeleton
-
-**Outcome:** a customer pays.
-
-**Stories in this increment:**
-
-- *Add Book To Cart*
-- *Pay For Cart*
-
-### Increment 2: Quantities
-
-**Stories in this increment:**
-
-- *Change Quantity*
-""",
-    MODEL: """# Domain Model
-
-## Ordering
-
-### Cart
-
-#### Cart <<Aggregate Root>> <<Entity>>
-
-- `+total: Number` - what its lines add up to
-
-#### CartLine <<Value Object>>
-
-- `+quantity: Number` - how many copies
-
-### Book
-
-#### Book <<Aggregate Root>> <<Entity>>
-
-- `+price: Number` - what it costs
-""",
-    SCENARIOS: """---
-artifact: [story-scenarios]
----
-
-# Sub-epic: Fill Cart
-
-## Story: Add Book To Cart
-
-A Customer may buy several.
-
-### Domain terms
-
-- ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ - the Books a Customer means to buy
-
-### Examples
-
-#### books
-
-| title | price | gift |
-| --- | --- | --- |
-| Tiny Tales | 5 | a card |
-| Grand Atlas | 20 | a ribbon |
-
-### Behaviors
-
-#### Scenario: Add one book
-
-*Given* the **Customer** has an empty Cart  
-*When* the Customer adds Tiny Tales  
-*Then* the Cart total is 5
-
-> Requested 2026-12-14, not built yet: the gift.
-
-#### Scenario Outline: Add some copies
-
-*Given* the Customer has an empty Cart  
-*When* the Customer adds <copies> copies of Tiny Tales  
-*Then* the Cart total is <total>
-
-##### Examples
-
-| example | copies | total |
-| --- | --- | --- |
-| two copies | 2 | 10 |
-
-#### Scenario: Open the Cart
-
-*When* the Customer opens the Cart
-
-## Story: Change Quantity
-
-### Behaviors
-
-#### Scenario: Change to two copies
-
-*Given* the Customer has Tiny Tales in the Cart  
-*When* the Customer changes its quantity to 2  
-*Then* the Cart total is 10
-""",
-    PYTHON: '''from story_test import given, scenario, story, then, when
-
-# Epic: Sell Books
-# Sub-epic: Fill Cart
-
-# Story: Add Book To Cart
-# Actor: Customer
-with story("Add Book To Cart"):
-    with scenario("Add one book"):
-        with given("the **Customer** has an empty Cart"):
-            cart = Cart()
-        with when("the Customer adds Tiny Tales"):
-            cart.add(tiny_tales())
-        with then("the Cart total is 5"):
-            assert cart.total == 5
-    with scenario("Add some copies"):
-        # examples: two copies
-        # outline-examples: {"two copies": {"example": "two copies", "copies": "2", "total": "10"}}
-        with given("the Customer has an empty Cart"):
-            cart = Cart()
-        with when("the Customer adds <copies> copies of Tiny Tales"):
-            cart.add(tiny_tales(), copies)
-        with then("the Cart total is <total>"):
-            assert cart.total == total
-    with scenario("Open the Cart"):
-        with when("the Customer opens the Cart"):
-            cart = Cart()
-''',
-    TYPESCRIPT: '''/**
- * Epic: Sell Books
- * Sub-epic: Fill Cart
- */
-
-import { scenario, story } from "../../../story-test";
-
-/**
- * Story: Add Book To Cart
- * Actor: Customer
- */
-story("Add Book To Cart", () => {
-  scenario("Add one book", ({ given, when, then }) => {
-    given("the **Customer** has an empty Cart", () => {
-      cart = new Cart();
-    });
-    when("the Customer adds Tiny Tales", () => {
-      cart.add(tinyTales());
-    });
-    then("the Cart total is 5", () => {
-      expect(cart.total).toBe(5);
-    });
-  });
-
-  scenario("Add some copies", ({ given, when, then }) => {
-    // examples: two copies
-    // outline-examples: {"two copies": {"example": "two copies", "copies": "2", "total": "10"}}
-    given("the Customer has an empty Cart", () => {
-      cart = new Cart();
-    });
-    when("the Customer adds <copies> copies of Tiny Tales", () => {
-      cart.add(tinyTales(), copies);
-    });
-    then("the Cart total is <total>", () => {
-      expect(cart.total).toBe(total);
-    });
-  });
-
-  scenario("Open the Cart", ({ when }) => {
-    when("the Customer opens the Cart", () => {
-      cart = new Cart();
-    });
-  });
-});
-''',
-}
-FILES[JAVASCRIPT] = FILES[TYPESCRIPT].replace('"../../../story-test"', '"../../../story-test.js"')
-EPIC = "sell-books"
-STORY = f"{EPIC}/fill-cart/add-book-to-cart"
-OTHER_STORY = f"{EPIC}/fill-cart/change-quantity"
-BARE_STORY = f"{EPIC}/fill-cart/empty-cart"
-PAYING = f"{EPIC}/check-out/pay-for-cart"
-ONE_BOOK = f"{STORY}/add-one-book"
-COPIES = f"{STORY}/add-some-copies"
-OPENED = f"{STORY}/open-the-cart"
 CART = "../../../.context/domain-model.md#cart-aggregate-root-entity"
 BOOK = "../../../.context/domain-model.md#book-aggregate-root-entity"
-
-# The time one node edit may take, end to end, as the scenarios of Keep Node Edit In Change Log set it.
-EDIT_TARGET_SECONDS = 5
 # What opens a text a file says no more once its case is made.
 GONE = "~"
 CART_CLASS = "ordering/cart/cart"
 BOOK_CLASS = "ordering/book/book"
-FIRST = "increments/walking-skeleton"
-SECOND = "increments/quantities"
-
-# What the cases edit, as the knowledge graph holds it.
-FACTS = ("estimate", "notes", "front_matter", "term_targets", "actors", "story_type", "note", "is_outline", "keyword", "written_text", "actor", "linked_terms", "row", "headed_in")
-RELATIONS = ("background", "given", "steps", "ands", "examples", "names", "stories", "retires")
 
 
 class Case(NamedTuple):
@@ -359,79 +122,29 @@ CASES = (
 )
 
 
-class Shop:
-    """The Bookshop, every format of its story map, scenarios and story tests chosen, on a server of its own."""
-
-    def __init__(self, files: dict = FILES) -> None:
-        self.root = ThrowawayProject().root
-        (self.root / ".git").mkdir()
-        for file, text in {SESSION: json.dumps({"name": "shop"}), **files}.items():
-            target = self.root / file
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
-        self._server = ProjectToolsets(project=self.root)
-        self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
-        # How long each case's call took, in seconds, by its fact.
-        self.took: dict = {}
-        self.call("sessions.switch", name="shop", create=True)
-        for fidelity, format in (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript"), ("acceptance_tests", "javascript")):
-            self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=True)
-
-    def call(self, tool: str, **arguments):
-        return json.loads(json.dumps(self._server.invoke(tool, arguments), default=data_of))
-
-    def text(self, file: str) -> str:
-        path = self.root / file
-        return path.read_text(encoding="utf-8") if path.is_file() else ""
-
-    @property
-    def graph(self) -> Graph:
-        from harness.agent_tools.tool_call import ToolCall
-
-        return ToolCall({}, self.root).session.graph
-
-    def said_by_the_graph(self) -> list[str]:
-        """Every Stories node the graph holds, by its path and line, with each fact the cases edit and the nodes each
-        relation they write leads it to, once it has read every file of the shop: a session's graph opens by names, and
-        reads a story's files when the story is opened (card baf9af6cecfc)."""
-        self.call("story-map.show", file=MAP)
-        self.graph.reads.open_files([self.root / file for file in FILES])
-        stories = self.graph.practices.named("stories").reading.in_graph
-        said = []
-        for node in stories.nodes():
-            facts = {key: node.facts[key] for key in FACTS if node.facts.get(key)}
-            links = {kind: [edge.child.path for edge in self.graph.edges.from_parent(kind, node)] for kind in RELATIONS}
-            said.append(f"{node.type} {node.path} line {node.source.start_line if node.source else 0} {facts} { {kind: led for kind, led in links.items() if led} }")
-        return sorted(said)
-
-    @classmethod
-    def read_again_from(cls, shop: "Shop") -> "Shop":
-        """A shop of the files shop left, read whole by a server of its own."""
-        return cls({file: shop.text(file) for file in FILES})
-
-    def missed(self, case: Case) -> list[str]:
-        """What case's call did not write: the failure that stopped it, or each file that does not say what it should."""
-        started = time.perf_counter()
-        try:
-            self.call(case.tool, file=case.file, read_path=case.path, **case.arguments)
-        except Exception as failure:  # noqa: BLE001 - the case's example shows it
-            return [f"{type(failure).__name__}: {failure}"]
-        finally:
-            self.took[case.fact] = time.perf_counter() - started
-        wrong = [f"{format} failed: {failed}" for format in ("drawio", "claude_artifact", "python", "typescript", "javascript") if (failed := self.graph.changes.failure_of(format))]
-        for file, text in case.says.items():
-            held, gone = self.text(file), text.startswith(GONE)
-            if (text.removeprefix(GONE) in held) is gone:
-                wrong.append(f"{file} {'still says' if gone else 'does not say'} {text.removeprefix(GONE)!r}")
-        return wrong
+def _missed(shop: Shop, case: Case, took: dict) -> list[str]:
+    """What case's call did not write: the failure that stopped it, or each file that does not say what it should."""
+    started = time.perf_counter()
+    try:
+        shop.call(case.tool, file=case.file, read_path=case.path, **case.arguments)
+    except Exception as failure:  # noqa: BLE001 - the case's example shows it
+        return [f"{type(failure).__name__}: {failure}"]
+    finally:
+        took[case.fact] = time.perf_counter() - started
+    wrong = [f"{format} failed: {failed}" for format in ("drawio", "claude_artifact", "python", "typescript", "javascript") if (failed := shop.graph.changes.failure_of(format))]
+    for file, text in case.says.items():
+        held, gone = shop.text(file), text.startswith(GONE)
+        if (text.removeprefix(GONE) in held) is gone:
+            wrong.append(f"{file} {'still says' if gone else 'does not say'} {text.removeprefix(GONE)!r}")
+    return wrong
 
 
 with description("A story map's facts, each edited through its node tool") as self:
     with before.all:
         self.made = SPEC_FOLDERS.since()
         shop = Shop()
-        self.missed = {case.fact: shop.missed(case) for case in CASES}
-        self.took = shop.took
+        self.took: dict = {}
+        self.missed = {case.fact: _missed(shop, case, self.took) for case in CASES}
         self.story_tests = {file: shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)}
         self.held, self.read_anew = shop.said_by_the_graph(), Shop.read_again_from(shop).said_by_the_graph()
 

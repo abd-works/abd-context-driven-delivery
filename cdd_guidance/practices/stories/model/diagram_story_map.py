@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Collection
 from functools import cached_property
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
+from harness.whiteboard import Box
 
 def drawn_shape(epic: Epic) -> tuple:
     """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
@@ -393,7 +396,8 @@ class DiagramStoryMap(StoryMap):
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as the format's thin slice over the file written holds. A format that keeps no
-        layout of its own draws it afresh, and the render puts back the places only the file held."""
+        layout of its own, such as Miro's table, draws it afresh, and the render puts back the places only the file held;
+        draw.io and the whiteboard keep each lane and card where that file had it (*ThinSlicePlaces*)."""
         return self.save_thin_slice()
 
     def save_thin_slice(self) -> str:
@@ -546,6 +550,7 @@ class ThinSliceLayout:
     (``draw_on``), at its own pitch and from its own left edge."""
 
     def __init__(self, story_map: "DiagramStoryMap", spacing: CardSpacing) -> None:
+        self.spacing = spacing
         self._epics = list(story_map.epics)
         held = [(epic, sub, node) for epic in self._epics for sub in (epic.epics or [epic]) for node in self._columns_of(sub)]
         columns = self._column_of_name(held)
@@ -611,8 +616,56 @@ class ThinSliceLayout:
             surface.lane(lane, self)
 
 
+class KeptSlice:
+    """The thin slice drawing a render is drawn over, as it stood: the box of each cell it held, by its id, the ids of
+    the cells of its lanes, which only a render draws, and, of those, its story cards, by the place it listed each at."""
+
+    def __init__(self, boxes: Dict[str, Box], lane_cells: List[str], cards: List[str]) -> None:
+        self._boxes = boxes
+        self._lane_cells = lane_cells
+        self.cards = {cell_id: place for place, cell_id in enumerate(cards)}
+
+    def box_of(self, cell_id: str) -> Optional[Box]:
+        """The box the cell cell_id stood in; none for one the drawing did not hold."""
+        return self._boxes.get(cell_id)
+
+    def card(self, cell_id: str) -> Optional[Box]:
+        """The box of the story card cell_id; none for one the drawing did not hold as a card of a lane."""
+        return self._boxes[cell_id] if cell_id in self.cards else None
+
+    def note_taken_off(self, drawn: Collection[str]) -> None:
+        """Note (*RewrittenLines*) each cell of a lane the drawing held that the render, which drew the cells drawn, no
+        longer draws: the card of a story its increment delivers no more, and the lane of an increment removed. The save
+        would put each back, since it keeps what only the file holds; a cell a person drew has no lane cell's id."""
+        for cell_id in self._lane_cells:
+            if cell_id not in drawn:
+                RewrittenLines.note(cell_id)
+
+
 class ThinSliceSurface:
-    """Where a format draws a thin slice: a header for each epic and sub-epic, and each lane."""
+    """Where a format draws a thin slice: a header for each epic and sub-epic, and each lane; and the measures and the
+    cell ids *ThinSlicePlaces* places them by."""
+
+    # How wide and tall a story card is, where the lanes start, how tall a lane is laid out, how far below the headers the
+    # first one starts and below another the next, and how far short of the next column a header stops.
+    card_size = 0.0
+    lanes_left = 0.0
+    lane_height = 0.0
+    lane_gap = 0.0
+    header_gap = 0.0
+    header_inset = 0.0
+
+    def header_cell(self, epic: Epic) -> str:
+        """The id of the header epic is drawn as."""
+        raise NotImplementedError(f"{type(self).__name__} must name an epic's header")
+
+    def lane_cell(self, increment: Increment) -> str:
+        """The id of the background increment's lane is drawn on."""
+        raise NotImplementedError(f"{type(self).__name__} must name an increment's lane")
+
+    def card_cell(self, increment: Increment, story: Story) -> str:
+        """The id of story's card in increment's lane."""
+        raise NotImplementedError(f"{type(self).__name__} must name a story's card in a lane")
 
     def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
         raise NotImplementedError(f"{type(self).__name__} must draw an epic's header")

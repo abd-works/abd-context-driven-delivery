@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import List, Tuple
 
 from harness.graph.drawn_ids import DrawnPaths
 from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
@@ -21,7 +21,6 @@ from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoar
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
     DiagramIncrement,
-    DiagramStory,
     DiagramStoryCell,
     DiagramStoryMap,
     LaidOutEpic,
@@ -29,11 +28,13 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     ThinSliceColumn,
     ThinSliceLane,
     CardSpacing,
+    KeptSlice,
     ThinSliceLayout,
     ThinSliceSurface,
     drawn_shape,
 )
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
+from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import PartDrawnWhole, Written
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
@@ -120,14 +121,17 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
         """Whether an increment of its story map retires this story."""
         return any(retired.name == self.name for increment in self.story_map.increments for retired in increment.retires)
 
-    def lane_card(self, lane: ElementId, left: float, top: float) -> BoardElement:
-        """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map,
-        and in the retired colour when a later increment retires it."""
-        card = ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
-        # The card draws this story, at its path (*DrawnPaths*), so a rename or removal finds it by path.
-        DrawnPaths.drawn(str(card), self.read_path, part="lane-card")
-        color = self.RETIRED_COLOR if self.retired else "yellow"
-        return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color=color, size="small", text=self.card_text)
+    def lane_card_id(self, lane: ElementId) -> ElementId:
+        """The id of this story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes
+        beside the map."""
+        return ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
+
+    def lane_card(self, card: ElementId, increment: Increment, box: Box) -> BoardElement:
+        """This story's card in increment's lane of a thin slice, at box, in the retired colour when a later increment
+        retires it."""
+        # The card draws this story in the increment, at their paths (*DrawnPaths*), so a rename or removal finds it.
+        DrawnPaths.drawn(str(card), self.read_path, increment.read_path, part="lane-card")
+        return Shape(card, box=box, kind="rounded", color=self.RETIRED_COLOR if self.retired else "yellow", size="small", text=self.card_text)
 
 
 class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
@@ -167,6 +171,7 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
     # Its story map keeps each element where people put it while the board still reads back as the map, and lays an
     # epic out afresh where it would not (``render``), so a story moved is drawn where the map now puts it.
     keeps_story_map_layout = True
+    keeps_thin_slice_layout = True
     epic_class = WhiteboardEpic
     increment_class = DiagramIncrement
 
@@ -252,7 +257,17 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         """This map's increments as a board, laid out as drawio lays out its thin slice: one column per sub-epic under
         the epic and sub-epic bars, each column as wide as the most stories any one increment puts in it, and one lane
         per increment stacked below each other, each a single row of its stories under the sub-epic that holds each."""
-        return _ThinSliceBoard(self, Whiteboard()).board().save()
+        return self.render_thin_slice()
+
+    def render_thin_slice(self, written: Written = Written()) -> str:
+        """This map's increments drawn as its thin slice over the board written holds, each lane and card where people
+        put it while its increment still has it there (*ThinSlicePlaces*), the board in Claude it was published to still
+        its board. A lane or card that board held and the increments no longer have is noted as taken off, so the save
+        leaves it out."""
+        previous = str(written.previous or "")
+        before = Whiteboard.from_text(previous) if previous else Whiteboard()
+        board = _ThinSliceBoard(self, Whiteboard(), before).board()
+        return board.drawn_over(previous, fresh=frozenset(board.order))
 
     def load_thin_slice(self, text: str) -> "WhiteboardStoryMap":
         """Read a thin-slice board into this map's increments, top lane first, each delivering the map's own stories
@@ -288,53 +303,80 @@ class _ThinSliceBoard(ThinSliceSurface):
     LANE_GAP = 24
     LABEL_WIDTH = 200
     """The increment's name sits in a label at the left of its lane, as drawio draws it, and the columns start after it."""
+    LANE_ROLES = ("lane", "increment", "story")
+    """What a lane's elements draw: the lane, its label and its cards."""
+    card_size = WhiteboardStory.size
+    lanes_left = WhiteboardEpic.first_x
+    lane_height = WhiteboardStory.size + 2 * LANE_INSET
+    lane_gap = LANE_GAP
+    header_gap = LANE_GAP
+    header_inset = WhiteboardEpic.bar_gap
 
-    def __init__(self, story_map: WhiteboardStoryMap, drawing: Whiteboard) -> None:
+    def __init__(self, story_map: WhiteboardStoryMap, drawing: Whiteboard, before: Whiteboard) -> None:
         self.story_map = story_map
         self.drawing = drawing
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
         self.layout = ThinSliceLayout(story_map, CardSpacing(WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left))
-        self._top = self.layout.headers_bottom + self.LANE_GAP
         # The map's own story of each name, the first in map order, found once for every lane card rather than by a
         # search of the whole map for each (card 2f5349326f11).
         self._stories_by_name = story_map.descendants.stories_by_name()
+        self._kept = self._held_on(before)
+        self.places = ThinSlicePlaces(self.layout, self._kept, self)
+        self._lanes_drawn = 0
+
+    def _held_on(self, before: Whiteboard) -> KeptSlice:
+        """The headers, lanes and cards before, the board drawn over, held; a lane wider than a board draws one block is
+        held in pieces, each an element of its own."""
+        lanes = [name for name in before.order if ElementId.read(name).role in self.LANE_ROLES]
+        return KeptSlice({str(element.id): element.box for element in [*before.sections, *before.shapes]}, lanes, [name for name in lanes if ElementId.read(name).role == "story"])
+
+    def header_cell(self, epic: Epic) -> str:
+        return str(epic.element_id("subepic", str(epic.depth)) if isinstance(epic.parent, Epic) else epic.element_id("epic"))
+
+    def lane_cell(self, increment: Increment) -> str:
+        return str(self._lane_id(increment))
+
+    def card_cell(self, increment: Increment, story: Story) -> str:
+        own = self._map_story(story)
+        return str(own.lane_card_id(self._lane_id(increment))) if isinstance(own, WhiteboardStory) else f"story.{story.name}"
+
+    def _lane_id(self, increment: Increment) -> ElementId:
+        return ElementId.of("lane", f"lane:{increment.name}", length=WhiteboardNode.KEY_LENGTH)
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
+        self._kept.note_taken_off(frozenset(self.drawing.order))
         return self.drawing
 
     def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
-        x, width = _span(columns)
-        self.drawing.add(Shape(epic.element_id("epic"), box=Box(x, DiagramEpic.row_y, width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
-                               kind="rounded", color="purple", size="body", text=epic.name))
+        self._header(epic, self.places.header(columns, DiagramEpic.row_y), "purple")
 
     def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
-        x, width = _span(columns)
-        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(x, self.layout.header_y(sub.depth), width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
-                               kind="rounded", color="green", size="body", text=sub.name))
+        self._header(sub, self.places.header(columns, self.layout.header_y(sub.depth)), "green")
+
+    def _header(self, epic: Epic, box: Box, color: str) -> None:
+        self.drawing.add(Shape(ElementId.read(self.header_cell(epic)), box=box, kind="rounded", color=color, size="body", text=epic.name))
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:
-        board, increment, top = self.drawing, lane.increment, self._top
-        lane_id = ElementId.of("lane", f"lane:{increment.name}", length=WhiteboardNode.KEY_LENGTH)
-        height = WhiteboardStory.size + 2 * self.LANE_INSET
-        board.add(Section(lane_id, box=Box(WhiteboardEpic.first_x, top, self.left - WhiteboardEpic.first_x + layout.width, height), color="white"))
-        board.add(Shape(ElementId("increment", lane_id.key), box=Box(WhiteboardEpic.first_x + self.LANE_INSET, top + self.LANE_INSET, self.LABEL_WIDTH - self.LANE_INSET, WhiteboardStory.size),
+        index = self._lanes_drawn
+        self._lanes_drawn += 1
+        board, increment, box = self.drawing, lane.increment, self.places.lanes[index]
+        lane_id = self._lane_id(increment)
+        label = ElementId("increment", lane_id.key)
+        # A lane and its label draw the increment, at its path (*DrawnPaths*), so a rename keeps them where people put them.
+        DrawnPaths.drawn(str(lane_id), increment.read_path, part="lane")
+        DrawnPaths.drawn(str(label), increment.read_path, part="lane-label")
+        board.add(Section(lane_id, box=Box(box.x, box.y, self.places.right - box.x, box.h), color="white"))
+        board.add(Shape(label, box=Box(box.x + self.LANE_INSET, box.y + self.LANE_INSET, self.LABEL_WIDTH - self.LANE_INSET, WhiteboardStory.size),
                         kind="rounded", color="white", size="body", text=increment.name))
-        for column, stories in lane.stories.items():
-            column_left = layout.columns[column].x + WhiteboardStory.column_pad
-            for place, story in enumerate(self._map_story(story) for story in stories):
-                if isinstance(story, WhiteboardStory):
-                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET))
-        self._top = top + height + self.LANE_GAP
+        for card_id, story, card in self.places.cards[index]:
+            own = self._map_story(story)
+            if isinstance(own, WhiteboardStory):
+                board.add(own.lane_card(ElementId.read(card_id), increment, card))
 
     def _map_story(self, story: Story) -> Story:
         """The map's own whiteboard story of this name, which carries the card's actor and size."""
         return self._stories_by_name.get(story.name, story)
-
-
-def _span(columns: List[ThinSliceColumn]) -> tuple:
-    """Where the first of columns starts and how wide they are together."""
-    return columns[0].x, sum(column.width for column in columns)
 
 
 class _BoardCell(DiagramStoryCell):
