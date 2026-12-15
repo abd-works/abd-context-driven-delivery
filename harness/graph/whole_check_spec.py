@@ -73,6 +73,9 @@ with description("a whole check of a graph opened by names") as self:
         kept = self.shop.names.kept_in
         expect([each.name for each in kept.iterdir() if each.is_file()]).to(be_empty)
 
+    with it("should answer a caller that shows what the whole working copy finds broken"):
+        expect(broken_rules(self.shop.names.reads.checked_whole())).to(contain(TOO_MANY_PARAMETERS))
+
     with it("should hold the same graph for the next whole check"):
         expect(self.shop.whole()).to(be(self.whole))
 
@@ -145,6 +148,42 @@ with description("a node of a graph opened by names") as self:
     with it("should say they pass once the check after an edit ran them"):
         self.shop.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json", joins=True)
         expect(self.status_of_add()).to(equal("passing"))
+
+with description("a filter for broken rules on a graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.names = self.shop.names
+        self.wanted = {"violations": True}
+
+    with after.each:
+        self.shop.removed()
+
+    def unchecked(self, wanted: dict) -> list[str]:
+        return [found.unchecked for found in self.names.return_nodes(wanted) if found.unchecked]
+
+    with it("should say a file the graph has not read is not checked, rather than find nothing in it"):
+        expect(self.unchecked(self.wanted)).to(contain(contain("1 file not checked: shop/cart.py")))
+
+    with it("should say a file read for a view is not checked either"):
+        self.names.reads.open_files([self.shop.cart])
+        expect(self.unchecked(self.wanted)).to(contain(contain("1 file not checked: shop/cart.py")))
+
+    with it("should find what is broken in a file a check read, and say nothing of it"):
+        self.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json", joins=True)
+        found = self.names.return_nodes(self.wanted)
+        expect(([rule.slug for node in found for rule in node.rules if rule.slug == TOO_MANY_PARAMETERS], self.unchecked(self.wanted))).to(equal(([TOO_MANY_PARAMETERS], [])))
+
+    with it("should leave out a file its paths do not reach"):
+        expect(self.unchecked({**self.wanted, "paths": ["till"]})).to(be_empty)
+
+    with it("should say nothing of files not checked when it does not ask for broken rules"):
+        expect(self.unchecked({})).to(be_empty)
+
+    with it("should say so on the practice's root of the explorer tree"):
+        expect([tree.label for tree in self.names.explorer_trees(self.wanted)]).to(equal(["clean_engineering (1 file not checked)"]))
+
+    with it("should send the chat the files to check when Fix all finds nothing broken"):
+        expect(self.names.fix_prompt(self.wanted)).to(contain("1 file not checked: shop/cart.py"))
 
 with description("a search by name on a graph opened by names") as self:
     with before.each:

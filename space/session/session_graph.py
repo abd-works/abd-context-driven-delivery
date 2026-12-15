@@ -499,7 +499,8 @@ class SessionGraph(WriteFailuresTold):
             return self._alone[1]
 
     def as_saved(self) -> SavedGraph:
-        """The session's whole graph made current (``current``), as it saves, so the rules that link files and practices
-        hold for a file a viewer shows."""
+        """The whole working copy with every rule run on each file as it is now, as a graph saves: what the rules that
+        link files and practices find for a file a viewer shows. Read by the whole check beside the session's graph,
+        which has run no rule on the files it opened by names (*WholeCheck*)."""
         self.current()
-        return SavedGraph.from_graph(self.graph)
+        return SavedGraph.from_graph(self.graph.reads.checked_whole())

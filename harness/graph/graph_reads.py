@@ -33,6 +33,7 @@ from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphUnus
 from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
+from harness.graph.unchecked_files import FilesNotRead
 from harness.graph.whole_check import WholeCheck
 
 if TYPE_CHECKING:
@@ -213,6 +214,7 @@ class GraphReads:
         self.opened_by_names = False
         # The graph holding the whole working copy with its rules run, which a whole check of a graph opened by names reads.
         self.whole_check = WholeCheck(graph)
+        self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
 
@@ -1485,6 +1487,11 @@ class GraphReads:
             self.whole_check.held(apart)
             return
         self._whole_held(apart)
+
+    def checked_whole(self) -> Graph:
+        """The graph that holds every file as it is now with every rule run on it, for a caller that shows what the whole
+        working copy finds broken: the whole check of a graph opened by names (*WholeCheck*), any other graph itself."""
+        return self.whole_check.held(answers_a_chat()) if self.opened_by_names else self._graph
 
     def made_whole(self, apart: bool) -> None:
         """Make this graph, the one a whole check reads, hold every file as it is now with every rule run, however many

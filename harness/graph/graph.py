@@ -43,6 +43,7 @@ from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
+from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation_correction import ViolationCorrections
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.load_scope import LoadScope
@@ -1368,11 +1369,14 @@ class GraphExplorer:
     def fix_prompt(self, filter: FilterRequest | None = None, node_id: str = "") -> str:
         """What Fix rule and Fix all send the chat: one correction for each rule broken on each node the filter keeps,
         with only violations kept, and of the node node_id alone when one is named, as Fix this one on a rule of it
-        sends. Empty when the filter keeps no broken rule."""
+        sends; then, unless one node is named, the files no check has run the rules on, for the chat to check
+        (*UncheckedFiles*). Empty when the filter keeps no broken rule and every file it reaches was checked."""
         wanted = Filter(self, {**(filter or {}), "violations": True})
         roots = (practice.reading.in_graph.root for practice in self.practices.opened.values())
         kept = (found.node for found in wanted.collect(roots) if not node_id or found.node.node_id == node_id)
-        return ViolationCorrections([rule.correction for node in kept if node is not None for rule in wanted.failing_rules(node)]).prompt
+        corrections = ViolationCorrections([rule.correction for node in kept if node is not None for rule in wanted.failing_rules(node)]).prompt
+        unchecked = [] if node_id else [UncheckedFiles(wanted).said(practice) for practice in self.practices.opened.values()]
+        return "\n\n".join(said for said in [corrections, *unchecked] if said)
 
     def source_members(self) -> list[NodeSource]:
         """Every class, operation, and property the open practices hold, each with the class it belongs to and what its
@@ -1399,11 +1403,15 @@ class GraphExplorer:
         """Return matching graph nodes as JSON, with ancestors, children, and relationships.
 
         filter keys: practice(s), type(s), name, rules, relationships;
-        violations: true returns only failing nodes with only their failing rule rows;
+        violations: true returns only failing nodes with only their failing rule rows, then the root of each practice
+        with files no check has run its rules on, whose ``unchecked`` names them, as a broken rule there is not shown;
         paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under.
         """
-        roots = (practice.reading.in_graph.root for practice in self.practices.opened.values())
-        return Filter(self, filter).collect(roots)
+        wanted = Filter(self, filter)
+        opened = self.practices.opened.values()
+        unchecked = UncheckedFiles(wanted)
+        roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
+        return [*wanted.collect(root for root, _said in roots), *(FilteredNode(root, [], [], unchecked=said) for root, said in roots if said)]
 
     @mcp
     @agent_tool
