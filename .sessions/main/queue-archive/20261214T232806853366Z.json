@@ -1,0 +1,116 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-14T23:28:06.853366+00:00",
+  "prompts": [
+    {
+      "id": "beaf0683a530",
+      "text": "Last part of card 64f2e3cf61c3. The base node gets one add of a child, of any type the schema lets it hold, at a place (before a named child, else last), built on what put_under, put_after and UX's part_put_in each do for some kinds, beside the one delete it has (removed). Then NodeToolCoverage (harness/guidance/node_tools.py), which today counts a fact or relation as covered by any one tool, asks for each edit that applies: a fact changed, a link added, changed and removed, a child added, moved and removed, so its red list is the whole of what is missing. Work it after the move and the link cards.",
+      "steps": [
+        {
+          "text": "Read and decided. A kind declares what is edited and the base class makes the tools: editable_fields gives edit_field, editable_links gives link, unlink and relink, child_kinds (each child type of the schema, with the fields an add takes) gives new_<type>, movable_under gives move_under. The tools are made when the class is declared (new harness/graph/declared_tools.py, from PersistentNode.__init_subclass__), each described from the declaration, so no practice writes the method. The add is one operation, PersistentNode.added(kind, name, before, fields), checked by the new NodeAdd (harness/graph/node_add.py) as NodeMove checks a move: a type the schema does not put under the node, a name already held, a before the node does not hold and a field the child does not have are refused before any line is written. A format says only how it writes the child's lines.",
+          "state": "done",
+          "title": "What an add needs, and how a kind declares its tools"
+        },
+        {
+          "text": "On origin/main as 3e8105552. A kind declares editable_fields, editable_links, child_kinds, movable_under and tool_details, and PersistentNode.__init_subclass__ makes edit_field, link, unlink, relink, new_<type> and move_under (harness/graph/declared_tools.py). PersistentNode.added checks an add (node_add.py) and writes it through child_written, whose markdown lines come from child_lines. move_under takes the parent's path. DDD's new aggregate already goes through it, in place of put_under. The shared example for the cards behind this one: harness/graph/declared_kinds_spec_support.py (Shelf, asked_by, FileOnGraph).",
+          "state": "done",
+          "title": "One add on the base node, and tools made from a declaration",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "On origin/main as ce8fde004. UX's map, screens, regions and controls declare their tools and their hand-written copies are gone; DDD's new aggregate went through the one add in 3e8105552. Found and fixed: a map kept as the graph's slice had its drawing and board never drawn again (the formats found no map to draw), and lost the order of its parts at each read (the file wrote them by id). An add takes before on a nested map and on a slice.",
+          "state": "done",
+          "title": "The practices' own copies of these tools go",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "On origin/main as dabd9f44e. NodeToolCoverage (harness/guidance/node_tool_coverage.py) asks for each edit that applies: a fact changed; a link added, changed and removed; a child added, moved and removed. Red list as read in the shared checkout: Stories 32, DDD 35, UX 17, Clean Engineering 23, BDD 1. The lead has the list and which parts look to need only a declaration.",
+          "state": "done",
+          "title": "The coverage check asks for every edit",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Budget cells for the add in edit_budgets_heavy_spec.py; model, module context and .sessions/main/node-tool-coverage.md; touched unit specs, commit --only, push, verify on origin/main; name the heavy specs for the lead",
+          "state": "in_progress",
+          "title": "Documents, budget, commit and push"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "One add and one delete for every kind of child, and the coverage check asks for all four edits"
+    },
+    {
+      "id": "c3e6fcc7646b",
+      "text": "The person: \"the tools need to support every possible operation! a file is an editable fact on a clean engineering class node it shouldn't need a specialized set of instructions to identify this gap. You were supposed to go through this and make sure all the tools are available do a second pass or a third pass\". So: a complete pass, from the model, not from what robots happened to edit. For every node type of every practice (Stories, DDD, UX, Clean Engineering, BDD; and the overlays' nodes), read the type's facts and relations from its model class (each fact and link the graph holds: for a Clean Engineering class its file, module, bases, stereotypes, members, each member's parameters, types, visibility, decorators, the calls and imports it makes; for a module its dependencies and files; for a story test its file, scenarios, steps, examples; for a spec its describes and its; and so on), and for each fact and relation check there is a node tool to add, change, move and remove it, and that the tool writes every format that holds it (markdown, drawio, whiteboard, python, typescript). Produce the whole table: node type, fact or relation, operation, tool (or MISSING), formats written (or which not). Then build the missing tools, generically where the model allows (one edit-fact and one move-to operation per node kind driven by the model's facts, rather than one tool per fact), with failing specs first. Do this pass, then a second pass over the table against the code to find what the first missed, then a third pass on a throwaway project calling each tool and comparing the graph with a fresh read. Report the table and each pass's findings.",
+      "steps": [
+        {
+          "text": "Pass 1 done: the table is in .sessions/main/node-tool-coverage.md (commit 1f38b3f86). About a third of what a person edits has a tool: names, descriptions, adding and removing children and moving before a sibling are covered everywhere. MISSING everywhere: most facts other than the name, moving under another parent, linking and unlinking relations. Clean Engineering: no tool for a member's parameters, types, return type, visibility, decorators, doc comment or invariants, a class's file or module, imports, relationships, concepts, modules and packages themselves. DDD: no context mapping, root, aggregate dependencies, first class in an aggregate. Stories: background, story domain terms/evidence/notes/front matter, example columns and links, increment retires, un-outline. UX: transitions, content types, nav components, UX context have no toolsets; interaction facts, control states. BDD: new spec or describe, alignsWith, specifies, move under another context.",
+          "state": "done"
+        },
+        {
+          "text": "Pass 2 done (each toolset's tools from ToolsetMembers, each format from writes_edit_in): Stories' drawings are not written for a story's kind or actor, an outline, a step keyword, an example value, an increment's stories; a UX map in json never gets its markdown twin written, nor the reverse, the html prototype by no tool, interaction edits not drawn again; a class or aggregate added beside one named by its code is not written to the model markdown; BDD contexts and observations added are not written to the realization markdown; SectionNode.set_dependencies hides Module.set_dependencies from DDD contexts and aggregates; move_before only moves before an existing sibling, so nothing moves into an empty parent or last place (but epics, regions, controls). Kept in .sessions/main/node-tool-coverage.md.",
+          "state": "done"
+        },
+        {
+          "text": "Building split into 12 Guidance cards, about an hour each: coverage spec e79cde695769; generic edit_field, move_under, link/unlink on the base node 64f2e3cf61c3; Clean Engineering member signature fae320c8d7ad, class to another file or module f8d83473a1a9, modules and packages 7313ca2356fd, relationships, concepts and invariants d0fcc70b5ec0; DDD 6dc97e6de838; Stories facts 2463e4ae1aea, examples, moves and drawings 3612f27dce87; UX interaction and facts 2f4fec2c8a7b, four kinds with no toolsets ca75d1acdb0a (both need Mockup's files free); BDD ff6523779b82. Pass 3 runs after them.",
+          "state": "done"
+        },
+        {
+          "text": "Pass 3: on a throwaway project call every tool once and compare the graph with a fresh read; fix each difference",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] The person: \"drawio HAS NO STEPS OR SCENARIOS OR EXAMPLES ...\". Done in 382feeed4: NodeToolCoverage.formats_of reads the formats holding a node type from the fidelities declaring them (the type's creating fidelity and each after it); the table no longer asks drawio or whiteboard for an outline, a step keyword or an example value; node_tools_cover_the_schema_spec checks the formats each node is held in; cards 3612f27dce87 and 2463e4ae1aea re-worded to write only formats that hold the node; corrections.log appended.",
+          "state": "done",
+          "title": "A format gets writes only for the nodes of the fidelities it supports"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Every editable fact and relation of every node has a node tool"
+    }
+  ]
+}

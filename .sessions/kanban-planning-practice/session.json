@@ -139,5 +139,7 @@
     "cdd_guidance/practices": {
       "unit": "mamba"
     }
-  }
+  },
+  "stage": "Hardening",
+  "stage_mark": "in-progress"
 }

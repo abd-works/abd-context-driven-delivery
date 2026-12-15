@@ -1,0 +1,39 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:06:49.498171+00:00",
+  "prompts": [
+    {
+      "id": "69309861adf2",
+      "text": "Fifth of five DDD cards from the person's \"nothind for aggregates or each tactic\". In ddd/model/schema.yaml a domain event and a domain service have only a name and an aggregate. Give each its links: an event is published by exactly one root, is past tense, carries a named payload, and is reacted to by any number of aggregates, in its own context or another (domain-events-past-tense); a domain service takes part only when the operation fits no single domain object, so it names the aggregates it works on (service-is-homeless). The model already keeps an event's producer and the events an aggregate reacts to (nodes.py): use those, do not add a second way. Tools: add, rename, remove; set an event's publisher, add and remove a consumer and a payload property; set the aggregates a service works on; in every format that holds the tactics. Last step: a check that every DDD node type and link in the schema has its tools, which the coverage spec e79cde695769 shows.",
+      "steps": [
+        {
+          "text": "Failing specs for the links and their limits",
+          "state": "pending"
+        },
+        {
+          "text": "Schema, tools and refusals",
+          "state": "pending"
+        },
+        {
+          "text": "Rules with a failing and a repaired example",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "pending"
+        },
+        {
+          "text": "The coverage spec names no DDD fact without a tool",
+          "state": "pending"
+        },
+        {
+          "text": "Already written and pushed with card 6dc97e6de838 in a5b7b1964, no patch needed: worksOn links of a domain service, an event's producer and consumers and its removal wherever the document lists it (model/event_edits.py, block_links.py). Left: read worksOn from code, rules with failing and repaired examples, ddd.md text",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Domain design",
+      "title": "Domain services and domain events: who publishes, who reacts, with tools"
+    }
+  ]
+}

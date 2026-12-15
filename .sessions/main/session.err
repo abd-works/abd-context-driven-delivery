@@ -38453,3 +38453,367 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 381, in _held_at
     raise PersistentNodeNotFound(file, read_path, cls, held_at)
 harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'Queue' in tools/prompt_queue/prompt_queue.py, as the knowledge graph reads it; the OoadClass nodes written in tools/prompt_queue/prompt_queue.py are at: tools/prompt-queue/answer-empty, tools/prompt-queue/bot, tools/prompt-queue/bot-kind-unknown, tools/prompt-queue/chat-id-not-an-id, tools/prompt-queue/chat-not-known, tools/prompt-queue/closing-session, tools/prompt-queue/decision-context, tools/prompt-queue/decision-not-waiting, tools/prompt-queue/decision-reference, tools/prompt-queue/done-prompt-brief, tools/prompt-queue/followed-decision, tools/prompt-queue/full-run-tiers-unknown, tools/prompt-queue/human-step-is-the-persons, tools/prompt-queue/item, tools/prompt-queue/item-step, tools/prompt-queue/item-steps, tools/prompt-queue/item-text-empty, tools/prompt-queue/item-title-missing, tools/prompt-queue/module, tools/prompt-queue/new-item, tools/prompt-queue/new-step, tools/prompt-queue/no-prompts-to-send, tools/prompt-queue/pasted-file, tools/prompt-queue/persons-answer, tools/prompt-queue/prompt-handed-off, tools/prompt-queue/prompt-not-queued, tools/prompt-queue/prompt-step, tools/prompt-queue/prompts-sent-to-own-chat, tools/prompt-queue/queue, tools/prompt-queue/queue-file-unreadable, tools/prompt-queue/robot-close-choices, tools/prompt-queue/robot-name-taken, tools/prompt-queue/robot-not-found, tools/prompt-queue/robot-not-named, tools/prompt-queue/robot-runs-unreadable, tools/prompt-queue/robot-session, tools/prompt-queue/robot-session-not-found, tools/prompt-queue/saved-over-handoff-queue, tools/prompt-queue/saved-queue-not-found, tools/prompt-queue/sent-message, tools/prompt-queue/shown-step, tools/prompt-queue/step-not-planned, tools/prompt-queue/step-state-unknown, tools/prompt-queue/waiting-decision
+2026-12-14T22:40:59Z ooad-class.rename PersistentNodeNotFound: no OoadClass at 'space/kanban/root-choice-client' in space/kanban/app/src/kanban/ticket/root-choice-client.ts, as the knowledge graph reads it; the OoadClass nodes written in space/kanban/app/src/kanban/ticket/root-choice-client.ts are at: space/kanban/app/kanban/ticket/module, space/kanban/app/kanban/ticket/root-choice-client
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 366, in load
+    return cls._held_at(held, file, read_path, graph.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 381, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at)
+harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'space/kanban/root-choice-client' in space/kanban/app/src/kanban/ticket/root-choice-client.ts, as the knowledge graph reads it; the OoadClass nodes written in space/kanban/app/src/kanban/ticket/root-choice-client.ts are at: space/kanban/app/kanban/ticket/module, space/kanban/app/kanban/ticket/root-choice-client
+2026-12-14T22:41:01Z ooad-class.rename OwnLinesNotWritten: typescript cannot write the rename of TypeScriptClass RootChoiceClient on its own lines in space/kanban/app/src/kanban/ticket/root-choice-client.ts
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 83, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1324, in persist
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1573, in _made_in_own_format
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1324, in <lambda>
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+                                                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 90, in _noted
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 83, in <lambda>
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                                                                  ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 439, in rename
+    self.renamed_on_own_lines(self._lines_in_change_file("rename"), name)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\code_class_model.py", line 194, in renamed_on_own_lines
+    raise OwnLinesNotWritten(self, "rename")
+harness.graph.persistent_node.OwnLinesNotWritten: typescript cannot write the rename of TypeScriptClass RootChoiceClient on its own lines in space/kanban/app/src/kanban/ticket/root-choice-client.ts
+2026-12-14T22:58:54Z ooad-class.rename_member PersistentNodeNotFound: no OoadClass at 'cdd-guidance/practices/performance/written-target' in cdd_guidance/practices/performance/graph_overlay.py, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/performance/graph_overlay.py are at: practices/performance/module, practices/performance/performance-overlay, practices/performance/written-target
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 366, in load
+    return cls._held_at(held, file, read_path, graph.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 381, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at)
+harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'cdd-guidance/practices/performance/written-target' in cdd_guidance/practices/performance/graph_overlay.py, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/performance/graph_overlay.py are at: practices/performance/module, practices/performance/performance-overlay, practices/performance/written-target
+2026-12-14T23:01:14Z step.rename StoryMapEditRefused: save on StoryMap refused: story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md cannot write this edit on its own lines yet: the knowledge graph could not take the change on its nodes
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 83, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1324, in persist
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1573, in _made_in_own_format
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1324, in <lambda>
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+                                                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 90, in _noted
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 83, in <lambda>
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                                                                  ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1236, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 125, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1236, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 997, in save_step_said
+    return self._save_step_lines(step, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "step_said", {**said, "at": at}), True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1023, in _save_step_lines
+    return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, node, scenario, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 180, in _save_on_own_lines
+    self._refused_off_own_lines("the knowledge graph could not take the change on its nodes" if written else "a node's own lines did not take the edit")
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 129, in _refused_off_own_lines
+    raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet" + (f": {why}" if why else ""))
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md cannot write this edit on its own lines yet: the knowledge graph could not take the change on its nodes
+2026-12-14T23:01:33Z increment.add_story StoryNodeNotFound: no Increment 'increments/decoupled-and-synchronized-uis' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 322, in load
+    raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path))
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no Increment 'increments/decoupled-and-synchronized-uis' on its story map
+2026-12-14T23:07:48Z ooad-class.new_class_after PersistentNodeNotFound: no OoadClass at 'cdd_guidance/practices/stories/model/story-recording' in cdd_guidance/practices/stories/model/.context/story-model.md, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/stories/model/.context/story-model.md are at: practices/stories/model/adopted-code-code-story-map-py, practices/stories/model/background, practices/stories/model/block-story-file, practices/stories/model/brace-story-map, practices/stories/model/code-held, practices/stories/model/code-scenario, practices/stories/model/code-story, practices/stories/model/code-story-map, practices/stories/model/code-story-map-error, practices/stories/model/descendants, practices/stories/model/diagram-story-map, practices/stories/model/diagram-story-node, practices/stories/model/drawio/draw-iostory-map, practices/stories/model/epic, practices/stories/model/epic-columns-diagram-story-map-py, practices/stories/model/epic-folders-code-story-map-py, practices/stories/model/example, practices/stories/model/examples, practices/stories/model/file-as-it-reads-moved-in-graph-py, practices/stories/model/formats, practices/stories/model/graph-story-links, practices/stories/model/graph-story-map, practices/stories/model/graph-story-parts, practices/stories/model/increment, practices/stories/model/javascript/java-script-story-map, practices/stories/model/json/json-story-map, practices/stories/model/markdown-epic-markdown-story-markdown-scenario-markdown-step, practices/stories/model/markdown/markdown-story-map, practices/stories/model/markdown/story-map-links, practices/stories/model/miro/miro-story-map, practices/stories/model/moved-in-graph-moved-in-graph-py, practices/stories/model/name-facts, practices/stories/model/node-links, practices/stories/model/node-names-moved-in-graph-py, practices/stories/model/opened-story-map-unopened-story-map, practices/stories/model/python/python-story-map, practices/stories/model/reshaped-story-file, practices/stories/model/scenario, practices/stories/model/script-story-map, practices/stories/model/sketch/sketch-story-map, practices/stories/model/step, practices/stories/model/step-type, practices/stories/model/story, practices/stories/model/story-block, practices/stories/model/story-file, practices/stories/model/story-map, practices/stories/model/story-map-as-read, practices/stories/model/story-names-in-code, practices/stories/model/story-node, practices/stories/model/story-recording, practices/stories/model/story-syntax, practices/stories/model/story-test-scenarios, practices/stories/model/story-type, practices/stories/model/story-writing, practices/stories/model/test-runs, practices/stories/model/thin-slice-layout, practices/stories/model/typescript/type-script-story-map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 366, in load
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 381, in _held_at
+harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'cdd_guidance/practices/stories/model/story-recording' in cdd_guidance/practices/stories/model/.context/story-model.md, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/stories/model/.context/story-model.md are at: practices/stories/model/adopted-code-code-story-map-py, practices/stories/model/background, practices/stories/model/block-story-file, practices/stories/model/brace-story-map, practices/stories/model/code-held, practices/stories/model/code-scenario, practices/stories/model/code-story, practices/stories/model/code-story-map, practices/stories/model/code-story-map-error, practices/stories/model/descendants, practices/stories/model/diagram-story-map, practices/stories/model/diagram-story-node, practices/stories/model/drawio/draw-iostory-map, practices/stories/model/epic, practices/stories/model/epic-columns-diagram-story-map-py, practices/stories/model/epic-folders-code-story-map-py, practices/stories/model/example, practices/stories/model/examples, practices/stories/model/file-as-it-reads-moved-in-graph-py, practices/stories/model/formats, practices/stories/model/graph-story-links, practices/stories/model/graph-story-map, practices/stories/model/graph-story-parts, practices/stories/model/increment, practices/stories/model/javascript/java-script-story-map, practices/stories/model/json/json-story-map, practices/stories/model/markdown-epic-markdown-story-markdown-scenario-markdown-step, practices/stories/model/markdown/markdown-story-map, practices/stories/model/markdown/story-map-links, practices/stories/model/miro/miro-story-map, practices/stories/model/moved-in-graph-moved-in-graph-py, practices/stories/model/name-facts, practices/stories/model/node-links, practices/stories/model/node-names-moved-in-graph-py, practices/stories/model/opened-story-map-unopened-story-map, practices/stories/model/python/python-story-map, practices/stories/model/reshaped-story-file, practices/stories/model/scenario, practices/stories/model/script-story-map, practices/stories/model/sketch/sketch-story-map, practices/stories/model/step, practices/stories/model/step-type, practices/stories/model/story, practices/stories/model/story-block, practices/stories/model/story-file, practices/stories/model/story-map, practices/stories/model/story-map-as-read, practices/stories/model/story-names-in-code, practices/stories/model/story-node, practices/stories/model/story-recording, practices/stories/model/story-syntax, practices/stories/model/story-test-scenarios, practices/stories/model/story-type, practices/stories/model/story-writing, practices/stories/model/test-runs, practices/stories/model/thin-slice-layout, practices/stories/model/typescript/type-script-story-map
+2026-12-14T23:10:06Z item.add_step CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1131, in add_step
+    checked = CddDirection.from_record(direction or {}).record
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T23:17:57Z item.set_steps CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2373, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1258, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 757, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 765, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-15T00:12:08Z item.set_steps CddGuidanceUnknown: No format 'markdown' in ddd-tactics; ddd-tactics has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2373, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1258, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 757, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 765, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in ddd-tactics; ddd-tactics has: python, typescript, javascript.
+2026-12-15T00:20:38Z item.set_steps CddGuidanceUnknown: No format 'markdown' in ddd-tactics; ddd-tactics has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2373, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1153, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1258, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1191, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 757, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 765, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in ddd-tactics; ddd-tactics has: python, typescript, javascript.
+2026-12-15T00:21:14Z graph.load_files UnknownPractice: "no practice 'BDD'; the practices are stories, ddd, ux, clean_engineering, bdd"
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 3003, in load_files
+    self.practices.choose({self.practices.named(key): root for key in practices})
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_practices.py", line 102, in named
+    raise UnknownPractice(key, (*self.held, *self.sharing))
+harness.guidance.practice_catalogue.UnknownPractice: "no practice 'BDD'; the practices are stories, ddd, ux, clean_engineering, bdd"
+2026-12-15T00:21:23Z context.new_observation PersistentNodeNotFound: no Context at 'DDD tactical rules (python .examples)/exactly-one-root' in cdd_guidance/practices/ddd/rules/ddd_rules_spec.py, as the knowledge graph reads it; the Context nodes written in cdd_guidance/practices/ddd/rules/ddd_rules_spec.py are at: ddd-rules-spec/ddd-tactical-rules-python-examples/domain-concepts-not-technical-names, ddd-rules-spec/ddd-tactical-rules-python-examples/domain-operations-call-no-repository, ddd-rules-spec/ddd-tactical-rules-python-examples/domain-operations-call-no-repository/written-in-a-domain-model, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype/in-a-folder-no-bounded-context-marks-and-no-class-s-ddd-stereotype-models, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype/in-a-folder-whose-classes-carry-a-ddd-stereotype-with-no-bounded-context-marked, ddd-rules-spec/ddd-tactical-rules-python-examples/exactly-one-root, ddd-rules-spec/ddd-tactical-rules-python-examples/flaccid-data-object-no-behavior, ddd-rules-spec/ddd-tactical-rules-python-examples/load-with-identity-in-hand, ddd-rules-spec/ddd-tactical-rules-python-examples/no-orphaned-objects, ddd-rules-spec/ddd-tactical-rules-python-examples/one-repository-per-root, ddd-rules-spec/ddd-tactical-rules-python-examples/private-method-naming, ddd-rules-spec/ddd-tactical-rules-python-examples/private-method-naming-on-type-script-aggregates, ddd-rules-spec/ddd-tactical-rules-python-examples/repository-is-collection-lifecycle, ddd-rules-spec/ddd-tactical-rules-python-examples/screen-interface-not-a-domain-object, ddd-rules-spec/ddd-tactical-rules-python-examples/service-is-homeless
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 381, in load
+    return cls._held_at(held, file, read_path, graph.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 396, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at)
+harness.graph.persistent_node.PersistentNodeNotFound: no Context at 'DDD tactical rules (python .examples)/exactly-one-root' in cdd_guidance/practices/ddd/rules/ddd_rules_spec.py, as the knowledge graph reads it; the Context nodes written in cdd_guidance/practices/ddd/rules/ddd_rules_spec.py are at: ddd-rules-spec/ddd-tactical-rules-python-examples/domain-concepts-not-technical-names, ddd-rules-spec/ddd-tactical-rules-python-examples/domain-operations-call-no-repository, ddd-rules-spec/ddd-tactical-rules-python-examples/domain-operations-call-no-repository/written-in-a-domain-model, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype/in-a-folder-no-bounded-context-marks-and-no-class-s-ddd-stereotype-models, ddd-rules-spec/ddd-tactical-rules-python-examples/every-class-carries-ddd-stereotype/in-a-folder-whose-classes-carry-a-ddd-stereotype-with-no-bounded-context-marked, ddd-rules-spec/ddd-tactical-rules-python-examples/exactly-one-root, ddd-rules-spec/ddd-tactical-rules-python-examples/flaccid-data-object-no-behavior, ddd-rules-spec/ddd-tactical-rules-python-examples/load-with-identity-in-hand, ddd-rules-spec/ddd-tactical-rules-python-examples/no-orphaned-objects, ddd-rules-spec/ddd-tactical-rules-python-examples/one-repository-per-root, ddd-rules-spec/ddd-tactical-rules-python-examples/private-method-naming, ddd-rules-spec/ddd-tactical-rules-python-examples/private-method-naming-on-type-script-aggregates, ddd-rules-spec/ddd-tactical-rules-python-examples/repository-is-collection-lifecycle, ddd-rules-spec/ddd-tactical-rules-python-examples/screen-interface-not-a-domain-object, ddd-rules-spec/ddd-tactical-rules-python-examples/service-is-homeless

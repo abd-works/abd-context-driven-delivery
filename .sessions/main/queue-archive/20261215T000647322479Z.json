@@ -1,0 +1,54 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:06:47.322479+00:00",
+  "prompts": [
+    {
+      "id": "2fb590f8163a",
+      "text": "The person: \"I see DDD BC work but nothind for aggregates or each tactic; for instrance an aggregate is allowed one enrity root; a root and repo is a 1-1 relationship; etc\". First of five cards; after beaf0683a530 (one add and one delete for every kind of child) and 6dc97e6de838. Found by the lead: ddd/model/schema.yaml gives aggregate 'root: entityRoot', but nothing enforces it: take_root_card (ddd/model/nodes.py) takes a root card and is silent about a second, no class in ddd/rules/tactical.py counts roots, and the schema language has no way to say how many. Build: the schema says how many of a child or link a node may hold (one, at most one, many), read by the base node, so every practice can use it. DDD is its first user: an aggregate has exactly one entity root. A tool that would add a second root, or remove the only one while members remain, is refused before any line is written, and the refusal names the root there and the tool that changes which entity is the root. A document or code that already holds two roots, or none, is shown as a rule violation on the aggregate, never repaired silently. One tool changes which entity is the root, the old one staying an entity, in every format. Aggregates also gain: new aggregate with its root in one call, and move to another context. Settle with graph_reading_spec's example 'should hold two roots, the code's and the card's', which is about a rename in one format alone.",
+      "steps": [
+        {
+          "text": "Failing specs: second root refused, only root kept, two roots reported",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd",
+              "ddd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "How many, in the schema language and read by the base node",
+          "state": "pending"
+        },
+        {
+          "text": "Exactly one root: tools refuse, rule reports, change-root tool in every format",
+          "state": "pending"
+        },
+        {
+          "text": "Rule written in ddd.md with a failing and a repaired example",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "pending"
+        },
+        {
+          "text": "Already written and pushed with card 6dc97e6de838 in a5b7b1964, no unfinished code kept aside (no patch needed): the guard that an aggregate's only root is not taken off and the cardinality BlockLinks.holds_one keeps, in cdd_guidance/practices/ddd/model/block_links.py, building_blocks.py and aggregate_parts.py. Left: the rule with a failing and a repaired example, its text in ddd.md, graph_reading_spec's \"should hold two roots\" example settled, and moving the cardinality onto the base node from the schema (Guidance's area)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Domain design",
+      "title": "An aggregate has exactly one root, and the schema says how many of each thing a node holds"
+    }
+  ]
+}

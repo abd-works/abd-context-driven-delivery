@@ -1,0 +1,59 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:48.184073+00:00",
+  "prompts": [
+    {
+      "id": "f8d83473a1a9",
+      "text": "Clean Engineering: ooad-class.move_to(file or module) moves a class's declaration and card, rewriting every import of it; module.new_class(name) and a new class in an empty file (new_class_after needs a sibling); and check whether ooad-class.rename and rename_member rewrite callers and imports in other files, building that if not. A class's file is a fact the person edits like any other (the person, card c3e6fcc7646b). Failing specs first.",
+      "steps": [
+        {
+          "text": "Read how a class's file and module are held and how rename writes code; confirm whether callers follow a rename",
+          "state": "pending"
+        },
+        {
+          "text": "Failing specs: move a class to another file and module; imports rewritten; first class of a module",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build move_to, module.new_class, and callers following a rename",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Class tools",
+      "title": "A class moves to another file or module, and its callers follow"
+    }
+  ]
+}
