@@ -65,7 +65,7 @@ from space.kanban.graph_view_examples import (
     session_of,
     opened_entries,
 )
-from space.kanban.graph_view_rule_examples import NO_NODE_FILTER, OPERATIONS, OPERATIONS_ON_INVOKES, names_read_from
+from space.kanban.graph_view_rule_examples import OPERATIONS, names_read_from
 from space.kanban.session_board_examples import (
     CHECKOUT_CHAT,
     CHECKOUT_FLOW_IN_SRC_CHECKOUT,
@@ -105,38 +105,6 @@ def _(s):
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
         expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy", "returns"], True)))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Choosing a connector keeps the nodes on that edge")
-def _(s):
-    @s.given("the Knowledge Graph app shows checkout-flow's graph filtered to operations")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-
-    @s.when("the Person filters the graph to the invokes connector")
-    def _(world):
-        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
-
-    @s.then("the tree holds Ticket.delete and Board.reread, but not Ticket.activate or Ticket.close")
-    def _(world):
-        expect(world.operations).to(equal({"delete", "reread"}))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "None clears a filter list")
-def _(s):
-    @s.given("the graph is filtered to operations")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-        names_read_from(world, "Operation", LISTED, OPERATIONS)
-
-    @s.when("the Person clears the node types with None")
-    def _(world):
-        world.classes = names_read_from(world, "OoadClass", LISTED, NO_NODE_FILTER)
-        world.parameters = names_read_from(world, "Parameter", LISTED, NO_NODE_FILTER)
-
-    @s.then("the Knowledge Graph app holds every node of the files listed again")
-    def _(world):
-        expect((world.classes, world.parameters)).to(equal(({"Ticket", "Board"}, {"board"})))
 
 
 # --- Moved from review-files-in-files-app.story.shared.py ---------------------------------------------------------

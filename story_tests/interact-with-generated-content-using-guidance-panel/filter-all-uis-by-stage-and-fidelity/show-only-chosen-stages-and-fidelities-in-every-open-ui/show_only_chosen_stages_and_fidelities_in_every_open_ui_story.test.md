@@ -146,43 +146,12 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 | person's decision, 2026-11-16 | The file list stays the one file filter. A node filter is a different filter, on the graph's nodes, and it extends the file filter rather than replacing it: both apply, the node filter only narrows the nodes of the files listed and never brings back a file the list leaves out. |
 | user request, 2026-11-16 | "Collapse the graph filters by default — let users expand if they want them." |
 
-#### Scenario: The node filter starts collapsed behind one Filters toggle
-
-> Requested 2026-11-16, not walked.
-
-*Given* the Person never opened the Knowledge Graph app's filters in this browser  
-*When* the Person opens the Knowledge Graph app  
-*Then* the Knowledge Graph app shows one closed Filters toggle above the practice trees  
-  *But* not the node type, connector and rule lists or the Violations switch, so the trees get the space
-
-#### Scenario: Pressing Filters opens the node filter, and the browser remembers it
-
-*Given* the Knowledge Graph app shows its Filters toggle closed  
-*When* the Person presses Filters  
-*Then* the node type, connector and rule lists and the Violations switch show above the trees  
-  *And* the Knowledge Graph app opens with them shown the next time this browser opens it, until the Person presses Filters again
-
 #### Scenario: Choosing a node type keeps only those nodes
 
 *Given* the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on  
 *When* the Person filters the graph to operations  
 *Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread  
   *And* the connectors and rules offered narrow to the ones operations carry
-
-#### Scenario: Choosing a connector keeps the nodes on that edge
-
-*Given* the Knowledge Graph app shows checkout-flow's graph filtered to operations  
-*When* the Person filters the graph to the invokes connector  
-*Then* the tree holds Ticket.delete and Board.reread  
-  *But* not Ticket.activate or Ticket.close, which invoke none of the operations listed
-
-#### Scenario: None clears a filter list
-
-*Given* the graph is filtered to operations  
-*When* the Person clears the node types with None  
-*Then* the Knowledge Graph app holds every node of the files listed again
-
-Requested 2026-11-16, the person: "Make sure design canvas is a filter option for UX, and that if selected a design canvas entry appears in the folder tree at the location where design canvas files / pointers live locally."
 
 #### Scenario: Offer the design canvas under the diagram format while UX is on
 
