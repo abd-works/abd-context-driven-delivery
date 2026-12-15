@@ -8,7 +8,7 @@ fidelity's drawing, unless code already declares it (``aggregate-view-only``).""
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BOTH_FILES, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -173,3 +173,77 @@ with description("the specifications of an aggregate") as self:
 
         with it("should draw it on the aggregate view on the whiteboard"):
             expect(self.drawn.whiteboard).to(contain("**BigOrder**"))
+
+    with context("in an aggregate whose classes code declares"):
+        with context("with a specification added"):
+            with before.all:
+                self.edited = EditedShop("ordering/order", "new_specification", "PaidOrder", code=ORDER_PY, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should declare its class after the aggregate's classes, with its decorator and isSatisfiedBy judging the root"):
+                expect(self.edited.shop.code).to(equal(_ORDER_PY_WITH_SPECIFICATION.replace("class BigOrder:", "class PaidOrder:")))
+
+            with it("should write its card in the domain model"):
+                expect(self.edited.shop.text).to(contain("#### PaidOrder <<Specification>>\n\n------\n----\n+ isSatisfiedBy(order: Order): boolean\n"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a specification its code declares renamed"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/big-order", "rename", "LargeOrder", code=_ORDER_PY_WITH_SPECIFICATION, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should rename its class in the code"):
+                expect(self.edited.shop.code).to(equal(_ORDER_PY_WITH_SPECIFICATION.replace("class BigOrder:", "class LargeOrder:")))
+
+            with it("should rename its card in the domain model"):
+                expect(self.edited.shop.text).to(contain("#### LargeOrder <<Specification>>\n"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+        with context("with what a specification its code declares judges set to another"):
+            with before.all:
+                self.edited = EditedShop(
+                    "ordering/order/big-order", "relink", "judges", "ordering/order/order", "ordering/order/payment",
+                    code=_ORDER_PY_WITH_SPECIFICATION, formats=BOTH_FILES,
+                )
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should write its isSatisfiedBy taking that domain object in the code"):
+                expect(self.edited.shop.code).to(contain("    def isSatisfiedBy(self, payment: Payment) -> bool:\n"))
+
+            with it("should write its isSatisfiedBy taking that domain object on its card"):
+                expect(self.edited.shop.text).to(contain("#### BigOrder <<Specification>>\n\n------\n----\n+ isSatisfiedBy(payment: Payment): boolean\n"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+        with context("with a specification its code declares removed"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/big-order", "remove", code=_ORDER_PY_WITH_SPECIFICATION, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should take its class out of the code, its decorator with it"):
+                expect(self.edited.shop.code).to(equal(ORDER_PY))
+
+            with it("should take its card out of the domain model"):
+                expect(self.edited.shop.text).not_to(contain("BigOrder"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
