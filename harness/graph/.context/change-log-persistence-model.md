@@ -152,10 +152,12 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## WrittenLinks
 
-*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), and says why a path cannot be linked. A practice extends it for a relation whose links it writes another way or that asks more of its target.
+*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), says whether that schema lets it lead to one node or to many (`PracticeSchema.leads_to_one`), and says why a path cannot be linked. A practice extends it for a relation whose links it writes another way or that asks more of its target.
 
 + WrittenLinks(relation: str, fact: str, back: str = "")
 ------
+----
++ leads_to_one(node: Node): bool
 + held_by(node: PersistentNode): list[str]
 	// each link as its file writes it, in order
 + written_in(read: PersistentNode): list[str]
@@ -173,7 +175,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## LinkEdit
 
-*LinkEdit* is one link of a node added, taken out, or put in another's place. Before any line is written it refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, a link to take out that the node does not have (*LinkNotHeld*), and a link to put in that the relation cannot hold (*LinkNotWritable*). Every check of a link is made here, so a check of how many links of a relation a node may have belongs here too.
+*LinkEdit* is one link of a node added, taken out, or put in another's place. Before any line is written it refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, a link to take out that the node does not have (*LinkNotHeld*), and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place.
 
 + LinkEdit(node: PersistentNode, relation: str, taken_out: str, put_in: str)
 ------

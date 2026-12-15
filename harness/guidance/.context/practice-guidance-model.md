@@ -716,6 +716,7 @@ references: tuple[str, ...]
 	// the schema types the value names, when it names only types
 is_required: bool
 	// not optional, naming only types, and not the belongsTo back-edge
++ leads_to_one: bool
 
 ## load_document
 

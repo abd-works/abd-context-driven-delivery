@@ -174,19 +174,17 @@
             <mxGeometry x="3780" y="510" width="380" height="126" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Schema&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ types: dict[str, SchemaType]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Schema(text: str)&lt;br/&gt;- _fidelities(): dict[str, str]&lt;br/&gt;+ rules(): dict[str, tuple[str, ...]]&lt;br/&gt;&lt;/p&gt;" link="practice-guidance-model.md#schema" id="practice-guidance-class-model-model-fidelity--schema">
-          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=Practice Guidance — class model (model fidelity);" vertex="1" parent="1">
-            <mxGeometry x="2990" y="1200" width="240" height="110" as="geometry" />
-          </mxCell>
-        </UserObject>
+        <mxCell id="practice-guidance-class-model-model-fidelity--schema" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Schema&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ types: dict[str, SchemaType]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Schema(text: str)&lt;br/&gt;- _fidelities(): dict[str, str]&lt;br/&gt;+ rules(): dict[str, tuple[str, ...]]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=Practice Guidance — class model (model fidelity);" vertex="1" parent="1">
+          <mxGeometry x="2990" y="1200" width="240" height="110" as="geometry" />
+        </mxCell>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SchemaType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ key: str&lt;br/&gt;+ fields: list[tuple[str, str]]&lt;br/&gt;+ optional: set[str]&lt;br/&gt;+ relationships: list[SchemaRelationship]&lt;br/&gt;+ required_relationships: dict[str, tuple[str, ...]]&lt;br/&gt;+ rules: list[str]&lt;br/&gt;+ fidelity: str&lt;br/&gt;+ supertype: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SchemaType(key: str)&lt;br/&gt;+ field(name: str): str&lt;br/&gt;+ add_field(name: str, value: str, optional: bool): None&lt;br/&gt;&lt;/p&gt;" link="practice-guidance-model.md#schematype" id="practice-guidance-class-model-model-fidelity--schematype">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=Practice Guidance — class model (model fidelity);" vertex="1" parent="1">
             <mxGeometry x="3620" y="60" width="340" height="222" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SchemaRelationship&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ targets: tuple[str, ...]&lt;br/&gt;+ references: tuple[str, ...]&lt;br/&gt;+ is_required: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SchemaRelationship(name: str, written: str, optional: bool)&lt;br/&gt;&lt;/p&gt;" link="practice-guidance-model.md#schemarelationship" id="practice-guidance-class-model-model-fidelity--schemarelationship">
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;SchemaRelationship&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ targets: tuple[str, ...]&lt;br/&gt;+ references: tuple[str, ...]&lt;br/&gt;+ is_required: bool&lt;br/&gt;+ leads_to_one: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ SchemaRelationship(name: str, written: str, optional: bool)&lt;br/&gt;&lt;/p&gt;" link="practice-guidance-model.md#schemarelationship" id="practice-guidance-class-model-model-fidelity--schemarelationship">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=Practice Guidance — class model (model fidelity);" vertex="1" parent="1">
-            <mxGeometry x="1960" y="2110" width="360" height="110" as="geometry" />
+            <mxGeometry x="1960" y="2110" width="360" height="126" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;load_document&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="practice-guidance-model.md#load_document" id="practice-guidance-class-model-model-fidelity--load-document">
@@ -310,9 +308,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="17" value="scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.2857;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practice-guidance-class-model-model-fidelity--approachstage" target="practice-guidance-class-model-model-fidelity--stagescope" parent="1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
         <mxCell id="18" value="writing_step, checking_step" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=writing_step,checking_step;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practice-guidance-class-model-model-fidelity--actioncatalogue" target="practice-guidance-class-model-model-fidelity--action" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
@@ -322,6 +317,9 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="19" value="place" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=place;exitX=1.0;exitY=0.443;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.493;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practice-guidance-class-model-model-fidelity--action" target="practice-guidance-class-model-model-fidelity--onstage" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="17" value="scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.2857;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6667;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practice-guidance-class-model-model-fidelity--approachstage" target="practice-guidance-class-model-model-fidelity--stagescope" parent="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       <mxCell id="14" value="declared" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.6618;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="practice-guidance-class-model-model-fidelity--fidelityguidance" target="practice-guidance-class-model-model-fidelity--declaredoutputs" parent="1">

@@ -310,6 +310,19 @@ The *NodeSchema* is what one node type allows, read from its practice's `model/s
 	// the node tools its practice class publishes for the type, such as epic.new_story and story.change_actor
 ---<<reads>>--> PracticeSchema
 
+## JudgedRelationship
+
+One relationship a schema type gives its nodes, as the conforms-to-schema rule judges it: the owner type, the field that names it, the node types it may lead to, and the schema that writes it. *RequiredRelationship* is one every node of the type must have, and *SingleRelationship* one that leads a node to one node at most; each says what a node breaks of it.
+
+------
+----
++ findings(context: RuleCheckContext): list[Finding]
++ fault_of(node: Node, context: RuleCheckContext): str
+
+## SingleRelationship : JudgedRelationship
+
+One relationship a schema lets lead a node to one node at most, written alone in `model/schema.yaml` (`root: entityRoot`) instead of as a list (`PracticeSchema.limits`). A node that leads to two or more by it breaks it, at every fidelity.
+
 ## NodeTypeNotAllowed : ValueError
 
 An add of a child type the parent's schema does not allow, such as a story under a step. It names the node, the type asked for and the types the node allows.
