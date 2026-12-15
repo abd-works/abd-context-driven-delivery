@@ -5,11 +5,17 @@ named its file from the main clone and its story test from the worktree."""
 from expects import equal, expect
 from mamba import after, before, description, it
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, COPIES, DRAWIO, EPIC, FIRST, MAP, ONE_BOOK, OPENED, OTHER_STORY, SCENARIOS, STORY, WHITEBOARD, Shop
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, COPIES, DRAWIO, EPIC, FIRST, MAP, ONE_BOOK, OPENED, OTHER_STORY, PAYING, SCENARIOS, STORY, WHITEBOARD, Shop
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 FILL_CART, CHECK_OUT = f"{EPIC}/fill-cart", f"{EPIC}/check-out"
-EMPTYING = "story_tests/sell-books/fill-cart/empty-cart/empty_cart_story.test.md"
+FILL_CART_FOLDER = f"story_tests/{FILL_CART}"
+EMPTYING = f"{FILL_CART_FOLDER}/empty-cart/empty_cart_story.test.md"
+# The folder a move of an older CDD left, with a story file in it, which epic.move_story_tests moves.
+LEFT_BEHIND = f"{EPIC}/pick-books"
+_LEFT_FILE = f"story_tests/{LEFT_BEHIND}/browse-books/browse_books_story.test.md"
+CHANGING = f"{FILL_CART_FOLDER}/change-quantity/change_quantity_story.test.md"
+BOOK_STORY = f"{FILL_CART}/put-book-in-cart"
 _CART, _BOOK = "ordering/cart/cart", "ordering/book/book"
 _ADDED = f"{STORY}/add-a-gift"
 
@@ -59,7 +65,15 @@ _EDITS = [
     ("story.write_missing_scenarios", _at(BARE_STORY, EMPTYING), {}),
     ("story.remove_story_test", _at(BARE_STORY, EMPTYING), {}),
     ("story.move_under", _at(BARE_STORY, MAP), {"parent": _at(CHECK_OUT, MAP)}),
+    ("story.move_scenarios_to", _at(OTHER_STORY, MAP), {"into": f"{FILL_CART_FOLDER}/change-quantity/change_quantity_story.test.md"}),
+    ("scenario.move_under", _at(f"{OTHER_STORY}/change-to-two-copies", CHANGING), {"parent": _at(BOOK_STORY)}),
+    ("increment.add_story", _at(FIRST, MAP), {"story": _at(OTHER_STORY, MAP)}),
+    ("increment.move_story", _at(FIRST, MAP), {"story": _at(OTHER_STORY, MAP), "before": PAYING}),
+    ("increment.change_story", _at(FIRST, MAP), {"story": _at(OTHER_STORY, MAP), "other": _at(f"{CHECK_OUT}/empty-cart", MAP)}),
+    ("increment.remove_story", _at(FIRST, MAP), {"story": _at(f"{CHECK_OUT}/empty-cart", MAP)}),
     ("epic.rename", _at(FILL_CART, MAP), {"name": "Choose Books"}),
+    ("epic.move_under", _at(f"{EPIC}/choose-books", MAP), {"parent": _at(CHECK_OUT, MAP)}),
+    ("epic.move_story_tests", _at(f"{CHECK_OUT}/choose-books", MAP), {"old_path": LEFT_BEHIND}),
     ("increment.rename", _at(FIRST, MAP), {"name": "First Release"}),
     ("epic.new_story", _at(CHECK_OUT, MAP), {"name": "Pay Cash", "actor": "Customer"}),
     ("story.remove", _at(f"{CHECK_OUT}/pay-cash", MAP), {}),
@@ -68,6 +82,8 @@ _EDITS = [
 
 def _edited(shop: Shop) -> dict[str, dict[str, str]]:
     """Each file and drawing of shop after each edit, what refused it, and the changes the log holds by then, by edit."""
+    (shop.root / _LEFT_FILE).parent.mkdir(parents=True)
+    (shop.root / _LEFT_FILE).write_text("# Sub-epic: Choose Books\n\n## Story: Browse Books\n\n### Behaviors\n\n#### Scenario: Browse\n\n*When* the Customer browses\n", encoding="utf-8")
     after_each = {}
     for at, (tool, node, given) in enumerate(_EDITS):
         try:
@@ -93,7 +109,7 @@ with description("the Stories edits of a session that works in a worktree") as s
 
     with it("should each be logged with its file named from the worktree's top, never by its whole path"):
         named = {file for said in self.in_worktree.values() for _, file in said["logged"]}
-        expect(named).to(equal({MAP, SCENARIOS, EMPTYING}))
+        expect(named).to(equal({MAP, SCENARIOS, EMPTYING, CHANGING}))
 
     with it("should each be made"):
         expect({edit: said["refused"] for edit, said in self.in_worktree.items() if said["refused"]}).to(equal({}))

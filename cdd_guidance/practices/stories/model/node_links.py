@@ -4,22 +4,41 @@ its links from the part and never looks for a file."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from harness.guidance.link_target import LinkTarget
 
 
-@dataclass(frozen=True)
 class NodeLinks:
     """The links a part's node gives it: its entry in the story map it was read from (``entry``), a story's own file,
     or the heading that names it in a file holding others, else its story test in code (``file``), and each screen the
-    story is shown on with the prototype that screen is kept in (``screens``). A part no node made has none."""
+    story is shown on with the prototype that screen is kept in (``screens``). A part no node made has none.
 
-    entry: Optional[LinkTarget] = None
-    file: Optional[LinkTarget] = None
-    screens: Tuple[Tuple[str, Path], ...] = ()
+    ``file`` is given as it is, or as what looks for it, asked once a drawing or a page first reads it: looked for as a map
+    was made, the files of 740 stories this repository's graph had not read took one second of each map, and an edit,
+    which reads none of them, makes the map twice."""
+
+    def __init__(self, entry: Optional[LinkTarget] = None, file: Union[LinkTarget, Callable[[], Optional[LinkTarget]], None] = None, screens: Tuple[Tuple[str, Path], ...] = ()) -> None:
+        self.entry = entry
+        self.screens = screens
+        self._file = file
+
+    @property
+    def file(self) -> Optional[LinkTarget]:
+        if callable(self._file):
+            self._file = self._file()
+        return self._file
+
+    def with_entry(self, entry: Optional[LinkTarget]) -> "NodeLinks":
+        """These links with entry in place of theirs, the file still looked for when it is."""
+        return type(self)(entry, self._file, self.screens)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, NodeLinks) and (self.entry, self.file, self.screens) == (other.entry, other.file, other.screens)
+
+    def __hash__(self) -> int:
+        return hash((self.entry, self.file, self.screens))
 
     def record(self) -> Dict[str, Any]:
         """These links as JSON data, each one held and no other."""
