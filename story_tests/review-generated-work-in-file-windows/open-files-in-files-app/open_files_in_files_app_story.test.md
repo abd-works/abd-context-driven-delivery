@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Open Files In Files App
 
-Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `space/guidance_panel/app/shared/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -16,7 +16,7 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
+- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
 - [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
 - [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
@@ -62,8 +62,8 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 *Given* checkout-flow's Discovery stage holds the fidelities stories-story-map and ddd-bounded-context
 *And* checkout-flow is assigned the chat *checkout-chat*
 *When* the Person opens the stage's files from *checkout-chat*'s chat bar
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens beside the chat, naming checkout-flow and *checkout-chat*
-*And* its link names both fidelities, stories-story-map and ddd-bounded-context, the [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession) turned off among them
+*Then* the guidance page's [File Explorer and Content Viewer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) open beside the chat on checkout-flow's session, naming *checkout-chat*
+*And* its link names the session and the two panes and no fidelity, so the guidance panel's chosen stages and [practices](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession) choose which files are listed
 *And* the chat bar draws no file, and no diagram is read into the chat
 *And* the Person can Toggle Practice In Files App there
 
@@ -73,16 +73,16 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 *Given* checkout-flow's session folder *.sessions/checkout-flow* holds *session.log* and a handoff
 *When* the Person opens the session's folder from *checkout-chat*'s chat bar
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens on *.sessions/checkout-flow*, listing *session.log* and the handoff
+*Then* the guidance page opens on checkout-flow's session, its [File Explorer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) listing *.sessions/checkout-flow* with *session.log* and the handoff
 
 #### Scenario: Leave out what a change to session.json leaves beside it
 
-Requested 2026-11-22. Observed (`space/session/files/session_files_spec.py`). The list is built by `SessionFiles.in_folder`, which asks the session's record which files a change leaves beside it (`SessionRecord.is_left_beside`).
+Requested 2026-11-22. Observed (`space/session/files/session_files_spec.py`, All files). The list is built by `SessionFiles.in_roots`, which asks the session's record which files a change leaves beside it (`SessionRecord.is_left_beside`).
 
 *Given* a change to checkout-flow's *session.json* left its lock file *session.json.lock* in *.sessions/checkout-flow*
 *And* a killed writer left its staged text *session.json.4242.1.tmp* there
 *When* the Person opens the session's folder from *checkout-chat*'s chat bar
-*Then* the Files app lists *session.json* and *session.log*
+*Then* the File Explorer lists *session.json* and *session.log*
 *But* neither *session.json.lock* nor *session.json.4242.1.tmp* is listed
 *And* a person's own file *notes.lock* in the folder is listed
 
@@ -93,7 +93,7 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 *Given* the folder checkout-flow works in holds its session folder *.sessions/checkout-flow*
 *And* a change to *session.json* left its lock file *session.json.lock* there
 *And* a killed writer left its staged text *session.json.4242.1.tmp* there
-*When* the Person opens *.sessions/checkout-flow* in the Files app's folder tree
+*When* the Person opens *.sessions/checkout-flow* in the File Explorer's folder tree
 *Then* the tree lists *session.json*
 *But* neither *session.json.lock* nor *session.json.4242.1.tmp* is listed
 *And* a person's own file *notes.lock* in the folder is listed
@@ -106,15 +106,15 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 *And* the story *Open Story UI* has its acceptance test at *move-work-forward-from-chat-bar/open_story_ui_story.test.py*
 *When* the Person opens the acceptance-test link of *Open Story UI* there
 *Then* *checkout-chat* gets an open_file naming *move-work-forward-from-chat-bar/open_story_ui_story.test.py*
-*And* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens on checkout-flow's session folder with *open_story_ui_story.test.py* open
+*And* the guidance page opens on checkout-flow's session, its [File Explorer and Content Viewer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) on, with *open_story_ui_story.test.py* open
 *But* the Story UI editor opens no file of its own
 
 ## Story: List Files The Link Names
 
 #### Scenario: List each file once, without reading the board
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map, whose files are *story-map.md* and *story-map.drawio*
-*When* the Files app opens
+*Given* the guidance panel has stories-story-map chosen, whose files are *story-map.md* and *story-map.drawio*
+*When* the [File Explorer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
 *Then* it lists *story-map.md* and *story-map.drawio*, each once
 *And* opens *story-map.md*, the first file that is not a diagram
 *But* it reads nothing from the board
@@ -122,7 +122,7 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 #### Scenario: List a file not generated yet, which cannot be opened
 
 *Given* stories-story-map declares *story-map.md*, which is not on disk yet
-*When* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
+*When* the [File Explorer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
 *Then* it lists *story-map.md* as not generated yet
 *And* the Person cannot open it
 
@@ -137,7 +137,7 @@ Found on 2026-11-19 (exploratory testing, pixel-02): git writes such a name in q
 
 #### Scenario: Say so when the project folder the link names is not there
 
-Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd server was not connected because `python.exe` was not found, which sent the person to repair a Python and a cdd server that were both fine. Acceptance tests: `harness/files_app/app/files-server.spec.ts` for the Files server and `space/guidance_panel/app/server/cdd-connection.spec.ts` for every other page's connection; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
+Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd server was not connected because `python.exe` was not found, which sent the person to repair a Python and a cdd server that were both fine. Acceptance tests: `space/guidance_panel/app/server/cdd-connection.spec.ts` for the guidance page's connection; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
 *Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names a project folder that is not there, such as a ticket's worktree removed while its Files tab stayed open
 *When* the Files app opens
