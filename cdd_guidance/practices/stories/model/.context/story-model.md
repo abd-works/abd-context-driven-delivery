@@ -371,6 +371,10 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + add_step(step: Step): None
 	// after the last step of its type, so a Given never follows a When
 	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)
++ move_under(parent: Story): StoryMap
+	// tool: this scenario the last of parent, which need hold none yet, in its scenarios file and in each story test that writes it; refused when parent has a scenario of its name
++ move_before(other: Scenario): StoryMap
+	// tool: just before other, in its own story or another's
 
 ## Step : StoryNode
 

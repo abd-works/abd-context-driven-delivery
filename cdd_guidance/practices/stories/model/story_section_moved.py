@@ -133,7 +133,7 @@ class StorySectionMoved:
         has now."""
         section = self._lines[self._section.start:self._section.end]
         shift = STORY_LEVEL - self._level_at(self._section.start)
-        body = [_shifted(line, shift) for line in section[1:]]
+        body = [shifted(line, shift) for line in section[1:]]
         heading = "#" * STORY_LEVEL + " " + _HEADING.match(section[0]).group("words") + "\n"
         start = self._scenarios_start(body)
         lines = [*self._front_matter(), heading, "\n"]
@@ -155,7 +155,7 @@ class StorySectionMoved:
         levels = (len(heading.group("marks")) for line in text.splitlines() if (heading := _HEADING.match(line)) and _STORY.match(heading.group("words")))
         shift = next(levels, STORY_LEVEL) - STORY_LEVEL
         above = text.rstrip() + "\n\n"
-        return above + "".join(_shifted(line, shift) for line in lines), above.count("\n") + 1
+        return above + "".join(shifted(line, shift) for line in lines), above.count("\n") + 1
 
     def _front_matter(self) -> list[str]:
         """The shared file's front matter, with a blank line after it."""
@@ -202,7 +202,7 @@ class StorySectionMoved:
         for table in tables:
             held = self._lines[table.start:table.end]
             shift = STORY_LEVEL + 2 - self._level_at(table.start)
-            lines.extend(_shifted(line, shift) for line in held)
+            lines.extend(shifted(line, shift) for line in held)
             if held and held[-1].strip():
                 lines.append("\n")
         return lines
@@ -212,7 +212,7 @@ class StorySectionMoved:
             return []
         held = self._lines[self._background.start:self._background.end]
         shift = STORY_LEVEL + 1 - self._level_at(self._background.start)
-        lines = [_shifted(line, shift) for line in held]
+        lines = [shifted(line, shift) for line in held]
         return lines if lines and not lines[-1].strip() else [*lines, "\n"]
 
     def _links_named_anew(self, text: str) -> str:
@@ -309,7 +309,7 @@ def front_matter_of(lines: list[str]) -> tuple[list[str], list[str]]:
     return (lines[:end + 1], lines[end + 1:]) if end is not None else ([], lines)
 
 
-def _shifted(line: str, shift: int) -> str:
+def shifted(line: str, shift: int) -> str:
     """line, its heading marks moved shift levels, as deep as markdown goes; any other line as it is."""
     heading = _HEADING.match(line)
     if not shift or heading is None:

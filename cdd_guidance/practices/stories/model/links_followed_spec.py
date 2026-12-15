@@ -190,6 +190,18 @@ with description("a link from a UX map to a story map's node") as self:
         with it("should leave a label that does not name the scenario by its old name as it was"):
             expect(self.project.labels[5]).to(equal("Shelf › Every book listed"))
 
+    with description("whose scenario a Stories tool moves to another story"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("scenario.move_under", file=SCENARIOS_FILE, read_path=SCENARIO, parent={"file": MAP_FILE, "read_path": OTHER_STORY})
+
+        with it("should name the scenario, and each step under it, at its new path"):
+            moved = f"{OTHER_STORY}/list-every-book"
+            expect(self.project.links[2:5]).to(equal([moved, f"{moved}/step-2", f"{moved}/step-3"]))
+
+        with it("should name in its label the story that holds the scenario now"):
+            expect(self.project.labels[2:4]).to(equal(["Find Book › List every book", "Find Book › List every book › the **Customer** opens the book list"]))
+
     with description("that a Stories tool rewords the step it names"):
         with before.all:
             self.project = LinkedProject()

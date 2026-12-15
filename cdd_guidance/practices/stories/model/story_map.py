@@ -473,7 +473,14 @@ class StoryNode(PersistentNode, ABC):
         return self.story_map.opened.path
 
     def part_at(self, path: str) -> "StoryNode":
-        return self.story_map.part_with(path)
+        """The part at path on its story map, else, for a story or a scenario another file writes, on that file's map."""
+        try:
+            return self.story_map.part_with(path)
+        except StoryNodeNotFound:
+            held = self.story_map.opened.part_elsewhere(path)
+            if held is None:
+                raise
+            return held
 
     def again(self) -> "StoryNode":
         """This node on its story map shown again when another edit of the session's graph was made since the map was
@@ -2914,8 +2921,11 @@ class Scenario(Grounded):
                 # The scenarios its rows were written as are in no scenarios file, so only a read of the code drops them.
                 opened.story_tests_read_again(files)
             return taken_out
-        if change.operation == "move_before":
-            return self.moved_in_code(format)
+        if change.operation in ("move_before", "move_under"):
+            before = str(change.arguments.get("other", ""))
+            if before and before.rpartition("/")[0] == change.node_path.rpartition("/")[0]:
+                return self.moved_in_code(format)
+            return self._moved_to_story_in_code(format, change, before)
         if change.operation == "make_outline":
             return not self._own_rows() or self.examples_written_in_code(format)
         if change.operation in _COLUMN_EDITS:
@@ -2928,6 +2938,21 @@ class Scenario(Grounded):
             # A story test writes no note about its scenario.
             return True
         return super().code_edit_written(format, change)
+
+    def _moved_to_story_in_code(self, format: str, change: NodeChange, before: str) -> bool:
+        """Move its block in each story test of format into the story change, a move, took it to, just before the
+        scenario then at before (``OpenedStoryMap.scenario_moved_in_code``); whether it could. A move replayed once a
+        later change renamed the scenario, or moved it on, is written where and as it is now."""
+        story = (before or f"{change.arguments.get('parent', '')}/").rpartition("/")[0]
+        if self.read_path != change.node_path:
+            story = self.read_path.rpartition("/")[0]
+        moved = f"{story}/{change.node_path.rpartition('/')[2]}"
+        try:
+            self.story_map.opened.scenario_moved_in_code(change.node_name or self.name, (change.node_path, moved), before, format)
+        except StoryTestLeft as left:
+            self.left_unwritten_in(format, left.file)
+            raise
+        return change.node_name in ("", self.name) or self.name_written_in_code(format, replace(change, node_path=moved))
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
@@ -2984,6 +3009,66 @@ class Scenario(Grounded):
         held_in = {node.source_file for node in in_graph.nodes_at_path(change.node_path)}
         ordered = sorted(files, key=lambda file: file not in held_in)
         return replace(change, written_at=replace(change.written_at, code={**change.written_at.code, format: ordered}))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: "Scenario") -> "StoryMap":
+        """Move this scenario to just before other, a scenario of its own story or of another, in its scenarios file or
+        another; save the map and return it. Into another story it goes as ``move_under`` takes it there, in its
+        scenarios file and in each story test. Each link from another practice's file to a path the move changed is
+        rewritten to the new path (*LinksFollowed*)."""
+        target = other.parent
+        if not isinstance(other, Scenario) or target.read_path == self.parent.read_path:
+            return super().move_before(other)
+        return self._moved_to_story(target, other, "move_before")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_under(self, parent: "Story") -> "StoryMap":
+        """Move this scenario to be the last scenario of parent, a story that need hold none yet, named by its scenarios
+        file or by its story map; save the map and return it. Its section goes, as it is written, with its steps and its
+        examples, into the scenarios file that writes parent, or a new one in parent's own folder, and its block, with
+        the code in it, into parent's story test of the same kind, or a new one, with each import and helper of the file it
+        leaves that the code uses. ``text_left`` names the Background or the Examples table it shared with the story it
+        leaves. Each link from another practice's file to a path the move changed is rewritten to the new path
+        (*LinksFollowed*). Refused with StoryMapEditRefused when parent has a scenario of its name."""
+        return self._moved_to_story(parent, None, "move_under")
+
+    # The path a move to another story just gave it; none until one does.
+    _moved_to: str = ""
+
+    @classmethod
+    def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> Optional[Tuple[str, str]]:
+        """The scenarios file a move under another story, or before a scenario of one, put the scenario in, and its path
+        there, found where the changes after it left it; none for any other change."""
+        if change.operation not in ("move_under", "move_before") or not file.endswith(STORY_FILE_SUFFIXES):
+            return None
+        there = now = change.path_after(change.node_path)
+        for later in graph.changes.after(change.position):
+            now = later.path_after(now) if now else now
+        held = graph.practices.named(change.practice).reading.in_graph.nodes_at_path(now) if now else []
+        files = [node.source.file for node in held if node.source is not None and node.source.file.endswith(STORY_FILE_SUFFIXES)]
+        return (files[0], there) if files and there != change.node_path else None
+
+    def _moved_to_story(self, story: "Story", before: Optional["Scenario"], operation: str) -> "StoryMap":
+        """Move this scenario to story, just before before, or last when none, and save it (``save_scenario_moved``)."""
+        if not isinstance(story, Story):
+            raise StoryMapEditRefused(self, operation, f"{story.name} is a {story.semantic_type()}, not a Story")
+        opened = self.story_map.opened
+        new_path = f"{story.read_path}/{self.read_path.rpartition('/')[2]}"
+        if new_path != self.read_path and opened.holds_at(new_path):
+            raise StoryMapEditRefused(self, operation, f"{story.name} has a scenario called {self.name} already: rename one of them first")
+        followed = opened.links_followed().leaving(self.read_path, new_path, (self.parent.name, story.name))
+        saved = followed.saved_with(lambda: opened.save_scenario_moved(self, story, before))
+        self._moved_to = new_path
+        return saved
+
+    def as_answered(self) -> object:
+        """This scenario as its edit answers it, read from the scenarios file a move to another story put it in."""
+        moved = self.story_map.opened.part_elsewhere(self._moved_to) if self._moved_to else None
+        return moved if moved is not None else super().as_answered()
 
     @mcp
     @agent_tool
