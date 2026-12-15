@@ -259,7 +259,7 @@ class OpenedSections(OpenedModel["StoryMap"]):
 
     def _taken_from(self, path: Path, taken: list[tuple]) -> str:
         """Each of taken, a line number and the line an edit took out of path, as the edit's answer says it."""
-        return f"{self._session.paths.from_project(path)}: {'; '.join(f'line {number}, `{line.strip()}`' for number, line in taken)}" if taken else ""
+        return f"{self._session.paths.named_by_tools(path)}: {'; '.join(f'line {number}, `{line.strip()}`' for number, line in taken)}" if taken else ""
 
     def _increment_nodes(self, increment: StoryNode) -> list[Node]:
         """The knowledge graph's node of increment read from the thin slice beside the file; none when it keeps none."""

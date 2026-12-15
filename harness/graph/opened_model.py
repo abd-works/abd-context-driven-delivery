@@ -98,8 +98,8 @@ class OpenedModel(ABC, Generic[Model]):
 
     @property
     def file(self) -> str:
-        """The file, as a path from the project."""
-        return self._session.paths.from_project(self._path)
+        """The file, as a path from the top of the session's checkout, the way its tools name it."""
+        return self._session.paths.named_by_tools(self._path)
 
     @property
     def path(self) -> Path:

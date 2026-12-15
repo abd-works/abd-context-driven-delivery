@@ -16,6 +16,7 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.repo.mock_repo import MockGit  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 
 _NODES = "cdd_guidance.practices.stories.model.story_map"
@@ -251,27 +252,37 @@ RELATIONS = ("background", "given", "steps", "ands", "examples", "names", "stori
 
 
 class Shop:
-    """The Bookshop, every format of its story map, scenarios and story tests chosen, on a server of its own."""
+    """The Bookshop, every format of its story map, scenarios and story tests chosen, on a server of its own. One
+    in_a_worktree works as a ticket with a worktree does: the server and the session's record are in the main clone, and
+    every file an edit names in the worktree (``root``)."""
 
-    def __init__(self, files: dict = FILES) -> None:
-        self.root = ThrowawayProject().root
-        (self.root / ".git").mkdir()
-        for file, text in {SESSION: json.dumps({"name": "shop"}), **files}.items():
-            target = self.root / file
+    def __init__(self, files: dict = FILES, in_a_worktree: bool = False) -> None:
+        self.project = ThrowawayProject().root
+        (self.project / ".git").mkdir()
+        self.root = self._worktree() if in_a_worktree else self.project
+        session = {"name": "shop", **({"branch": "shop", "worktree": str(self.root)} if in_a_worktree else {})}
+        for target, text in {self.project / SESSION: json.dumps(session), **{self.root / file: text for file, text in files.items()}}.items():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-        self._server = ProjectToolsets(project=self.root)
+        self._server = ProjectToolsets(project=self.project)
         self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.call("sessions.switch", name="shop", create=True)
         for fidelity, format in (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript"), ("acceptance_tests", "javascript")):
             self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=True)
+
+    def _worktree(self) -> Path:
+        """A worktree beside the main clone with the session's branch checked out, as a git held in memory lists it."""
+        folder, held = ThrowawayProject().root, MockGit(self.project)
+        held.make_clone()
+        held.add_worktree("shop", folder)
+        return folder
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self._server.invoke(tool, arguments), default=data_of))
 
     def answer(self, tool: str, **arguments) -> dict:
         """What tool sends a chat that calls it, the writes it leaves for after its answer made before this returns."""
-        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True))
+        call = ToolCall(arguments, self.project, ToolRequest(tool=tool, mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             answered = json.loads(json.dumps(self._server.answer(tool, call).for_chat(call), default=data_of))
         WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
@@ -297,7 +308,7 @@ class Shop:
 
     @property
     def graph(self) -> Graph:
-        return ToolCall({}, self.root).session.graph
+        return ToolCall({}, self.project).session.graph
 
     def said_by_the_graph(self) -> list[str]:
         """Every Stories node the graph holds, by its path and line, with each fact the cases edit and the nodes each
