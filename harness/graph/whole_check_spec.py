@@ -501,6 +501,15 @@ with description("a whole check whose rules are made by other code than the save
     with it("should no longer find what only the rule as it was found"):
         expect(self.run.again_as_before()).not_to(contain(TOO_MANY_PARAMETERS))
 
+def rules_of_operation(names: Graph, class_name: str) -> dict[str, str]:
+    """What each rule of the operation of class_name says once its folder is opened, by slug."""
+    in_graph = names.practices.named("clean_engineering").reading.in_graph
+    shop = next(node for node in in_graph.nodes() if node.path == "shop")
+    declaring = next(child for child in names.explorer_branch(shop.node_id).children if child.node.name == class_name)
+    operation = next(child for child in names.explorer_branch(declaring.node.node_id).children if child.node.type == "Operation")
+    return {rule.slug: rule.status for rule in operation.rules}
+
+
 class RestartedShop:
     """A shop of two folders checked whole and saved, then opened by names again, as a server started after it would, once
     change was made to it."""
@@ -524,12 +533,7 @@ class RestartedShop:
         return [tree.label for tree in self.names.explorer_trees({"violations": True})]
 
     def rules_of(self, class_name: str) -> dict[str, str]:
-        """What each rule of the operation of class_name says once its folder is opened, by slug."""
-        in_graph = self.names.practices.named("clean_engineering").reading.in_graph
-        shop = next(node for node in in_graph.nodes() if node.path == "shop")
-        declaring = next(child for child in self.names.explorer_branch(shop.node_id).children if child.node.name == class_name)
-        operation = next(child for child in self.names.explorer_branch(declaring.node.node_id).children if child.node.type == "Operation")
-        return {rule.slug: rule.status for rule in operation.rules}
+        return rules_of_operation(self.names, class_name)
 
     def mend_cart(self) -> None:
         self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
@@ -589,3 +593,23 @@ with description("what a whole check found, after a restart of the server") as s
 
     with it("should open the page all the same when the file that keeps it cannot be read, every file not checked"):
         expect(self.unreadable).to(equal((["clean_engineering (3 files not checked)"], "unchecked", "unchecked")))
+
+
+# The judge of b87917ef2e1a: what a validate of named files found was kept on disk only when the server stopped cleanly,
+# so a server that was killed lost it.
+with description("what a validate of named files found, after the server was killed") as self:
+    with before.all:
+        self.shop = NamedShop()
+        self.shop.whole()
+        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
+        self.shop.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json")
+        self.killed = self.shop.names
+        self.shop.opened()
+        self.cart = rules_of_operation(self.shop.names, "Cart")
+
+    with after.all:
+        self.killed.reads.let_go()
+        self.shop.removed()
+
+    with it("should be shown on the file it checked"):
+        expect(self.cart[TOO_MANY_PARAMETERS]).to(equal("passing"))

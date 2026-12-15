@@ -125,6 +125,19 @@ class KeptFindings:
         except OSError as refused:
             _LOG.warning("what the whole check found is kept in this server alone: %s", refused)
 
+    def add(self, judged: dict[str, dict[str, FileFindings]]) -> None:
+        """Add judged, what a check that named files found in them, by practice and file, to the end of the file kept,
+        so a server killed before it stops keeps it: a read takes the last line of each file. Nothing while no check
+        of everything has written the file, whose first line says which rules made what it keeps."""
+        lines = [json.dumps([practice, file, each.state.record, each.has_nodes, each.is_broken, False]) + "\t" + each.found for practice, files in judged.items() for file, each in files.items()]
+        if not lines or not self._path.is_file():
+            return
+        try:
+            with open(self._path, "a", encoding="utf-8") as kept:
+                kept.write("\n".join(lines) + "\n")
+        except OSError as refused:
+            _LOG.warning("what a check of named files found is kept in this server alone: %s", refused)
+
     def _read(self) -> dict[str, dict[str, FileFindings]]:
         held: dict[str, dict[str, FileFindings]] = {}
         try:

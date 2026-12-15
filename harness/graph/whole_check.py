@@ -149,11 +149,29 @@ class WholeCheck:
         left = graph.reads.checked_at(paths, practices, checked, apart)
         with graph.reads.taken():
             files = graph.reads.files_at(paths)
-            for key in graph.practices.opened:
-                if practices is None or key in practices:
-                    self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
-                    self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
+            checked = [key for key in graph.practices.opened if practices is None or key in practices]
+            for key in checked:
+                self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
+                self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
+            self._keep_checked(graph, checked, files)
         return left
+
+    def _keep_checked(self, graph: Graph, practices: list[str], files: list[Path]) -> None:
+        """Add what the rules of practices found in files, which a check just named, to what is kept for the next server,
+        so a server killed before it stops keeps it (``KeptFindings.add``)."""
+        if graph.manifest is None or graph.overlays != self._names.overlays:
+            return
+        key, found = graph.manifest.file_key, {}
+        for practice in practices:
+            in_graph, live = graph.practices.named(practice).reading.in_graph, _LiveFindings(graph, practice, self._stands)
+            found[practice] = {}
+            for file in files:
+                named = in_graph.loading.from_root([file])
+                nodes = [node for each in named for node in in_graph.naming_lines_of(each) if node.source_file in named]
+                state = key.state_of(key.name_of(file))
+                if state is not None and live.has_judged(file, nodes):
+                    found[practice][key.name_of(file)] = FileFindings.of(state, nodes, has_nodes=bool(nodes))
+        self._found_earlier().add(found)
 
     def _judged_now(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
         """What the rules of practice found in each of files, as the whole holds them."""
