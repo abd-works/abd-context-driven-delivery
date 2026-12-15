@@ -79,6 +79,18 @@ class EventPayloadInCode(ClassInCode):
             return [self._beside.code]
         return [self._declared.source.file] if self._declared is not None else []
 
+    @property
+    def _taken(self) -> set[str]:
+        """The name and the words of the type of each property it is to carry no more, or by another type."""
+        if self._class is None:
+            return set()
+        read = self._class._written_by(self._format).span_read(self._lines_of("set_payload").text, self._declared.practice.formats.adapter_class(self._format))
+        constructor = read.constructor()
+        now = {Name(each.name).kebab: each.type_hint for each in self._card.properties}
+        declared = [*read.properties, *read.source_facts.constructor_fields(), *(constructor.parameters if constructor is not None else [])]
+        changed = [each for each in declared if now.get(Name(each.name).kebab) != each.type_hint]
+        return {word for each in changed for word in re.findall(r"[\w$]+", f"{each.name} {each.type_hint or ''}")}
+
     def _written(self) -> None:
         if self._beside is not None:
             self._beside.declared(self._card, self._reading.place_labels(self._aggregate))

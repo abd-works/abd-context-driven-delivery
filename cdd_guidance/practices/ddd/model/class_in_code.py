@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.python.python_imports import
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.class_names_used import ClassNamesUsed
+from cdd_guidance.practices.ddd.model.code_kept import CodeKept, CodeNotKept
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from harness.graph.moved_in_graph import MovedInGraph
 
@@ -53,13 +54,35 @@ class ClassInCode:
         """Write the edit, once the document holds it, and have the graph read what it wrote again with the document,
         as a read of them all joins them."""
         if self.files:
-            self._written()
+            self._written_and_kept()
             self._read_again()
 
     def written(self) -> None:
         """Write the edit, and leave the graph to read what it wrote once every format has written it."""
         if self.files:
-            self._written()
+            self._written_and_kept()
+
+    @property
+    def _taken(self) -> set[str] | None:
+        """The names the edit takes out of its files and the types it changes, so anything else a person wrote there
+        stays (*CodeKept*); none for an edit that takes out or moves whole classes, or renames them."""
+        return None
+
+    def _written_and_kept(self) -> None:
+        """Write the edit, then have each of its files keep what a person wrote there and be read by its language;
+        refused else, each as it was (*CodeNotKept*)."""
+        texts = self._reading.graph.file_texts
+        before = {file: list(texts.of(self._root / file)) for file in self.files if (self._root / file).is_file()}
+        taken = self._taken
+        self._written()
+        try:
+            for file, lines in before.items():
+                if (self._root / file).is_file():
+                    CodeKept(file, lines).check(texts.of(self._root / file), taken)
+        except CodeNotKept:
+            for file, lines in before.items():
+                texts.write(self._root / file, lines)
+            raise
 
     @property
     def left_alone(self) -> list[str]:
@@ -198,6 +221,15 @@ class ClassLinkedInCode(ClassInCode):
         if left:
             still = [f"{lines.place.file} line {lines.place.line + at}: {lines.text[at].strip()}" for at in _places_before(lines.text, edited, left)]
             raise AggregateRuleBroken(f"taking {self._change.out} off {self._block.path}", f"its code still uses it; change these lines first: {'; '.join(still)}")
+
+    @property
+    def _taken(self) -> set[str]:
+        out = self._change.out
+        if self._class is None or not out:
+            return set()
+        _lines, read = self._read_as_declared()
+        handed = [each for operation in read.operations for each in operation.parameters if out in re.findall(r"[\w$]+", each.type_hint or "")]
+        return {out, *(word for each in handed for word in re.findall(r"[\w$]+", f"{each.name} {each.type_hint}"))}
 
     def _edit(self, read: CodeClass) -> None:
         self._links.made_on(read, self._change)
