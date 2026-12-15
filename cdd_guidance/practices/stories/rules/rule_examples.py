@@ -98,6 +98,12 @@ def _story_test(given: str, when: str, then: str) -> dict[str, str]:
     return {"story-map.md": _TAKE_ORDERS_MAP, _STORY_TEST_FILE: test}
 
 
+# What the steps of that story test run, and how the scenario it tests says them.
+_ORDER_PLACED = ("basket = Basket()", "order = basket.place()", "expect(order.lines).to(have_len(1))")
+_EMPTY_BASKET_GIVEN = "*Given* a Customer with an empty basket"
+_ONE_BOOK_STEPS = ("*When* the Customer places an order for one book", "*Then* the order holds one line")
+
+
 def _steps_scenario(name: str, *steps: str) -> str:
     """A scenario of the given step lines, each already written with its keyword: ``*Given* a Customer``."""
     return f"#### Scenario: {name}\n\n" + "\n".join(steps) + "\n"
@@ -177,6 +183,11 @@ FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "code-steps-invoke-code": (
         _story_test("basket = Basket()", "pass", "expect(order.lines).to(have_len(1))"),
         _story_test("basket = Basket()", "order = basket.place()", "expect(order.lines).to(have_len(1))"),
+    ),
+    # A scenario whose Customer opens the catalog first, in a step its story test leaves out; repaired, both write the same.
+    "story-test-writes-its-scenarios-steps": (
+        {**_story_test(*_ORDER_PLACED), **_scenarios("Place Order", _steps_scenario("Order one book", _EMPTY_BASKET_GIVEN, "*When* the Customer opens the catalog", "*Then* the catalog lists each book", *_ONE_BOOK_STEPS))},
+        {**_story_test(*_ORDER_PLACED), **_scenarios("Place Order", _steps_scenario("Order one book", _EMPTY_BASKET_GIVEN, *_ONE_BOOK_STEPS))},
     ),
 }
 

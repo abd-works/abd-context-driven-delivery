@@ -1371,15 +1371,18 @@ class OpenedStoryMap(OpenedSections):
 
     def lines_said_otherwise(self, steps: list[StoryNode]) -> list[str]:
         """Each line the graph gives one of steps that says another step (*SaidOtherwise*), in each story test an edit is
-        written in now, under its file (``code_told``)."""
+        written in now, under its file (``code_told``): each line of the step's scenario there that says those words."""
         lines: dict[str, dict[int, str]] = {}
         for step in steps:
-            for node in self._practice.reading.in_graph.nodes_at_path(step.read_path) if step.read_path else []:
-                for format in self.code_formats_written(step):
-                    for place in [node.places.get(format), *self._practice.reading.written_again_at(node, format)]:
-                        if place is not None and place.line and SaidOtherwise(node).holds(place):
-                            text = self._session.graph.file_texts.of(Path(self._practice.reading.in_graph.source_root) / place.file) or []
-                            lines.setdefault(place.file, {})[place.line] = text[place.line - 1] if place.line <= len(text) else ""
+            scenario = next(iter(step.scenarios_edited()), None)
+            nodes = self._practice.reading.in_graph.nodes_at_path(step.read_path) if step.read_path and scenario is not None else []
+            for format in self.code_formats_written(scenario) if nodes else []:
+                for _, place in self.code_places_of(scenario.read_path, format):
+                    said = {SaidOtherwise(node).said_in(place.file) for node in nodes} - {""}
+                    if said:
+                        text = self._session.graph.file_texts.of(Path(self._practice.reading.in_graph.source_root) / place.file) or []
+                        written = [each for chain in scenario.steps_written_in_code(format, place.file) for each in chain if each.words in said]
+                        lines.setdefault(place.file, {}).update({each.line: text[each.line - 1] for each in written})
         return code_told([(file, sorted(held.items())) for file, held in lines.items()])
 
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
