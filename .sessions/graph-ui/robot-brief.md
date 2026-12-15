@@ -41,3 +41,7 @@ The global instructions say to review the stories, the UX and the Clean Engineer
 ## Corrections stay on their card
 
 When the person sends work back, or finds something missing or wrong in it, fix it on the card that built it: file their words there with `item.add_interruption` and do it next. Make no new card for it, and fold one the queue band made on its own back into that card. The person, 2026-12-15: "DONT make a new card for every fix you failed to do! add to the existing item and fix it". A card for each fix hides that the first one was not finished.
+
+## Fixes go together, on one card, with one robot
+
+When the person sends several fixes, put them all on one card and give it to one robot, because fixes to one page change the same code and two robots overwrite or wait for each other. Make every fix with a unit test that failed before it, commit each, and go straight to the next. Walk the browser once, when all of them are in, since the browser is the slow part. A second robot works beside it only on something that changes other code and needs no browser, such as slow Python calls (the person, 2026-12-15).
