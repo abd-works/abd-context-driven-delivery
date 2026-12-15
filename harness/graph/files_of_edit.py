@@ -16,6 +16,7 @@ from harness.graph.file_texts import FilesNoted
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
@@ -106,7 +107,7 @@ class FilesOfEdit:
         # The folders a read makes nodes of that the edit changes, read again with the files put back.
         self._folders = list(folders)
         self._texts = graph.file_texts
-        self._named = [path.resolve() for path in dict.fromkeys(files)]
+        self._named = [whole_path(path) for path in dict.fromkeys(files)]
         for path in self._named:
             self._texts.of(path)
 

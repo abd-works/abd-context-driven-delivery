@@ -16,6 +16,7 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCatalogue, PracticesNotRegistered
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
@@ -271,7 +272,7 @@ class PracticeReading:
         are written beside the map that names the story."""
         file = node.source.file if node.source is not None else ""
         read_from = Path(self.in_graph.source_root) / file
-        return [read_from.resolve()] if file and read_from.is_file() else []
+        return [whole_path(read_from)] if file and read_from.is_file() else []
 
     def files_drawn_with(self, file: Path) -> list[Path]:
         """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from
@@ -382,7 +383,7 @@ class PracticeReading:
         so a link another graph wrote, such as a UX map's link to a domain model's property, names its file from there."""
         scope_folder = self.graph.scope.folder if self.graph is not None else None
         folders = [scope_folder, self.in_graph.source_root, *self.folders_read]
-        return list(dict.fromkeys(Path(folder).resolve() for folder in folders if folder))
+        return list(dict.fromkeys(whole_path(folder) for folder in folders if folder))
 
     def is_there(self, file: str) -> bool:
         """Whether file, named from any folder this practice's files may be named from (*folders_named_from*), is there."""
@@ -392,11 +393,11 @@ class PracticeReading:
         """Each file there that file, named from a folder this practice's files may be named from (*folders_named_from*),
         is, named as this graph names its files: from the folder the practice is read from. None when file is under none
         of them."""
-        root = Path(self.in_graph.source_root or ".").resolve()
+        root = whole_path(self.in_graph.source_root or ".")
         return list(dict.fromkeys(path.relative_to(root).as_posix() for path in self._located(file) if root in path.parents))
 
     def _located(self, file: str) -> list[Path]:
-        return [path for path in ((folder / file).resolve() for folder in self.folders_named_from) if path.is_file()]
+        return [path for path in (whole_path(folder / file) for folder in self.folders_named_from) if path.is_file()]
 
     @property
     def scope(self) -> LoadScope:
@@ -406,7 +407,7 @@ class PracticeReading:
     def reads(self, path: Path) -> bool:
         """Whether a read of this practice takes the file or folder at path: it lies under a folder the practice takes
         files from, or the practice reads every folder."""
-        return lies_under(Path(path).resolve(), self.folders_taken_from)
+        return lies_under(whole_path(path), self.folders_taken_from)
 
     def files_read(self, root: Path) -> list[Path]:
         """The candidate files of a read from root (``candidate_files``), each absolute, that lie under the folders the
@@ -558,14 +559,14 @@ def _absolute(path: Path) -> Path:
     """path as a read compares it with the folders it reads: as it is when absolute, since candidate files are named
     from a root already resolved, else resolved. Resolving every candidate asks the disk once for each of thousands of
     files, which on Windows made one story map edit take over a minute."""
-    return path if path.is_absolute() else path.resolve()
+    return path if path.is_absolute() else whole_path(path)
 
 
 def files_read_under(root: Path, suffixes: set[str] | frozenset[str] | None = None) -> list[Path]:
     """Every file under root a full read may read, with one of suffixes when given: those a scan of code lists, and
     those in each folder's ``.context``, but never the graph a folder saves there, which a read makes and does not
     read. Each is named from root resolved, sorted."""
-    found = scanned_files(Path(root).resolve(), set(suffixes) if suffixes is not None else None, entering_context=True)
+    found = scanned_files(whole_path(root), set(suffixes) if suffixes is not None else None, entering_context=True)
     return [path for path in found if not (path.name == GRAPH_FILE_NAME and path.parent.name == CONTEXT_FOLDER)]
 
 

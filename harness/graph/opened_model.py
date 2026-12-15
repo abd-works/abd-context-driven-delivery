@@ -17,6 +17,7 @@ from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.change_log import EditTurn
@@ -77,7 +78,7 @@ class OpenedModel(ABC, Generic[Model]):
     lines_format = Format("markdown")
 
     def __init__(self, path: Path, session: Any, practice: PracticeGuidance) -> None:
-        self._path = Path(path).resolve()
+        self._path = whole_path(path)
         self._session = session
         # The session's own practice, the one its graph holds, reads and writes the file.
         self._practice = practice
@@ -189,7 +190,7 @@ class OpenedModel(ABC, Generic[Model]):
     def _paths_written(self, edit: LinesEdit) -> list[Path]:
         """The files the edit writes: each of its nodes', and its other file."""
         root = Path(self._practice.reading.in_graph.source_root)
-        return sorted({(root / node.source.file).resolve() for node in edit.nodes} | {(root / place.file).resolve() for place, _ in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
+        return sorted({whole_path(root / node.source.file) for node in edit.nodes} | {whole_path(root / place.file) for place, _ in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
 
     def _written_on_lines(self, edit: LinesEdit) -> bool:
         """Write the edit on each of its nodes' lines and in its other file; whether every one wrote it. Refused when a
@@ -227,7 +228,7 @@ class OpenedModel(ABC, Generic[Model]):
 
     def _named_in_graph(self, path: Path) -> str:
         """path as the session's knowledge graph names a file: a path from the practice's source root."""
-        return path.relative_to(Path(self._practice.reading.in_graph.source_root).resolve()).as_posix()
+        return path.relative_to(whole_path(self._practice.reading.in_graph.source_root)).as_posix()
 
     def _nodes_read_here(self, part: Any) -> list[Node]:
         """The knowledge graph's node at part's path read from this file, when its own lines are written in it

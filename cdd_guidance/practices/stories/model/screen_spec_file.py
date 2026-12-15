@@ -3,7 +3,8 @@ the code of its stories' scenarios.
 
 A screen spec does what a person does on a page: each ``test.describe('Story', ...)`` at the top of the file is one
 story. Inside it, each ``test('Scenario', async ({ page }) => { ... })`` is one of its scenarios. A test that names its
-steps, each a call such as ``await step(page, 'When the Customer pays', async () => { ... })``, has those steps, each
+steps, each a call such as ``await step(page, 'When the Customer pays', async () => { ... })``, or one whose callback is a
+single call without braces, ``step(page, 'Then it says so', () => expect(note).toBeVisible())``, has those steps, each
 with its keyword, its words, and the code inside its call as its body; the code between the calls, such as the line that
 makes the page's visitor, belongs to no step. A test written as code with no step words has its steps read from its
 statements: those that only seed the fixture before anything happens are its Givens, those that check what the page
@@ -25,7 +26,9 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import CodeBody
-from cdd_guidance.practices.stories.model.screen_spec_spans import NAMED_CALL, ScreenSpanAsRead
+from cdd_guidance.practices.source_code.script_prose import ScriptProse
+from cdd_guidance.practices.stories.model.code_story_map import unescaped
+from cdd_guidance.practices.stories.model.screen_spec_spans import NAMED_CALL, STEP_CALL, ScreenSpanAsRead
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import StepType
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -40,8 +43,9 @@ _TEST = re.compile(r"\btest\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 _CHECK = re.compile(r"\bexpect\s*\(")
 _SEED = re.compile(r"\b(?:write|seed|reset)\w*\s*\(")
 _KEYWORDS = {StepType.GIVEN: "Given", StepType.WHEN: "When", StepType.THEN: "Then"}
-# A step the test names: `step(page, 'When the Customer pays', async () => {`, up to the `{` opening its callback's body.
-_NAMED_STEP = re.compile(r"\bstep\(\s*\w+\s*,\s*(['\"`])(?P<words>.+?)\1\s*,.*?=>\s*\{", re.S)
+# What opens the callback of a step the test names, up to the `{` of its body or to the one call it holds without braces:
+# `, async () => `, after `step(page, 'When the Customer pays'`.
+_CALLBACK = re.compile(r"\s*,\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>\s*")
 # A name the test imports from a module beside it: `import { invalidCode } from './examples/choose_lines.examples'`.
 _RELATIVE_IMPORT = re.compile(r"import\s*\{(?P<names>[^}]+)\}\s*from\s*['\"](?P<module>\.[^'\"]+)['\"]")
 # A string a module exports under a name: `export const invalidCode = 'Invalid code. Please try again.';`.
@@ -148,8 +152,9 @@ class ScreenSpecFile(StoryFile):
         """The scenario test, a call in a text that starts at offset of the file, names, with its steps."""
         scenario = story.scenario_class(name=test.group("name"), sequential_order=len(story.scenarios) + 1)
         body = BracketStructure(test.string).braced(test.end() - 1) or ""
-        if _NAMED_STEP.search(body):
-            self._add_named_steps(scenario, body, offset + test.end())
+        named = self._named_steps(body, offset + test.end())
+        if named:
+            self._add_named_steps(scenario, named, offset + test.end())
             return scenario
         for order, step in enumerate(self._steps_in(body), start=1):
             made = scenario.step_class(step.lines[0].strip(), step.phase, order)
@@ -158,19 +163,38 @@ class ScreenSpecFile(StoryFile):
             scenario.steps.append(made)
         return scenario
 
-    def _add_named_steps(self, scenario: "Scenario", body: str, offset: int) -> None:
-        """Add a step for each step call in the test's body, which starts at offset of the file, in order: its keyword is
-        the first word of its words, and an And or But takes the phase of the step before it."""
+    @cached_property
+    def _code(self) -> str:
+        """The file's text with what is no code in it blanked, every place kept."""
+        return ScriptProse(self.text).blanked
+
+    def _named_steps(self, body: str, offset: int) -> list[re.Match]:
+        """Each step call in the test's body, which starts at offset of the file; one a comment shows is none."""
+        return [named for named in STEP_CALL.finditer(body) if self._code[offset + named.start()] == body[named.start()]]
+
+    def _add_named_steps(self, scenario: "Scenario", steps: list[re.Match], offset: int) -> None:
+        """Add a step for each of steps, the step calls of the test's body, which starts at offset of the file, in order:
+        its keyword is the first word of its words, and an And or But takes the phase of the step before it."""
         phase = StepType.GIVEN
-        braces = BracketStructure(body)
-        for order, named in enumerate(_NAMED_STEP.finditer(body), start=1):
-            keyword, _, text = self._shown(named.group("words")).strip().partition(" ")
+        for order, named in enumerate(steps, start=1):
+            keyword, _, text = unescaped(self._shown(named.group("words"))).strip().partition(" ")
             phase = phase if keyword.casefold() in _CONTINUING else _PHASES.get(keyword.casefold(), phase)
             made = scenario.step_class(text.strip(), phase, order)
             made.keyword = keyword
-            made.body = CodeBody(braces.braced(named.end() - 1) or "", self.model.language)
+            made.body = CodeBody(self._callback_held(offset + named.start(), offset + named.end()), self.model.language)
             made.source = self._lines_of(offset + named.start())
             scenario.steps.append(made)
+
+    def _callback_held(self, start: int, words_end: int) -> str:
+        """The code the callback of a step call holds, between its braces or the one call it is without them; the call
+        starts at start of the file and its words end at words_end. A callback given by its name is that name."""
+        brackets = BracketStructure(self._code)
+        close = brackets.closing_bracket(self._code.index("(", start), "(", ")")
+        callback = _CALLBACK.match(self.text, words_end)
+        held = callback.end() if callback is not None else words_end
+        if self._code[held:held + 1] == "{":
+            return self.text[held + 1:brackets.closing_bracket(held)]
+        return self.text[held:close].strip(" ,\r\n\t")
 
     def _shown(self, words: str) -> str:
         """A step's words as the page shows them: each ``${name}`` naming a string the test imports from a module
@@ -211,8 +235,9 @@ class ScreenSpecFile(StoryFile):
 
     def _phase_opened(self, line: str, base: int, steps: list[StepLines]) -> StepType | None:
         """The phase of the step line opens, after the steps before it; none when it continues the last of them, as a
-        line deeper than the body's indentation base does, or a statement of the last step's phase."""
-        if len(line) - len(line.lstrip()) != base:
+        line deeper than the body's indentation base does, or a statement of the last step's phase. The test's first line opens
+        one however deep it is."""
+        if steps and len(line) - len(line.lstrip()) != base:
             return None
         phase = self._phase_of(line, acted=any(step.phase is not StepType.GIVEN for step in steps))
         return phase if not steps or phase is not steps[-1].phase else None

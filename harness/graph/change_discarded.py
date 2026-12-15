@@ -22,6 +22,7 @@ from harness.graph.graph_synch import GraphSynch
 from harness.graph.practice_drawings import PracticeDrawings
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -111,7 +112,7 @@ class ChangeDiscarded:
     def _later_change_of(self, file: str, edit: EditInLog) -> str:
         path = self._on_disk(file)
         for change in reversed(self._log.after(edit.positions[-1])):
-            if any(self._graph.file_on_disk(replace(change, file=each)).resolve() == path for each in (change.file, *change.held_in.values())):
+            if any(whole_path(self._graph.file_on_disk(replace(change, file=each))) == path for each in (change.file, *change.held_in.values())):
                 return f"Change {change.position} ({change.operation} on {change.node_path})"
         return "A later edit"
 
@@ -134,7 +135,7 @@ class ChangeDiscarded:
             raise self._refused(f"{file} could not be put back and {held}")
 
     def _on_disk(self, file: str) -> Path:
-        return Path(os.path.normpath(Path(self._graph.scope.folder) / file)).resolve()
+        return whole_path(os.path.normpath(Path(self._graph.scope.folder) / file))
 
     ## why it is refused
 
@@ -210,7 +211,7 @@ class _DrawingsUndone:
 
     def _from_root(self, file: Path, written: FidelityFormat) -> str:
         root = Path(self._graph.practices.named(written.practice).reading.in_graph.source_root)
-        return file.resolve().relative_to(root.resolve()).as_posix()
+        return whole_path(file).relative_to(whole_path(root)).as_posix()
 
     def _ids(self, written: FidelityFormat, drawing: Path, file: Path) -> DrawnKeys:
         """The ids the drawing's cells have now; none for one that cannot be drawn, which is told once it is drawn."""

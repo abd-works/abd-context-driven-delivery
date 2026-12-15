@@ -21,6 +21,9 @@ with description("the imports of a Python file once a package is moved"):
         with it("should import each from where it is"):
             expect(_moved("from shop import ledger, till\n")).to(equal("from shop import till\nfrom shop.books import ledger\n"))
 
+        with it("should keep the comment a person wrote after it"):
+            expect(_moved("from shop import ledger, till  # mine\n")).to(equal("from shop import till\nfrom shop.books import ledger  # mine\n"))
+
     with context("in a file that moved with the package"):
         with it("should keep a relative import within it, and name in full a module it left behind"):
             expect(_moved("from .page import Page\nfrom ..till import Till\n", "shop/ledger/book.py", "shop/books/ledger/book.py")).to(equal("from .page import Page\nfrom shop.till import Till\n"))

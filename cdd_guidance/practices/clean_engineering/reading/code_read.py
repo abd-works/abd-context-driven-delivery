@@ -23,6 +23,7 @@ from harness.graph.location import Location
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.format import Format
 from harness.graph.schema_conformance import EXEMPT_FACT
+from harness.process.whole_path import whole_path
 from harness.whiteboard import UnreadableBoard
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -154,7 +155,7 @@ class CodeRead:
 
     def _module_of(self, file: Path) -> Module | None:
         """The file's module, parsed once in this read; none for a file that does not parse."""
-        resolved = file.resolve()
+        resolved = whole_path(file)
         self._decided.add(file)
         if resolved not in self._tried:
             self._tried[resolved] = self._parsed(file, resolved)
@@ -196,7 +197,7 @@ class CodeRead:
         """The file's text, a byte-order mark read as its start and not as text; none for a file the disk cannot give,
         which is kept with the reason."""
         try:
-            return text_at(file, encoding=SOURCE_ENCODING)
+            return text_at(file, encoding=SOURCE_ENCODING, errors="strict")
         except (OSError, UnicodeDecodeError) as error:
             self._unreadable[file] = f"cannot be read: {error}"
             return None
@@ -209,7 +210,7 @@ class CodeRead:
         has not read is not read now either, and the folder counts it as not read yet (``PUBLIC_SOURCES_NOT_READ``)."""
         for folder, directory, paths in self._folders.public_files():
             # Each file by its whole path, the folder's worked out once for the files listed in it (card 2f5349326f11).
-            whole, before = directory.resolve(), self._folders.public_sources_read_before(folder, directory)
+            whole, before = whole_path(directory), self._folders.public_sources_read_before(folder, directory)
             read = {path.name: self._public_source_read(path, whole / path.name, before.get(path.name)) for path in paths if self._is_read(whole / path.name, before.get(path.name))}
             folder.source_facts.take_public_sources([source[SOURCE_NOTES] for source in read.values()])
             folder.set_fact(PUBLIC_SOURCES_READ, {name: source for name, source in read.items() if source[SOURCE_DIGEST]})
@@ -242,7 +243,7 @@ class CodeRead:
         text = self._text_of(path)
         if text is None:
             return ""
-        self._parsed_texts[path.resolve()] = text_digest(text).hex()
+        self._parsed_texts[whole_path(path)] = text_digest(text).hex()
         self._note_unclosed(path, text)
         try:
             return self._reading.practice.formats.for_file(path).documentation_in(text)
@@ -255,7 +256,7 @@ def _digest_of(file: Path) -> str | None:
     """The digest of the text the file holds now, as a folder's node keeps it; none for a file the disk cannot give as
     text."""
     try:
-        return text_digest(text_at(file, encoding=SOURCE_ENCODING)).hex()
+        return text_digest(text_at(file, encoding=SOURCE_ENCODING, errors="strict")).hex()
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -312,7 +313,7 @@ class OutsideScope:
         for index, file in enumerate(files, start=1):
             report_progress(f"clean_engineering · imports outside the scope · {index}/{len(files)} · {file.name}")
             try:
-                text = text_at(file, encoding=SOURCE_ENCODING)
+                text = text_at(file, encoding=SOURCE_ENCODING, errors="strict")
             except (OSError, UnicodeDecodeError):
                 continue
             relative = file.relative_to(self._root).as_posix()

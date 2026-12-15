@@ -679,18 +679,28 @@ class ChangeLog:
         """Each file the log holds a text of that could not be written there yet, with the edits that wait for it, the
         last made last. What the log held as it was last read or written: a log not read yet holds none."""
         waiting: dict[str, list[EditInLog]] = {}
-        for edit in list(self._edits.values()):
-            for file in (*edit.waits, *(edit.held - set(edit.waits))):
-                waiting.setdefault(file, []).append(edit)
+        with self._lock:
+            for edit in self._edits.values():
+                for file in (*edit.waits, *(edit.held - set(edit.waits))):
+                    waiting.setdefault(file, []).append(edit)
         return waiting
+
+    @contextmanager
+    def held_still(self) -> Iterator[None]:
+        """No other thread changes what the log holds while the block runs, so a reader that finds an edit a file waits
+        for also finds the text the edit left there: between the two, the edit may be answered and let go."""
+        with self._lock:
+            yield
 
     @property
     def holds_files_waiting(self) -> bool:
-        return any(edit.waits or edit.held for edit in list(self._edits.values()))
+        with self._lock:
+            return any(edit.waits or edit.held for edit in self._edits.values())
 
     def waiting_at(self, file: str) -> list[EditInLog]:
         """The edits file waits for, the last made last (``files_waiting``)."""
-        return [edit for edit in list(self._edits.values()) if file in edit.waits or file in edit.held]
+        with self._lock:
+            return [edit for edit in self._edits.values() if file in edit.waits or file in edit.held]
 
     def waits(self, edit: EditInLog, file: str, why: str) -> None:
         """Keep that file waits for the text edit wrote there last, and why."""

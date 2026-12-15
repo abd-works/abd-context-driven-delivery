@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import BinaryIO, TextIO
 
 from harness.process.process import RunningProcess
+from harness.process.whole_path import whole_path
 
 # How long a swap keeps trying while Windows refuses it, and how long apart its tries are.
 SWAP_SECONDS = 5.0
@@ -208,7 +209,7 @@ _NO_POSIX_RENAME = (1, 50, 87)
 def _posix_rename_on_windows(staged: Path, target: Path) -> None:
     from ctypes import wintypes
 
-    destination = str(target.resolve())
+    destination = str(whole_path(target))
 
     class RenameInfo(ctypes.Structure):
         _fields_ = [("Flags", wintypes.DWORD), ("RootDirectory", wintypes.HANDLE), ("FileNameLength", wintypes.DWORD),
@@ -226,7 +227,7 @@ def _posix_rename_on_windows(staged: Path, target: Path) -> None:
 
 def _windows_handle(path: Path, access: int) -> int:
     """A Windows handle on the file at path with access, sharing reading, writing and deleting with everyone."""
-    handle = _kernel().CreateFileW(str(path.resolve()), access, _SHARE_READ_WRITE_DELETE, None, _OPEN_EXISTING, _NORMAL_ATTRIBUTES, None)
+    handle = _kernel().CreateFileW(str(whole_path(path)), access, _SHARE_READ_WRITE_DELETE, None, _OPEN_EXISTING, _NORMAL_ATTRIBUTES, None)
     if handle is None or handle == _INVALID_HANDLE:
         _raise_last_error(path)
     return handle

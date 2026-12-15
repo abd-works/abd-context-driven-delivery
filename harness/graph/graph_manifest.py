@@ -27,9 +27,10 @@ from typing import Any, Iterable
 
 from harness.git.git import Git, RepoConnectError
 from harness.git.git_facts import GitFolder
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, opened_on_disk
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
 from harness.process.texts_waiting import text_waiting
+from harness.process.whole_path import whole_path
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
 _HASH_DIGEST_BYTES = 16
@@ -54,7 +55,7 @@ def content_hash(path: Path) -> str:
     waiting = text_waiting(path)
     if waiting is not None:
         return hash_of(waiting.encode("utf-8", "surrogateescape"))
-    with long_path(path).open("rb") as file:
+    with opened_on_disk(path) as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
 
 
@@ -120,7 +121,7 @@ class FileKey:
     when the files were last checked."""
 
     def __init__(self, project: Path, states: dict[str, FileState], checked_ns: int) -> None:
-        self._project = Path(project).resolve()
+        self._project = whole_path(project)
         self._states = dict(states)
         self._checked_ns = checked_ns
 
@@ -310,7 +311,7 @@ class FileKey:
         try:
             return absolute.relative_to(self._project).as_posix()
         except ValueError:
-            return absolute.resolve().as_posix()
+            return whole_path(absolute).as_posix()
 
 
 class GitKey:
@@ -328,7 +329,7 @@ class GitKey:
     @classmethod
     def of_checkout(cls, folder: Path) -> GitKey:
         """The key of the checkout folder sits in: the nearest folder at or above it holding a ``.git``."""
-        start = Path(folder).resolve()
+        start = whole_path(folder)
         top = next((candidate for candidate in (start, *start.parents) if (candidate / ".git").exists()), None)
         git = GitFolder(top) if top is not None else None
         own = git.own_folder() if git is not None else None
@@ -380,8 +381,8 @@ class CheckoutCommits:
 
 def _read_from(root: Path, folders: list[Path]) -> str:
     """Where a practice is read from, as a graph's key names it: its root, and the folders under it the read keeps to."""
-    named = Path(root).resolve().as_posix()
-    return f"{named} under {', '.join(Path(folder).resolve().as_posix() for folder in folders)}" if folders else named
+    named = whole_path(root).as_posix()
+    return f"{named} under {', '.join(whole_path(folder).as_posix() for folder in folders)}" if folders else named
 
 
 class GraphKey:
@@ -453,7 +454,7 @@ class GraphManifest:
     been hashed since it was opened: a manifest read from its record has not, so its first check hashes them all."""
 
     def __init__(self, project: Path, graph_key: GraphKey, file_key: FileKey, git_key: GitKey, hashed_since_open: bool) -> None:
-        self.project = Path(project).resolve()
+        self.project = whole_path(project)
         self.graph_key = graph_key
         self.file_key = file_key
         self.git_key = git_key

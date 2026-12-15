@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.file_lines import long_path
 from harness.process.file_swap import FileSwap
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.render_stamps import RenderStamp
@@ -27,7 +28,7 @@ class RenderStampsFile:
     the stamps stay true of a checkout that is moved with it."""
 
     def __init__(self, folder: Path) -> None:
-        self._folder = Path(folder).resolve()
+        self._folder = whole_path(folder)
         self._file = self._folder / RENDER_STAMPS_FILE_NAME
         # How far into the file this process has read, and which file that was, since one written again takes its place.
         self._read_to = 0
@@ -98,6 +99,6 @@ class RenderStampsFile:
         try:
             said = json.loads(line)
             stamp = RenderStamp.from_record(said["stamp"]) if said["stamp"] is not None else None
-            return (self._folder / said["drawing"]).resolve(), stamp
+            return whole_path(self._folder / said["drawing"]), stamp
         except (ValueError, KeyError, TypeError) as reason:
             raise RenderStampsUnreadable(f"{self._file} holds a line that is no stamp of a drawing, {line[:200]!r}: {reason}. Delete the line, and the drawing it names is drawn over as it is") from reason

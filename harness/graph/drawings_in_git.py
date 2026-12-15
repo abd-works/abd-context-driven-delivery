@@ -8,6 +8,7 @@ from pathlib import Path
 from harness.git.checkout import Checkout
 from harness.git.git import Git
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 from harness.whiteboard import Whiteboard
 
 _DRAWINGS = (f"*{Format('drawio').extension}", f"*{Whiteboard.SUFFIX}")
@@ -38,5 +39,5 @@ class DrawingsInGit:
         checkout = Checkout.holding(self._folder)
         if not checkout.is_clone:
             return []
-        named = dict.fromkeys((checkout.folder / entry[path_at:]).resolve() for entry in Git(checkout.folder).listed(*args))
+        named = dict.fromkeys(whole_path(checkout.folder / entry[path_at:]) for entry in Git(checkout.folder).listed(*args))
         return [path for path in named if path.is_file()]

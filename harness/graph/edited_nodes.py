@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, TypedDict
 from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import GraphChanges, GraphDocument, NodeFacts, SavedFiles, SavedGraph, SavedNode, SavedPractice
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge, EdgeIndex
@@ -79,7 +80,7 @@ class EditedNodes:
     def of_paths(cls, graph: Graph, paths: list[Path], held_root_facts: dict[str, NodeFacts]) -> EditedNodes:
         """The nodes graph holds of paths, each named from the source root of every practice it sits under, and how its
         root facts changed since held_root_facts (``of_graph``)."""
-        roots = {Path(practice.reading.in_graph.source_root).resolve() for practice in graph.practices.opened.values() if practice.reading.in_graph.source_root}
+        roots = {whole_path(practice.reading.in_graph.source_root) for practice in graph.practices.opened.values() if practice.reading.in_graph.source_root}
         files: list[str] = []
         for path in paths:
             for named in _named_from(Path(path), roots):
@@ -130,7 +131,7 @@ def _named_from(path: Path, roots: set[Path]) -> list[str]:
     """path as a node names its file: from each root it sits under; as it is when it is relative."""
     if not path.is_absolute():
         return [path.as_posix()]
-    resolved = path.resolve()
+    resolved = whole_path(path)
     return [resolved.relative_to(root).as_posix() for root in roots if resolved.is_relative_to(root)]
 
 

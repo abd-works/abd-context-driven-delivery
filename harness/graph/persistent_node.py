@@ -48,6 +48,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAn
 from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
@@ -430,7 +431,7 @@ class PersistentNode(ModelNode):
         # The practice as the graph holds it once loaded, which a graph loaded from its saved JSON made anew.
         practice = graph.practices.of(cls.practice_class)
         in_graph = practice.reading.in_graph
-        project = Path(in_graph.source_root).resolve()
+        project = whole_path(in_graph.source_root)
         if not held.is_relative_to(project):
             raise NodeFileOutsideProject(held, project)
         read_from = Path(os.path.relpath(held, project)).as_posix()
@@ -1358,13 +1359,13 @@ class PersistentNode(ModelNode):
         if format not in DRAWN_FORMATS:
             return None
         files = [self.written_file, *self._other_files_written()]
-        written = {file.resolve() for file in files}
+        written = {whole_path(file) for file in files}
         for file in sorted(files, key=lambda each: Format.from_extension(each.suffix).is_code):
             drawing = self._drawing_beside(file, format)
             if drawing is None:
                 continue
             drawn_from = PracticeDrawings.drawn_from(drawing, file)
-            if drawn_from.resolve() in written:
+            if whole_path(drawn_from) in written:
                 return drawing, drawn_from
         return None
 

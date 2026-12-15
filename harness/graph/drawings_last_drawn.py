@@ -11,6 +11,7 @@ from pathlib import Path
 
 from harness.graph.file_lines import long_path
 from harness.process.file_swap import FileSwap
+from harness.process.whole_path import whole_path
 
 LAST_DRAWN_FOLDER = "last-drawn"
 # The formats a person changes by hand on a canvas; a page a render saved, as of a UX mockup, is kept nowhere.
@@ -58,9 +59,9 @@ class DrawingsLastDrawn:
         folder = self._kept_in() if Path(drawing).suffix in _DRAWINGS else None
         if folder is None:
             return None
-        resolved = Path(drawing).resolve()
+        resolved = whole_path(drawing)
         try:
-            named = Path(os.path.relpath(resolved, Path(folder).resolve())).as_posix()
+            named = Path(os.path.relpath(resolved, whole_path(folder))).as_posix()
         except ValueError:
             # On another drive, which no path from the folder reaches.
             named = resolved.as_posix()

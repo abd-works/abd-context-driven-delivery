@@ -142,7 +142,7 @@ Change nothing. Report each problem with its file and line and how bad it is, or
 Follow the strategy's Cards part. These rules hold for every strategy:
 
 - **Name the increment first**, when the strategy's Increment line asks for one. A strategy that starts with mockups names it when its stories start. Create the thin slice on the story map (`story-map.new_increment`) and add its stories to it (`increment.add_story`) before any card builds one, and name the increment in each card that delivers its stories. Without it nobody can see which stories the slice holds or when it is finished.
-- **Risk first.** Order the cards so the hardest unknown is tried first and fails early.
+- **Risk first.** Order the cards of new work so the hardest unknown is tried first and fails early. Where failures or slowness share the queue with it, the Work Priority rule (`work-priority.md` among the installed rules) says what comes before new work and what waits in the Backlog.
 - **First card proves the whole path.** It takes one story, or one boundary, through every layer it needs. Only then batch the rest.
 - **Queue only what is close.** Put the cards up to the strategy's first proof on the queue. Leave each later part as one card until its turn, because what the first cards teach changes how the later ones should be cut.
 - **One card, one piece of feedback.** A card is about an hour of work that ends in one thing the person looks at.

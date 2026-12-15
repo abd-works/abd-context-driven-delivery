@@ -186,6 +186,24 @@ with description("a format whose write of a file failed, the file then changed o
         expect((self.texts[_JOB], self.differences)).to(equal((TASK[_JOB] + "\n    def early(self) -> None:\n        pass\n", set())))
 
 
+with description("an edit of a file changed outside the session in other lines, which another program holds open too"):
+    with before.all:
+        shop = Shop()
+        shop.callers
+        shop.write(f"{FILES[CALLER]}\n\ndef mine() -> None: ...\n")
+        with held_open(shop, CALLER):
+            shop.renamed()
+        self.told = shop.told
+
+    with after.all:
+        projects_closed()
+
+    with it("should tell the chat once that the file waits, and why"):
+        expect(len(self.told)).to(equal(1))
+        expect(self.told[0]).to(contain("second.py waits to be written with change 1 (rename on work/job): "))
+        expect(self.told[0]).not_to(contain(".."))
+
+
 with description("a file that waits, changed outside the session in other lines than the edit's"):
     with after.all:
         projects_closed()

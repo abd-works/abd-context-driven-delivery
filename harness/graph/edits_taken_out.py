@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.files_waiting import text_on_disk
 from harness.graph.lines_of_edits import LinesOfEdit
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
@@ -55,7 +56,7 @@ class EditsTakenOut:
         log = self._log
         edited = set(log.files_with_lines) if log is not None else set()
         if edited:
-            self._read |= edited.intersection(self._graph.file_in_log(Path(file).resolve()) for file in files)
+            self._read |= edited.intersection(self._graph.file_in_log(whole_path(file)) for file in files)
             self.told()
 
     def every_file_told(self) -> None:

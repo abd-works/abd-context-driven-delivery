@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from harness.process.whole_path import whole_path
+
 # The names a change kept the Claude artifact format by before CDR 0006 made the whiteboard and the design canvas one
 # format, read as the format is named now, so a change logged before the rename is written by it (issue #226).
 CLAUDE_ARTIFACT = "claude_artifact"
@@ -76,4 +78,4 @@ class RemovalPlaces:
 
 
 def _relative(path: Path, root: Path) -> str:
-    return Path(path).resolve().relative_to(root.resolve()).as_posix()
+    return whole_path(path).relative_to(whole_path(root)).as_posix()

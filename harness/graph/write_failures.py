@@ -96,7 +96,7 @@ class FileWaits(FailedWrite):
     @property
     def said(self) -> str:
         made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
-        return f"{self.file} waits to be written with {made}: {self.error}. {self.read_as}"
+        return f"{self.file} waits to be written with {made}: {self.error.rstrip(".")}. {self.read_as}"
 
 
 @dataclass(frozen=True)
@@ -227,6 +227,11 @@ class WriteFailuresTold(ABC):
         or a worker's order, for lack of space on the drive, as said says; they try again on their own. The server's
         log keeps it unless a chat is told."""
         _LOGGER.warning("%s", said)
+
+    def not_utf8(self, files: list[str]) -> None:
+        """Tell that the graph read files that are not UTF-8, each said by its name and the byte, with those bytes
+        replaced. The server's log keeps it unless a chat is told."""
+        _LOGGER.warning("the graph read each byte that is not UTF-8 as a replacement character: %s", " ".join(files))
 
 
 class WriteFailuresLogged(WriteFailuresTold):

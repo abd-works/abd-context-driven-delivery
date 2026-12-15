@@ -19,6 +19,7 @@ from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -356,10 +357,10 @@ class StoriesReading(PracticeReading):
         markdown = path.with_suffix(".md")
         if path == markdown or not is_story_map_file(path) or not long_path(path).is_file():
             return False
-        root = self.root.resolve()
-        if root not in path.resolve().parents:
+        root = whole_path(self.root)
+        if root not in whole_path(path).parents:
             return False
-        drawing, read_from = (file.resolve().relative_to(root).as_posix() for file in (path, markdown))
+        drawing, read_from = (whole_path(file).relative_to(root).as_posix() for file in (path, markdown))
         epics = (epic for epic in self.in_graph.nodes("Epic") if epic.source is not None and epic.source.file == read_from)
         return any(place.file == drawing for epic in epics for place in epic.other_places)
 
@@ -368,7 +369,7 @@ class StoriesReading(PracticeReading):
         graph holds: what they change is the increments, which a read of them writes onto the story nodes the graph
         holds (``_read_increments``)."""
         maps = [self._map_beside(Path(path)) for path in self._taken_from(files, held)]
-        return bool(maps) and all(found is not None and found.resolve() in held for found in maps)
+        return bool(maps) and all(found is not None and whole_path(found) in held for found in maps)
 
     def _read_increments(self, thin_slices: list[Path]) -> None:
         """Write the increments of each thin slice onto the graph, each delivering the story nodes the graph holds for
@@ -389,7 +390,7 @@ class StoriesReading(PracticeReading):
         in code in the folders its story files sit in (its own folder and, for a project's ``.context``, the
         ``story_tests`` beside it)."""
         scenarios = StoryMapFiles(story_map).scenario_files_below()
-        return {path.resolve() for path in [*scenarios, *self._story_files().code_story_files_in(story_map.parent)]}
+        return {whole_path(path) for path in [*scenarios, *self._story_files().code_story_files_in(story_map.parent)]}
 
     def _files_held(self) -> frozenset[Path]:
         """The files Stories' nodes in the graph were read from, a file that is gone since among them; as last worked
@@ -403,7 +404,7 @@ class StoriesReading(PracticeReading):
         """The files Stories' nodes name, each read off them now. A node names its file from the resolved root, so the
         root is resolved once and each path only made normal: resolving each of this repository's 667 files took about
         50 ms of every refresh of a story file (card 2f5349326f11)."""
-        root = self.root.resolve()
+        root = whole_path(self.root)
         named = {file for node in self.in_graph.nodes() for file in files_read_from(node)}
         files = {Path(os.path.normpath(root / file)) for file in named}
         return frozenset(path for path in files if not path.is_dir())
@@ -484,7 +485,7 @@ class StoriesReading(PracticeReading):
     def files_drawn_with(self, file: Path) -> list[Path]:
         """A story map's thin slice too, whose lanes show the map's stories; any other file draws itself alone."""
         thin_slice = StoryMapFiles(file.parent).thin_slicing() if is_story_map_file(file) else None
-        return [file] if thin_slice is None else [file, thin_slice.resolve()]
+        return [file] if thin_slice is None else [file, whole_path(thin_slice)]
 
     def draws_first(self, file: Path) -> bool:
         """A story map is drawn as soon as its drawing is chosen (``OpenedStoryMap.first_drawn``)."""
@@ -801,7 +802,7 @@ class StoriesReading(PracticeReading):
         if not alone:
             return story_files.story_map_of(edited)
         # A story test that is gone has no map beside it to read, and the epic it took a story from is counted from it.
-        maps = {(self.root / epic.source.file).resolve() for _path, epic in self._counted_again}
+        maps = {whole_path(self.root / epic.source.file) for _path, epic in self._counted_again}
         return story_files.stories_read_again([*edited, *maps])
 
     def _scanned(self, suffixes: set[str]) -> list[Path]:
@@ -1082,7 +1083,7 @@ class StoryLinks:
         """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes
         and functions it declares and those its imports name."""
         if file not in self._clean_paths:
-            path = (Path(self.stories.in_graph.source_root) / file).resolve()
+            path = whole_path(Path(self.stories.in_graph.source_root) / file)
             self._clean_paths[file] = Path(os.path.relpath(path, self._clean_root)).as_posix()
         return self.clean.code_index.file(self._clean_paths[file])
 
@@ -1095,7 +1096,7 @@ class StoryLinks:
     @cached_property
     def _clean_root(self) -> Path:
         """The folder Clean Engineering's nodes name their files from."""
-        return Path(self.clean.in_graph.source_root).resolve()
+        return whole_path(self.clean.in_graph.source_root)
 
     def _link_example(self, example: "Node") -> None:
         """The edges from example to each class the code that declares it builds, calls, or names, as its file's own

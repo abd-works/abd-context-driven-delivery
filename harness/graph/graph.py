@@ -69,6 +69,7 @@ from harness.graph.violated_over_all import ViolatedOverAll
 from harness.graph.format_settings import FormatSettings
 from harness.installation.context_config import ContextConfig
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -176,9 +177,10 @@ class Source:
 
     @classmethod
     def whole_file(cls, relative: str, root: str) -> Source:
-        """Every line of the file at relative under root; one line when it is empty or not there."""
+        """Every line of the file at relative under root; one line when it is empty or not there. The lines are counted of a
+        file that is not UTF-8 too, which its practice keeps as one it cannot read and says why."""
         path = Path(root, relative) if root else None
-        text = text_at(path) if path is not None and path.is_file() else ""
+        text = text_at(path, errors="replace") if path is not None and path.is_file() else ""
         end = text.count("\n") + (0 if not text or text.endswith("\n") else 1)
         return cls.from_root(root, Location(relative, 1, max(1, end)))
 
@@ -236,7 +238,7 @@ class Source:
         if not self.root or not name or FileLines(declared_in).kind is not PathKind.FILE:
             return
         try:
-            relative = Path(declared_in).resolve().relative_to(Path(self.root).resolve())
+            relative = whole_path(declared_in).relative_to(whole_path(self.root))
         except ValueError:
             return
         lines = FileLines(declared_in).lines
@@ -260,7 +262,7 @@ class Source:
         if not self.root:
             return
         try:
-            relative = Path(declared_in).resolve().relative_to(Path(self.root).resolve())
+            relative = whole_path(declared_in).relative_to(whole_path(self.root))
         except ValueError:
             return
         self._point_at(Location(relative.as_posix(), start_line, end_line))
@@ -894,7 +896,7 @@ class Node:
         if self.source is None or self.practice is None:
             return []
         root = Path(self.practice.reading.in_graph.source_root)
-        files = [(root / place.file).resolve() for place in [self.source, *self.other_places] if place.file]
+        files = [whole_path(root / place.file) for place in [self.source, *self.other_places] if place.file]
         return [file for file in files if not file.is_dir()]
 
     @property
@@ -1578,7 +1580,7 @@ class PracticeNodes:
         # The files named, resolved once for each refresh's scope and root, not on each of the eighteen or so asks of a
         # refresh (card 972d1a5df1db).
         if self._named_now is None or self._named_now[:2] != (scope, self._source_root):
-            self._named_now = (scope, self._source_root, sorted(self.loading.from_root(path.resolve() for path in scope.edited_files)))
+            self._named_now = (scope, self._source_root, sorted(self.loading.from_root(whole_path(path) for path in scope.edited_files)))
         # Found by file, whatever their number, reading none of the hundred thousand nodes beside them: past 200 files
         # every node of the type was walked on each ask, 2.1 to 2.9 s a refresh (cards 2f5349326f11, 972d1a5df1db); by
         # type, as the practice holds them.
@@ -2072,7 +2074,7 @@ class PracticeLoading:
     def _root(self) -> Path | None:
         """The practice's source root, which its nodes name their files from; the loaded folder when it has none."""
         held_root = self._part.source_root_path
-        return held_root.resolve() if held_root is not None else self._part.graph.scope.folder
+        return whole_path(held_root) if held_root is not None else self._part.graph.scope.folder
 
 
 class PracticeRuleRun:
@@ -2642,7 +2644,7 @@ class Graph(GraphExplorer):
         one on another drive."""
         folder = self.scope.folder
         try:
-            return Path(os.path.relpath(path, Path(folder).resolve())).as_posix() if folder is not None else path.as_posix()
+            return Path(os.path.relpath(path, whole_path(folder))).as_posix() if folder is not None else path.as_posix()
         except ValueError:
             return path.as_posix()
 
@@ -3218,7 +3220,7 @@ class Graph(GraphExplorer):
     def use_patterns_of(self, project: Path | str) -> None:
         """Choose this graph's overlays among the patterns the project at project works with: its own guidelines in,
         those it does not list out. The overlays applied now are applied again among them."""
-        self.patterns_project = Path(project).resolve()
+        self.patterns_project = whole_path(project)
         self.applied_patterns = PatternOverlays.from_project(self.patterns_project, self.applied_patterns.paths)
 
     def node(self, node_id: str) -> Node | None:
@@ -3251,8 +3253,8 @@ class Graph(GraphExplorer):
         """
         # Taken as every load takes them, waiting for the rest of a whole read under way before choosing anything.
         with self.reads.taken():
-            self.scope = LoadScope(Path(database or folder).resolve())
-            self.practices.choose({self.practices.named(key): (Path(folder) / root).resolve() for key, root in practices.items()})
+            self.scope = LoadScope(whole_path(database or folder))
+            self.practices.choose({self.practices.named(key): whole_path(Path(folder) / root) for key, root in practices.items()})
             self.overlays = list(overlays or [])
             return self.reads.load(force, _builds_apart(call))
 
@@ -3288,7 +3290,7 @@ class Graph(GraphExplorer):
         it reads them as they are now and never touches the saved graph.
         """
         with self.reads.taken():
-            root = Path(folder).resolve()
+            root = whole_path(folder)
             self.scope = LoadScope.of_paths(root, files)
             self.practices.choose({self.practices.named(key): root for key in practices})
             self.overlays = list(overlays or [])

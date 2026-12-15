@@ -25,6 +25,7 @@ from harness.graph.file_lines import long_path
 from harness.guidance.cells_placed import CellsPlaced, PlacedCell
 from harness.markdown.format import Format
 from harness.process.file_swap import FileSwap
+from harness.process.whole_path import whole_path
 from harness.whiteboard import Box, Whiteboard
 
 DRAWN_PLACES_FOLDER = "drawn-places"
@@ -227,7 +228,7 @@ class DrawnPlaces:
     def opened_on(self, checkout: Path, main_clone: Path, within: Path) -> None:
         """Keep the records in the folder within of checkout from now on, whichever session there draws, and start a
         drawing with none from the record the same folder of main_clone holds of it (``_last_in_main_clone``)."""
-        self._checkout, self._main_clone, self._within = Path(checkout).resolve(), Path(main_clone).resolve(), within
+        self._checkout, self._main_clone, self._within = whole_path(checkout), whole_path(main_clone), within
 
     def redrawn(self, drawing: Path, held: str, text: str, placed: CellsPlaced | None, ids: Mapping[str, str] = {}) -> tuple[str, ...]:
         """Keep where the cells of text, just written as the drawing over held, stand, and answer what of a person's
@@ -246,14 +247,14 @@ class DrawnPlaces:
         """Where the drawing's cells were last drawn; none for one with no record."""
         file = self._file_of(drawing)
         if file is None:
-            return self._held.get(Path(drawing).resolve())
+            return self._held.get(whole_path(drawing))
         return self._read(file, drawing) if long_path(file).is_file() else None
 
     def _last_in_main_clone(self, drawing: Path, held: str) -> LastDrawn | None:
         """The main clone's record of the same drawing, when its file there says held, as in a worktree just made from
         it: each place a person gave the cards there is then known here. None otherwise, since every place the two
         drawings differ in would read as one a person gave."""
-        resolved = Path(drawing).resolve()
+        resolved = whole_path(drawing)
         if self._checkout is None or self._main_clone in (None, self._checkout) or not resolved.is_relative_to(self._checkout):
             return None
         there = self._main_clone / resolved.relative_to(self._checkout)
@@ -273,7 +274,7 @@ class DrawnPlaces:
     def _keep(self, drawing: Path, last: LastDrawn) -> None:
         file = self._file_of(drawing)
         if file is None:
-            self._held[Path(drawing).resolve()] = last
+            self._held[whole_path(drawing)] = last
             return
         long_path(file.parent).mkdir(parents=True, exist_ok=True)
         FileSwap(long_path(file)).write_text(json.dumps({"drawing": Path(drawing).name, "last": last.record}), newline="")
@@ -283,9 +284,9 @@ class DrawnPlaces:
         return None if folder is None else self._file_in(folder, drawing)
 
     def _file_in(self, folder: Path, drawing: Path) -> Path:
-        resolved = Path(drawing).resolve()
+        resolved = whole_path(drawing)
         try:
-            named = Path(os.path.relpath(resolved, Path(folder).resolve())).as_posix()
+            named = Path(os.path.relpath(resolved, whole_path(folder))).as_posix()
         except ValueError:
             # On another drive, which no path from the folder reaches.
             named = resolved.as_posix()

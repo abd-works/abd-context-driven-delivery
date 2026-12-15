@@ -46,7 +46,7 @@ class ScreenSpanAsRead(BraceSpanAsRead):
         """Say words in its call: a call in a loop over an outline's examples keeps the value it ends with after a bar,
         as ``Open by kind | ${row.kind}`` does, and says each column words names as the value it says it with; whether
         it can. One whose values words names no column for is left when it keeps_values, since they tell its tests
-        apart, as is a column it holds no value for."""
+        apart, as is a column it holds no value for. words may say those values as the call was read saying them."""
         read = "\n".join(self.lines)[self.quoted[0] + 1:self.quoted[1] - 1]
         if self.quote != "`" or not _VALUE.search(read):
             self.written = self._escaped(words)
@@ -54,6 +54,10 @@ class ScreenSpanAsRead(BraceSpanAsRead):
         name, bar, example = read.partition(" | ")
         ending = f"{bar}{example}" if _VALUE.search(example) else ""
         values = {value.group("column"): value.group(0) for value in _VALUE.finditer(name if ending else read)}
+        # A rename that waited names the test as it was read, with the values a loop says still in it.
+        words = words.removesuffix(ending) if ending else words
+        for column, value in values.items():
+            words = words.replace(value, f"{{{column}}}")
         named = {column.group("column") for column in _COLUMN.finditer(words)}
         if not named <= set(values) or (keeps_values and named != set(values)):
             return False

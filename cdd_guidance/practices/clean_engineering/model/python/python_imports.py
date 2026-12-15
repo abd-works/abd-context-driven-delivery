@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.python.package_imports import with_what_stood_beside
 
 _FUTURE = "__future__"
 
@@ -173,7 +174,8 @@ class PythonImports:
         every such import, under ``if TYPE_CHECKING:`` and in a function too, and by none where new is empty, as in
         the file name is now declared in. A star import of old, which gives the file name no more, has an import of it
         put after it when the file reads name or is a package's own, which passes it on. As they are when no import of
-        it reads old. A relative import is read against the file's own module."""
+        it reads old. What stands beside such an import, as a comment does, stays (``with_what_stood_beside``). A
+        relative import is read against the file's own module."""
         lines = list(self._lines)
         statements = [each for each in ast.walk(self._tree) if isinstance(each, ast.ImportFrom) and self._absolute(each) == old]
         for statement in sorted(statements, key=lambda each: each.lineno, reverse=True):
@@ -188,7 +190,7 @@ class PythonImports:
             if not new:
                 # A block left with nothing in it, such as a function's only line, keeps a statement.
                 moved = [f"{indent}pass"] if indent.strip() == "" and indent and not kept else []
-            lines = [*lines[: statement.lineno - 1], *written, *moved, *lines[statement.end_lineno:]]
+            lines[statement.lineno - 1: statement.end_lineno] = with_what_stood_beside([*written, *moved], lines, statement, indent)
         return lines
 
     def reads(self, name: str) -> bool:

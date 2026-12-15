@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.graph.render_stamps import RenderedBy
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
@@ -74,5 +75,5 @@ class PracticeDrawings:
 
     def _from_root(self, drawing: Path) -> str:
         """drawing as a path from the folder the practice is read from, or as it is when it is outside that folder."""
-        root = self._root.resolve()
-        return drawing.resolve().relative_to(root).as_posix() if drawing.resolve().is_relative_to(root) else str(drawing)
+        root = whole_path(self._root)
+        return whole_path(drawing).relative_to(root).as_posix() if whole_path(drawing).is_relative_to(root) else str(drawing)

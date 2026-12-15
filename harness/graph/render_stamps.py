@@ -35,6 +35,7 @@ from harness.graph.write_failures import KeptByHand, PutBackOn
 from harness.guidance.cells_placed import CellsPlaced
 from harness.markdown.format import Format
 from harness.process.file_swap import FileSwap
+from harness.process.whole_path import whole_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -240,7 +241,7 @@ class SavedStamps:
         for name, stamp in record["drawings"].items():
             drawing = project / name
             try:
-                stamps[drawing.resolve()] = RenderStamp.from_record(stamp)
+                stamps[whole_path(drawing)] = RenderStamp.from_record(stamp)
             except RenderStampsUnreadable as reason:
                 # The drawing by its whole path, so the person knows which stamp of the saved graph is not one.
                 raise RenderStampsUnreadable(f"the stamp of {drawing.as_posix()}: {reason}") from reason
@@ -256,7 +257,7 @@ class SavedStamps:
         the project the record names is taken at the same name under project, so a graph.json copied to another checkout
         says nothing of the old checkout's drawings (card 8ccf373dd0e5); a drawing outside the project keeps its whole
         path."""
-        rooted = Path(project).resolve()
+        rooted = whole_path(project)
         if rooted == self.project:
             return self
         return SavedStamps(rooted, {self._under(rooted, file): stamp for file, stamp in self.stamps.items()}, self.whole)
@@ -264,7 +265,7 @@ class SavedStamps:
     def _under(self, project: Path, file: Path) -> Path:
         """file at the same name under project, as the record names it; a file outside this project as it is."""
         try:
-            return (project / file.relative_to(self.project)).resolve()
+            return whole_path(project / file.relative_to(self.project))
         except ValueError:
             return file
 
@@ -377,7 +378,7 @@ class RenderStamps:
             self._read_kept()
             if not self._restored and not self._stamps and not self._let_go:
                 return None
-            return SavedStamps(Path(project).resolve(), dict(self._stamps), self._restored, frozenset(self._let_go))
+            return SavedStamps(whole_path(project), dict(self._stamps), self._restored, frozenset(self._let_go))
 
     def kept(self) -> dict[Path, RenderStamp]:
         """Each stamp kept, by the file's whole path: what a save of the graph keeps with its manifest."""
@@ -396,7 +397,7 @@ class RenderStamps:
             self._read_kept()
             taken = {
                 resolved: stamp
-                for resolved, stamp in ((Path(file).resolve(), stamp) for file, stamp in stamps.items())
+                for resolved, stamp in ((whole_path(file), stamp) for file, stamp in stamps.items())
                 if resolved not in self._stamps and resolved not in self._let_go
             }
             self._stamps.update(taken)
@@ -417,7 +418,7 @@ class RenderStamps:
         cell where the person put it and the cells of their own kept (*DrawingMerge* ``as_last_drawn``); refused when the
         file changed by hand since the graph last wrote it and what the person changed is not known
         (*FileChangedOutside*)."""
-        resolved = Path(file).resolve()
+        resolved = whole_path(file)
         if self.changed_by_hand(resolved):
             return self._by_hand_on(resolved).as_last_drawn
         stamp = self._stamp_of(resolved)
@@ -429,7 +430,7 @@ class RenderStamps:
 
     def holds_changes_by_hand(self, file: Path) -> bool:
         """Whether the file holds what a person changed: since the graph last wrote it, or before, beside what it wrote."""
-        stamp = self._stamp_of(Path(file).resolve())
+        stamp = self._stamp_of(whole_path(file))
         return self.changed_by_hand(file) or stamp is not None and stamp.drawn_hash is not None
 
     def _by_hand_on(self, drawing: Path) -> DrawingMerge:
@@ -457,7 +458,7 @@ class RenderStamps:
     def as_it_is(self, file: Path) -> str:
         """The file's text as it is on disk, a hand edit included, empty for a file that is not there: what the cells
         drawn before an edit are found on, which writes nothing."""
-        resolved = Path(file).resolve()
+        resolved = whole_path(file)
         return _read(resolved) if long_path(resolved).is_file() else ""
 
     def write(self, file: Path, written: str, by: RenderedBy | None = None, over: str | None = None, ids: Mapping[str, str] = {}) -> RenderStamp:
@@ -468,7 +469,7 @@ class RenderStamps:
         graph last wrote it and either what the person changed is not known or over, the text written was made from
         (``read``), is not what the file answers now, as once a cell is moved meanwhile. The file is staged beside and
         swapped in (*FileSwap*), as *FileTexts* writes, then told to written."""
-        resolved = Path(file).resolve()
+        resolved = whole_path(file)
         text, told = written, ()
         if self.changed_by_hand(resolved):
             by_hand = self._by_hand_on(resolved)
@@ -488,7 +489,7 @@ class RenderStamps:
         """Keep the stamp of written, just written as the file, by whose render, by, wrote it: none keeps the practice
         and fidelity the file's stamp already names, so a drawing a render wrote stays that render's when an edit draws
         it again. All of a drawing stamped so counts as what a tool drew, whatever a person changed before."""
-        return self._stamped(Path(file).resolve(), written, by, written)
+        return self._stamped(whole_path(file), written, by, written)
 
     def _stamped(self, resolved: Path, written: str, by: RenderedBy | None, drawn: str) -> RenderStamp:
         """Keep the stamp of written, just written as the file, and drawn, the text a tool drew before a person's changes
@@ -519,7 +520,7 @@ class RenderStamps:
         """Keep on the drawing's stamp, just written or found standing as written, that its text draws parts of the
         model; with no parts, let go of them, since the text no longer says which parts it draws. A drawing with no
         stamp keeps nothing, so its next edit draws it whole."""
-        resolved = Path(drawing).resolve()
+        resolved = whole_path(drawing)
         with self._guard:
             self._read_kept()
             held = self._stamps.get(resolved)
@@ -533,7 +534,7 @@ class RenderStamps:
         part draws only that part (card 1c8992500983)."""
         with self._guard:
             self._read_kept()
-            held = self._stamps.get(Path(drawing).resolve())
+            held = self._stamps.get(whole_path(drawing))
         return held is not None and held.parts_hash is not None and (held.tools_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
 
     def tops_without(self, drawing: Path, path: str) -> tuple[tuple[str, bytes], ...] | None:
@@ -542,7 +543,7 @@ class RenderStamps:
         keeps no hash, so the next edit inside it finds it differs and draws it alone; none when the stamp keeps none."""
         with self._guard:
             self._read_kept()
-            held = self._stamps.get(Path(drawing).resolve())
+            held = self._stamps.get(whole_path(drawing))
         if held is None or held.top_hashes is None:
             return None
         top = path.split("/", 1)[0]
@@ -551,7 +552,7 @@ class RenderStamps:
     def keep_tops(self, drawing: Path, tops: tuple[tuple[str, bytes], ...] | None) -> None:
         """Keep on the drawing's stamp, just written, the hashes of the parts under each part at the top of the model it
         draws (tops, ``tops_without``), and no hash of the whole parts, which nobody rendered."""
-        resolved = Path(drawing).resolve()
+        resolved = whole_path(drawing)
         with self._guard:
             self._read_kept()
             held = self._stamps.get(resolved)
@@ -566,7 +567,7 @@ class RenderStamps:
         differs, more than one does, or a part at the top is added, taken off or moved."""
         with self._guard:
             self._read_kept()
-            held = self._stamps.get(Path(drawing).resolve())
+            held = self._stamps.get(whole_path(drawing))
         if held is None or held.top_hashes is None or held.tools_hash != _hash_of(text):
             return ""
         now = _top_hashes(parts)
@@ -588,7 +589,7 @@ class RenderStamps:
         """Whether the file no longer holds what the graph last wrote in it, or what it held as the checkout was opened; a
         file with no stamp has not been written by the graph, so it holds no hand edit, but one whose checkout git could
         not be asked of may (``opened_on``)."""
-        resolved = Path(file).resolve()
+        resolved = whole_path(file)
         with self._guard:
             self._read_kept()
             if resolved not in self._stamps:
