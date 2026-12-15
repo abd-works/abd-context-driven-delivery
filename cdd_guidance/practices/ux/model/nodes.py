@@ -98,7 +98,7 @@ class Interaction(UxNode):
         "edit_field": "The state is where the screen is while its pair runs, such as {\"page\": \"plans\"}, and example_states each outline "
                       "example's own state, by the example's node id. Its pair is set on the screen or control that carries it out "
                       "(``screen.set_interaction_pair``, ``control.set_interaction_pair``).",
-        "link": "The destination is the one screen of the map it goes to, so linking another takes the place of the one it had.",
+        "link": "The destination is the one screen of the map it goes to, so relink it to another; linking a second is refused.",
         "remove": "Its links to its When→Then pair go with it.",
     }
     fact_tools = {"step_pair": "control.set_interaction_pair", "whenStep": "control.set_interaction_pair", "thenSteps": "control.set_interaction_pair"}
@@ -839,7 +839,7 @@ class Screen(ServesStories):
     tool_details = {
         **SHOWN_LINK_DETAILS,
         "link": f"{SHOWN_LINK_DETAILS['link']} ``chromeOf`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
-                "belongs to, so linking another takes the place of the one it had.",
+                "belongs to, so relink it to another; linking a second is refused.",
         "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}. "
                       "Each of domain_terms is a link to a class's heading in the domain model, ``[Book](../.context/domain-model.md#book-entity)``, "
                       "which joins the screen to that class.",
@@ -1085,8 +1085,8 @@ class Transition(UxComponent):
         "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
                       "screens it leaves from and goes to are no fields: transition.link sets each, with relation from or to, and "
                       "transition.relink puts another screen in the place of the one it has.",
-        "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so linking another takes the "
-                "place of the one it had.",
+        "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so relink it to "
+                "another; linking a second is refused.",
         "remove": "Its links to the screens it joins go with it.",
     }
 
@@ -1181,7 +1181,7 @@ class NavComponent(UxComponent):
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
     editable_fields = {"ux_type": str}
-    editable_links = {"destinations": ScreenLinks("destinations", "destinations", many=True)}
+    editable_links = {"destinations": ScreenLinks("destinations", "destinations")}
     ordered_under = ("UxMap",)
     tool_details = {
         "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",

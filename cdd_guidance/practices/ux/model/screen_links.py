@@ -15,13 +15,12 @@ if TYPE_CHECKING:
 
 
 class ScreenLinks(WrittenLinks):
-    """*ScreenLinks* are the references of one relation, held in attribute as the screens themselves: the one screen it
-    leads to, which a link takes the place of, or every one of them for a relation that leads to many."""
+    """*ScreenLinks* are the references of one relation, held in attribute as the screens themselves: the one screen, or
+    none, where the UX schema lets the relation lead to one, and a list of them where it leads to many."""
 
-    def __init__(self, relation: str, attribute: str, many: bool = False) -> None:
+    def __init__(self, relation: str, attribute: str) -> None:
         super().__init__(relation, "")
         self.attribute = attribute
-        self.many = many
 
     def held_by(self, node: PersistentNode) -> list[str]:
         """The link to each screen node refers to, in their order."""
@@ -31,28 +30,33 @@ class ScreenLinks(WrittenLinks):
 
     def written_in(self, read: Any) -> list[str]:
         """The link to each screen read refers to, a record read alone, which names a screen by its path on the map."""
-        held = getattr(read, self.attribute)
-        screens = held if self.many else [held]
-        return [f"[{screen.name}](#{read.records_read.path_on_map(screen)})" for screen in screens if screen is not None]
+        return [f"[{screen.name}](#{read.records_read.path_on_map(screen)})" for screen in self._screens_of(read)]
 
     def write_in(self, read: Any, links: list[str]) -> None:
-        """Have read refer to the screens links name, the last of them alone for a relation that leads to one."""
+        """Have read refer to the screens links name."""
         screens = [read.records_read.screen_referenced({"path": LinkText(link).path.rsplit("/", 1)[-1]}) for link in links]
-        setattr(read, self.attribute, screens if self.many else next(reversed(screens), None))
+        self._hold(read, screens)
 
     def taken(self, moved: MovedInGraph, node: PersistentNode, links: list[str]) -> None:
         """Have the knowledge graph's node lead to the screens links name, and the model's node hold them."""
         graph_node = node._graph_node
         targets = [target for target in (self.target_of(node, LinkText(link).path) for link in links) if target is not None]
-        targets = targets if self.many else targets[-1:]
         moved.links_given(graph_node, self.relation, targets, self.back)
         if hasattr(graph_node, self.attribute):
-            setattr(graph_node, self.attribute, targets if self.many else next(iter(targets), None))
+            self._hold(graph_node, targets)
 
     def recorded(self, moved: MovedInGraph, part: Node) -> None:
         """Have part, a new node of the knowledge graph, lead to the screens it was made to refer to."""
+        moved.links_given(part, self.relation, self._screens_of(part), self.back)
+
+    def _screens_of(self, part: Any) -> list[Any]:
+        """The screens part holds, whether it holds one or a list of them."""
         held = getattr(part, self.attribute)
-        moved.links_given(part, self.relation, held if self.many else [screen for screen in (held,) if screen is not None], self.back)
+        return list(held) if isinstance(held, list) else [screen for screen in (held,) if screen is not None]
+
+    def _hold(self, part: Any, screens: list[Any]) -> None:
+        """Have part hold screens, as it holds those it has."""
+        setattr(part, self.attribute, screens if isinstance(getattr(part, self.attribute), list) else next(iter(screens), None))
 
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot refer to the screen at path: none is there, or it is a screen of another map, which no record

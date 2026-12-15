@@ -146,7 +146,7 @@ with description("the factories of an aggregate") as self:
             expect(refusal_of(self.shop, "ordering/order/order-factory", "unlink", "creates", "ordering/order/order")).to(contain("creates one"))
 
         with it("should refuse a second root to create, writing no line"):
-            expect(refusal_of(self.shop, "ordering/order/order-factory", "link", "creates", "ordering/basket/basket")).to(contain("creates ordering/order/order already"))
+            expect(refusal_of(self.shop, "ordering/order/order-factory", "link", "creates", "ordering/basket/basket")).to(contain("creates leads to [Order](#ordering/order/order) already"))
 
         with it("should refuse creating an entity that is no root, writing no line"):
             expect(refusal_of(self.shop, "ordering/order/order-factory", "relink", "creates", "ordering/order/order", "ordering/order/payment")).to(contain("ordering/order/payment is a Entity"))

@@ -39,8 +39,8 @@ _WORD = re.compile(r"[A-Za-z]\w*")
 @dataclass(frozen=True)
 class SchemaRelationship:
     """One field of a schema type that relates a node of the type to others: its name, its value as written, and
-    whether it is written optional (``name?:``). The graph's edges, its required relationships, and a pattern's added
-    edge kinds all read the fields of a type through these."""
+    whether it is written optional (``name?:``). The graph's edges, its required relationships, how
+    many nodes each may lead to, and a pattern's added edge kinds all read the fields of a type through these."""
 
     name: str
     written: str
@@ -62,6 +62,13 @@ class SchemaRelationship:
         if not self.written.strip() or any(part in VALUE_TYPES or not _REFERENCE.match(part) for part in parts):
             return ()
         return parts
+
+    @property
+    def leads_to_one(self) -> bool:
+        """Whether a node of the type has at most one node of it: written alone (``root: entityRoot``), or as the types
+        one node may have (``judges: entity | valueObject``). One written as a list (``consumers: [aggregate]``) leads to
+        any number; so does one that names no type, which leads to no node."""
+        return bool(self.targets) and not self.written.strip().startswith("[")
 
     @property
     def is_required(self) -> bool:

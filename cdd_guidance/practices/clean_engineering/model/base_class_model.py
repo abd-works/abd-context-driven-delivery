@@ -11,7 +11,7 @@ from typing import Any, Iterable, Iterator, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
-from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
 from harness.graph.location import Location
@@ -32,6 +32,7 @@ from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
+from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
@@ -51,6 +52,7 @@ from cdd_guidance.practices.clean_engineering.model.type_refs import domain_type
 _EXAMPLE_EXTENSION_PREFIXES = ("Fake", "Isolated", "Production")
 # A class with one of these stereotypes owns the peers it builds, so building them is not a hidden dependency.
 _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
+_CLEAN_ENGINEERING = "clean_engineering"
 # The kinds of node a class holds its members as.
 _MEMBER_KINDS = ("Property", "Operation")
 # The edits of a class's members its code is read again for.
@@ -58,7 +60,7 @@ _MEMBER_EDITS = ("remove_member", "rename_member", "rename_override", "new_membe
 # The edits that give a member another name, its own and that of a member it overrides, which is renamed with it.
 _MEMBER_RENAMES = ("rename_member", "rename_override")
 # The edits a class's card writes, which leave another card of the class as it was.
-_CARD_EDITS = ("rename", "set_bases", "set_stereotypes", "new_member", "edit_member", "remove_member", *_MEMBER_RENAMES)
+_CARD_EDITS = ("rename", "set_bases", "set_stereotypes", "new_member", "edit_member", "remove_member", "move_member_to", *_MEMBER_RENAMES)
 # The edits that name, by its path, a member the class holds before the edit.
 _HELD_MEMBER_EDITS = tuple(edit for edit in _MEMBER_EDITS if edit != "new_member")
 # The edits that keep a member as it stands but for what they declare, made on a card as *MemberEdits* makes them.
@@ -82,14 +84,22 @@ class UnreadableSource(ValueError):
 
 class MemberNotOnClass(LookupError):
     """A member edit named, by its path, a property or operation the class does not hold, or its card or declaration
-    does not write; nothing is written. above is the line its card writes the member on with no ``------`` above it, where
-    a card lists no members."""
+    does not write; nothing is written."""
 
-    def __init__(self, oclass: "OoadClass", member: str, above: str = "") -> None:
-        why = f": its card writes `{above}` with no `------` above it, so it is read as no member; write a `------` line above the card's members" if above else ""
-        super().__init__(f"{oclass.name} holds no property or operation at {member!r}{why}")
+    def __init__(self, oclass: "OoadClass", member: str) -> None:
+        super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
         self.oclass = oclass
         self.member = member
+
+
+class CardListsNoMembers(ValueError):
+    """A member edit was asked of a card that writes its members with no `------` above them, which is read as a card of
+    no members; nothing is written. listed is the first such line, with its file and number."""
+
+    def __init__(self, oclass: "OoadClass", listed: str) -> None:
+        super().__init__(f"The card of {oclass.name} lists no members: {listed} has no `------` above it; write a `------` line above the card's members, then make the edit again")
+        self.oclass = oclass
+        self.listed = listed
 
 
 class MemberAlreadyHeld(ValueError):
@@ -285,6 +295,7 @@ class OoadClass(OoadNode):
         if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
         self.member_of(declaration)
+        self._refused_if_card_lists_none()
         return self.rendered("new_member", declaration=declaration)
 
     @property
@@ -365,11 +376,14 @@ class OoadClass(OoadNode):
         overrides = callers.overrides.members[1:] if callers is not None else []
         if callers is not None:
             self.member_edits.refused_if_overrides_taken(callers.overrides, name)
+        cards = CardCalls(self.references, [held, *(each for each in (callers.overrides.members if callers is not None else []) if each is not held)])
         # By the class that declares each, since a file read again as the callers are written replaces the nodes.
         self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
         renamed = self._member_rendered("rename_member", member=member, name=name)
         if Format(self.lines_format).is_code or overrides:
             self._read_once_written(self.references.callers_renamed(callers, old, name))
+        self._cards_left_naming = cards.renamed(name, self._writes_cards)
+        self._read_once_written(cards.files_written)
         renamed._calls_left_alone = callers.left_alone if callers is not None else []
         return renamed
 
@@ -413,20 +427,27 @@ class OoadClass(OoadNode):
         """After an edit its card writes, each line that a second card of the class, in the same document or another,
         writes as it was before: `work/.context/job-model.md line 8: + run(): None` for a member edited, renamed or
         taken off, the card's heading for any other. The graph holds one card of a class and an edit writes that one, so
-        make the edit on the other by hand, or take one of the cards away. After the class is renamed, each line of
-        another class's card that names it by the old name and that the graph links to no class too, such as
-        `desk/.context/desk-model.md line 6: + last: OrderLine`. Empty when the edit left none."""
+        make the edit on the other by hand, or take one of the cards away. A card that writes the member with no
+        `------` above it lists no members, so no edit writes it, and that line is named too: put a `------` line above
+        it. After the class is renamed, each line of another class's card that names it by the old name and that the
+        graph links to no class too, such as `desk/.context/desk-model.md line 6: + last: OrderLine`; after a member is,
+        each call of it on a card whose class the card does not say. Empty when the edit left none."""
         return self.__dict__.get("_cards_left_alone", [])
 
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which other cards of the class it left as they were
         (``cards_left_alone``)."""
+        if change.operation in ("rename", "rename_member"):
+            self._cards_linked()
         # The other card still lists a member the edit names by the name it has before the edit, and is the class's until
         # a rename is written, after which the graph reads it as a class of its own.
         index, path = self._graph_node.practice.reading.in_graph.edge_index, change.arguments.get("member", "")
         named = next((edge.child.name for edge in index.leaving(self._graph_node) if edge.child.type in _MEMBER_KINDS and edge.child.path == path), "") if path else ""
         is_told = change.operation in _CARD_EDITS and not replaying
         other_cards = self.references.other_cards(change.node_name, named) if is_told else []
+        # A card that writes the member above its sections is left as it is, since it is read as listing none.
+        if is_told and (named or change.operation == "new_member"):
+            other_cards = [*self.references.listed_above_sections(named)[: None if named else 1], *other_cards]
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if is_told and isinstance(edited, OoadClass):
@@ -472,9 +493,17 @@ class OoadClass(OoadNode):
         # A code format written after the edit's own finds the class called new already, and its cards written.
         if self._graph_node.name == old:
             named = {file: lines for each in references.code_formats for file, lines in self.code_references_in(each).items()}
-            self._cards_left_naming = CardReferences(references, old, named).renamed(new, self._writes_cards)
+            cards = CardReferences(references, old, named)
+            self._cards_left_naming = cards.renamed(new, self._writes_cards)
+            # A domain block's own document is read again by its rename, which goes on with the nodes it then holds.
+            self._read_once_written([file for file in cards.files_written if self._is_clean_engineering or file != self.change_file])
         if Format(format).is_code:
             self._read_once_written(references.renamed(format, old, new, self.code_references_in(format)))
+
+    @property
+    def _is_clean_engineering(self) -> bool:
+        """Whether the graph of Clean Engineering's own reading holds the class, rather than a practice's built on it."""
+        return self._graph_node.practice.reading.practice.key == _CLEAN_ENGINEERING
 
     def _read_once_written(self, files: list[str]) -> None:
         """Keep files, which a rename wrote in one code format, for the graph to read again once every format chosen has
@@ -492,6 +521,9 @@ class OoadClass(OoadNode):
         parameter written there says of the class, such as the base of a class that extends it, is what its code says.
         Read before the class's own card is written, the code and the card would be two classes."""
         super().written_everywhere(change)
+        if self.__dict__.get("_overrides_left"):
+            # The files are read once each override has the new name too (``overrides_renamed``).
+            return
         if files := self.__dict__.pop("_renamed_files", []):
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
             card = self._graph_node.places.get("markdown")
@@ -707,7 +739,15 @@ class OoadClass(OoadNode):
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
         member it names kept by the name it has before the edit."""
+        self._refused_if_card_lists_none(self._member_at(arguments["member"]).name)
         return self.rendered(operation, named_before=self.names_before_edit(operation, arguments), **arguments)
+
+    def _refused_if_card_lists_none(self, member: str = "") -> None:
+        """Refuse an edit of member, or of one to be added, named by this class's card, when the card writes it, or any
+        other, with no `------` above it (*CardListsNoMembers*)."""
+        listed = self.references.listed_above_sections(member) if self.span_is_card else []
+        if listed:
+            raise CardListsNoMembers(self, listed[0])
 
     @property
     def member_edits(self) -> Any:
@@ -828,7 +868,7 @@ class OoadClass(OoadNode):
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member."""
         if operation == "new_member":
-            return bool(self.member_edits.held_name(read, arguments["declaration"]))
+            return bool(self.member_edits.held_name(read, arguments["declaration"])) or bool(getattr(read, "members_above_divider", ()))
         if operation not in ("remove_member", *_MEMBER_RENAMES):
             return super().span_holds_edit(read, operation, arguments)
         named, renamed = arguments["named_before"]["member"], arguments.get("name")
@@ -873,8 +913,7 @@ class OoadClass(OoadNode):
         (*MemberNotOnClass*)."""
         named = arguments["named_before"]["member"]
         if not any(each.name == named for each in [*read.properties, *read.operations]):
-            listed = re.compile(rf"[+#~-]?\s*{re.escape(named)}\s*[:(]")
-            raise MemberNotOnClass(self, arguments["member"], next((line for line in getattr(read, "members_above_divider", ()) if listed.match(line)), ""))
+            raise MemberNotOnClass(self, arguments["member"])
         if operation == "remove_member":
             read.member_taken_off(named)
         else:
@@ -936,7 +975,7 @@ class OoadClass(OoadNode):
         from cdd_guidance.practices.clean_engineering.reading.edited_classes import EditedClasses
 
         reading = self._graph_node.practice.reading
-        if not isinstance(reading.in_graph.root, Node) or reading.practice.key != "clean_engineering":
+        if not isinstance(reading.in_graph.root, Node) or not self._is_clean_engineering:
             yield
             return
         edited = EditedClasses(reading.in_graph, [path for path in (self._graph_node.path, other) if path])
@@ -954,7 +993,7 @@ class OoadClass(OoadNode):
         elif operation not in _MEMBER_EDITS:
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.span_is_card:
-            self.read_again_from_span(moved)
+            self._card_read_again(moved)
         elif not self.span_is_card:
             self._members_read_again(moved, arguments)
         elif operation == "new_member":
@@ -1049,6 +1088,31 @@ class OoadClass(OoadNode):
         held = graph.node(node_id)
         if held is not None and held is not self:
             self.standing_on(held)
+
+    def _card_read_again(self, moved: Any) -> None:
+        """Have the graph read again the document that cards this class, which no code declares: its members, and every
+        link its card and the others make to a class, by a type, a call or a base, which a read of the class alone
+        drops (card e8ba6f4fecb3). An edit of a batch with more to come reads the class alone, and the document once the
+        batch is answered or an edit that follows the links needs them (``_cards_linked``)."""
+        reading = self._graph_node.practice.reading
+        if not self._is_clean_engineering:
+            self.read_again_from_span(moved)
+            return
+        if not self.persisted_on.answers_put_off:
+            self._read_from_files_again([self.change_file])
+            return
+        self.read_again_from_span(moved)
+        if not reading.cards_unlinked:
+            CALLS_BEING_ANSWERED.once_answered(self._cards_linked)
+        reading.cards_unlinked.add(self.change_file)
+
+    def _cards_linked(self) -> None:
+        """Have the graph read again each document whose classes a batch edited and whose links are still to be made."""
+        unlinked = getattr(self._graph_node.practice.reading, "cards_unlinked", set())
+        files = sorted(unlinked)
+        unlinked.clear()
+        if files:
+            self._read_from_files_again(files)
 
     def _card_member_coded(self, name: str, arguments: dict) -> None:
         """Have the graph take the member called name, added on this class's card and just rendered in the code that

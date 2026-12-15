@@ -21,6 +21,8 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 _HEADING_NAME = re.compile(r"[A-Za-z_$][\w$]*")
 # A member line: its visibility, its `{static}` mark, any stereotypes, then the member's name.
 _MEMBER_LINE = r"^\s*[+\-#~]\s*(?:\{{\w+\}}\s*)?(?:<<[^>]*>>\s*)*{name}\b"
+# The line above a card's members.
+_SECTIONS = re.compile(r"-{6}\s*$")
 # What follows the name of a property and of an operation on its member line.
 _PROPERTY, _OPERATION = r"(?!\s*\()", r"\s*\("
 
@@ -77,10 +79,13 @@ class CardLines:
 
     def member_line(self, class_name: str, name: str) -> int | None:
         """The line that declares the member called name on the card of the class called class_name; none when no card
-        of that class declares it."""
+        of that class declares it, or writes it with no `------` above it, where a card lists its constructor alone."""
         card = self.card_of(class_name)
         line = self._member_line(name, card) if card is not None else None
-        return None if card is None or line == card[0] else line
+        if card is None or line == card[0]:
+            return None
+        is_listed = name == class_name or any(_SECTIONS.match(each) for each in self._lines[card[0] : line])
+        return line if is_listed else None
 
     def section_of(self, name: str) -> tuple[int, int] | None:
         """The first and last line of the section whose heading reads name, such as an aggregate's: the shallowest such

@@ -355,7 +355,7 @@ with story("Write Node Edit To Code"):
         with and_("every line the graph links to the class in other code names the new name"):
             expect(self.project.lines_changed(CLASS_USER)).to(equal([("from harness.graph.change_log import ChangeLog", "from harness.graph.change_log import ChangeJournal"), ("        self.changes = ChangeLog()", "        self.changes = ChangeJournal()")]))
         with and_("the model document's card names the new name"):
-            expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal")]))
+            expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal"), ("The session's record of every edit, see [ChangeLog](#changelog).", "The session's record of every edit, see [ChangeJournal](#changejournal).")]))
 
     with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | .context/domain-model.md | @value_object | the decorator @entity, its identity orderLineId: OrderLineId first among its properties | #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics"):

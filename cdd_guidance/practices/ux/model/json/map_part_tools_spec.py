@@ -876,3 +876,20 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should leave the context file as it was, the failed write naming its lines"):
             expect(self.shop.context_file).to(equal(self.nested))
             expect([call.args[0].said for call in self.told.failed.call_args_list]).to(contain_exactly(contain("ux-context.md", "line 10")))
+
+    with context("with a transition linked to leave from a second screen"):
+        with before.all:
+            self.shop = _Shop()
+            self.before, self.refusal = self.shop.text, ""
+            try:
+                _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "link", "from", "shop/book-details")
+            except LinkNotWritable as refused:
+                self.refusal = str(refused)
+
+        with it("should refuse it, naming the screen it leaves from, with the map as it was"):
+            expect((self.refusal, self.shop.text == self.before)).to(equal((
+                "cannot link JsonTransition 'Open Details' to 'shop/book-details' by from: its from leads to [Book List](#shop/book-list) already, "
+                "and the ux schema lets it lead to one node; to put this one in its place, relink it: transition.relink "
+                '{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "from", "old": "shop/book-list", "new": "shop/book-details"}',
+                True,
+            )))

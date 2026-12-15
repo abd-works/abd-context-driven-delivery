@@ -146,7 +146,7 @@ with description("the specifications of an aggregate") as self:
             expect(refusal_of(self.shop, "ordering/order/big-order", "unlink", "judges", "ordering/order/order")).to(contain("judges one node"))
 
         with it("should refuse a second domain object to judge, writing no line"):
-            expect(refusal_of(self.shop, "ordering/order/big-order", "link", "judges", "ordering/order/payment")).to(contain("judges ordering/order/order already"))
+            expect(refusal_of(self.shop, "ordering/order/big-order", "link", "judges", "ordering/order/payment")).to(contain("judges leads to [Order](#ordering/order/order) already"))
 
         with it("should refuse judging a block that is no entity or value object, writing no line"):
             expect(refusal_of(self.shop, "ordering/order/big-order", "relink", "judges", "ordering/order/order", "ordering/order/order-repository")).to(contain("ordering/order/order-repository is a Repository"))

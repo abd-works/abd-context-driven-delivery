@@ -9,6 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator
 
+from cdd_guidance.practices.clean_engineering.model.card_headings import Called, CardHeadings
 from cdd_guidance.practices.clean_engineering.model.source_facts import BodyFingerprint
 
 if TYPE_CHECKING:
@@ -26,6 +27,8 @@ _MEMBER_ABOVE = re.compile(r"\s*\+\s")
 # The texts in quotes a parameter or a field is given by default, in `+ made(name: str = "Job"): None`; a type may be in
 # quotes too.
 _TEXT = r"""(?:"[^"]*"|'[^']*')"""
+# Where a link leads, `(../shop/.context/shop-model.md#ledger)`.
+_TARGET = re.compile(r"(?<=\])\([^)\s]*\)")
 _GIVEN = re.compile(rf"=(?![=>])\s*[\w.]*[(\[{{]*\s*(?P<texts>{_TEXT}(?:\s*,\s*{_TEXT})*)")
 
 
@@ -40,12 +43,11 @@ class CardLine:
         self.heading = heading
         self.carded = carded
 
-    def renamed(self, old: str, new: str) -> str:
-        """The line with new in place of old wherever it names the class, in a link's address to its card too; in a
-        heading, what the class extends alone."""
-        head, colon, rest = self.text.partition(":") if self.at == self.heading else ("", "", self.text)
-        linked = re.sub(rf"(?<=#){re.escape(old.lower())}(?=\))", new.lower(), rest)
-        return head + colon + _renamed(linked, old, new)
+    def renamed(self, old: str, new: str, kept: "Iterable[tuple[int, int]]" = ()) -> str:
+        """The line with new in place of old wherever it names the class; in a heading, what the class extends alone.
+        kept are where the words of each link to another class's card start and end, left as they are."""
+        head = len(self.text.partition(":")[0]) if self.at == self.heading else 0
+        return _renamed(self.text, old, new, [(0, head), *kept])
 
 
 class CardReferences:
@@ -58,27 +60,58 @@ class CardReferences:
         self._references = references
         self._old = old
         self._named = named
+        self._headings = CardHeadings(references)
+        # The documents written, by their paths from the project, for the graph to read again.
+        self.files_written: list[str] = []
 
     def renamed(self, new: str, are_written: bool = True) -> list[str]:
-        """Write new in each line that means the class, with what the graph holds of the card's class and its members;
-        answer each other line whose card and code do not say which class it means, such as one no code declares yet, as
+        """Write new in each line that means the class, with what the graph holds of the card's class and its members,
+        and have each link of any document to a heading the rename gives other words lead to it still; answer each other
+        line whose card and code do not say which class it means, such as one no code declares yet, as
         `desk/.context/desk-model.md line 6: + last: OrderLine`. When no card is written, each line that means the class
         is answered with them."""
         written: dict[Path, list[str]] = {}
+        reworded: dict[Path, dict[int, str]] = self._own_heading_named(new) if are_written else {}
         left, cards = [], set()
         for line in list(self._lines()):
             means = self._means_the_class(line)
             if means and are_written:
                 lines = written.setdefault(line.document, list(self._references.lines_now(line.document)))
-                lines[line.at - 1] = lines[line.at - 1].replace(line.text, line.renamed(self._old, new))
+                now = line.renamed(self._old, new, self._links_to_others(line))
+                lines[line.at - 1] = lines[line.at - 1].replace(line.text, now)
                 cards.add((line.document, line.heading))
+                if line.at == line.heading:
+                    reworded.setdefault(line.document, {})[line.at] = lines[line.at - 1]
             elif means is not False:
                 left.append(f"{self._references.relative(line.document)} line {line.at}: {line.text.strip()}")
+        for document, lines in (self._headings.followed(reworded, written, Called(self._own_heading, self._old, new)) if reworded else {}).items():
+            # Read again first when another hand changed it, which leaves its links where they stand on their lines.
+            self._references.lines_now(document)
+            written[document] = lines
         for document, lines in written.items():
             self._references.texts.write(document, lines)
         for document, heading in cards:
             self._taken(self._references.relative(document), heading, new)
+        self.files_written = [self._references.relative(document) for document in written]
         return left
+
+    @cached_property
+    def _own_heading(self) -> tuple[Path, int] | None:
+        """The document and line of the heading of the class's own card; none when no card describes it."""
+        place = self._references.card
+        return (self._references.file_at(place.file), place.line) if place is not None else None
+
+    def _own_heading_named(self, new: str) -> dict[Path, dict[int, str]]:
+        """The heading of the class's own card as its rename to new writes it, by its document and line."""
+        place = self._references.card
+        if place is None:
+            return {}
+        document = self._references.file_at(place.file)
+        text = self._references.document_lines(document)[place.line - 1]
+        # A rename made on the card writes its heading first; one made by the code comes before it.
+        names_new = _word(self._old).search(text.partition(":")[0]) is None
+        self._headings.read_as(document, place.line, _word(new).sub(self._old, text, count=1) if names_new else text)
+        return {document: {place.line: text if names_new else _word(self._old).sub(new, text, count=1)}}
 
     def _lines(self) -> Iterator[CardLine]:
         """Each line of a card that names old as a class: its heading, after the class's own name, and each line under
@@ -111,14 +144,35 @@ class CardReferences:
     ## which class a card means
 
     def _means_the_class(self, line: CardLine) -> bool | None:
-        """Whether line's card means the class by old, as the graph links the card's class, else as the code that
-        declares the card's class imports the name, else as the code of the card's module does, else as the document
-        that holds the class's own card does; None when none of them says."""
+        """Whether line means the class by old, as its own links to a class's card say, else as the graph links the
+        card's class, else as the code that declares the card's class imports the name, else as the code of the card's
+        module does, else as the document that holds the class's own card does; None when none of them says."""
+        linked = self._said_by_links(line)
+        if linked is not None:
+            return linked
         card = (self._references.relative(line.document), line.heading)
         if card in self._cards_linked or card in self._cards_linked_to_another:
             return card in self._cards_linked
         said = self._said_by_code(line)
         return True if said is None and line.document in self._own_documents else said
+
+    def _said_by_links(self, line: CardLine) -> bool | None:
+        """Whether a link of line that names old leads to the class's own card; None when none does and line names old
+        outside its links to other cards too."""
+        if any(is_own for _at, is_own in self._links_naming(line)):
+            return True
+        return False if line.renamed(self._old, "", self._links_to_others(line)) == line.text else None
+
+    def _links_to_others(self, line: CardLine) -> list[tuple[int, int]]:
+        """Where the words of each link of line that names another class called old start and end."""
+        return [at for at, is_own in self._links_naming(line) if not is_own]
+
+    def _links_naming(self, line: CardLine) -> list[tuple[tuple[int, int], bool]]:
+        """Where the words of each link of line that names old and leads to a heading start and end, and whether that
+        is the heading of the class's own card."""
+        own = self._own_heading
+        naming = (link for link in self._headings.links_in(line.document, line.text) if _word(self._old).search(link.words))
+        return [(link.words_at, link.leads_to == own) for link in naming if link.leads_to is not None]
 
     def _said_by_code(self, line: CardLine) -> bool | None:
         """Whether the code that declares the card's class means the class by old, else the code of the card's module."""
@@ -233,8 +287,9 @@ def _class_of(node: "Node | None") -> "Node | None":
     return node
 
 
-def _renamed(text: str, old: str, new: str) -> str:
+def _renamed(text: str, old: str, new: str, kept: "Iterable[tuple[int, int]]" = ()) -> str:
     """text, a line of a card or a fact of one, with new in place of old wherever it names the class: not in a text a
-    parameter or a field is given by default, `"Job"`, which is no class. A type may be written in quotes."""
-    given = [found.span("texts") for found in _GIVEN.finditer(text)]
-    return _word(old).sub(lambda found: found.group() if any(start <= found.start() < end for start, end in given) else new, text)
+    parameter or a field is given by default, `"Job"`, which is no class, nor in the file or heading a link leads to,
+    nor between the starts and ends of kept. A type may be written in quotes."""
+    left = [*kept, *(found.span("texts") for found in _GIVEN.finditer(text)), *(found.span() for found in _TARGET.finditer(text))]
+    return _word(old).sub(lambda found: found.group() if any(start <= found.start() < end for start, end in left) else new, text)

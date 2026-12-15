@@ -1,11 +1,12 @@
 """An operation renamed together with its overrides, so none of them stops overriding without a word (card
 e8ba6f4fecb3)."""
 
-from expects import be_true, equal, expect
-from mamba import before, context, description, it
+from expects import be_empty, be_true, equal, expect
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable, OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import ShopOnGraph, refused_with
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 
 _JOB = "class Job:\n    def run(self) -> None:\n        pass\n"
 _HELD = "from work.job import Job as Work\n\n\nclass Held(Work):\n    pass\n"
@@ -55,6 +56,20 @@ with description("an operation renamed that other classes override"):
 
         with it("should be renamed with each override"):
             expect((self.files, self.left)).to(equal((_with_every_name_new(_TS), [])))
+
+with description("a call of an operation renamed with an override, on an object of its class"):
+    with before.all:
+        files = {"work/job.py": _JOB, "late/late.py": "from work.job import Job\n\n\nclass Late(Job):\n    def run(self) -> None:\n        pass\n", "use/use.py": "import work.job as jobs\n\n\ndef used(job: jobs.Job) -> None:\n    job.run()\n"}
+        project = EditedProject(files)
+        project.call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="go")
+        self.differences = project.differences
+
+    with after.all:
+        projects_closed()
+
+    with it("should lead to the override by its new name too, as a fresh read links it"):
+        expect(self.differences).to(be_empty)
+
 
 with description("an operation renamed where the code does not tell what overrides it"):
     with context("as a class extends what a call answers"):

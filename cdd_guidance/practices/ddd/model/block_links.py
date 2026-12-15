@@ -45,9 +45,6 @@ class BlockLinks(WrittenLinks):
     """*BlockLinks* are a building block's links of relation to other nodes of its domain, each written as the type of
     one of the block's members. A relation to one node holds at most one link."""
 
-    # Whether the schema lets a block hold one link of the relation, never two.
-    holds_one = False
-
     def __init__(self, relation: str) -> None:
         super().__init__(relation, relation)
 
@@ -156,8 +153,6 @@ class AnsweredRoot(BlockLinks):
     """The one root a repository keeps or a factory creates, which an operation of it answers. Its operation is added
     with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``."""
 
-    holds_one = True
-
     def __init__(self, relation: str, operation: str) -> None:
         super().__init__(relation)
         self._operation = operation
@@ -196,10 +191,9 @@ class TakenObjects(BlockLinks):
     """What the operations of a block take as a parameter: the domain object a specification judges, or the root of
     each aggregate a domain service works on."""
 
-    def __init__(self, relation: str, operation: str, holds_one: bool) -> None:
+    def __init__(self, relation: str, operation: str) -> None:
         super().__init__(relation)
         self._operation = operation
-        self.holds_one = holds_one
 
     def named_on(self, card: Any) -> str:
         return " ".join(parameter.type_hint or "" for operation in card.operations for parameter in operation.parameters)
@@ -275,7 +269,7 @@ class JudgedObject(TakenObjects):
     aggregate is reached only by its root, so it is refused."""
 
     def __init__(self) -> None:
-        super().__init__("judges", "+ isSatisfiedBy({parameters}): boolean", holds_one=True)
+        super().__init__("judges", "+ isSatisfiedBy({parameters}): boolean")
 
     def refused_in(self, aggregate: Node, target: Node) -> str:
         return entered_only_by_root(aggregate, target)
@@ -285,7 +279,7 @@ class WorkedOnAggregates(TakenObjects):
     """The aggregates a domain service works on, each handed to its operation by its root."""
 
     def __init__(self) -> None:
-        super().__init__("worksOn", "+ {block}({parameters}): void", holds_one=False)
+        super().__init__("worksOn", "+ {block}({parameters}): void")
 
     def name_of(self, target: Node) -> str:
         root = next((edge.child for edge in target.practice.reading.in_graph.edge_index.from_parent("root", target)), None)

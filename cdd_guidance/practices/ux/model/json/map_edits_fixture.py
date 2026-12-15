@@ -109,7 +109,7 @@ EDITS = (
     MapEdit("interaction.relink", PICKED, {"relation": "destination", "old": DETAILS, "new": BASKET}, ("Book List", "Books", "Open", PICKS_DUNE), "destination", _screen_at("basket")),
     MapEdit("interaction.unlink", PICKED, {"relation": "destination", "target": BASKET}, ("Book List", "Books", "Open", PICKS_DUNE), "destination", None),
     MapEdit("interaction.link", PICKED, {"relation": "destination", "target": BASKET}, ("Book List", "Books", "Open", PICKS_DUNE), "destination", _screen_at("basket")),
-    MapEdit("interaction.link", PICKED, {"relation": "destination", "target": DETAILS}, ("Book List", "Books", "Open", PICKS_DUNE), "destination", _screen_at("book-details")),
+    MapEdit("interaction.relink", PICKED, {"relation": "destination", "old": BASKET, "new": DETAILS}, ("Book List", "Books", "Open", PICKS_DUNE), "destination", _screen_at("book-details")),
     MapEdit("interaction.rename", PICKED, {"name": "pick Dune"}, ("Book List", "Books", "Open", "pick Dune"), "effect", "Dune is shown"),
     MapEdit("interaction.move_under", f"{OPEN}/pick-dune", {"parent": LIST}, ("Book List", "pick Dune"), "destination", _screen_at("book-details")),
     MapEdit("interaction.move_before", f"{LIST}/pick-dune", {"other": f"{LIST}/the-customer-opens-the-list"}, ("Book List",), "interactions", ["pick Dune", OPENS_LIST]),

@@ -16,11 +16,11 @@ from typing import TYPE_CHECKING
 
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
-from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationship
+from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationship, SingleRelationship
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.rule import RulesCollection
-from harness.guidance.schema import Schema, SchemaType
+from harness.guidance.schema import Schema, SchemaRelationship, SchemaType
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -148,12 +148,23 @@ class PracticeSchema:
         """The node types relation may lead to from a node of node_type, in any practice, as the schema type that writes
         relation for it names them (``declaring``), the extended practice's for a type anchored there; none when none
         writes it. A node of a type that is one of them (``types_it_is``) may be led to as well."""
+        relationship = self._relationship(node_type, relation)
+        references = relationship.references if relationship is not None else ()
+        return tuple(dict.fromkeys(named for reference in references for named in SchemaKey(reference.rpartition(".")[2]).node_types))
+
+    def leads_to_one(self, node_type: str, relation: str) -> bool:
+        """Whether relation leads a node of node_type to one node at most (``SchemaRelationship.leads_to_one``)."""
+        relationship = self._relationship(node_type, relation)
+        return relationship is not None and relationship.leads_to_one
+
+    def _relationship(self, node_type: str, relation: str) -> SchemaRelationship | None:
+        """relation as the schema type that writes it for a node of node_type does (``declaring``), the extended
+        practice's for a type anchored there; none when none writes it."""
         declared = self.declaring(node_type, relation)
         if declared is None:
             anchor = self.anchor_type(node_type) if self._anchor_words else None
-            return self._extended_schema.linked_types(anchor, relation) if anchor else ()
-        references = next((each.references for each in declared.relationships if each.name == relation), ())
-        return tuple(dict.fromkeys(named for reference in references for named in SchemaKey(reference.rpartition(".")[2]).node_types))
+            return self._extended_schema._relationship(anchor, relation) if anchor else None
+        return next((each for each in declared.relationships if each.name == relation), None)
 
     def fidelities_for(self, node_type: str) -> list[str]:
         """The fidelity that creates this node type and every higher one; empty when the schema gives none."""
@@ -211,16 +222,32 @@ class PracticeSchema:
     def requirements(self) -> list[RequiredRelationship]:
         """Every relationship the practice's schema and each applied pattern's schema for it require of a node of one
         of their types, with the stage of the fidelity that creates the owner and the earliest target."""
-        sources = [(f"{self.key} practice", self._base), *((f"{name} pattern", schema) for name, schema in self._added.named_schemas)]
         return [
             RequiredRelationship(
                 SchemaKey(key), field, self._node_types_named(references),
                 source, self._stage_of(key), self._earliest_stage(references),
             )
-            for source, schema in sources
+            for source, schema in self._sources
             for key, kind in schema.types.items()
             for field, references in kind.required_relationships.items()
         ]
+
+    @cached_property
+    def limits(self) -> list[SingleRelationship]:
+        """Every relationship the practice's schema and each applied pattern's schema for it let lead a node of one of
+        their types to one node. The owner a node hangs under is left out: the graph holds it in one place."""
+        return [
+            SingleRelationship(SchemaKey(key), relationship.name, self._node_types_named(relationship.references or relationship.targets), source)
+            for source, schema in self._sources
+            for key, kind in schema.types.items()
+            for relationship in kind.relationships
+            if relationship.leads_to_one and relationship.name != _BACK_EDGE
+        ]
+
+    @property
+    def _sources(self) -> list[tuple[str, Schema]]:
+        """The practice's schema and each applied pattern's for it, each with how a finding names it."""
+        return [(f"{self.key} practice", self._base), *((f"{name} pattern", schema) for name, schema in self._added.named_schemas)]
 
     @property
     def current_stage(self) -> int | None:

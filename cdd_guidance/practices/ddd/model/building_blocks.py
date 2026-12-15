@@ -38,7 +38,7 @@ from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImpo
 from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, BlockLinks, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode, ClassLinkedInCode, ClassRemovedInCode, ClassRenamedInCode
@@ -418,8 +418,8 @@ class DomainClass(DomainNode, OoadClass):
         links = LINKS_OF_KIND.get(node.type)
         if links is None or links.relation != relation:
             raise LinkNotWritable(self, relation, arguments.get("target") or arguments.get("new", ""), f"a {node.type_label} holds no such link" + (f"; it holds {links.relation}" if links else ""))
-        if links.holds_one:
-            self._checked_to_leave_one(edit, links, arguments.get("target", ""))
+        if edit == "unlink" and links.leads_to_one(node):
+            raise LinkNotWritable(self, relation, arguments["target"], f"a {node.type_label} {relation} one node, so relink it to another or remove {node.path}")
         if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.linked(node)]:
             return self
         if not self._is_written_whole:
@@ -428,15 +428,6 @@ class DomainClass(DomainNode, OoadClass):
         self.edited_with_code(edit, lambda sections, line: in_code.made_on(sections.card(line)), in_code)
         self._code_left_alone = in_code.left_alone
         return self
-
-    def _checked_to_leave_one(self, edit: str, links: BlockLinks, target: str) -> None:
-        """Refuse an edit that leaves the block none or two of links, of which it holds one (*LinkNotWritable*)."""
-        node, relation = self._graph_node, links.relation
-        held = [each.path for each in links.linked(node)]
-        if edit == "unlink":
-            raise LinkNotWritable(self, relation, target, f"a {node.type_label} {relation} one node, so relink it to another or remove {node.path}")
-        if edit == "link" and held and LinkText(target).path not in held:
-            raise LinkNotWritable(self, relation, target, f"it {relation} {held[0]} already, and it {relation} one node; relink it")
 
     @property
     def _is_written_whole(self) -> bool:

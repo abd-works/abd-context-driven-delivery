@@ -110,6 +110,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         super().__init__(practice)
         self.code_index = CodeIndex(self)
         self.model_documents = ModelDocuments(self)
+        # The model documents whose classes a batch edited and whose links are still to be made, by their paths.
+        self.cards_unlinked: set[str] = set()
         # The tools a project's choices name, by that name; a spec stands its own in for an outside tool here.
         self.measuring_tools: dict[str, type[MeasuringTool]] = dict(TOOLS)
         # The choices read, with the session, or the folder the graph reads from, they were read for.
