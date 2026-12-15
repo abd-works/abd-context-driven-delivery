@@ -65,4 +65,4 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 
 | Event | Emitted by | Operation | Consumed by |
 |-------|------------|-----------|-------------|
-| {{PastTenseEvent}} | {{Aggregate Root}} | {{operation that builds and submits it}} | {{Consumer}} |
+| {{PastTenseEvent}} | [{{ClassName}}](#{{its heading anchor}}) | {{operation that builds and submits it}} | [{{Consumer class}}](#{{its heading anchor}}), {{external intake}} |
