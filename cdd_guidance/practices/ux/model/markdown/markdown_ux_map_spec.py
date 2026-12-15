@@ -14,6 +14,13 @@ from cdd_guidance.practices.ux.model.markdown.nodes import MarkdownUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
 
+def _under(text: str, heading: str) -> list:
+    """The lines of text under heading, up to the next heading."""
+    lines = text.splitlines()
+    at = lines.index(f"## {heading}") + 1
+    return lines[at:next((index for index in range(at, len(lines)) if lines[index].startswith("## ")), len(lines))]
+
+
 with description("a UX map's context written as markdown"):
     with before.each:
         self.source = UxMap.create(name="notes")
@@ -58,3 +65,14 @@ with description("a UX map's context written as markdown"):
 
         with it("should keep every other line of the file"):
             expect(self.written.splitlines()).to(contain("# UX context", "Scope: Place New Order", "Ask the shop about returns"))
+
+    with context("that a context file with a plain line between its bullets is written with no invariants"):
+        with before.each:
+            held = "# UX context\n\n## Invariants\n- Tabs share chrome\nAsk the shop about tabs\n- Prices show in one currency\n\n## Notes\n- Cart opens from every screen\n"
+            self.written = MarkdownUxMap.create().context_written(held, [], ["Search is on every page"])
+
+        with it("should keep the plain line under the Invariants heading, with no bullet beside it"):
+            expect(_under(self.written, "Invariants")).to(equal(["Ask the shop about tabs", ""]))
+
+        with it("should write the notes in place of those the file held"):
+            expect(_under(self.written, "Notes")).to(equal(["- Search is on every page"]))

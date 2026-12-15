@@ -19,6 +19,7 @@ from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
 from harness.graph.node_move import NodeNotMovable
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound
+from space.session.sessions import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -68,17 +69,28 @@ _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart
 ]})).save()
 
 
-class _Shop:
-    """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
+# The context file beside the map, holding the context the map's JSON document holds, and a line a person wrote.
+_CONTEXT_FILE = "shop/.context/ux-context.md"
+_CONTEXT_FILE_TEXT = ("# UX context\n\nScope: [Shop](#shop)\n\n## Invariants\n- Tabs share chrome\n\n## Notes\n"
+                      "- Cart opens from every screen\n\nAsk the shop about returns\n")
 
-    def __init__(self) -> None:
+
+class _Shop:
+    """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX; with
+    context_file, the text of the context file beside the map; with markdown, the format that writes that file chosen
+    for the session the map is worked in, as it is with a context file."""
+
+    def __init__(self, context_file: str = "", markdown: bool = False) -> None:
         self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
-        for relative, text in {**_FILES, _MAP_FILE: _MAP}.items():
+        for relative, text in {**_FILES, _MAP_FILE: _MAP, **({_CONTEXT_FILE: context_file} if context_file else {})}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        if context_file or markdown:
+            self.graph.practices.named("ux").work_in(Sessions(self.root).named("main").practice("ux"))
+            self.graph.active_formats = ["markdown"]
         self.ux = self.graph.practices.named("ux").reading.in_graph
 
     @property
@@ -100,6 +112,16 @@ class _Shop:
     @property
     def nav_components(self) -> list[dict]:
         return json.loads(self.text)["nav_components"]
+
+    @property
+    def context_file(self) -> str:
+        return (self.root / _CONTEXT_FILE).read_text(encoding="utf-8")
+
+    def context_file_under(self, heading: str) -> list[str]:
+        """The lines of the context file under heading, up to the next heading."""
+        lines = self.context_file.splitlines()
+        at = lines.index(f"## {heading}") + 1
+        return lines[at:next((index for index in range(at, len(lines)) if lines[index].startswith("## ")), len(lines))]
 
     @property
     def context(self) -> dict:
@@ -675,6 +697,37 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should give its node them on the graph"):
             node = self.shop.node("UxContext", "context")
             expect((node.get_fact("notes"), node.get_fact("invariants"))).to(equal((["Cart opens from every screen", "Search is on every page"], ["Prices show in one currency"])))
+
+    with context("the map's context's notes and invariants edited, with a context file beside the map"):
+        with before.all:
+            self.shop = _Shop(_CONTEXT_FILE_TEXT)
+            self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("notes", '["Cart opens from every screen", "Search is on every page"]')
+            self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("invariants", '["Prices show in one currency"]')
+
+        with it("should write the notes as the bullets under the context file's Notes heading"):
+            expect(self.shop.context_file_under("Notes")).to(equal(["- Cart opens from every screen", "- Search is on every page", "", "Ask the shop about returns"]))
+
+        with it("should write the invariants as the bullets under the context file's Invariants heading"):
+            expect(self.shop.context_file_under("Invariants")).to(equal(["- Prices show in one currency", ""]))
+
+        with it("should keep every other line of the context file"):
+            expect(self.shop.context_file.splitlines()[:3]).to(equal(["# UX context", "", "Scope: [Shop](#shop)"]))
+
+    with context("the map's context's notes edited to those it holds, with a context file beside the map"):
+        with before.all:
+            self.shop = _Shop(_CONTEXT_FILE_TEXT)
+            self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("notes", '["Cart opens from every screen"]')
+
+        with it("should leave the context file as it was"):
+            expect(self.shop.context_file).to(equal(_CONTEXT_FILE_TEXT))
+
+    with context("the map's context's notes edited, with no context file beside the map"):
+        with before.all:
+            self.shop = _Shop(markdown=True)
+            self.shop.tool(JsonUxContext, "UxContext", "context").edit_field("notes", '["Search is on every page"]')
+
+        with it("should write no context file"):
+            expect((self.shop.root / _CONTEXT_FILE).exists()).to(equal(False))
 
     with context("the map's context removed"):
         with before.all:
