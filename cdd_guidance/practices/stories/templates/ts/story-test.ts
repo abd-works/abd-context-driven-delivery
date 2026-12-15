@@ -10,16 +10,19 @@
 
 type WhenChain = {
   and: (s: string, fn: () => void | Promise<void>) => WhenChain;
+  but: (s: string, fn: () => void | Promise<void>) => WhenChain;
 };
 
 type GivenStep = (s: string, fn: () => void | Promise<void>) => GivenChain;
 
 type GivenChain = {
   and: GivenStep;
+  but: GivenStep;
 };
 
 type ThenChain = {
   and: (s: string, fn: () => void | Promise<void>) => ThenChain;
+  but: (s: string, fn: () => void | Promise<void>) => ThenChain;
 };
 
 let activeBackgroundGivens: Array<() => void | Promise<void>> = [];
@@ -29,7 +32,7 @@ function makeGivenStep(
 ): GivenStep {
   const given: GivenStep = (_s, fn) => {
     push(fn);
-    return { and: given };
+    return { and: given, but: given };
   };
   return given;
 }
@@ -68,9 +71,17 @@ export function scenario(
         pushThen(s, fn);
         return thenChain;
       },
+      but: (s, fn) => {
+        pushThen(`But ${s}`, fn);
+        return thenChain;
+      },
     };
     const whenChain: WhenChain = {
       and: (s, fn) => {
+        whens.push(fn);
+        return whenChain;
+      },
+      but: (s, fn) => {
         whens.push(fn);
         return whenChain;
       },

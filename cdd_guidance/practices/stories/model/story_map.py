@@ -571,10 +571,18 @@ class StoryNode(PersistentNode, ABC):
         one: at place, a heading another file names it under, else in the file node is read from. This node as that
         file's format writes it (``kind_written_by``), standing on node, is rendered through the format's adapter over
         its span before and after the edit (*PersistentNode* ``_span_rendered``), only the lines the edit changed
-        written; whether it could."""
+        written, then each name those lines call declared in a story test that does not declare it
+        (``names_declared``); whether it could."""
         format_name = Format.from_extension(Path((place or node.source).file).suffix).name
         written = type(self).kind_written_by(node.practice.formats.adapter_class(format_name)).named(self.name).standing_on(node)
-        return written._span_rendered(format_name, place, operation, arguments)
+        if not written._span_rendered(format_name, place, operation, arguments):
+            return False
+        written.names_declared(place, operation)
+        return True
+
+    def names_declared(self, place: Optional[Location], operation: str) -> None:
+        """Declare each name its lines at place call once operation is written there, for a kind a story test in code
+        writes (*StoryTestLines*); a kind another format writes calls none."""
 
     def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any]) -> bool:
         """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story

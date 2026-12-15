@@ -39,7 +39,7 @@ with story("Add Book"):
 QUOTED_TEXT = STORY_TEST_TEXT.replace('with when("the Shopper adds a book"):', "with when('the Shopper adds a book'):").replace(
     '        with and_("the Shopper keeps shopping"):\n            pass\n',
     '        with and_("the Shopper keeps shopping"):\n            pass\n        with but_(\'the Shopper has no card\'):\n            pass\n',
-)
+).replace("import and_, scenario", "import and_, but_, scenario")
 
 
 def _read_again(root: Path) -> Graph:

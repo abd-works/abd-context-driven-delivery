@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
+from cdd_guidance.practices.stories.model.declared_names import PythonDeclaredNames
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, actors_in
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through
 from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID, SpanAsRead, StoryTestLines
@@ -115,6 +116,8 @@ class PythonCodeLines(StoryTestLines):
     (*StoryTestBlock*), read from the ``with`` line that opens it (*SpanAsRead*), and rendered with that line as the
     story test's writing writes it and every other line of the block as read, with a part put in, moved or the block
     taken out as the edit says (*StoryTestLines*)."""
+
+    declared_names = PythonDeclaredNames
 
     def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> "StoryTestBlock":
         """Its block in the story test at place, else where the knowledge graph places it."""

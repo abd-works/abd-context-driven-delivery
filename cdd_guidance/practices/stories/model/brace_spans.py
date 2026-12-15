@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 from pathlib import Path
 
 from harness.markdown.format import Format
+from cdd_guidance.practices.stories.model.declared_names import BraceDeclaredNames
 from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlock, depth_of
 from cdd_guidance.practices.stories.model.story_test_spans import SpanAsRead, StoryTestLines, indent_of
 
@@ -137,6 +138,7 @@ class BraceCodeLines(StoryTestLines):
     story test's writing writes them and every other line of the block as read, with a part put in, moved or the block
     taken out as the edit says."""
 
+    declared_names = BraceDeclaredNames
     # The block its span is: a call down to the line that closes it.
     block_class = BraceBlock
 

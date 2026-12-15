@@ -66,6 +66,14 @@ class StoryTestBlock(NodeLines):
         self.taken_out_apart()
         return True
 
+    def names_declared(self, declared: type) -> None:
+        """Declare each name its lines call that the story test does not, as declared, its language's *DeclaredNames*,
+        writes it; no line of the story test moves."""
+        text = "".join(self._file_lines)
+        written = declared(text, *self._span).text
+        if written != text:
+            self.rewrite_file(written)
+
     def put_beside(self, block: list[str]) -> Location:
         """Put block, the lines of another node beside this one, such as a story's new scenario in a shared story file,
         in after its own, two blank lines parting them, every line below moved down; where block is written."""

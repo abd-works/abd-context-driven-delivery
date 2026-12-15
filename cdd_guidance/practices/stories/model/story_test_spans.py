@@ -208,7 +208,18 @@ def indent_of(line: str) -> str:
 class StoryTestLines:
     """*StoryTestLines* is what a story, a scenario or a step of a story test in code does with its span once its
     format's adapter read it (*SpanAsRead*): where each part of its block is written, read again after an edit, which
-    tells the knowledge graph where a part put in went (``parts_placed``); its parts moved; its block taken out."""
+    tells the knowledge graph where a part put in went (``parts_placed``); the names an edit's lines call declared
+    (``names_declared``); its parts moved; its block taken out."""
+
+    # How a story test in its language declares the names it calls.
+    declared_names: type
+    # The edits that write a call, whose name the story test may not declare yet.
+    _WRITES_CALLS = ("step_put", "step_said", "scenario_put", "background_put")
+
+    def names_declared(self, place: Optional[Location], operation: str) -> None:
+        """Declare each name its block at place calls once operation is written there (*DeclaredNames*)."""
+        if operation in self._WRITES_CALLS:
+            self.span_lines_edited(self.persisted_on.file_texts, place, operation).names_declared(self.declared_names)
 
     def parts_placed(self, lines: "StoryTestBlock", adapter: type) -> List[Location]:
         """Where each part of its block, lines, is written in the story test, as the adapter reads the block; none when

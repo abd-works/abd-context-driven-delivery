@@ -145,6 +145,10 @@ A Customer may buy several.
 | --- | --- | --- |
 | two copies | 2 | 10 |
 
+#### Scenario: Open the Cart
+
+*When* the Customer opens the Cart
+
 ## Story: Change Quantity
 
 ### Behaviors
@@ -155,7 +159,7 @@ A Customer may buy several.
 *When* the Customer changes its quantity to 2  
 *Then* the Cart total is 10
 """,
-    PYTHON: '''from story_test import background, given, scenario, story, then, when
+    PYTHON: '''from story_test import given, scenario, story, then, when
 
 # Epic: Sell Books
 # Sub-epic: Fill Cart
@@ -179,13 +183,16 @@ with story("Add Book To Cart"):
             cart.add(tiny_tales(), copies)
         with then("the Cart total is <total>"):
             assert cart.total == total
+    with scenario("Open the Cart"):
+        with when("the Customer opens the Cart"):
+            cart = Cart()
 ''',
     TYPESCRIPT: '''/**
  * Epic: Sell Books
  * Sub-epic: Fill Cart
  */
 
-import { background, scenario, story } from "../../../story-test";
+import { scenario, story } from "../../../story-test";
 
 /**
  * Story: Add Book To Cart
@@ -217,6 +224,12 @@ story("Add Book To Cart", () => {
       expect(cart.total).toBe(total);
     });
   });
+
+  scenario("Open the Cart", ({ when }) => {
+    when("the Customer opens the Cart", () => {
+      cart = new Cart();
+    });
+  });
 });
 ''',
 }
@@ -228,6 +241,7 @@ BARE_STORY = f"{EPIC}/fill-cart/empty-cart"
 PAYING = f"{EPIC}/check-out/pay-for-cart"
 ONE_BOOK = f"{STORY}/add-one-book"
 COPIES = f"{STORY}/add-some-copies"
+OPENED = f"{STORY}/open-the-cart"
 CART = "../../../.context/domain-model.md#cart-aggregate-root-entity"
 BOOK = "../../../.context/domain-model.md#book-aggregate-root-entity"
 
@@ -331,6 +345,9 @@ CASES = (
     Case("a step's actor taken out", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-1", {"actor": ""}, _said("the Clerk has an empty Cart")),
     Case("a step that goes on from another", "step.new_continuation", SCENARIOS, f"{ONE_BOOK}/step-3", {"keyword": "And", "text": "the Clerk packs it"}, _said("the Clerk packs it")),
     Case("the actor of a step that goes on from another", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-3/step-1", {"actor": "Clerk"}, _said("the **Clerk** packs it")),
+    Case("a step of a kind its scenario had none of", "scenario.new_step", SCENARIOS, OPENED, {"step_type": "then", "text": "the Cart is empty"}, {
+        **_said("the Cart is empty"), **_in_code('with then("the Cart is empty"):', 'scenario("Open the Cart", ({ when, then }) => {'),
+    }),
     Case("a step's domain term", "step.link", SCENARIOS, f"{ONE_BOOK}/step-1", {"relation": "names", "target": CART_CLASS}, {SCENARIOS: f"an empty ++[Cart]({CART})++"}),
     Case("a step's domain term led elsewhere", "step.relink", SCENARIOS, f"{ONE_BOOK}/step-1", {"relation": "names", "old": CART_CLASS, "new": BOOK_CLASS}, {SCENARIOS: f"an empty ++[Cart]({BOOK})++"}),
     Case("a step's domain term taken out", "step.unlink", SCENARIOS, f"{ONE_BOOK}/step-1", {"relation": "names", "target": BOOK_CLASS}, {SCENARIOS: "has an empty Cart  \n"}),
@@ -415,6 +432,7 @@ with description("A story map's facts, each edited through its node tool") as se
         shop = Shop()
         self.missed = {case.fact: shop.missed(case) for case in CASES}
         self.took = shop.took
+        self.story_tests = {file: shop.text(file) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)}
         self.held, self.read_anew = shop.said_by_the_graph(), Shop.read_again_from(shop).said_by_the_graph()
 
     with after.all:
@@ -528,6 +546,9 @@ with description("A story map's facts, each edited through its node tool") as se
     with it("should write the actor of a step that goes on from another"):
         expect(self.missed["a step that goes on from another"] + self.missed["the actor of a step that goes on from another"]).to(be_empty)
 
+    with it("should write a step of a kind its scenario had none of"):
+        expect(self.missed["a step of a kind its scenario had none of"]).to(be_empty)
+
     with it("should write a step's domain term"):
         expect(self.missed["a step's domain term"]).to(be_empty)
 
@@ -551,6 +572,14 @@ with description("A story map's facts, each edited through its node tool") as se
 
     with it("should write a story an increment delivers in place of another"):
         expect(self.missed["a story an increment delivers in place of another"]).to(be_empty)
+
+    with it("should import in each story test every name the edits call"):
+        imported = [next(line for line in self.story_tests[file].splitlines() if "story_test" in line or "story-test" in line) for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]
+        expect(imported).to(equal([
+            "from story_test import and_, background, given, scenario, story, then, when",
+            'import { background, scenario, story } from "../../../story-test";',
+            'import { background, scenario, story } from "../../../story-test.js";',
+        ]))
 
     with it("should make each edit of a fact within its 5 s target"):
         expect({fact: round(seconds, 2) for fact, seconds in self.took.items() if seconds > EDIT_TARGET_SECONDS}).to(equal({}))

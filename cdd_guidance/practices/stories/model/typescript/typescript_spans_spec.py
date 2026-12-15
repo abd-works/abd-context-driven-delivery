@@ -164,7 +164,8 @@ with description("the block a TypeScript story test writes a node as, rendered t
 
         with it("should put the step's call in after its last step, one level in"):
             put = ["    then('the cart holds both', () => {\n", "      // TODO: implement step\n", "    });\n"]
-            expect(self.written()).to(equal("".join([*LINES[:22], *put, *LINES[22:]])))
+            taken = LINES[18].replace("({ when })", "({ when, then })")
+            expect(self.written()).to(equal("".join([*LINES[:18], taken, *LINES[19:22], *put, *LINES[22:]])))
 
     with context("of a scenario, rendered with a step chained onto its last statement"):
         with before.each:

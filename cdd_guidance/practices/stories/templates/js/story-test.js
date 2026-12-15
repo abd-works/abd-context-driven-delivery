@@ -1,5 +1,5 @@
 /**
- * Given / When / Then helpers (Vitest, or Jest with globals) with Gherkin-style `.and()`. Copy to
+ * Given / When / Then helpers (Vitest, or Jest with globals) with Gherkin-style `.and()` / `.but()`. Copy to
  * tests/story-test.js once per tests/ tree, or into the step library folder when a pattern names one.
  *
  * ```
@@ -23,21 +23,18 @@ function snapshotEachBackgroundLayers() {
 function makeStep(push) {
   const step = (label, fn) => {
     push(label, fn);
-    return { and: step };
+    return { and: step, but: step };
   };
   return step;
 }
 
 function makeThenStep(push) {
   return (label, fn) => {
-    let chainIndex = 0;
-    const step = (stepLabel, stepFn) => {
-      const prefix = chainIndex === 0 ? "Then" : "And";
-      chainIndex++;
-      push({ step: `${prefix} ${stepLabel}`, fn: stepFn });
-      return { and: step };
+    const saying = (keyword) => (stepLabel, stepFn) => {
+      push({ step: `${keyword} ${stepLabel}`, fn: stepFn });
+      return { and: saying("And"), but: saying("But") };
     };
-    return step(label, fn);
+    return saying("Then")(label, fn);
   };
 }
 

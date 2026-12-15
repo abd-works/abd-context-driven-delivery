@@ -1,4 +1,4 @@
-/** Tiny Given / When / Then helpers (Jest/Vitest-style) with Gherkin-style `.and()`. */
+/** Tiny Given / When / Then helpers (Jest/Vitest-style) with Gherkin-style `.and()` / `.but()`. */
 
 export function story(name: string, build: () => void): void {
   describe(name, build)
@@ -8,6 +8,7 @@ export type StepFn = (label: string, fn: () => void | Promise<void>) => StepChai
 
 export interface StepChain {
   and: StepFn
+  but: StepFn
 }
 
 export type BackgroundScope = 'all' | 'each'
@@ -37,7 +38,7 @@ function snapshotEachBackgroundLayers(): Array<Array<() => void | Promise<void>>
 function makeStep(push: (label: string, fn: () => void | Promise<void>) => void): StepFn {
   const step: StepFn = (label, fn) => {
     push(label, fn)
-    return { and: step }
+    return { and: step, but: step }
   }
   return step
 }
@@ -46,14 +47,11 @@ function makeThenStep(
   push: (entry: { step: string; fn: () => void | Promise<void> }) => void,
 ): StepFn {
   return (label, fn) => {
-    let chainIndex = 0
-    const step: StepFn = (stepLabel, stepFn) => {
-      const prefix = chainIndex === 0 ? 'Then' : 'And'
-      chainIndex++
-      push({ step: `${prefix} ${stepLabel}`, fn: stepFn })
-      return { and: step }
+    const saying = (keyword: string): StepFn => (stepLabel, stepFn) => {
+      push({ step: `${keyword} ${stepLabel}`, fn: stepFn })
+      return { and: saying('And'), but: saying('But') }
     }
-    return step(label, fn)
+    return saying('Then')(label, fn)
   }
 }
 
