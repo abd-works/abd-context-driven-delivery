@@ -1240,14 +1240,40 @@ class ContentType(UxComponent):
         return self.removed()
 
 
+@agent_toolset
 class NavComponent(UxComponent):
+    """A navigation component of the map, such as a top nav or a footer: the kind of navigation it is (*ux_type*) and
+    the screens it leads to (``destinations``)."""
+
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
+    editable_fields = {"ux_type": str}
+    editable_links = {"destinations": ScreenLinks("destinations", "destinations", many=True)}
+    tool_details = {
+        "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",
+        "link": "``destinations`` leads to every screen of its map it takes the user to, in their order.",
+    }
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.ux_type = ""
         self.destinations: List[Screen] = []
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: NavComponent) -> NavComponent:
+        """Move this nav component to just before other, a nav component of the same map, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> NavComponent:
+        """Take this nav component out of its map and off the knowledge graph, with its links to the screens it leads
+        to, and answer it."""
+        return self.removed()
 
 
 class UxContext(UxNode):

@@ -34,6 +34,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Interaction",
     "cdd_guidance.practices.ux.model.nodes:Transition",
     "cdd_guidance.practices.ux.model.nodes:ContentType",
+    "cdd_guidance.practices.ux.model.nodes:NavComponent",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -83,6 +84,9 @@ FILES = {
     ], "content_types": [
         {"name": "Book", "hierarchy": "Shop > Book", "key_actions": ["open"]},
         {"name": "Review", "hierarchy": "Book > Review", "key_actions": ["write"]},
+    ], "nav_components": [
+        {"name": "Top Nav", "ux_type": "top nav", "destinations": [{"path": "book-list"}, {"path": "book-details"}]},
+        {"name": "Footer", "ux_type": "footer", "destinations": [{"path": "book-list"}]},
     ]})).save(),
 }
 _SHOP_MAP = JsonUxMap().parse(FILES[MAP_FILE])
@@ -95,6 +99,7 @@ BOOKS = f"{LIST}/books"
 OPEN = f"{BOOKS}/open"
 REFRESH, SORTING = "shop/refresh-list", "shop/sort-list"
 BOOK, REVIEW = "shop/book", "shop/review"
+TOP_NAV, FOOTER = "shop/top-nav", "shop/footer"
 PICKED, BACK, OPENED = f"{OPEN}/the-customer-picks-dune", f"{OPEN}/the-customer-goes-back", f"{LIST}/the-customer-opens-the-list"
 
 
@@ -172,6 +177,14 @@ CALLS = (
     ("content-type.edit_field", {**at(BOOK), "field": "key_actions", "text": '["open", "buy"]'}),
     ("content-type.move_before", {**at(REVIEW), "other": at(BOOK)}),
     ("content-type.remove", at(BOOK)),
+    ("ux-map.new_nav_component", {**at("shop"), "name": "Side Bar", "ux_type": "side nav"}),
+    ("nav-component.rename", {**at(FOOTER), "name": "Page Footer"}),
+    ("nav-component.edit_field", {**at(TOP_NAV), "field": "ux_type", "text": "tabs"}),
+    ("nav-component.unlink", {**at(TOP_NAV), "relation": "destinations", "target": DETAILS}),
+    ("nav-component.relink", {**at(TOP_NAV), "relation": "destinations", "old": LIST, "new": DETAILS}),
+    ("nav-component.link", {**at(TOP_NAV), "relation": "destinations", "target": LIST}),
+    ("nav-component.move_before", {**at(FOOTER), "other": at(TOP_NAV)}),
+    ("nav-component.remove", at(FOOTER)),
     ("ux-map.relink_stale_step", {**at("shop"), "place": "step-2"}),
 )
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call

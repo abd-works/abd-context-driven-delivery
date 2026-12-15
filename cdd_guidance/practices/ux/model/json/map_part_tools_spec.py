@@ -12,7 +12,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
@@ -62,6 +62,9 @@ _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
 ], "content_types": [
     {"name": "Book", "hierarchy": "Shop > Book", "key_actions": ["open"]},
     {"name": "Review", "hierarchy": "Book > Review", "key_actions": ["write"]},
+], "nav_components": [
+    {"name": "Top Nav", "ux_type": "top nav", "destinations": [{"path": "book-list"}, {"path": "book-details"}]},
+    {"name": "Footer", "ux_type": "footer", "destinations": [{"path": "book-list"}]},
 ]})).save()
 
 
@@ -94,6 +97,15 @@ class _Shop:
     def content_types(self) -> list[dict]:
         return json.loads(self.text)["content_types"]
 
+    @property
+    def nav_components(self) -> list[dict]:
+        return json.loads(self.text)["nav_components"]
+
+    def destinations(self, name: str) -> list[str]:
+        """The paths of the screens the nav component called name leads to, by its destinations edges."""
+        nav = self.node("NavComponent", name)
+        return [edge.child.path for edge in self.ux.edge_index.from_parent("destinations", nav)]
+
     def joined(self, name: str) -> list[tuple[str, str]]:
         """The paths of the screens the transition called name leaves from and goes to, by its from and to edges."""
         transition = self.node("Transition", name)
@@ -123,7 +135,7 @@ class _Shop:
     def said(self) -> list:
         """Every node of the map, by its id, at its path and line, and the children of each in their order."""
         nodes = sorted((node.node_id, node.path, node.source.start_line) for node in self.ux.nodes() if node.source is not None)
-        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to", "contentTypes")
+        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to", "contentTypes", "navComponents", "destinations")
         edges = [(node.node_id, kind, [edge.child.path for edge in self.ux.edge_index.from_parent(kind, node)]) for node in self.ux.nodes() for kind in kinds]
         return [*nodes, *sorted(edge for edge in edges if edge[2])]
 
@@ -496,3 +508,64 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should take it off the graph"):
             expect([node.name for node in self.shop.ux.nodes("ContentType")]).to(equal(["Review"]))
+
+    with context("a nav component added to the map"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_nav_component", "Side Bar", "side nav")
+        with it("should write its record with its type after the map's nav components"):
+            expect(self.shop.nav_components[-1]).to(equal({"type": "NavComponent", "name": "Side Bar", "ux_type": "side nav", "destinations": []}))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a nav component renamed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Footer"), "rename", "Page Footer")
+        with it("should write its new name in its record"):
+            expect([each["name"] for each in self.shop.nav_components]).to(equal(["Top Nav", "Page Footer"]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a nav component's type edited"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Footer"), "edit_field", "ux_type", "bottom tabs")
+        with it("should write it in its record"):
+            expect(self.shop.nav_components[1]["ux_type"]).to(equal("bottom tabs"))
+
+        with it("should give its node it on the graph"):
+            expect(self.shop.node("NavComponent", "Footer").get_fact("ux_type")).to(equal("bottom tabs"))
+
+    with context("a nav component's destinations linked, unlinked and relinked"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Footer"), "link", "destinations", "[Book Details](#shop/book-details)")
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"), "unlink", "destinations", "shop/book-details")
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"), "relink", "destinations", "shop/book-list", "shop/book-details")
+        with it("should write the screens it leads to by their paths in its record"):
+            written = [each["destinations"] for each in self.shop.nav_components]
+            expect(written).to(equal([[{"path": "book-details"}], [{"path": "book-list"}, {"path": "book-details"}]]))
+
+        with it("should lead it to those screens on the graph"):
+            expect([self.shop.destinations(name) for name in ("Top Nav", "Footer")]).to(
+                equal([self.shop.read_again().destinations(name) for name in ("Top Nav", "Footer")]))
+
+    with context("a nav component moved before another"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Footer"), "move_before", self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"))
+        with it("should write it just before that nav component"):
+            expect([each["name"] for each in self.shop.nav_components]).to(equal(["Footer", "Top Nav"]))
+
+    with context("a nav component removed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonNavComponent, "NavComponent", "Top Nav"), "remove")
+        with it("should take its record out of the map"):
+            expect([each["name"] for each in self.shop.nav_components]).to(equal(["Footer"]))
+
+        with it("should take it off the graph"):
+            expect([node.name for node in self.shop.ux.nodes("NavComponent")]).to(equal(["Footer"]))

@@ -318,6 +318,9 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + ux_type: str
 + destinations: list[Screen]
+----
++ move_before(other: NavComponent): NavComponent
++ remove(): NavComponent
 
 ## UxContext : UxNode
 
