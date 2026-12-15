@@ -610,6 +610,43 @@ with description("an after-edit check on a graph opened by names") as self:
             expect(self.checked.is_file()).to(be_true)
 
 
+# Card 33c0429ed024: a merge of main changed the story map on disk, renaming an epic, and the next node tool naming the
+# map was made current for Stories alone, which read nothing once Stories was checked: epic.move_story_tests refused the
+# epic by its new name, since the graph still held the old one.
+with description("a file a node tool names, changed on disk by no tool after its practice was checked") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        graph = self.shop.graph
+        graph.reads.current(False, ["stories"])
+        story_map = self.shop.root / ".context" / "story-map.md"
+        story_map.write_text(FILES[".context/story-map.md"].replace("Sell Books", "Sell Used Books"), encoding="utf-8")
+        self.read = read = PracticesRead()
+        with read.counted():
+            graph.reads.current(False, ["stories"], [story_map])
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should hold what the file holds now"):
+        expect(self.shop.names("stories", "Epic")).to(equal(["Sell Used Books"]))
+
+
+with description("a file a node tool names, unchanged since its practice was checked") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        graph = self.shop.graph
+        graph.reads.current(False, ["stories"])
+        self.read = read = PracticesRead()
+        with read.counted():
+            graph.reads.current(False, ["stories"], [self.shop.root / ".context" / "story-map.md"])
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read no practice again"):
+        expect(self.read.keys).to(be_empty)
+
+
 # Card d28752e68380: every edit reads its file again, which gives the graph a new manifest, and UX asks of each story a
 # link leads into whether it is not read yet; each answer listed the story's folders again, 0.7 s of a 1 s edit.
 with description("a story asked whether it is not read yet, after an edit read a file the graph keeps again") as self:
