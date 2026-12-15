@@ -21,9 +21,6 @@ from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, Files
 from space.kanban.graph_view_examples import CHECKOUT_FLOW
 
 
-FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
-
-
 with description("Story: Show Graph Load Steps In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -33,7 +30,7 @@ with description("Story: Show Graph Load Steps In Files App") as self:
 
     with context("Scenario: A failed load shows the server's reason, ready to copy for the chat"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             self.page.get_by_role("button", name="All session files").click()
             self.page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
             self.stack.cdd.stop()

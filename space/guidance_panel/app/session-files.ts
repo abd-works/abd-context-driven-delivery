@@ -18,7 +18,7 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   const isShown = isOn(FILE_EXPLORER) || isOn(CONTENT_VIEWER);
   const isViewing = isOn(CONTENT_VIEWER);
   const page = useMemo(
-    () => (session ? new FilesPage(pageApi, FilesLink.ofSession(session, window.location.search)) : null),
+    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search)) : null),
     [session?.root, session?.name],
   );
   useEffect(() => void page?.drawFiles(isViewing), [page, isViewing]);

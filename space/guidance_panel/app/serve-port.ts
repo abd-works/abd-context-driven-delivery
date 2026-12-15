@@ -1,5 +1,5 @@
 // The port an app server listens on, and the cdd home it talks to, read the same way by every app's server: the
-// Graph's, the Files app's, and the session board's. The chat that opens an app starts its server with `--port N` and
+// Graph's and the session board's. The chat that opens an app starts its server with `--port N` and
 // `--cdd-home H` when the cdd server it talks to serves the dev lane, whose apps answer on ports of their own
 // (harness/mcp/server_lanes.py, DEV_APP_PORT_OFFSET) and talk to the dev lane's server; the stable lane names neither,
 // so the server falls back to its env variables, then to the first port its ports file gives it.

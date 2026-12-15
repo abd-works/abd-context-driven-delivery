@@ -13,7 +13,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
-from files_app_browser import GRAPH_READ_MILLISECONDS, SHOP_WORK, SHOWN_MILLISECONDS, STORY_MAP_FIDELITIES, FilesStack, all_files, folders_opened_to, menu_choice
+from files_app_browser import GRAPH_READ_MILLISECONDS, SHOP_WORK, SHOWN_MILLISECONDS, FilesStack, all_files, folders_opened_to, menu_choice
 
 PAY = "sell-books/fill-cart/pay"
 SCENARIOS_FILE = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
@@ -23,7 +23,7 @@ PRIMARY, IMPACTED, DEPENDED_ON = "Primary area of change", "Areas impacted", "Ar
 with description("Story: Add File Or Folder To Area") as self:
     with before.all:
         self.stack = FilesStack.on_a_shop()
-        self.page = self.stack.open(SHOP_WORK, STORY_MAP_FIDELITIES)
+        self.page = self.stack.open(SHOP_WORK)
         all_files(self.page)
 
     with after.all:

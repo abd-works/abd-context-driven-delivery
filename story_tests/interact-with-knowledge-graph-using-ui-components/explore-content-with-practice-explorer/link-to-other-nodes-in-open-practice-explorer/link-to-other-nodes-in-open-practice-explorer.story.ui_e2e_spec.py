@@ -12,7 +12,6 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from files_app_browser import (
-    CODE_FIDELITIES,
     DELETE_TICKET_BRANCHES,
     SHOWN_MILLISECONDS,
     FilesStack,
@@ -34,7 +33,7 @@ with description("Story: Link To Other Nodes In Open Practice Explorer") as self
 
     with context("Scenario: Selecting a scenario opens only its own lines, not the examples module its example comes from"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES)
             select(self.page, "Scenario a ticket on the board is deleted")

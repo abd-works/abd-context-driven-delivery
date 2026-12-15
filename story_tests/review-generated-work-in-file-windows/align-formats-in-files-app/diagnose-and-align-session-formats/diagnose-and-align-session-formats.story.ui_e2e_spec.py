@@ -8,7 +8,6 @@ saved there."""
 import json
 import os
 import sys
-import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
@@ -25,7 +24,6 @@ STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
 BOARD = ".context/story-map.whiteboard"
 STORY_MAP_TEXT = "# Story Map — Bookshop\n\n# (E) Fill Cart\n\n## (E) Review Cart\n\n### (S) Customer --> Change Cart Line Quantity\n\n### (S) Customer --> Remove Cart Line\n"
-FIDELITY = "stories-story-map"
 # Rendering a drawing and a whiteboard and reading the graphs takes the cdd server a few seconds.
 ALIGNED_MILLISECONDS = 120_000
 SHOTS = os.environ.get("FILES_E2E_SHOTS", "")
@@ -44,7 +42,7 @@ def _seed_fill_cart(root: Path) -> None:
 
 def _opened(stack: FilesStack):
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode({'files': FILL_CART, 'fidelity': FIDELITY, 'project': str(stack.project)})}")
+    page.goto(stack.address(FILL_CART))
     page.locator(".format-alignment-button").first.wait_for(timeout=SHOWN_MILLISECONDS)
     return page
 

@@ -69,13 +69,12 @@ export class FilesPage {
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
   // Whether the open files are drawn anywhere: with none drawing them, a file pressed is marked open and not read.
-  private drawsFiles: boolean
+  private drawsFiles = true
 
   constructor(
     readonly api: CddApi,
     readonly link: FilesLink,
   ) {
-    this.drawsFiles = link.window !== 'explorer'
     this.session = SessionClientGenerated.named(api, link.sessionFile)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
     this.notices = new FilesNotices(this.store, api, link.chat)
@@ -92,17 +91,7 @@ export class FilesPage {
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)
-    this.sync = new WindowSync(api, link.windowKind, link.windowTitle, reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
-  }
-
-  // Whether the page shows the file list and graph view, and whether it shows the open files: the File Explorer shows
-  // only the first, the Content Viewer only the second, a page of both shows both.
-  get showsFileBar(): boolean {
-    return this.link.window !== 'viewer'
-  }
-
-  get showsFiles(): boolean {
-    return this.drawsFiles
+    this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
   }
 
   // The Content Viewer pane was turned on or off beside the File Explorer: turned on, it reads the file marked open.
@@ -120,39 +109,22 @@ export class FilesPage {
   // person comes back to the page. Answers what stops it.
   start(): () => void {
     this.fileBar.restoreWidth()
-    const stopCatching = this.link.isOfPanel ? () => undefined : this.catchUncaught()
     void this.list()
-    // A link naming no session, such as the app's bare address, has nothing to ask cdd about: list() says so.
     // The page opens on All files, every file in the session's folders.
-    if (this.link.namesFiles) this.showScope('everything')
-    if (this.link.namesFiles) void this.readPlace()
-    if (this.link.namesFiles) void this.foldKeys.read()
-    if (this.link.namesFiles) void this.fixSending.read()
-    if (this.link.namesFiles && !this.link.isFolder) void this.readWorkpathFiles()
+    this.showScope('everything')
+    void this.readPlace()
+    void this.foldKeys.read()
+    void this.fixSending.read()
+    void this.readWorkpathFiles()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
     window.addEventListener('focus', reread)
     return () => {
-      stopCatching()
       window.removeEventListener('focus', reread)
       stopFollowing()
       stopSyncing()
       this.stopRefreshing()
-    }
-  }
-
-  // Tells every failure nothing caught, which a page of its own does; the guidance page catches its panes' own. Answers
-  // what stops it.
-  private catchUncaught(): () => void {
-    const uncaught = (failure: unknown) => this.notices.fail(`The Files page met a failure nothing caught: ${reasonOf(failure)}`, 'An uncaught failure in the Files page')
-    const onError = (event: ErrorEvent) => uncaught(event.error ?? event.message)
-    const onRejection = (event: PromiseRejectionEvent) => uncaught(event.reason)
-    window.addEventListener('error', onError)
-    window.addEventListener('unhandledrejection', onRejection)
-    return () => {
-      window.removeEventListener('error', onError)
-      window.removeEventListener('unhandledrejection', onRejection)
     }
   }
 
@@ -185,16 +157,12 @@ export class FilesPage {
     await this.graph.filterTo(next)
   }
 
-  // Follows the session's guidance selection, which a link naming a ticket's files shows and a guidance panel hands the
-  // page itself, reads the graph view again
-  // whenever the files it lists change, and reads the open files again whenever the file view's filters change. Answers
-  // what stops all three.
+  // Reads the graph view again whenever the files it lists change, and the open files again whenever the file view's
+  // filters change. Answers what stops both.
   private follow(): () => void {
-    const stopGuidance = this.link.isOfPanel || this.link.isFolder || !this.link.namesFiles ? () => undefined : this.guidance.follow()
     const stopGraph = this.graph.follow()
     const stopCallouts = this.followFilters()
     return () => {
-      stopGuidance()
       stopGraph()
       stopCallouts()
     }
@@ -226,9 +194,9 @@ export class FilesPage {
     this.store.change(() => ({ moreFiles: read.filter((file): file is SessionFileData => file !== null) }))
   }
 
-  // The header: the repository, the branch, and the session's folder; the link's subject until the session answers.
+  // The header: the repository, the branch, and the session's folder; the session's name until the session answers.
   get heading(): string {
-    return this.state.place || this.link.subject
+    return this.state.place || this.link.ticket
   }
 
   // Where the files are, read once as the page opens.
@@ -242,7 +210,6 @@ export class FilesPage {
   }
 
   private async list(): Promise<void> {
-    if (!this.link.namesFiles) return this.store.change(() => ({ isListing: false, problem: 'This link names no files: open the Files app from the chat bar.' }))
     const listedFor = this.state.guidance
     try {
       const byFidelity = await this.filesByFidelity(this.asked)
@@ -254,20 +221,14 @@ export class FilesPage {
       if (this.link.file && !this.state.openPath) await this.openAt(this.link.file, this.link.anchor)
     } catch (failure) {
       this.store.change(() => ({ isListing: false, problem: `The files did not list: ${reasonOf(failure)}` }))
-      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.ticket}`, { isShownOnPage: true, kind: 'session_workpath' })
     }
   }
 
-  // The fidelities whose files the page asks for: those its link names and those the session's guidance selection
-  // covers. Each file the session answers says whether the page lists it, for the selection and the link.
+  // The fidelities whose files the page asks for: those the guidance panel's selection covers, which are also the ones
+  // it lists before anyone chose a stage. Each file the session answers says whether the page lists it.
   get asked(): string[] {
-    return [...new Set([...this.link.fidelities, ...(this.state.guidance?.fidelities ?? [])])]
-  }
-
-  // The fidelities whose files the page lists before anyone chose a stage: those its link names, or, under the guidance
-  // panel, those of the stage the panel shows.
-  private get linked(): string[] {
-    return this.link.isOfPanel ? (this.state.guidance?.fidelities ?? []) : this.link.fidelities
+    return this.state.guidance?.fidelities ?? []
   }
 
   // The files shown from state, each one the session says the page lists: the files of the fidelities asked for first,
@@ -276,26 +237,25 @@ export class FilesPage {
   private shownFrom(state: FilesPage['state']): FileEntryData[] {
     const listed = (entries: FileEntryData[]) => entries.filter(entry => entry.is_listed)
     const ofFidelities = listed(state.byFidelity.flatMap(each => each.entries))
-    return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.workpathFiles ?? [])])
+    return eachOnce([...ofFidelities, ...listed(state.workpathFiles ?? [])])
   }
 
   // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
   // the changed ones of.
   private async readWorkpathFiles(): Promise<void> {
     try {
-      const workpathFiles = (await this.ticket.filesUnderWorkpath(this.linked)) ?? []
+      const workpathFiles = (await this.ticket.filesUnderWorkpath(this.asked)) ?? []
       this.store.change(state => ({ workpathFiles, entries: this.shownFrom({ ...state, workpathFiles }) }))
     } catch (failure) {
       this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.files_under_workpath', { kind: 'session_workpath' })
     }
   }
 
-  // A session folder is one list of no fidelity; a ticket's fidelities are kept apart, so a practice can hide its own.
+  // The fidelities are kept apart, so a practice can hide its own.
   private async filesByFidelity(slugs: string[]): Promise<FidelityFiles[]> {
-    if (this.link.isFolder) return [{ slug: '', entries: (await (this.link.folder === 'workpath' ? this.session.workpathFiles() : this.session.folderFiles())) ?? [] }]
     if (!slugs.length) return []
     // One call for every fidelity, which shares one look at what the branch changed.
-    const bySlug = (await this.ticket.fidelityFiles(slugs, this.linked)) ?? {}
+    const bySlug = (await this.ticket.fidelityFiles(slugs, slugs)) ?? {}
     return slugs.map(slug => ({ slug, entries: Object.values(bySlug[slug] ?? {}).flat() }))
   }
 
@@ -320,7 +280,7 @@ export class FilesPage {
   showScope(scope: FilesScope): void {
     this.store.change(() => ({ scope }))
     if (scope === 'everything') return void this.readEveryFile()
-    if (this.link.namesFiles && !this.link.isFolder && !this.state.isListing) void this.listAgain()
+    if (!this.state.isListing) void this.listAgain()
   }
 
   // Every file in the session's folders, as the session lists them for All files, each saying whether the selection
@@ -373,12 +333,12 @@ export class FilesPage {
   // The files of the fidelities the page asks for and every file under the session's workpath, read again and shown.
   private async listAgain(): Promise<void> {
     try {
-      const byFidelity = await this.filesByFidelity(this.link.isFolder ? [] : this.asked)
+      const byFidelity = await this.filesByFidelity(this.asked)
       this.store.change(state => ({ byFidelity, entries: this.shownFrom({ ...state, byFidelity }) }))
     } catch (failure) {
       this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_workpath' })
     }
-    if (!this.link.isFolder) await this.readWorkpathFiles()
+    await this.readWorkpathFiles()
     if (this.state.scope === 'everything') await this.listEveryFileAgain()
   }
 
@@ -458,7 +418,7 @@ export class FilesPage {
     this.showsLinkedLine = false
     if (this.state.openPath === first && this.state.file) await this.refreshOpen()
     else await this.openAt(first)
-    if (!this.showsFiles) return
+    if (!this.drawsFiles) return
     const read = await Promise.all(others.map(path => this.readBeside(path)))
     this.store.change(() => ({ moreFiles: read.filter((file): file is SessionFileData => file !== null) }))
   }
@@ -500,7 +460,7 @@ export class FilesPage {
     // A .drawio file shows in the draw.io editor beside the file list, which reads the file itself.
     if (isDrawio(path)) return this.stopRefreshing()
     // The File Explorer marks the file open and leaves reading it to the Content Viewer that follows it.
-    if (!this.showsFiles) return
+    if (!this.drawsFiles) return
     if (!isWhiteboard(path)) await this.showSource(path)
     await this.refreshOpen()
   }
@@ -513,7 +473,7 @@ export class FilesPage {
   // The open file read again through the session: its text, comments, folds, violations and the chat's changes.
   private async refreshOpen(): Promise<void> {
     const path = this.state.openPath
-    if (!path || !this.showsFiles) return
+    if (!path || !this.drawsFiles) return
     this.stopRefreshing()
     // A whiteboard file is only a pointer to its board in Claude, so nothing is read from it.
     if (isWhiteboard(path)) return

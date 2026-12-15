@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { catchFilesAppLinks, card, connectChat, dragCard, expect, FakeChat, fixtureRoot, openBoard, openWholeBoard, openCardOf, readBoardAgain, receivedBy, resetSessions, step, test, toast, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
+import { catchFileLinks, card, connectChat, dragCard, expect, FakeChat, fixtureRoot, openBoard, openWholeBoard, openCardOf, readBoardAgain, receivedBy, resetSessions, step, test, toast, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const sessions = join(fixtureRoot, '.sessions')
@@ -60,7 +60,7 @@ test.describe('Edit Ticket Text', () => {
 
   test("Show only the opening of a ticket's text, with a link to its file", async ({ page }) => {
     let opened: Locator
-    const links = await catchFilesAppLinks(page)
+    const links = await catchFileLinks(page)
     await step(page, "Given checkout-flow's text is three paragraphs: Pay for the basket, Take the card, Send the receipt", async () => {
       writeInto(sessionFile('checkout-flow', 'checkout-flow.md'), '# Checkout flow\n\nPay for the basket.\n\nTake the card.\n\nSend the receipt.\n')
       await openWholeBoard(page)
@@ -75,7 +75,7 @@ test.describe('Edit Ticket Text', () => {
       await opened.getByRole('button', { name: 'More in checkout-flow.md' }).click()
     })
     await step(page, "Then the Files app opens checkout-flow.md in checkout-flow's session folder", async () => {
-      await expect.poll(async () => (await links()).map(url => [url.searchParams.get('session-folder'), url.searchParams.get('file')])).toEqual([['checkout-flow', '.sessions/checkout-flow/checkout-flow.md']])
+      await expect.poll(async () => (await links()).map(url => [url.searchParams.get('session'), url.searchParams.get('file')])).toEqual([['checkout-flow', '.sessions/checkout-flow/checkout-flow.md']])
     })
   })
 
@@ -136,7 +136,7 @@ test.describe('Edit Ticket Text', () => {
   })
 
   test("Open a backlog item's text in the Files app", async ({ page }) => {
-    const links = await catchFilesAppLinks(page)
+    const links = await catchFileLinks(page)
     await step(page, 'Given the backlog item Gift cards has the text Sell gift cards.', async () => {
       writeInto(backlogFile('gift-cards'), '# Gift cards\n\nSell gift cards.\n')
       await openWholeBoard(page)

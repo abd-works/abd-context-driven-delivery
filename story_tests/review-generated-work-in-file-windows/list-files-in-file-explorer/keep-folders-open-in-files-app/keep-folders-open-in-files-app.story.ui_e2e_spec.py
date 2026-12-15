@@ -14,7 +14,6 @@ from mamba import after, before, context, description, it
 
 from files_app_browser import DESIGN_REVIEW, SHOWN_MILLISECONDS, FilesStack
 
-FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,ux-mockup,clean-engineering-code"
 # Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its All files, holds a
 # changed file.
 CHANGED_FOLDER = "space/kanban"
@@ -65,7 +64,7 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Open on All files, changed work in orange"):
         with before.all:
-            self.page = self.stack.open("checkout-flow", FIDELITIES)
+            self.page = self.stack.open("checkout-flow")
             folder(self.page, CHANGED_FOLDER).wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:
@@ -79,7 +78,7 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Show only the top folders, each closed, as the tree shows"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -94,7 +93,7 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Open a folder one level"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN)
@@ -111,7 +110,7 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Keep each folder open or closed when the filter changes"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN)

@@ -1,6 +1,6 @@
 // Reported 2026-11-26: a story's link in the story map, opened in the draw.io viewer, showed "not found" at
 // 127.0.0.1:8791/story_tests/..., since the browser read the link against the viewer, which serves only diagrams. The
-// viewer now sends such a link to the Files server, which opens the file in the Files app at the heading it names.
+// viewer now sends such a link to the guidance page's server, which opens the file in the page at the heading it names.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,13 +34,13 @@ describe('a link in a diagram of a project', () => {
   describe('that names a heading of the story map beside the diagram', () => {
     const link = new DrawioLink('.context/story-map.drawio', 'story-map.md#s-author----register-agent-toolsets', project)
 
-    it('should open the Files app on the story map at that heading, named by its anchor, for the ticket and chat named', () => {
+    it('should open the guidance page on the story map at that heading, named by its anchor, for the ticket and chat named', () => {
       const page = new URLSearchParams(link.pageOf('ui-fixes', 'chat-1').slice(2))
-      expect([page.get('files'), page.get('file'), page.get('anchor'), page.get('line'), page.get('chat'), page.get('project')]).toEqual(['ui-fixes', '.context/story-map.md', 's-author----register-agent-toolsets', null, 'chat-1', project])
+      expect([page.get('session'), page.get('panes'), page.get('file'), page.get('anchor'), page.get('line'), page.get('chat'), page.get('project')]).toEqual(['ui-fixes', 'file-explorer,content-viewer', '.context/story-map.md', 's-author----register-agent-toolsets', null, 'chat-1', project])
     })
 
-    it('should list the main ticket\'s files when no ticket is named', () => {
-      expect(new URLSearchParams(link.pageOf('', '').slice(2)).get('files')).toBe('main')
+    it('should name no session when no ticket is named, so the one open in the project shows', () => {
+      expect(new URLSearchParams(link.pageOf('', '').slice(2)).get('session')).toBeNull()
     })
   })
 

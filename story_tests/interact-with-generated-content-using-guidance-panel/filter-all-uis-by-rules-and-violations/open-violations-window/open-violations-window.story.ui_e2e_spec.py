@@ -30,9 +30,6 @@ from files_app_browser import (
 from space.session import Sessions
 
 
-STORY_MAP_FIDELITIES = "stories-story-map"
-
-
 def markdown_chosen(stack: FilesStack) -> None:
     """The markdown format chosen beside story-review's code, as its chip on the chat bar chooses it, so the selection
     shows the story map, written in markdown."""
@@ -61,7 +58,7 @@ with description("Story: Validate File Or Folder From File Menu") as self:
         with before.all:
             # Given the session shows Stories' story map, which declares review/.context/story-map.md, in markdown
             markdown_chosen(self.stack)
-            self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
+            self.page = self.stack.open(STORY_REVIEW)
             all_files(self.page)
             folders_opened_to(self.page, REVIEW_MAP)
             entry = self.page.locator(f'button.file-entry[title="{REVIEW_MAP}"]')

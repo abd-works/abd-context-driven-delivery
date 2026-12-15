@@ -34,9 +34,6 @@ def filter_to_operations(page) -> None:
     page.wait_for_function("() => !document.querySelector('[data-testid=load-meter]')", timeout=GRAPH_READ_MILLISECONDS)
 
 
-FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
-
-
 with description("Story: Filter Graph By Node Type And Connector In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -46,7 +43,7 @@ with description("Story: Filter Graph By Node Type And Connector In Files App") 
 
     with context("Scenario: Choosing a node type keeps only those nodes"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             filter_to_operations(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket", "Board")

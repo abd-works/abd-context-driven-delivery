@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 
-import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
+import { linkTo, openedInPanel } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
 import { PageLook } from '../page-look'
 
@@ -47,7 +47,7 @@ const NODES_READ_FROM: Record<string, (typeof CART)[]> = {
 }
 const PAY = 'sell-books/fill-cart/pay'
 
-const LINK = '?files=release-2&fidelity=stories-story-map&chat=chat-1'
+const LINK = '?chat=chat-1'
 
 // The Files app's page against a fake of its own server: each post answers what the route would, and is kept in order.
 class FakeFilesServer implements CddApi {
@@ -94,8 +94,8 @@ async function settled(): Promise<void> {
 
 // The page as the person finds it once it opened, with the menu on path where the Person right-clicked.
 async function rightClicked(path: string, server = new FakeFilesServer()): Promise<{ page: FilesPage; server: FakeFilesServer }> {
-  const page = new FilesPage(server, new FilesLink(LINK))
-  page.start()()
+  const page = new FilesPage(server, linkTo('release-2', LINK))
+  openedInPanel(page)()
   await settled()
   page.menu.open(path, 40, 80)
   return { page, server }
@@ -283,8 +283,8 @@ describe('Add File Or Folder To Area', () => {
   describe('with the graph view shown', () => {
     async function treesReadAfterAdding(path: string) {
       const server = new FakeFilesServer()
-      const page = new FilesPage(server, new FilesLink(LINK))
-      const stop = page.start()
+      const page = new FilesPage(server, linkTo('release-2', LINK))
+      const stop = openedInPanel(page)
       await settled()
       page.fileBar.show('graph')
       await settled()
@@ -366,8 +366,8 @@ describe('Display Violations Of File Or Folder', () => {
 
 describe('List Every File In Session Folders', () => {
   async function everything() {
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink(LINK))
-    page.start()()
+    const page = new FilesPage(new FakeFilesServer(), linkTo('release-2', LINK))
+    openedInPanel(page)()
     await settled()
     page.showScope('everything')
     await settled()
@@ -390,8 +390,8 @@ describe('List Every File In Session Folders', () => {
     }
 
     it("should draw every file in the session's folders the session says the selection shows", async () => {
-      const page = new FilesPage(new NothingSelectedServer(), new FilesLink(LINK))
-      const stop = page.start()
+      const page = new FilesPage(new NothingSelectedServer(), linkTo('release-2', LINK))
+      const stop = openedInPanel(page)
       const view = render(createElement(FileExplorerPane, { page, look: LOOK }))
       await settled()
       page.showScope('everything')

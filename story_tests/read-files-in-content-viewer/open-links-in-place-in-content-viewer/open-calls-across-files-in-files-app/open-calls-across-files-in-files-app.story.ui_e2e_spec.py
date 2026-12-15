@@ -34,9 +34,6 @@ from space.kanban.graph_view_examples import CHECKOUT_FLOW
 REREAD_LINES = "    def reread(self) -> None:"
 
 
-FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
-
-
 with description("Story: Open Calls Across Files In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -46,7 +43,7 @@ with description("Story: Open Calls Across Files In Files App") as self:
 
     with context("Given the Files app shows ticket.py at Ticket.delete, opened from the graph, and the graph is read"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
@@ -71,7 +68,7 @@ with description("Story: Open Calls Across Files In Files App") as self:
 
     with context("Scenario: A call inside a folded method opens in place once the method is unfolded"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             self.page.get_by_role("button", name="List", exact=True).click()
             self.page.locator(f'button.file-entry[title="{TICKET_CODE}"]').click()
@@ -90,7 +87,7 @@ with description("Story: Open Calls Across Files In Files App") as self:
 
     with context("Scenario: A call to an operation in another file opens in place"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
@@ -114,7 +111,7 @@ with description("Story: Open Calls Across Files In Files App, opened on another
 
     with context("Scenario: A method's call to another method of its class opens in place, Example: another project"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")

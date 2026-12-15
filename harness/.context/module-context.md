@@ -21,7 +21,7 @@ The order follows the modules' top-level imports; a module imports only the modu
 7. `mcp`: the MCP host. Imports annotations, process, git, agent_tools, installation, and hooks.
 8. `guidance`: practices, fidelities, rules, stages, and the practice and action catalogues. Imports annotations, markdown, agent_tools, installation, hooks, and mcp.
 9. `guidance_actions`: the base of every action, made for the session its call works in. Imports annotations, agent_tools, hooks, and guidance.
-10. `whiteboard`: a Claude Whiteboard board and its elements, which every practice's whiteboard format draws on. Imports agent_tools, installation, and mcp. `drawio`, a draw.io file every practice's draw.io format reads and writes, imports whiteboard. `apps`: the apps the cdd server starts. Imports agent_tools, installation, mcp, and process; `files_app` imports apps and installation.
+10. `whiteboard`: a Claude Whiteboard board and its elements, which every practice's whiteboard format draws on. Imports agent_tools, installation, and mcp. `drawio`, a draw.io file every practice's draw.io format reads and writes, imports whiteboard. `apps`: the apps the cdd server starts. Imports agent_tools, installation, mcp, and process.
 11. `graph`: the knowledge graph. Imports annotations, markdown, agent_tools, installation, mcp, guidance, and apps.
 12. `e2e_review`, `release`, `diagnostics`, `chat`, `catalog_generator`, `design_canvas`, and the `chat-ui` plugin sit on top.
 

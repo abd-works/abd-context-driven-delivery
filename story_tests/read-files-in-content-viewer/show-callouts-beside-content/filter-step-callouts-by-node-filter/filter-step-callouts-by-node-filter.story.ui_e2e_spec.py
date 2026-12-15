@@ -16,8 +16,6 @@ from mamba import after, before, context, description, it
 from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, FilesStack, graph_view, listed_in_every_format, rendered_marks, settled
 from space.kanban.graph_view_examples import CHECKOUT_FLOW, EXAMPLES_SCENARIOS
 
-# Interaction: the fidelities the page lists: the story map, the scenarios and the code.
-STORIES_AND_CODE_FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,clean-engineering-code"
 # Interaction: the examples Reopen Ticket's steps observe, which name their callouts on the rendered page.
 OBSERVED_EXAMPLES = ["closed ticket", "open ticket"]
 
@@ -42,7 +40,7 @@ with description("Story: Filter Step Callouts By Node Filter") as self:
 
     with context("Scenario: A connector left out of the node filter leaves out what a step reaches by it"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, STORIES_AND_CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             listed_in_every_format(self.page, EXAMPLES_SCENARIOS)
             graph_view(self.page)
             self.page.get_by_role("button", name="Rules", exact=True).click()

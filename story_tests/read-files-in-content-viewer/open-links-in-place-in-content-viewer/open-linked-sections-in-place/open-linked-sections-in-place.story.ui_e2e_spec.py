@@ -12,7 +12,6 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from files_app_browser import (
-    CODE_FIDELITIES,
     SHOWN_MILLISECONDS,
     FilesStack,
     graph_view,
@@ -42,7 +41,7 @@ with description("Story: Open Linked Sections In Place") as self:
     # call carries no label, so the label hidden and brought back is left to the Graph app's own spec (space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx).
     with context("Scenario: A callout opens and closes from its mark beside the line"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")

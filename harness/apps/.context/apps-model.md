@@ -8,7 +8,7 @@ The CDD web apps a person opens beside the chat: each module that owns an app ma
 
 ## App
 
-One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and the one registry of them. The module that owns each app makes it once and registers it: the Graph app in harness/graph, from `GRAPH_APP_PORTS`; the CDD Kanban and the Story UI editor in space/kanban; the Files app in harness/files_app.
+One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and the one registry of them. The module that owns each app makes it once and registers it: the Graph app in harness/graph, from `GRAPH_APP_PORTS`; the CDD Kanban and the Story UI editor in space/kanban.
 
 + App(label: str, package: AppPackage, page: AppPage)
 ------

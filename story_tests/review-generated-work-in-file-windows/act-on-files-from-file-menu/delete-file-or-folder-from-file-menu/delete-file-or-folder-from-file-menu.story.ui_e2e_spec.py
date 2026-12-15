@@ -14,7 +14,6 @@ from mamba import after, before, context, description, it
 from files_app_browser import (
     REVIEW_NOTE,
     SHOWN_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     STORY_REVIEW,
     FilesStack,
     all_files,
@@ -36,7 +35,7 @@ with description("Story: Delete File Or Folder From File Menu") as self:
             # Given the Files app lists review/.context/notes.md, under the session's roots: a file no fidelity declares,
             # which All files lists while no practice is selected
             self.stack.no_practice_selected()
-            self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
+            self.page = self.stack.open(STORY_REVIEW)
             all_files(self.page)
             folders_opened_to(self.page, REVIEW_NOTE)
             self.entry = self.page.locator(f'button.file-entry[title="{REVIEW_NOTE}"]')

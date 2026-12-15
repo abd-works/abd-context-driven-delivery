@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.repo.mock_repo import MockGit
+from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -33,6 +35,7 @@ TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "space.kanban.ticket:Ticket",
     "harness.panes.panes:PaneLayout",
     "harness.panes.panes:Pane",
     "harness.graph.graph:Graph",
@@ -93,3 +96,28 @@ class GuidancePageProject:
         self.ask(checkout, "graph.load_practice_roots")
         trees = self.ask(checkout, "graph.explorer_trees", {"filter": {"practices": ["stories"]}})
         return [entry["label"] for tree in trees for entry in tree["children"] if entry["node"]["type"] in ("Epic", "StoryMap")]
+
+    def press(self, part: str, name: str, alone: bool = False) -> dict:
+        """What a press on the stage, practice or format chip name leaves of checkout-flow's guidance selection, in the
+        panel or on the chat bar."""
+        return self.ask(self.repository, "session.toggle_guidance", {"session": "checkout-flow", "part": part, "name": name, "alone": alone})
+
+    def guidance(self) -> dict:
+        """checkout-flow's guidance selection, as a page opened now reads it."""
+        return self.ask(self.repository, "session.guidance_selection", {"session": "checkout-flow"})
+
+    def files_listed(self) -> list[str]:
+        """The files the File Explorer lists of checkout-flow, by path."""
+        with patch.object(WORKING_COPY_FILES, "tracked_under", self._tracked_under):
+            files = self.ask(self.repository, "ticket.files_under_workpath", {"ticket": "checkout-flow", "linked": []})
+        return sorted(file["path"] for file in files if file["is_listed"])
+
+    def _tracked_under(self, folder: Path) -> list[str]:
+        """The files git would list under folder, read from the disk, since git is held in memory here."""
+        inside = (path.relative_to(folder) for path in Path(folder).rglob("*") if path.is_file())
+        return sorted(path.as_posix() for path in inside if path.parts[0] not in (".git", ".sessions"))
+
+
+def formats_chosen(guidance: dict) -> list[str]:
+    """The format groups whose chips are on, such as markdown."""
+    return [group["label"] for group in guidance["formats"] if group["is_chosen"]]

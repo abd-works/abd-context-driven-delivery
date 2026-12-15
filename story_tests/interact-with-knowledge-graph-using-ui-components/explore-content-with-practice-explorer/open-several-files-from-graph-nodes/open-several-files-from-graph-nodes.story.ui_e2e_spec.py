@@ -12,7 +12,6 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from files_app_browser import (
-    CODE_FIDELITIES,
     SHOWN_MILLISECONDS,
     TICKET_CODE,
     TICKET_FIRST_LINE,
@@ -42,7 +41,7 @@ with description("Story: Open Several Files From Graph Nodes") as self:
 
         with context("Scenario: Selecting a node opens its file"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
                 open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
                 select(self.page, "Operation delete")
@@ -56,7 +55,7 @@ with description("Story: Open Several Files From Graph Nodes") as self:
 
         with context("Scenario: Collapse one open file, then every open file"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
                 open_branches(self.page, "clean_engineering", "space/kanban", "Ticket", "Board")
                 select(self.page, "Operation delete")
@@ -87,7 +86,7 @@ with description("Story: Open Several Files From Graph Nodes") as self:
 
         with context("Scenario: Selecting a node opens its file, Example: another project"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
                 open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
                 select(self.page, "Operation delete")

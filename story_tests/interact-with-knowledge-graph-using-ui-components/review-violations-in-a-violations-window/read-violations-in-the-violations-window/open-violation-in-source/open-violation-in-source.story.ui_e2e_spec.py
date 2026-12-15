@@ -13,7 +13,6 @@ from mamba import after, before, context, description, it
 from files_app_browser import (
     REVIEW_MAP,
     SHOWN_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     STORY_REVIEW,
     FilesStack,
     graph_view,
@@ -34,7 +33,7 @@ with description("Story: Open Violation In Source") as self:
     with context("Given the Files app shows story-review's graph, whose story map holds Process Ticket Archive, Handle Ticket Deletion and Delete Ticket"):
         with context("Scenario: Selecting a broken rule opens its lines unfolded"):
             with before.all:
-                self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
+                self.page = self.stack.open(STORY_REVIEW)
                 markdown_shown(self.page)
                 graph_view(self.page)
                 open_branches(self.page, "stories", "Remove Tickets", "Retire Tickets", "Process Ticket Archive")

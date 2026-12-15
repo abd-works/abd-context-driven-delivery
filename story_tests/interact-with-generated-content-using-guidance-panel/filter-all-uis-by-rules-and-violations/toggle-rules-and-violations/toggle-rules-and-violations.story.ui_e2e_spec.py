@@ -16,8 +16,6 @@ from mamba import after, before, context, description, it
 from files_app_browser import SHOWN_MILLISECONDS, FilesStack, listed_in_every_format, rendered_marks, settled
 from space.kanban.graph_view_examples import CHECKOUT_FLOW, SCENARIOS
 
-# Interaction: the fidelities the page lists: the story map, the scenarios and the code.
-STORIES_AND_CODE_FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,clean-engineering-code"
 # Interaction: the words of Delete Ticket's link to ticket.py, which name its callout on the rendered page.
 TICKET_LINK = "ticket"
 
@@ -36,7 +34,7 @@ with description("Story: Toggle Rules And Violations") as self:
 
     with context("Scenario: A practice turned off leaves out the callouts into its files"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, STORIES_AND_CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             listed_in_every_format(self.page, SCENARIOS).click()
             self.turned_on = settled(lambda: rendered_marks(self.page), lambda marks: TICKET_LINK in marks, SHOWN_MILLISECONDS / 1000)
             practice_toggle(self.page, "CE").click()

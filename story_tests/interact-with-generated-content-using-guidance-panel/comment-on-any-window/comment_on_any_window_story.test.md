@@ -16,10 +16,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
-- [practice](../../../harness/files_app/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
+- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
+- [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -59,9 +59,9 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 #### Scenario: Mark a comment beside the selection's first line
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow
 *And* the Person has selected lines 12 to 14
-*When* the Person adds the [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *an empty cart should say which cart and why* to the selection
+*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *an empty cart should say which cart and why* to the selection
 *Then* a comment marker shows beside line 12, not sent
 *And* checkout-flow's file comments hold *order.py:L12-L14* with that comment
 *And* the Person can Send File Comments To Chat with it
@@ -70,9 +70,9 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 Requested 2026-12-02, the person: "can comments work in rendered mode as well, e.g. select text, same exact thing?"
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows story-review's story map *review/.context/story-map.md* rendered as the page it describes
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows story-review's story map *review/.context/story-map.md* rendered as the page it describes
 *And* the Person has selected the text from *Handle Ticket Deletion* to *Delete Ticket*, drawn from lines 6 and 7
-*When* the Person adds the [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *name these as person goals* to the selection
+*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *name these as person goals* to the selection
 *Then* story-review's file comments hold *review/.context/story-map.md:L6-L7* with that comment, the same comment the source view keeps for those lines
 *And* a comment marker shows beside *Handle Ticket Deletion* on the rendered page, not sent
 *And* the Person can open, edit, delete and send it from that marker as from the source view's
@@ -81,7 +81,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 #### Scenario: Keep file comments when the page reloads
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14*
-*When* the Person views *order.py* again after the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) reloads
+*When* the Person views *order.py* again after the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) reloads
 *Then* the comment marker still shows beside line 12
 
 ## Story: Edit And Delete Comment On Node Or Edge
@@ -90,7 +90,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14*, *an empty cart should say which cart and why*
 *When* the Person opens the comment at the marker beside line 12
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *an empty cart should say which cart and why* under lines 12 to 14, with its state
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *an empty cart should say which cart and why* under lines 12 to 14, with its state
 
 #### Scenario: Edit a file comment
 
@@ -109,7 +109,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 
 #### Scenario: Add a comment to the chat's queue
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in
 *And* checkout-flow's file comments hold *order.py:L12-L14*, *an empty cart should say which cart and why*, not sent
 *When* the Person sends that comment to the chat
 *Then* the *checkout-chat* queue holds a fill that reads:
@@ -128,7 +128,7 @@ session=.sessions/checkout-flow/session.json
 
 #### Scenario: Send every open comment at once
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *And* checkout-flow's file comments hold *order.py:L12-L14* and *order.py:L30-L31*, both not sent
 *And* *order.py:L40-L41* already sent
 *When* the Person sends checkout-flow's open file comments to the chat
@@ -140,7 +140,7 @@ session=.sessions/checkout-flow/session.json
 
 Requested 2026-12-02, the person: "toggle the chat send mode like we have in board, e.g. send to chat box so user can edit message, or send directly to chat".
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *And* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's, which is one setting for the repository
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
 *When* the Person sends that comment to the chat
@@ -150,7 +150,7 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 
 #### Scenario: Keep the comment unsent when the chat is not connected
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
 *But* *checkout-chat* has not checked in
 *When* the Person sends the comment *order.py:L12-L14* to the chat
@@ -161,16 +161,16 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 
 #### Scenario: Mark a comment processed once the chat has worked on it
 
-*Given* checkout-flow's [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is sent, as a message to *checkout-chat*
+*Given* checkout-flow's [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is sent, as a message to *checkout-chat*
 *And* *checkout-chat* has shown that message and its turn is working on it
 *When* *checkout-chat*'s turn ends
 *Then* checkout-flow's file comments show *order.py:L12-L14* as processed
 *And* the comment marker beside line 12 shows the comment as processed
-*And* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) can Show Changed File After Comment
+*And* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) can Show Changed File After Comment
 
 #### Scenario: Keep a comment sent while the chat still works on it
 
-*Given* checkout-flow's [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is sent, as a message to *checkout-chat*
+*Given* checkout-flow's [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is sent, as a message to *checkout-chat*
 *But* *checkout-chat*'s turn has not ended
 *When* the Person views *order.py*
 *Then* the comment marker beside line 12 shows the comment as sent
@@ -179,9 +179,9 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 
 #### Scenario: Show the agent's change to the open file
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow, read-only
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow, read-only
 *And* the chat's turn changed line 14 of *order.py* to *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
-*When* the [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is marked processed
+*When* the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* is marked processed
 *Then* the source view shows line 14 as *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
 *And* the comment marker still shows beside line 12, processed
 
@@ -200,7 +200,7 @@ Intended in the Files app (`.sessions/_backlog/review-work-in-board-files.md`, "
 
 #### Scenario: Mark the line the chat changed, with the line it replaced
 
-*Given* checkout-flow's [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent while line 14 read *raise EmptyCartError(cart.id)*
+*Given* checkout-flow's [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent while line 14 read *raise EmptyCartError(cart.id)*
 *And* the chat's turn changed line 14 to *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
 *When* the file comment *order.py:L12-L14* is marked processed
 *Then* the source view marks line 14 as changed by the chat
@@ -208,7 +208,7 @@ Intended in the Files app (`.sessions/_backlog/review-work-in-board-files.md`, "
 
 #### Scenario: Mark the lines the chat added
 
-*Given* checkout-flow's [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent
+*Given* checkout-flow's [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent
 *And* the chat's turn added two lines after line 14
 *When* the file comment *order.py:L12-L14* is marked processed
 *Then* the source view marks lines 15 and 16 as added by the chat
@@ -216,7 +216,7 @@ Intended in the Files app (`.sessions/_backlog/review-work-in-board-files.md`, "
 
 #### Scenario: Mark nothing when the chat left the file as it was
 
-*Given* checkout-flow's [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent
+*Given* checkout-flow's [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *order.py:L12-L14* was sent
 *And* the chat's turn changed no line of *order.py*
 *When* the file comment *order.py:L12-L14* is marked processed
 *Then* the source view marks no line of *order.py* as changed

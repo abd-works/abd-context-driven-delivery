@@ -17,7 +17,6 @@ from files_app_browser import (
     REVIEW_MAP,
     REVIEW_NOTE,
     SHOWN_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     STORY_REVIEW,
     UNDECLARED_NOTE,
     FilesStack,
@@ -27,8 +26,6 @@ from files_app_browser import (
 )
 from space.kanban.graph_view_examples import STEP_STORY
 
-# Seed: checkout-flow works with Stories and Clean Engineering on, and UX, DDD and BDD off (graph_view_examples).
-FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,ux-mockup,clean-engineering-code"
 # Seed: README.md, a file at the project's top that no fidelity declares.
 UNDECLARED = "README.md"
 
@@ -49,7 +46,7 @@ with description("Story: List Every File In Session Folders") as self:
             with before.all:
                 # Given review/notes.txt is a file no fidelity declares, and no practice is selected
                 self.stack.no_practice_selected()
-                self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
+                self.page = self.stack.open(STORY_REVIEW)
                 # When the Person lists all files, pressing All files, the first of the scope buttons
                 self.first_scope = self.page.get_by_role("group", name="Files listed").get_by_role("button").first.get_attribute("aria-label")
                 all_files(self.page)
@@ -79,7 +76,7 @@ with description("Story: List Every File In Session Folders") as self:
 
         with context("Scenario: List the files of a practice turned off"):
             with before.all:
-                self.page = self.stack.open("checkout-flow", FIDELITIES)
+                self.page = self.stack.open("checkout-flow")
                 expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
                 folders_opened_to(self.page, STEP_STORY)
                 self.page.locator(f'.file-entry[title^="{STEP_STORY}"]').wait_for(timeout=SHOWN_MILLISECONDS)

@@ -3,7 +3,7 @@ The *Guidance Panel* is the one page every CDD UI opens in: the panel across the
 
 - **Purpose:** show every CDD UI as panes of one page under one panel, so a choice made in the panel reaches every pane.
 - **Seam (terms):** GuidancePanelApp, GuidancePageView, GuidancePanelView
-- **Dependencies (one-way):** harness/guidance, harness/panes, harness/graph, harness/files_app, harness/content_viewer
+- **Dependencies (one-way):** harness/guidance, harness/panes, harness/graph, harness/content_viewer
 
 Sources / context: the Increment 3 sketch, `.context/main-sketch.md` (guidance_panel), and the epic Interact With Generated Content Using Guidance Panel in `.context/story-map.md`. Moves from `space/guidance_panel`, since the panel spans the guidance, the graph, the panes, the tools and the practices' apps.
 

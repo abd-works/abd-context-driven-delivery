@@ -1,7 +1,6 @@
-// What the Files app's page and its server agree on: where the routes sit, the header every post carries, the
+// What the guidance page, its server and the links into it agree on for a session's files: where the routes sit, the
 // draw.io viewer's address, and the words a link uses to name what the page shows.
 export const API_ROOT = '/api'
-export const FILES_HEADER = 'x-cdd-files'
 // The page a .drawio file's link opens in a new tab: the Files server starts the draw.io viewer on the file and sends the
 // tab on to it. A link is a navigation the browser always allows, where a tab opened from a script can be refused.
 export const DRAWIO_PAGE = '/drawio/page'
@@ -17,19 +16,17 @@ export const PAGE_FILES = '/page-files'
 // Where a generated UX mockup loads the Story Demo scripts from (cdd_guidance/practices/ux/templates/html/mockup_shell.html).
 export const STORY_DEMO_ROOT = '/practices/ux/story-demo'
 
-export const SESSION_FOLDER_QUERY = 'session-folder'
-export const WORKPATH_FOLDER_QUERY = 'workpath-folder'
+// The session the page opens, by its name.
 export const SESSION_QUERY = 'session'
+// The panes the page shows, by kind, such as file-explorer,content-viewer, and the two a link to a file opens.
+export const PANES_QUERY = 'panes'
+export const FILES_PANES = 'file-explorer,content-viewer'
 // The checkout the page is open on, which every call it makes names.
 export const PROJECT_QUERY = 'project'
 export const FILE_QUERY = 'file'
 export const LINE_QUERY = 'line'
 // The heading of the link's file to open at, by the anchor a markdown link names it by, such as a diagram's link to a story.
 export const ANCHOR_QUERY = 'anchor'
-export const FILES_QUERY = 'files'
-export const FIDELITY_QUERY = 'fidelity'
-// Which window of the Files app the link opens: the File Explorer alone, the Content Viewer alone, or both, as one page.
-export const WINDOW_QUERY = 'window'
 
 export const isDrawio = (path: string): boolean => path.toLowerCase().endsWith('.drawio')
 // A whiteboard file, which the page draws on a canvas rather than showing its text.

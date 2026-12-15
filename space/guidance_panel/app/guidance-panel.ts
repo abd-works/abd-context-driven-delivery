@@ -8,6 +8,7 @@ import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
 import type { SelectionPart } from '@session-practices/guidance-selection-view';
 
 import type { PageApi } from './page-api';
+import type { PageLink } from './page-link';
 
 // How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
 // restarts, so a server that is down is not asked many times a second.
@@ -28,13 +29,16 @@ export class GuidancePanel {
   failure = '';
   private openSession: SessionData | null = null;
   private shownPanes: PaneData[] | null = null;
+  // Whether what the page's address asks for was opened, which the panel does once.
+  private isLinkOpened = false;
   // Counts the sessions opened, so an answer about the session before is dropped.
   private generation = 0;
   private readonly listeners = new Set<() => void>();
 
-  // failed is told each failure, so the chat that opened the page hears of it.
+  // link is what the page's address asks to open; failed is told each failure, so the chat that opened the page hears of it.
   constructor(
     private readonly api: PageApi,
+    private readonly link: PageLink,
     private readonly failed: (failure: string, context: string) => void,
   ) {
     this.sessions = new SessionsClientGenerated(api);
@@ -64,12 +68,23 @@ export class GuidancePanel {
   }
 
   // Reads the session open in the checkout the page was opened on, and the panes. The session may work in a checkout of
-  // its own, which the page names from then on.
+  // its own, which the page names from then on. The first time, the session and the panes the page's address names are
+  // opened; the session open in the checkout shows when the one named cannot be, such as a closed ticket's.
   async open(): Promise<void> {
-    await Promise.all([
-      this.attempt('Reading the sessions', async () => this.show(await this.sessions.show())),
-      this.attempt('Reading the panes', async () => this.showPanes((await this.layout.show())?.panes ?? [])),
-    ]);
+    const { session, panes } = this.isLinkOpened ? { session: '', panes: [] } : this.link;
+    this.isLinkOpened = true;
+    await Promise.all([this.openSessionOf(session), this.openPanes(panes)]);
+    this.link.opened();
+  }
+
+  private async openSessionOf(name: string): Promise<void> {
+    if (name) await this.openSessionNamed(name);
+    if (!name || !this.openSession) await this.attempt('Reading the sessions', async () => this.show(await this.sessions.show()));
+  }
+
+  private async openPanes(kinds: string[]): Promise<void> {
+    await this.attempt('Reading the panes', async () => this.showPanes((await this.layout.show())?.panes ?? []));
+    for (const pane of (this.shownPanes ?? []).filter(({ kind, is_on }) => kinds.includes(kind) && !is_on)) await this.turnPaneOn(pane.kind, true);
   }
 
   // Reads the open session again when the person comes back to the page: another page or chat may have opened another.
@@ -77,8 +92,13 @@ export class GuidancePanel {
     if (!this.opening) await this.open();
   }
 
-  // Opens the session called name in this page, so every pane shows it.
+  // Opens the session called name, which the person chose, so every pane shows it.
   async openNamed(name: string): Promise<void> {
+    this.link.left();
+    await this.openSessionNamed(name);
+  }
+
+  private async openSessionNamed(name: string): Promise<void> {
     this.opening = name;
     this.changed();
     await this.attempt(`Opening the session ${name}`, async () => this.show(await this.sessions.open(name)));

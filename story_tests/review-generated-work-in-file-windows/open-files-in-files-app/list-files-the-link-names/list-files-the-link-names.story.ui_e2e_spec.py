@@ -3,14 +3,13 @@
 Scenarios: open_files_in_files_app_story.test.md, in open-files-in-files-app."""
 
 import sys
-import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
-from files_app_browser import CODE_FIDELITIES, SHOWN_MILLISECONDS, FilesStack, open_files, problem_said, settled
+from files_app_browser import SHOWN_MILLISECONDS, FilesStack, open_files, problem_said, settled
 from space.kanban.graph_view_examples import CHECKOUT_FLOW
 
 
@@ -23,7 +22,7 @@ with description("Story: List Files The Link Names") as self:
 
     with context("Scenario: Open on no file when the link names none"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             self.page.locator("ul.file-tree li[role=treeitem]").first.wait_for(timeout=SHOWN_MILLISECONDS)
             self.opened = settled(lambda: open_files(self.page), lambda opened: bool(opened))
 
@@ -40,8 +39,7 @@ with description("Story: List Files The Link Names") as self:
         with before.all:
             self.removed = self.stack.top / "removed-worktree"
             self.page = self.stack.browser.new_page()
-            query = urllib.parse.urlencode({"files": CHECKOUT_FLOW.name, "fidelity": CODE_FIDELITIES, "project": str(self.removed)})
-            self.page.goto(f"http://127.0.0.1:{self.stack.port}/?{query}")
+            self.page.goto(self.stack.address(CHECKOUT_FLOW.name, project=str(self.removed)))
             self.said = problem_said(self.page)
 
         with after.all:

@@ -36,7 +36,7 @@ function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook 
   return (
     <header className="files-head">
       <div className="files-place">
-        <span className="files-kind">{page.link.windowTitle.toUpperCase()}</span>
+        <span className="files-kind">FILE EXPLORER</span>
         <span className="files-subject" title={page.heading}>
           {page.heading}
         </span>

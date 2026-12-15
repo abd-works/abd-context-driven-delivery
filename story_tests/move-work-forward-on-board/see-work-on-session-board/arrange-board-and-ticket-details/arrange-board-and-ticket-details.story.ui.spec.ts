@@ -12,7 +12,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { card, catchFilesAppLinks, DISCOVERY_FIDELITIES, expect, fixtureRoot, openBoard, openCard, openCardOf, openFilesOf, openReportOf, resetSessions, seedActive, test } from '../../../../space/kanban/app/tests/story-ui'
+import { card, catchFileLinks, DISCOVERY_FIDELITIES, expect, fixtureRoot, openBoard, openCard, openCardOf, openFilesOf, openReportOf, resetSessions, seedActive, test } from '../../../../space/kanban/app/tests/story-ui'
 import type { Page } from '../../../../space/kanban/app/tests/story-ui'
 
 const PAGE_HEIGHT = 900
@@ -195,7 +195,7 @@ test.describe('Expand Ticket From Empty Area', () => {
   // collapsed card holds no tiles, and its segments open the card on purpose (Open a card on the fidelity of a pressed
   // segment), so this presses the card's folder control, which opens the Files app on the card's fidelities.
   test("Leave a card's controls to do their own work", async ({ page }) => {
-    const links = await catchFilesAppLinks(page)
+    const links = await catchFileLinks(page)
     await openBoard(page)
     await openFilesOf(page, 'checkout-flow')
     await expect.poll(async () => (await links()).length).toBe(1)

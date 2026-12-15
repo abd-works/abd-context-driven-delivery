@@ -21,13 +21,13 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _APP = Path(__file__).resolve().parents[1] / "space" / "guidance_panel" / "app"
 # The page's port and the web server's, as ports.json gives the first of each: the web server's moves with the page's.
-_WEB_BELOW_PAGE = 5173 - 3000
-_STARTS_WITHIN_SECONDS = 60
+WEB_BELOW_PAGE = 5173 - 3000
+STARTS_WITHIN_SECONDS = 60
 # The first read of a graph builds it on a cold server.
 GRAPH_READ_MILLISECONDS = 60_000
 
 
-def _is_free(port: int) -> bool:
+def is_free(port: int) -> bool:
     with socket.socket() as probe:
         try:
             probe.bind(("127.0.0.1", port))
@@ -36,14 +36,31 @@ def _is_free(port: int) -> bool:
     return True
 
 
-def _free_page_port() -> int:
+def free_page_port() -> int:
     """A port free for the page whose web server's port is free too."""
     while True:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             page = probe.getsockname()[1]
-        if _is_free(page) and _is_free(page - _WEB_BELOW_PAGE):
+        if is_free(page) and is_free(page - WEB_BELOW_PAGE):
             return page
+
+
+def master_app(port: int, **environment: str) -> subprocess.Popen:
+    """The master app's process, its page on port and its calls on the spec's own cdd server, with environment added to
+    this process's; shell=False, so ending this one process ends both the servers it runs."""
+    command = ["node", "--import", "tsx", "start.ts", "--port", str(port), "--cdd-home", os.environ[CDD_HOME_ENV]]
+    return subprocess.Popen(command, cwd=_APP, env={**os.environ, **environment}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
+
+
+def page_started(port: int) -> None:
+    """Returns once the master app's two servers answer."""
+    deadline = time.monotonic() + STARTS_WITHIN_SECONDS
+    while time.monotonic() < deadline:
+        if not is_free(port) and not is_free(port - WEB_BELOW_PAGE):
+            return
+        time.sleep(0.25)
+    raise TimeoutError(f"the master app did not answer on port {port} within {STARTS_WITHIN_SECONDS} s")
 
 
 def _git(folder: Path, *arguments: str) -> None:
@@ -60,11 +77,9 @@ class GuidancePageStack:
         self._seed()
         self.cdd = SpecServer()
         self.cdd.start()
-        self.port = _free_page_port()
-        # shell=False, so ending this one process ends both the servers it runs.
-        command = ["node", "--import", "tsx", "start.ts", "--port", str(self.port), "--cdd-home", os.environ[CDD_HOME_ENV]]
-        self._app = subprocess.Popen(command, cwd=_APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False)
-        self._wait_until_started()
+        self.port = free_page_port()
+        self._app = master_app(self.port)
+        page_started(self.port)
         self._playwright = sync_playwright().start()
         self.browser = self._playwright.chromium.launch()
 
@@ -79,14 +94,6 @@ class GuidancePageStack:
         _git(self.repository, "worktree", "add", "-b", GRAPH_FIXES, str(self.worktree))
         write_story_map(self.worktree, GRAPH_FIXES)
         write_graph_fixes(self.repository, self.worktree)
-
-    def _wait_until_started(self) -> None:
-        deadline = time.monotonic() + _STARTS_WITHIN_SECONDS
-        while time.monotonic() < deadline:
-            if not _is_free(self.port) and not _is_free(self.port - _WEB_BELOW_PAGE):
-                return
-            time.sleep(0.25)
-        raise TimeoutError(f"the master app did not answer on port {self.port} within {_STARTS_WITHIN_SECONDS} s")
 
     def open(self) -> Page:
         """A new page on graph-fixes' checkout, once its panel shows the session open there."""

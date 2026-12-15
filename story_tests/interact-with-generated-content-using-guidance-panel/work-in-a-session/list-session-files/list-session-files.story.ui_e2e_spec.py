@@ -14,14 +14,12 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from files_app_browser import (
-    CODE_FIDELITIES,
     DESIGN_REVIEW,
     DIAGRAM,
     PLAIN_MAP,
     PLAIN_SKETCH,
     PLAIN_WORK,
     SHOWN_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     WHITEBOARD,
     FilesStack,
     folders_opened_to,
@@ -44,7 +42,7 @@ with description("Story: List Session Files") as self:
 
         with context("Scenario: List the files again on each press"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 listed(self.page, BOARD_CODE)
                 (self.stack.project / BOARD_CODE).rename(self.stack.project / RENAMED_BOARD)
                 listed(self.page, RENAMED_BOARD)
@@ -68,7 +66,7 @@ with description("Story: List Session Files") as self:
 
         with context("Scenario: List all session files, then this session's, Example: another project"):
             with before.all:
-                self.page = self.stack.open(DESIGN_REVIEW, STORY_MAP_FIDELITIES)
+                self.page = self.stack.open(DESIGN_REVIEW)
                 listed(self.page, DIAGRAM)
 
             with after.all:
@@ -92,7 +90,7 @@ with description("Story: List Session Files") as self:
 
         with context("Scenario: List this session's own files in a folder with no git, Example: a plain folder"):
             with before.all:
-                self.page = self.stack.open(PLAIN_WORK, STORY_MAP_FIDELITIES)
+                self.page = self.stack.open(PLAIN_WORK)
                 self.page.get_by_role("button", name="This session", exact=True).click()
                 folders_opened_to(self.page, PLAIN_SKETCH)
                 self.page.locator(f'button.file-entry[title="{PLAIN_SKETCH}"]').wait_for(timeout=SHOWN_MILLISECONDS)

@@ -12,7 +12,6 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 from files_app_browser import (
     GRAPH_READ_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     STORY_REVIEW,
     FilesStack,
     graph_view,
@@ -40,7 +39,7 @@ with description("Story: See Rules Under Node") as self:
     with context("Given the Files app shows story-review's graph, whose story map holds Process Ticket Archive, Handle Ticket Deletion and Delete Ticket"):
         with context("Scenario: The Violations switch keeps only nodes that break a rule"):
             with before.all:
-                self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
+                self.page = self.stack.open(STORY_REVIEW)
                 markdown_shown(self.page)
                 graph_view(self.page)
                 self.page.locator(".graph-filters-toggle").click()

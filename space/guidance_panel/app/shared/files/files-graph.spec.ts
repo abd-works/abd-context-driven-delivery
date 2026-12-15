@@ -14,8 +14,8 @@ import { NO_CHOICES, NO_FILTER } from '../filter/filter-selection'
 
 import { isFailing, ruleTitleOf } from './files-graph'
 import { FilesGraphView } from '../../file-explorer/files-graph-view'
-import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
+import { linkTo, openedInPanel } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
 import { PageLook } from '../page-look'
 
@@ -254,7 +254,7 @@ class FakeFilesServer implements CddApi {
   }
 }
 
-const LINK = '?files=checkout-flow&fidelity=stories-story-map,clean-engineering-code&chat=chat-1'
+const LINK = '?chat=chat-1'
 
 async function settled(): Promise<void> {
   for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setTimeout(resolve, 0))
@@ -263,8 +263,8 @@ async function settled(): Promise<void> {
 // The page as the person finds it once it opened, following the session's selection, its files listed in All session
 // files.
 async function opened(server = new FakeFilesServer()): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
-  const page = new FilesPage(server, new FilesLink(LINK))
-  const stop = page.start()
+  const page = new FilesPage(server, linkTo('checkout-flow', LINK))
+  const stop = openedInPanel(page)
   await settled()
   page.showScope('all')
   await settled()
@@ -328,8 +328,8 @@ describe('Switch Files App To Graph View', () => {
 describe('Filter Graph Like The File List', () => {
   describe('with Stories and Clean Engineering on', () => {
     it('should hold only the Stories tree once the Person turns Clean Engineering off', async () => {
-      const { page, stop } = await showingGraph()
-      await page.guidance.toggle('practice', 'clean_engineering')
+      const { page, server, stop } = await showingGraph()
+      server.toggle('practice', 'clean_engineering')
       // The session answers the files again for the selection the press leaves, then the graph is read for them.
       await settled()
       await settled()
@@ -338,8 +338,8 @@ describe('Filter Graph Like The File List', () => {
     })
 
     it('should list only story-map.md when switched back to the files', async () => {
-      const { page, stop } = await showingGraph()
-      await page.guidance.toggle('practice', 'clean_engineering')
+      const { page, server, stop } = await showingGraph()
+      server.toggle('practice', 'clean_engineering')
       await settled()
       await settled()
       page.fileBar.show('list')

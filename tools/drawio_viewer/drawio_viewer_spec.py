@@ -1,6 +1,6 @@
 """Mamba spec for the links of a diagram the draw.io viewer shows. Reported 2026-11-26: a story's link in the story map
 showed "not found" at 127.0.0.1:8791/story_tests/..., since the browser read the link against the viewer. The viewer
-now sends a link to a file through the Files server, and writes it back as it was when the diagram is saved."""
+now sends a link to a file through the guidance page, and writes it back as it was when the diagram is saved."""
 
 import html
 import sys
@@ -29,15 +29,15 @@ def _link_of(xml: str, cell: str) -> str:
 
 with description("a diagram opened in the draw.io viewer") as self:
     with before.each:
-        self.links = DiagramLinks("C:/dev/shop/.context/story-map.drawio", DiagramOpening("http://127.0.0.1:8783", "C:/dev/shop", "chat-1", "ui-fixes"))
-        self.shown = self.links.sent_through_files(DIAGRAM)
+        self.links = DiagramLinks("C:/dev/shop/.context/story-map.drawio", DiagramOpening("http://localhost:5173", "C:/dev/shop", "chat-1", "ui-fixes"))
+        self.shown = self.links.sent_through_page(DIAGRAM)
 
     with context("with a link to a story file beside it"):
         with before.each:
             self.sent = urllib.parse.urlparse(_link_of(self.shown, "1"))
 
-        with it("should send the link to the Files server's draw.io link route"):
-            expect(f"{self.sent.scheme}://{self.sent.netloc}{self.sent.path}").to(equal("http://127.0.0.1:8783/api/drawio/link"))
+        with it("should send the link to the guidance page's draw.io link route"):
+            expect(f"{self.sent.scheme}://{self.sent.netloc}{self.sent.path}").to(equal("http://localhost:5173/api/drawio/link"))
 
         with it("should carry the link as the diagram holds it, with the diagram, project, chat and ticket"):
             query = {key: values[0] for key, values in urllib.parse.parse_qs(self.sent.query).items()}
@@ -60,7 +60,12 @@ with description("a diagram opened in the draw.io viewer") as self:
         with it("should write every link back exactly as the diagram held it"):
             expect(links_written_back(self.shown)).to(equal(DIAGRAM))
 
+    with context("that is saved after the page was opened at its other address, 127.0.0.1"):
+        with it("should write every link back exactly as the diagram held it"):
+            shown = DiagramLinks("C:/dev/shop/.context/story-map.drawio", DiagramOpening("http://127.0.0.1:5173", "C:/dev/shop")).sent_through_page(DIAGRAM)
+            expect(links_written_back(shown)).to(equal(DIAGRAM))
+
     with context("opened by hand, with no chat or ticket named"):
         with it("should send the link without them"):
-            shown = DiagramLinks("C:/dev/shop/.context/story-map.drawio", DiagramOpening("http://127.0.0.1:8783", "C:/dev/shop")).sent_through_files(DIAGRAM)
+            shown = DiagramLinks("C:/dev/shop/.context/story-map.drawio", DiagramOpening("http://localhost:5173", "C:/dev/shop")).sent_through_page(DIAGRAM)
             expect(sorted(urllib.parse.parse_qs(urllib.parse.urlparse(_link_of(shown, "1")).query))).to(equal(["diagram", "link", "project"]))

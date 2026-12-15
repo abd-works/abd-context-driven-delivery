@@ -32,7 +32,7 @@ const LOOKS = {
 
 
 // Each part is its icon alone, coloured by how it stands. The surface has no tooltip, so hovering the icon reveals a card
-// above it with the part's name and state, Files: running :8783, right-aligned so it stays inside the chat. An app's icon
+// above it with the part's name and state, Graph: running :5173, right-aligned so it stays inside the chat. An app's icon
 // is a Button, a press readying the app and opening it in the side panel; a Button holds only strings and Text, so the
 // card sits beside it in the part's Box, never inside it.
 function PartView({ Box, Button, Text }: ElementTable, part: Part, actions: Actions) {

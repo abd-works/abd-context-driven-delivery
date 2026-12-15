@@ -7,7 +7,7 @@ The viewer keeps no state of its own: the files open are its *Pane*'s open nodes
 - **Seam (terms):** ContentViewerApp, ContentViewerView, NodeCalloutView
 - **Dependencies (one-way):** harness/panes, harness/graph, space/session, space/session/files, space/session/comments
 
-Sources / context: the Increment 3 sketch, `.context/main-sketch.md` (content_viewer), and the stories Read Files In Content Viewer in `.context/story-map.md`. Taken out of `harness/files_app/app`, where the Content Viewer is part of the Files app today.
+Sources / context: the Increment 3 sketch, `.context/main-sketch.md` (content_viewer), and the stories Read Files In Content Viewer in `.context/story-map.md`. Built in the master app, `space/guidance_panel/app/content-viewer`.
 
 ## Constraint
 

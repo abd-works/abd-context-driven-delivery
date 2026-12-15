@@ -7,7 +7,6 @@ Scenarios: read_files_in_source_view_story.test.md, in read-files-in-source-view
 import json
 import sys
 import time
-import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
@@ -15,7 +14,6 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 from files_app_browser import (
-    CODE_FIDELITIES,
     NBSP,
     README,
     README_TEXT,
@@ -49,8 +47,7 @@ def _opened_on(stack, path: str, asked: list):
     the file it posts asks for its folds, in the order posted."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
     page.on("request", lambda request: asked.append(json.loads(request.post_data or "{}").get("folds")) if request.method == "POST" and request.url.endswith("/file") else None)
-    query = urllib.parse.urlencode({"files": CHECKOUT_FLOW.name, "fidelity": CODE_FIDELITIES, "project": str(stack.project), "file": path})
-    page.goto(f"http://127.0.0.1:{stack.port}/?{query}")
+    page.goto(stack.address(CHECKOUT_FLOW.name, file=path))
     return page
 
 
@@ -65,7 +62,7 @@ with description("Story: View File In Source View") as self:
 
         with context("Scenario: Say so when a listed file is gone"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 entry = listed(self.page, BOARD_CODE)
                 (self.stack.project / BOARD_CODE).unlink()
                 entry.click()
@@ -84,7 +81,7 @@ with description("Story: View File In Source View") as self:
         with context("Scenario: Refuse a file longer than the viewer shows"):
             with before.all:
                 (self.stack.project / LONG_CODE).write_text(LONG_TEXT, encoding="utf-8")
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 listed(self.page, LONG_CODE).click()
                 self.said = problem_said(self.page)
 
@@ -165,7 +162,7 @@ with description("Story: View File In Source View") as self:
 
         with context("Scenario: Show a code file in the viewer with its lines numbered, Example: another project"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 listed(self.page, TICKET_CODE).click()
                 self.page.locator(f'section.open-file[aria-label="{TICKET_CODE}"] .view-lines .view-line').first.wait_for(timeout=SHOWN_MILLISECONDS)
 

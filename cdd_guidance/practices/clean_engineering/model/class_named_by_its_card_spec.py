@@ -423,7 +423,7 @@ with description("a class with a card, while a spec beside its code has a privat
 # code's docstring are two texts, each written for its own reader.
 _DOCUMENTED_CODE = {_CODE: 'class Queue:\n    """Hold the cards a chat queued."""\n\n    def show(self) -> "Queue":\n        return self\n'}
 # Card 0b5d20ce528c: a card may write its description as `- ` bullets, each with its `  - ->` calls under it, as
-# harness/files_app/.context/files-app-model.md does; the card's read takes them all as the description, so an edit of
+# space/guidance_panel/.context/files-app-model.md does; the card's read takes them all as the description, so an edit of
 # the description writes over them all.
 _BULLETED_MODEL = {_MODEL: (
     "# tools\n\n## Queue\n\n- The work a chat has queued.\n- `show()` shows it to the person.\n  - -> Chat.show\n\n------\n----\n+ show(): Queue\n\n"

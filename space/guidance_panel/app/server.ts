@@ -23,6 +23,7 @@ import { DrawioViewer } from './server/drawio-viewer';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
 import { isFromThisMachine } from './server/this-machine';
+import { DRAWIO_PORT } from './shared/files/files-paths';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = process.env.PYTHON || 'python';
@@ -111,7 +112,7 @@ app.post(`${API_ROOT}/explorer/choose-folder`, async (request, response) => {
 
 const explorerUi = process.env.EXPLORER_UI_URL || `http://localhost:${ports.app[0]}`;
 const port = Number(process.env.PORT || ports.web[0]);
-serveFiles(app, { projects, drawio: new DrawioViewer(repository, python), opener: explorerUi, pageFiles: new PageFiles(express.static) });
+serveFiles(app, { projects, drawio: new DrawioViewer(repository, python, process.env.DRAWIO_PORT ? Number(process.env.DRAWIO_PORT) : DRAWIO_PORT), opener: explorerUi, pageFiles: new PageFiles(express.static) });
 
 app.get('/', (_request, response) => {
   response.redirect(302, explorerUi);

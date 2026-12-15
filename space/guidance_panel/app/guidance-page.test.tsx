@@ -248,6 +248,45 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
     expect([within(explorer()).queryByTitle('docs/order.md') !== null, within(viewer()).getByText('Choose a file.').textContent, asked('/file')]).toEqual([true, 'Choose a file.', []]);
   });
 
+  describe('by a link naming main, the two panes and a file', () => {
+    beforeEach(() => {
+      for (const pane of server.panes) pane.is_on = pane.kind === 'knowledge-graph';
+      window.history.replaceState(null, '', `/?project=${WORKTREE}&session=main&panes=file-explorer,content-viewer&file=docs/shipping.md`);
+    });
+
+    it('should turn both panes on and open the file in the Content Viewer', async () => {
+      await openPage();
+      expect(await within(await screen.findByRole('region', { name: 'Content Viewer' })).findByRole('heading', { name: 'What docs/shipping.md says' })).toBeTruthy();
+      expect([paneSwitch('File Explorer'), paneSwitch('Content Viewer'), paneSwitch('Knowledge Graph')].map((pane) => pane.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    });
+
+    it('should open main, though the checkout has another session open', async () => {
+      await openPage();
+      expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('main');
+    });
+
+    it('should ask for the session and the panes once, so a reload keeps what the person left', async () => {
+      await openPage();
+      await within(await screen.findByRole('region', { name: 'Content Viewer' })).findByRole('heading', { name: 'What docs/shipping.md says' });
+      const address = new URLSearchParams(window.location.search);
+      expect([address.get('project'), address.get('session'), address.get('panes')]).toEqual([REPOSITORY, null, null]);
+    });
+
+    it('should forget the file once the person opens another session', async () => {
+      await openPage();
+      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Session' }), 'graph-fixes');
+      expect(new URLSearchParams(window.location.search).get('file')).toBeNull();
+    });
+  });
+
+  it('should open the session of the checkout when the one its link names is not there, saying so', async () => {
+    server.failing.set('/sessions/open', 'no session is called gone');
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&session=gone`);
+    await openPage();
+    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('graph-fixes');
+    expect(panel().textContent).toContain('no session is called gone');
+  });
+
   it('should list every file while the files of the selection are still being worked out', async () => {
     server.held.set('/ticket/graph-fixes/files-under-workpath', new Promise(() => undefined));
     await openAsList();

@@ -16,10 +16,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
-- [practice](../../../harness/files_app/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
+- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
+- [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -62,8 +62,8 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 *Given* checkout-flow's Discovery stage holds the fidelities stories-story-map and ddd-bounded-context
 *And* checkout-flow is assigned the chat *checkout-chat*
 *When* the Person opens the stage's files from *checkout-chat*'s chat bar
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens beside the chat, naming checkout-flow and *checkout-chat*
-*And* its link names both fidelities, stories-story-map and ddd-bounded-context, the [practice](../../../harness/files_app/.context/files-app-model.md#session-practicesessionoutput-python-spacesession) turned off among them
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens beside the chat, naming checkout-flow and *checkout-chat*
+*And* its link names both fidelities, stories-story-map and ddd-bounded-context, the [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession) turned off among them
 *And* the chat bar draws no file, and no diagram is read into the chat
 *And* the Person can Toggle Practice In Files App there
 
@@ -73,7 +73,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 *Given* checkout-flow's session folder *.sessions/checkout-flow* holds *session.log* and a handoff
 *When* the Person opens the session's folder from *checkout-chat*'s chat bar
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens on *.sessions/checkout-flow*, listing *session.log* and the handoff
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens on *.sessions/checkout-flow*, listing *session.log* and the handoff
 
 #### Scenario: Leave out what a change to session.json leaves beside it
 
@@ -106,14 +106,14 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 *And* the story *Open Story UI* has its acceptance test at *move-work-forward-from-chat-bar/open_story_ui_story.test.py*
 *When* the Person opens the acceptance-test link of *Open Story UI* there
 *Then* *checkout-chat* gets an open_file naming *move-work-forward-from-chat-bar/open_story_ui_story.test.py*
-*And* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens on checkout-flow's session folder with *open_story_ui_story.test.py* open
+*And* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens on checkout-flow's session folder with *open_story_ui_story.test.py* open
 *But* the Story UI editor opens no file of its own
 
 ## Story: List Files The Link Names
 
 #### Scenario: List each file once, without reading the board
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map, whose files are *story-map.md* and *story-map.drawio*
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map, whose files are *story-map.md* and *story-map.drawio*
 *When* the Files app opens
 *Then* it lists *story-map.md* and *story-map.drawio*, each once
 *And* opens *story-map.md*, the first file that is not a diagram
@@ -122,7 +122,7 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 #### Scenario: List a file not generated yet, which cannot be opened
 
 *Given* stories-story-map declares *story-map.md*, which is not on disk yet
-*When* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens
+*When* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
 *Then* it lists *story-map.md* as not generated yet
 *And* the Person cannot open it
 
@@ -131,7 +131,7 @@ Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The
 Found on 2026-11-19 (exploratory testing, pixel-02): git writes such a name in quotes with octal escapes unless asked for NUL-ended entries, so the file was dropped from the list and from the branch's changed files, with no word that a file was left out. Acceptance tests: `harness/git/git_spec.py` for the reading of git's listing; `space/session/files/session_files_heavy_spec.py` and `space/repo/repo_heavy_spec.py` on a real git repository.
 
 *Given* checkout-flow's branch committed *src/ünïcödé_日本.py* in a git project
-*When* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) lists every file under the session's root
+*When* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) lists every file under the session's root
 *Then* it lists *src/ünïcödé_日本.py* by the name it has on disk
 *And* the files the session's branch changed name it the same way
 
@@ -139,7 +139,7 @@ Found on 2026-11-19 (exploratory testing, pixel-02): git writes such a name in q
 
 Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd server was not connected because `python.exe` was not found, which sent the person to repair a Python and a cdd server that were both fine. Acceptance tests: `harness/files_app/app/files-server.spec.ts` for the Files server and `space/guidance_panel/app/server/cdd-connection.spec.ts` for every other page's connection; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names a project folder that is not there, such as a ticket's worktree removed while its Files tab stayed open
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names a project folder that is not there, such as a ticket's worktree removed while its Files tab stayed open
 *When* the Files app opens
 *Then* it says the files did not list because that project folder is not there, naming the folder
 *But* the page holds no word of Python or of the cdd server
@@ -150,7 +150,7 @@ Requested (the person, 2026-11-15): the app's browser pane opens no tab of its o
 
 #### Scenario: Open a diagram beside the file list
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.drawio*
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.drawio*
 *When* the Person opens *story-map.drawio*
 *Then* the draw.io editor shows *story-map.drawio* in the Files app's file view
 *And* the file list still shows beside it
@@ -161,7 +161,7 @@ Requested (the person, 2026-11-15): the app's browser pane opens no tab of its o
 
 Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: when a call fails, the page shows the person what failed instead of an empty view.
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.drawio*
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.drawio*
 *But* the draw.io viewer does not start
 *When* the Person opens *story-map.drawio*
 *Then* the file view says *story-map.drawio did not open in the draw.io viewer*, with the reason
@@ -169,7 +169,7 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 
 #### Scenario: Open another project's diagram from the project the Files app is opened on
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*  
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*  
   *And* the draw.io viewer is already running from a folder of its own, which holds no *story-map.drawio*
 *When* the Person opens *story-map.drawio*
 *Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on  
@@ -181,7 +181,7 @@ Requested (the person, 2026-11-15): "add right click to file and folder -> open 
 
 #### Scenario: Show a file in the system's file browser
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.md*
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.md*
 *When* the Person right-clicks *story-map.md*
 *Then* a menu shows where the Person clicked, its one choice named for the system: *Open in Explorer* on Windows, *Reveal in Finder* on a Mac, *Open in file manager* elsewhere
 *When* the Person chooses it
@@ -208,7 +208,7 @@ Requested (the person, 2026-11-14): "expand collapse file bar with buttons to sw
 
 #### Scenario: Collapse the file bar to give the open file the page
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) lists *story-map.md* and *src/checkout/order.py*, with *order.py* open
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filebar-filesfile-barts) lists *story-map.md* and *src/checkout/order.py*, with *order.py* open
 *When* the Person collapses the file bar
 *Then* the file bar shows only its buttons, and *order.py* takes the page's width
 *When* the Person expands the file bar
@@ -216,7 +216,7 @@ Requested (the person, 2026-11-14): "expand collapse file bar with buttons to sw
 
 #### Scenario: Show the files in their folders, the open file's folder open
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) lists *.context/story-map.md*, *src/checkout/order.py* and *src/checkout/cart.py*, with *order.py* open
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filebar-filesfile-barts) lists *.context/story-map.md*, *src/checkout/order.py* and *src/checkout/cart.py*, with *order.py* open
 *When* the Person shows the file bar as folders
 *Then* the file bar shows the folders *.context* and *src/checkout*
 *And* *src/checkout* is open, showing *cart.py* and *order.py*
@@ -228,7 +228,7 @@ Requested (the person, 2026-11-14): "expand collapse file bar with buttons to sw
 
 Requested (the person, 2026-11-15): "keep folder the default view and not reset it every time we change a filter".
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) shows its files as folders, its default, *.context* open
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filebar-filesfile-barts) shows its files as folders, its default, *.context* open
 *When* the Person closes *.context*
 *Then* *.context* shows no file
 *When* a filter changes the files listed

@@ -7,8 +7,8 @@ import type { CddApi } from '@cdd/cdd-shared'
 import type { FileEntryData } from '@cdd/space/session/session'
 
 import { entryClassesOf, publishedOf, treeOf, type FileFolder } from './file-bar'
-import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
+import { linkTo, openedInPanel } from './panel-of-files'
 import { FILE_BAR_WIDTH } from './files-state'
 
 const STORY_MAP = '.context/story-map.md'
@@ -19,6 +19,9 @@ const SKETCH = '.context/checkout-flow-sketch.md'
 // The files of each fidelity the page asks for, as ticket.fidelity_files answers them.
 const byFidelity = (body: Record<string, unknown> | undefined, files: Record<string, FileEntryData[]>) =>
   Object.fromEntries(((body?.fidelities as string[] | undefined) ?? []).map(slug => [slug, files]))
+
+// The session's guidance selection, which covers the story map and never changes while the page shows.
+const selected = (path: string) => (path.endsWith('/guidance-selection') ? { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } : null)
 
 // Listed, and the session's own work exactly when the branch changed it, as the session answers a file in a repository.
 const entry = (path: string, is_changed = false): FileEntryData => ({ path, exists: true, is_changed, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_session_work: is_changed, hidden_by_formats: [] }) as FileEntryData
@@ -32,7 +35,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/show')) return { practices: {} } as Result
     const changed = (named: string) => entry(named, !this.unchanged.includes(named))
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [changed(STORY_MAP)], python: [changed(ORDER), changed(CART)] }) as Result
-    return null
+    return selected(path) as Result | null
   }
 }
 
@@ -46,14 +49,15 @@ class PlainFolderServer implements CddApi {
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
     if (path.endsWith('/files-under-workpath')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
-    return null
+    return selected(path) as Result | null
   }
 }
 
 // The page with its files listed and order.py open, listing This session, as the person finds it once they press it.
 async function pageWithOrderOpen(server: CddApi = new FakeFilesServer()): Promise<FilesPage> {
-  const page = new FilesPage(server, new FilesLink(`?files=checkout-flow&fidelity=stories-story-map&file=${ORDER}`))
-  page.start()()
+  const page = new FilesPage(server, linkTo('checkout-flow', `?file=${ORDER}`))
+  openedInPanel(page)()
+  await new Promise(resolve => setTimeout(resolve, 0))
   page.showScope('session')
   await new Promise(resolve => setTimeout(resolve, 0))
   return page
@@ -221,27 +225,27 @@ describe('List This Session Or All Session Files', () => {
 
   // The page draws what session.all_files decides, which lists every file whatever is selected (the person, 2026-12-05).
   it('should list in All files only the files the session says it shows', () => {
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+    const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
     page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
     expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
   })
 
   // Mockup saw All files say the branch changed none of the files while the session's 8,203 files were on their way (2026-12-11).
   it('should be reading every file in All files until the session answers', () => {
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
     page.store.change(() => ({ scope: 'everything', everyFile: null }))
     expect(page.fileBar.isReadingEveryFile).toBe(true)
   })
 
   it('should stop reading every file in All files once the session answers', () => {
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
     page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP)] }))
     expect(page.fileBar.isReadingEveryFile).toBe(false)
   })
 
   it('should keep a published design canvas in This session, which opens at its link', () => {
     const canvas = { path: 'design-canvas/version-1/project/canvas.json', exists: true, is_changed: false, link: 'https://claude.ai/artifact/canvas', published_kind: 'design canvas' } as FileEntryData
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=ux-front-end-code'))
+    const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
     page.store.change(() => ({ entries: [canvas, entry(CART)] }))
     expect(page.fileBar.entries).toEqual([canvas])
   })
@@ -268,8 +272,9 @@ describe('folder tree of the files', () => {
   })
 
   it('should open every folder down to the open file once shown as folders, a closed one included', async () => {
-    const page = new FilesPage(new NestedFilesServer(), new FilesLink(`?files=checkout-flow&fidelity=clean-engineering-code&file=src/checkout/order.py`))
-    page.start()()
+    const page = new FilesPage(new NestedFilesServer(), linkTo('checkout-flow', `?file=src/checkout/order.py`))
+    openedInPanel(page)()
+    await new Promise(resolve => setTimeout(resolve, 0))
     page.showScope('session')
     await new Promise(resolve => setTimeout(resolve, 0))
     page.fileBar.toggleFolder(folderShown(page, 'src/checkout')!)
@@ -290,7 +295,7 @@ describe('Keep Folders Open In Files App', () => {
 
   // A page listing a tree of top folders, .sessions and design, each holding folders of its own.
   function pageListing(paths: string[]): FilesPage {
-    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+    const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
     page.store.change(() => ({ scope: 'all', entries: paths.map(path => entry(path)) }))
     return page
   }
@@ -338,9 +343,10 @@ describe('Keep Folders Open In Files App', () => {
       })
     })
 
-    it('should open on All files', () => {
-      const opened = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
-      opened.start()()
+    it('should open on All files', async () => {
+      const opened = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
+      openedInPanel(opened)()
+      await new Promise(resolve => setTimeout(resolve, 0))
       expect(opened.state.scope).toBe('everything')
     })
 
@@ -454,6 +460,6 @@ class NestedFilesServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (path.endsWith('/show')) return { practices: {} } as Result
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { python: [entry('src/main.py', true), entry('src/checkout/order.py', true), entry('src/pay/card.py', true)] }) as Result
-    return null
+    return selected(path) as Result | null
   }
 }

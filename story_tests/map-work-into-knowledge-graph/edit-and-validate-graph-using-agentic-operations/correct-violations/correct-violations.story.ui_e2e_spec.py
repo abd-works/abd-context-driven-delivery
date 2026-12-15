@@ -33,9 +33,6 @@ from files_app_browser import (
 from harness.mcp.spec_support import SpecChat
 
 
-FIDELITIES = "stories-story-map"
-
-
 # Seed: the chat that opened the Files app, checked in with the cdd server as its chat bar checks in.
 REVIEW_CHAT = "review-chat"
 
@@ -46,8 +43,7 @@ STORY_NAME_RULE = "story-name-captures-system-mechanic"
 def opened_from_chat(stack: FilesStack):
     """The Files app on story-review's story map files, opened by review-chat."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": STORY_REVIEW, "fidelity": FIDELITIES, "project": str(stack.project), "chat": REVIEW_CHAT}
-    page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
+    page.goto(stack.address(STORY_REVIEW, chat=REVIEW_CHAT))
     return page
 
 
