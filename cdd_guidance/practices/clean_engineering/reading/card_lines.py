@@ -104,11 +104,12 @@ class CardLines:
 
     def _member_line(self, name: str, card: tuple[int, int], declared_as: str = "") -> int:
         """The line in the card that declares the member called name, as a property or an operation when declared_as says
-        so, since a class may hold one of each called `received`; a line that declares the other when none does, else
-        the card's heading."""
+        so, since a class may hold one of each called `received`; a line that declares the other when none does, then
+        one that writes a private member without its underscore (`- words(): int` for `_words`), else the card's
+        heading."""
         first, last = card
-        for shape in (declared_as, ""):
-            pattern = re.compile(_MEMBER_LINE.format(name=re.escape(name)) + shape)
+        for spelled, shape in ((name, declared_as), (name, ""), (name.lstrip("_") or name, declared_as), (name.lstrip("_") or name, "")):
+            pattern = re.compile(_MEMBER_LINE.format(name=re.escape(spelled)) + shape)
             line = next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), None)
             if line is not None:
                 return line

@@ -46,6 +46,8 @@ class Format(str):
     # Claude Whiteboard board's .whiteboard file, and a Claude Design canvas at the path its fidelity declares.
     _EXTENSIONS = {"claude_artifact": "whiteboard"}
     _NAMES_BY_EXTENSION = {extension: name for name, extension in _EXTENSIONS.items()}
+    # The other extensions a code format's files end in: a view in .tsx is TypeScript.
+    _OTHER_EXTENSIONS = {"tsx": "typescript", "mts": "typescript", "cts": "typescript", "jsx": "javascript", "mjs": "javascript", "cjs": "javascript"}
     # What the name of a file in a format ends with before its extension: a sketch is saved as orders-sketch.md.
     _FILE_NAME_ENDINGS = {"sketch": "-sketch"}
 
@@ -55,10 +57,10 @@ class Format(str):
 
     @classmethod
     def from_extension(cls, extension: str) -> Format:
-        """The format of a file with this extension, written with or without its dot: `.py` is `python`, and
-        `.whiteboard` is `claude_artifact`."""
+        """The format of a file with this extension, written with or without its dot: `.py` is `python`, `.tsx` is
+        `typescript`, and `.whiteboard` is `claude_artifact`."""
         folded = extension.lstrip(".").casefold()
-        return cls(cls._NAMES_BY_EXTENSION.get(folded, folded))
+        return cls(cls._OTHER_EXTENSIONS.get(folded) or cls._NAMES_BY_EXTENSION.get(folded, folded))
 
     @property
     def name(self) -> str:

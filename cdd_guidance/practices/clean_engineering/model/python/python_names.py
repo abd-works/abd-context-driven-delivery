@@ -19,6 +19,8 @@ _FUTURE = "__future__"
 _COPYING = ("dataclasses", "copy")
 _DECLARING = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _LITERALS = (ast.Constant, ast.JoinedStr, ast.List, ast.Tuple, ast.Dict, ast.Set, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+# The calls that take a class and the name of one of its members, as text: `patch.object(Line, "total")`.
+_NAMING_A_MEMBER = ("object", "getattr", "setattr", "hasattr", "delattr")
 _COMMENT = re.compile(r"\s+#[^'\"]*$")
 
 
@@ -41,11 +43,36 @@ class PythonNames(CodeNames):
     def members_named(self, name: str) -> set[CodePlace]:
         return {self._end_named(node) for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == name}
 
-    def arguments_building(self, class_name: str, files: set[str], field: str, is_constructed: bool) -> set[CodePlace]:
+    def _called(self, class_name: str, files: set[str]) -> tuple[set[str], set[CodePlace]]:
+        """Each name the file calls the class one of files declares or passes on as class_name by, and where it reaches
+        the class through a module."""
         imported = {each.local for each in self._imported_from(files) if each.name == class_name}
         starred = any(each.name == "*" for each in self._imported_from(files))
         called = imported | ({class_name} if starred or (self._is_one_of(files) and not self._binds(class_name)) else set())
-        reached = self.through_modules(class_name, files)
+        return called, self.through_modules(class_name, files)
+
+    def members_as_text(self, class_name: str, files: set[str], member: str) -> set[CodePlace]:
+        called, reached = self._called(class_name, files)
+        found: set[CodePlace] = set()
+        for node in self._nodes:
+            if isinstance(node, ast.Call) and len(node.args) > 1 and _last_name(node.func) in _NAMING_A_MEMBER:
+                owner, named = node.args[:2]
+                is_class = (isinstance(owner, ast.Name) and owner.id in called) or (isinstance(owner, ast.Attribute) and self._end_named(owner) in reached)
+                if is_class and isinstance(named, ast.Constant) and named.value == member:
+                    found.update(self._in_text(named, re.compile(rf"(?<!\w){re.escape(member)}(?!\w)")))
+        return found | self._at_paths(files, f"{class_name}.{member}", len(class_name) + 1)
+
+    def _at_paths(self, files: set[str], named: str, at: int = 0) -> set[CodePlace]:
+        """Where a string is the path of named, a class or a member of one, through a module one of files is, as a
+        patch writes it (`"billing.line.Line.total"`): the place at characters into named."""
+        modules = {_module_of(file) for file in files}
+        written = re.compile(rf"(?<=\.){re.escape(named)}(?!\w)")
+        texts = (node for node in self._nodes if isinstance(node, ast.Constant) and isinstance(node.value, str) and named in node.value)
+        meant = (node for node in texts if any(re.match(rf"{re.escape(module)}\.{re.escape(named)}(?:\.\w+)*$", node.value) for module in modules))
+        return {CodePlace(place.line, place.column + at) for node in meant for place in self._in_text(node, written)}
+
+    def arguments_building(self, class_name: str, files: set[str], field: str, is_constructed: bool) -> set[CodePlace]:
+        called, reached = self._called(class_name, files)
 
         def is_class(named: ast.expr) -> bool:
             return (isinstance(named, ast.Name) and named.id in called) or (isinstance(named, ast.Attribute) and self._end_named(named) in reached)
@@ -160,6 +187,9 @@ class PythonNames(CodeNames):
     def _binds(self, name: str) -> bool:
         return any((alias.asname or alias.name) == name for each in self._from_imports() for alias in each.names)
 
+    def _as_text(self, name: str, files: set[str]) -> set[CodePlace]:
+        return self._at_paths(files, name)
+
     def _uses(self, name: str) -> set[CodePlace]:
         named = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.Name) and node.id == name}
         written = re.compile(rf"(?<![\w.]){re.escape(name)}(?!\w)")
@@ -224,6 +254,15 @@ def _alone(body: list[ast.stmt], kept: ast.stmt | None) -> list[ast.stmt]:
 
 def _is_called(func: ast.expr, name: str) -> bool:
     return (func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")) == name
+
+
+def _last_name(func: ast.expr) -> str:
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+
+
+def _module_of(file: str) -> str:
+    """The module the file at that path from the project is, in dots: `billing.line` for `billing/line.py`."""
+    return file.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
 
 
 def _is_own_class(func: ast.expr) -> bool:

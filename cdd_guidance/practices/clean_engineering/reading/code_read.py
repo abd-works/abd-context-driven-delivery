@@ -681,9 +681,10 @@ class ClassJoins:
         self._join_concepts(relative, code, described, joined)
 
     def _join_member(self, relative: str, code: "Node", described: OoadClass, member: "Operation | Property", declared: "dict[str, Node]") -> "Node | None":
-        """The member both declare takes the document's place; one only the document declares is added under code.
-        The node that holds the member now; none for a member the read leaves out."""
-        held = declared.get(member.name) or self._constructor_named(member.name, described.name, declared)
+        """The member both declare takes the document's place, a private one the document writes without its underscore
+        (`+ words(): int` for `_words`) too, since the two have one path; one only the document declares is added under
+        code. The node that holds the member now; none for a member the read leaves out."""
+        held = declared.get(member.name) or self._constructor_named(member.name, described.name, declared) or declared.get(f"_{member.name}")
         if held is not None:
             start, end = member.source_lines if isinstance(member, Operation) else (member.line or 1, member.line or 1)
             held.written_at(Location(relative, start, end))

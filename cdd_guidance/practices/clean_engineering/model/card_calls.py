@@ -37,7 +37,8 @@ _LINEAGE = ("baseClass", "realizes")
 
 class CardCall(NamedTuple):
     """A place in a line of a card that names the member: the document, the line's number and text, where in the line,
-    the line its card is headed on, and the name of the member the line is written under."""
+    the line its card is headed on, the name of the member the line is written under, and the member's name as the line
+    spells it, `words` for a private `_words` on a card that writes no underscore."""
 
     document: Path
     at: int
@@ -45,6 +46,7 @@ class CardCall(NamedTuple):
     start: int
     heading: int
     under: str
+    name: str
 
 
 class CardCalls:
@@ -54,6 +56,7 @@ class CardCalls:
     def __init__(self, references: "ClassReferences", members: "list[Node]") -> None:
         self._references = references
         self._old = members[0].name
+        self._spellings = list(dict.fromkeys((self._old, self._old.lstrip("_") or self._old)))
         self._headings = CardHeadings(references)
         # The documents written, by their paths from the project, for the graph to read again.
         self.files_written: list[str] = []
@@ -64,7 +67,13 @@ class CardCalls:
         self._renamed_on = {id(each) for owner in (*owners, *references.nodes_named) for each in self._same_class(owner)}
         means = [(call, self._is_of_the_class(call)) for call in self._calls]
         self._meant = [call for call, is_meant in means if is_meant]
-        self._not_told = [call for call, is_meant in means if is_meant is None]
+        # The lines whose calls are of another class's member, by document.
+        self.others: dict[Path, set[int]] = {}
+        for call, is_meant in means:
+            if is_meant is False:
+                self.others.setdefault(call.document, set()).add(call.at)
+        # A public name of other objects is named of none of them, unless it is spelled as the member is.
+        self._not_told = [call for call, is_meant in means if is_meant is None and call.name == self._old]
 
     def renamed(self, new: str, are_written: bool = True) -> list[str]:
         """Write new at each call of one of the members; answer each other line that names the member on an object whose
@@ -76,8 +85,9 @@ class CardCalls:
             lines = written.setdefault(call.document, list(self._references.lines_now(call.document)))
             line = lines[call.at - 1]
             # From the last place of a line to its first, so a place written moves none still to be.
-            if line[: call.start + len(self._old)] == call.text[: call.start + len(self._old)]:
-                lines[call.at - 1] = f"{line[: call.start]}{new}{line[call.start + len(self._old) :]}"
+            end = call.start + len(call.name)
+            if line[:end] == call.text[:end]:
+                lines[call.at - 1] = f"{line[: call.start]}{new if call.name == self._old else new.lstrip('_')}{line[end:]}"
             else:
                 left.append(call)
         for document, lines in written.items():
@@ -90,7 +100,7 @@ class CardCalls:
 
     def _found(self) -> Iterator[CardCall]:
         """Each place of a call line that names old as a call, an operation's or a property's, and not in prose."""
-        naming = re.compile(rf"->.*(?<![\w$]){re.escape(self._old)}(?![\w$])")
+        naming = re.compile(rf"->.*(?<![\w$])(?:{'|'.join(map(re.escape, self._spellings))})(?![\w$])")
         for document in self._references.every_model_document:
             lines = self._references.document_lines(document)
             if not naming.search("".join(lines)):
@@ -100,26 +110,26 @@ class CardCalls:
                 if headed := _HEADING.match(text):
                     heading, under = at, ""
                 elif _CALL_LINE.match(text):
-                    for start in self._called_in(text.rstrip("\r\n")):
-                        yield CardCall(document, at, text.rstrip("\r\n"), start, heading, under)
+                    for start, name in self._called_in(text.rstrip("\r\n")):
+                        yield CardCall(document, at, text.rstrip("\r\n"), start, heading, under, name)
                 elif not headed and (member := _MEMBER.match(text)):
                     under = member["name"]
 
-    def _called_in(self, text: str) -> Iterator[int]:
+    def _called_in(self, text: str) -> Iterator[tuple[int, str]]:
         left = [found.span() for found in _TEXT_OR_TARGET.finditer(text)]
-        for found in re.finditer(rf"(?<![\w$]){re.escape(self._old)}(?![\w$])", text):
+        for found in re.finditer(rf"(?<![\w$])(?:{'|'.join(map(re.escape, self._spellings))})(?![\w$])", text):
             before, after = text[: found.start()], text[found.end() :]
             if any(start <= found.start() < end for start, end in left) or after.startswith("](") or before.endswith("["):
                 continue
             is_first = re.fullmatch(r"\s*->\s*|.*[,|]\s*", before) is not None and _is_outside_brackets(before)
             if before.endswith(".") or after.startswith("(") or is_first:
-                yield found.start()
+                yield found.start(), found.group()
 
     ## whose member a call names
 
     def _is_of_the_class(self, call: CardCall) -> bool | None:
         """Whether call is of one of the members; None when nothing says of what class the object it is made on is."""
-        before, after = call.text[: call.start], call.text[call.start + len(self._old) :]
+        before, after = call.text[: call.start], call.text[call.start + len(call.name) :]
         own = self._carded(call.document, call.heading)
         if not before.endswith("."):
             if not after.startswith("(") and not _ENDS_A_CALL.match(after) or not _STARTS_A_CALL.search(before):
@@ -134,6 +144,8 @@ class CardCalls:
         """Whether the member an object of one of classes answers to is one of the members."""
         if classes.are_not_told:
             return None
+        if call.name != self._old and any(member.name == call.name for each in classes.nodes for member in self._members_of(each)):
+            return False
         said = {self._is_renamed_on(each) for each in classes.nodes}
         if classes.is_collection:
             return None if said - {False} else False

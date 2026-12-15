@@ -106,6 +106,11 @@ class CodeNames:
         its arguments in order."""
         return set()
 
+    def members_as_text(self, class_name: str, files: set[str], member: str) -> set[CodePlace]:
+        """Where a string names member of the class one of files declares or passes on as class_name: beside the class in
+        a call, `patch.object(Line, "total")`, or at the end of its path; none in a brace language."""
+        return set()
+
     def copies_giving(self, field: str) -> set[CopiedObject]:
         """Each copy of an object the code makes with another value of field; none in a script, which has no such call."""
         return set()
@@ -174,7 +179,7 @@ class CodeNames:
         on on_lines alone, the lines the graph says name the class."""
         imported = self._imported_from(files)
         places = {each.place for each in imported if each.name == old and each.place is not None}
-        places |= self.through_modules(old, files)
+        places |= self.through_modules(old, files) | self._as_text(old, files)
         if self._brings_in(old, imported) or (self._is_one_of(files) and not self._binds(old)):
             places |= self._uses(old)
         elif not self._binds(old):
@@ -210,6 +215,10 @@ class CodeNames:
     def _binds(self, name: str) -> bool:
         """Whether an import of the file calls something name, from whatever file."""
         return any(each.local == name for statement in self._statements() for each in self._names_of(statement))
+
+    def _as_text(self, name: str, files: set[str]) -> set[CodePlace]:
+        """Where a string is the path of the class name through a module one of files is; none in a brace language."""
+        return set()
 
     def _uses(self, name: str) -> set[CodePlace]:
         """Where the code names the class name outside the imports that name its file, but for the key of an object."""

@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile
+from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
 
 # The causes of a call the read cannot join, each kept on the class as its own fact (``UNRESOLVED_CALLS_FACTS``).
 ON_OUTSIDE_OBJECTS = "on_outside_objects"
@@ -111,8 +112,10 @@ class OutsideImports:
         self._in_code: dict[str, bool] = {}
 
     def names_of(self, relative: str, text: str, is_script: bool) -> frozenset[str]:
-        """The names the file at relative, from the source root, whose text is text, imports from outside the code."""
-        return self._kept(relative, text, is_script).names
+        """The names the file at relative, from the source root, whose text is text, imports from outside the code. A module
+        a script imports by a path alias of its project's config is one of the code."""
+        aliases = tuple(path_aliases(self._root() / relative, self._root()).items()) if is_script else ()
+        return self._kept(relative, text, is_script, aliases).names
 
     def forget_reaching(self, paths: Iterable[Path] | None) -> None:
         """Forget the names of each file that imports, from outside the code, a Python module one of paths may be or
@@ -129,11 +132,11 @@ class OutsideImports:
             for module in [module for module in list(self._in_code) if any(_reaches(module, each) for each in named)]:
                 self._in_code.pop(module, None)
 
-    def _imported(self, text: str, _relative: str, is_script: bool) -> _Imported:
+    def _imported(self, text: str, _relative: str, is_script: bool, aliases: tuple[tuple[str, str], ...]) -> _Imported:
         if is_script:
             names = frozenset(
                 found.group(1)
-                for imported in _SCRIPT_IMPORT.finditer(text) if not imported.group(2).startswith((".", "@cdd/"))
+                for imported in _SCRIPT_IMPORT.finditer(text) if not imported.group(2).startswith((".", "@cdd/")) and aliased(imported.group(2), dict(aliases)) is None
                 for found in _SCRIPT_NAME.finditer(imported.group(1).replace("{", ",").replace("*", ","))
             )
             return _Imported(names, frozenset())

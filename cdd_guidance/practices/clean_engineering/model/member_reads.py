@@ -225,8 +225,10 @@ class MemberReads:
         return self._scopes[key]
 
     def _caller_at(self, line: int) -> "Node | None":
-        """The operation or property the line is in, the innermost when one is in another."""
-        return max((node for node in self._callers if node.source.start_line <= line <= node.source.end_line), key=lambda node: node.source.start_line, default=None)
+        """The operation the line is in, the innermost when one is in another, else the property it declares. A field the
+        constructor assigns is a property at that line, whose own code names no parameter of the constructor."""
+        around = [node for node in self._callers if node.source.start_line <= line <= node.source.end_line]
+        return max(around, key=lambda node: (node.type == "Operation", node.source.start_line), default=None)
 
     def _class_around(self, line: int) -> "Node | None":
         return max((node for node in self._classes if node.source.start_line <= line <= node.source.end_line), key=lambda node: node.source.start_line, default=None)

@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLine
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ScriptImports
-from cdd_guidance.practices.source_code.script_imports import path_aliases
+from cdd_guidance.practices.source_code.script_paths import path_aliases
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -747,6 +747,12 @@ class CodeFileAsRead:
 
     def _owner_of(self, member: Operation | Property) -> OoadClass:
         return next(oclass for oclass in self._classes if any(member is each for each in self._members_of(oclass)))
+
+    def shares_a_line(self, name: str) -> bool:
+        """Whether two members of the class called name stand on one line, as a script's constructor and each field one of
+        its parameters declares do, where ``part_at_line`` tells only the first."""
+        lines = [self._line_of(each) for oclass in self._classes if oclass.name == name for each in self._members_of(oclass)]
+        return len(set(lines)) < len(lines)
 
     def _line_of(self, member: Operation | Property) -> int:
         """The line a read places member at: an operation's first line, a field's own."""

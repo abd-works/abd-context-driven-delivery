@@ -73,6 +73,8 @@ class CardReferences:
         written: dict[Path, list[str]] = {}
         reworded: dict[Path, dict[int, str]] = self._own_heading_named(new) if are_written else {}
         left, cards = [], set()
+        # The lines that mean another class, by document.
+        self.others: dict[Path, set[int]] = {}
         for line in list(self._lines()):
             means = self._means_the_class(line)
             if means and are_written:
@@ -84,6 +86,8 @@ class CardReferences:
                     reworded.setdefault(line.document, {})[line.at] = lines[line.at - 1]
             elif means is not False:
                 left.append(f"{self._references.relative(line.document)} line {line.at}: {line.text.strip()}")
+            else:
+                self.others.setdefault(line.document, set()).add(line.at)
         for document, lines in (self._headings.followed(reworded, written, Called(self._own_heading, self._old, new)) if reworded else {}).items():
             # Read again first when another hand changed it, which leaves its links where they stand on their lines.
             self._references.lines_now(document)

@@ -36,15 +36,16 @@ from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
-from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
+from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
+from cdd_guidance.practices.clean_engineering.model.names_left import NamesLeft
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.source_code import ClassReference, ScriptImports
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, ClassReference, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES, ClassSourceFacts
 from cdd_guidance.practices.clean_engineering.model.type_refs import domain_type_names
 
@@ -371,20 +372,23 @@ class OoadClass(OoadNode):
         extends or that extends it, has is refused (*MemberNotRenamable*)."""
         held = self._member_at(member)
         self.member_edits.refused_if_name_taken(held, name)
+        references = self.references
         # Found before any line is written, by the members as the code still names them.
-        callers, old = self.references.callers_of(self._in_code(held), name), held.name
+        callers, old = references.callers_of(self._in_code(held), name), held.name
         overrides = callers.overrides.members[1:] if callers is not None else []
         if callers is not None:
             self.member_edits.refused_if_overrides_taken(callers.overrides, name)
-        cards = CardCalls(self.references, [held, *(each for each in (callers.overrides.members if callers is not None else []) if each is not held)])
+        cards = CardCalls(references, [held, *(each for each in (callers.overrides.members if callers is not None else []) if each is not held)])
+        names_left = self._names_to_find(references, old, callers, cards)
         # By the class that declares each, since a file read again as the callers are written replaces the nodes.
         self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
         renamed = self._member_rendered("rename_member", member=member, name=name)
         if Format(self.lines_format).is_code or overrides:
-            self._read_once_written(self.references.callers_renamed(callers, old, name))
+            self._read_once_written(references.callers_renamed(callers, old, name))
         self._cards_left_naming = cards.renamed(name, self._writes_cards)
         self._read_once_written(cards.files_written)
         renamed._calls_left_alone = callers.left_alone if callers is not None else []
+        renamed._names_left = names_left
         return renamed
 
     @persisted
@@ -392,6 +396,13 @@ class OoadClass(OoadNode):
         """Call the member at member, its path as the knowledge graph holds it, name, as the member it overrides, or that
         overrides it, was just renamed with the callers of both (``rename_member``); answer the class."""
         return self._member_rendered("rename_override", member=member, name=name)
+
+    def names_left_found(self) -> None:
+        """Find where the name a rename of this class or of a member took away is still written, once everything the
+        rename writes is (``mentions_left``)."""
+        left = self.__dict__.pop("_names_left", None)
+        if left is not None:
+            self._mentions_left = left.told([*self.calls_left_alone, *self.cards_left_alone])
 
     def overrides_renamed(self, name: str) -> None:
         """Rename the members just renamed here overrides or is overridden by, each an edit of its own class; then have
@@ -434,9 +445,21 @@ class OoadClass(OoadNode):
         each call of it on a card whose class the card does not say. Empty when the edit left none."""
         return self.__dict__.get("_cards_left_alone", [])
 
+    @property
+    @data_field
+    def mentions_left(self) -> list[str]:
+        """After the class or a member is renamed, each code file, under any ending, and each markdown document that
+        names the class or its module and still writes the old name, with its lines and the first of them, such as
+        `desk/use.py lines 4, 9: getattr(line, "total")`, but for those ``calls_left_alone`` and ``cards_left_alone``
+        tell and those that mean another class. Look at each and write the new name where it means this class; the files
+        where the name is a word of a sentence alone come last. A script project's config that could not be read is
+        named first, since no import through its aliases was followed. Empty after any other edit."""
+        return self.__dict__.get("_mentions_left", [])
+
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which other cards of the class it left as they were
-        (``cards_left_alone``)."""
+        (``cards_left_alone``), and where a rename of the class left its name (``mentions_left``)."""
+        names_left = NamesLeft(self.references, change.node_name, [change.node_name], {}) if change.operation == "rename" and not replaying else None
         if change.operation in ("rename", "rename_member"):
             self._cards_linked()
         # The other card still lists a member the edit names by the name it has before the edit, and is the class's until
@@ -452,13 +475,20 @@ class OoadClass(OoadNode):
         edited = self._edited
         if is_told and isinstance(edited, OoadClass):
             edited._cards_left_alone = [*other_cards, *(line for node in {id(self): self, id(edited): edited}.values() for line in node.__dict__.pop("_cards_left_naming", []))]
+        if names_left is not None and isinstance(edited, OoadClass):
+            for node in {id(self): self, id(edited): edited}.values():
+                names_left.settle(node.__dict__.pop("_cards_of_others", {}))
+            edited._names_left = names_left
+            edited.names_left_found()
+        elif change.operation == "edit_member" and not replaying and isinstance(edited, OoadClass):
+            edited.names_left_found()
         return answer
 
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
-        """The lines of code a member rename left with the old name and those of other cards an edit left as they were,
-        told for each edit of a batch too."""
-        left = {"calls_left_alone": self.calls_left_alone, "cards_left_alone": self.cards_left_alone}
+        """The lines of code a member rename left with the old name, those of other cards an edit left as they were, and
+        every other mention of the old name, told for each edit of a batch too."""
+        left = {"calls_left_alone": self.calls_left_alone, "cards_left_alone": self.cards_left_alone, "mentions_left": self.mentions_left}
         return {name: lines for name, lines in left.items() if lines}
 
     def _in_code(self, member: "Node") -> "Node":
@@ -495,6 +525,7 @@ class OoadClass(OoadNode):
             named = {file: lines for each in references.code_formats for file, lines in self.code_references_in(each).items()}
             cards = CardReferences(references, old, named)
             self._cards_left_naming = cards.renamed(new, self._writes_cards)
+            self._cards_of_others = cards.others
             # A domain block's own document is read again by its rename, which goes on with the nodes it then holds.
             self._read_once_written([file for file in cards.files_written if self._is_clean_engineering or file != self.change_file])
         if Format(format).is_code:
@@ -511,9 +542,11 @@ class OoadClass(OoadNode):
         self._renamed_files = [*self.__dict__.get("_renamed_files", []), *files]
 
     def took_over_from(self, edited: PersistentNode) -> None:
-        """Take the code files a rename wrote too, for the graph to read again once every format has written it."""
+        """Take the code files a rename wrote too, for the graph to read again once every format has written it: those
+        of the node the edit was made on, once a read of its file changed by hand replaced the one in hand."""
         super().took_over_from(edited)
-        self._renamed_files = [*edited.__dict__.get("_renamed_files", [])]
+        made_on = edited._made_on if edited._made_on is not None else edited
+        self._renamed_files = [*made_on.__dict__.get("_renamed_files", [])]
 
     def renamed_files_taken(self) -> list[str]:
         return self.__dict__.pop("_renamed_files", [])
@@ -562,13 +595,30 @@ class OoadClass(OoadNode):
         stays as the member has it: its type, a parameter's type or default, its access (`+` or `-` before the name),
         and its kind, one of `{static}`, `{classmethod}`, `{property}`, `{setter}`, or `{instance}` for none of them; a
         parameter it leaves out is taken off, and so is a default written with nothing after its `=`. A parameter given
-        another name is not renamed in the body. description, when given, is written as its doc comment in code. Answer the class; a
+        another name is not renamed in the body. A member given another name leaves what calls it calling the old one,
+        each line named in the answer (``mentions_left``): rename_member writes them too. description, when given, is written as its doc comment in code. Answer the class; a
         member the class does not hold (*MemberNotOnClass*), and a field declared as an operation or the other way
         (*MemberNotRedeclarable*), are refused before any line is written."""
         from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 
-        self.member_edits.redeclared(self._member_at(member), MemberDeclaration.read(declaration, description))
-        return self._member_rendered("edit_member", member=member, declaration=declaration, description=description)
+        held, declared = self._member_at(member), MemberDeclaration.read(declaration, description)
+        self.member_edits.redeclared(held, declared)
+        old, names_left = held.name, None
+        if declared.name != old and not {old, declared.name} & {self.name, *CONSTRUCTOR_NAMES}:
+            references = self.references
+            callers = references.callers_of(self._in_code(held), declared.name)
+            names_left = self._names_to_find(references, old, callers, CardCalls(references, [held]))
+        edited = self._member_rendered("edit_member", member=member, declaration=declaration, description=description)
+        edited._names_left = names_left
+        return edited
+
+    def _names_to_find(self, references: ClassReferences, old: str, callers: "MemberCallers | None", cards: CardCalls) -> NamesLeft:
+        """What finds where old, a member's name an edit is about to take away, is still written once it is made, the
+        calls callers and cards say are of another class's left out."""
+        settled = callers.settled if callers is not None else {}
+        for document, lines in cards.others.items():
+            settled.setdefault(document, set()).update(lines)
+        return NamesLeft(references, old, [self.name, *(callers.owners if callers is not None else [])], settled)
 
     @mcp
     @agent_tool
@@ -915,12 +965,20 @@ class OoadClass(OoadNode):
         class each named once (``member_taken_off``, ``member_renamed``); refused when read writes none
         (*MemberNotOnClass*)."""
         named = arguments["named_before"]["member"]
-        if not any(each.name == named for each in [*read.properties, *read.operations]):
+        written = members_called(read, named)
+        if not written:
             raise MemberNotOnClass(self, arguments["member"])
-        if operation == "remove_member":
-            read.member_taken_off(named)
-        else:
-            read.member_renamed(named, arguments["name"])
+        for spelled in {each.name for each in written}:
+            if operation == "remove_member":
+                read.member_taken_off(spelled)
+            else:
+                read.member_renamed(spelled, self._as_spelled(spelled, named, arguments["name"]))
+
+    @staticmethod
+    def _as_spelled(spelled: str, named: str, renamed: str) -> str:
+        """renamed as a format writes it that writes named, a private member such as `_words`, as spelled, without the
+        underscore (`+ words(): int`): without it too; as it is in a format that writes named whole."""
+        return renamed.lstrip("_") if named.startswith("_") and not spelled.startswith("_") else renamed
 
     def member_taken_off(self, name: str) -> None:
         """Take the property or operation called name off this class as a format reads it, and the constructor's
@@ -1165,8 +1223,10 @@ class OoadClass(OoadNode):
         renamed = {arguments["named_before"]["member"]: self._renamed_to(arguments)} if self._renamed_to(arguments) else {}
         elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
         calls = KeptCalls(self.persisted_on, self._code_members())
-        if not moved.parts_read_again(node, _MEMBER_KINDS):
-            # A person changed the code since the edit wrote it, so the class begins elsewhere: the whole file is read.
+        # A line that declares several members, as a script's constructor does the fields its parameters declare, is read
+        # as one part; and a class a person moved since the edit wrote it begins elsewhere: the whole file is read.
+        is_line_shared = self._is_clean_engineering and node.source.file.endswith(SCRIPT_SUFFIXES) and node.practice.reading.parts_as_read(node.source.file).shares_a_line(node.name)
+        if is_line_shared or not moved.parts_read_again(node, _MEMBER_KINDS):
             self._read_from_files_again([node.source.file])
             return
         for member in self._code_members():
@@ -1182,7 +1242,10 @@ class OoadClass(OoadNode):
         node, members = self._graph_node, self._code_members()
         if isinstance(node, OoadClass):
             # The graph holds each already, by the edges the read of the code gave it, so the lists alone are filled.
-            list.__setitem__(node.properties, slice(None), [each for each in members if isinstance(each, Property)])
+            # A private field is none of its members, and stays as the read of the code found it.
+            shown = {each.name for each in (*members, *node.public_properties)}
+            unshown = [each for each in node.properties if each.name not in shown and (each.is_private or each.name.startswith("_"))]
+            list.__setitem__(node.properties, slice(None), [*(each for each in members if isinstance(each, Property)), *unshown])
             list.__setitem__(node.operations, slice(None), [each for each in members if isinstance(each, Operation)])
         else:
             node.set_fact("held_fields", {each.name: each.get_fact("value_type") or "" for each in members if each.type == "Property"})

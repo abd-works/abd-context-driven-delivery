@@ -19,6 +19,9 @@ with description("a format") as self:
         with it("should be the format that extension belongs to"):
             expect(Format.from_extension(".ts").name).to(equal("typescript"))
 
+        with it("should be the language of each other extension its files end in, as a view's .tsx"):
+            expect([Format.from_extension(each).name for each in (".tsx", ".mts", ".jsx", ".mjs")]).to(equal(["typescript", "typescript", "javascript", "javascript"]))
+
     with description("whose files carry an ending before their extension"):
         with it("should name a file that carries the ending"):
             expect(Format("sketch").names(Path("orders-sketch.md"))).to(equal(True))
