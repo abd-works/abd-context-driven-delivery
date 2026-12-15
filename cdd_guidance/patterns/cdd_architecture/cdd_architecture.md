@@ -358,7 +358,7 @@ Every application ends up showing files: a ticket's outputs, a report's failing 
 
 **The file manager is `FileManager`, in `space/session/`, and the session owns it.** The session holds it in memory; nothing about it is written to the session's files, because it keeps no state of its own beyond the roots it reads. Its loader takes the current session's file manager, so a page names no root and no session to reach it, the same way it reaches the one board. Reading and listing files needs no git, which is why it belongs to the session and not to the repository.
 
-**It reads under the session's roots, and nowhere else.** The session's roots are its workpath: the folder each practice works in, as the session's `session.json` records it, or the practice's default folder when it records none. They are not the session's own folder under `.sessions/`. A page names a path from the workpath, so a root outside it reads back as `../reports/...`.
+**It reads under the session's roots, and nowhere else.** The session's roots are its workpath and the folder each practice works in, as the repository's `.context/config.json` names it, or the practice's default folder when it names none. They are not the session's own folder under `.sessions/`. A page names a path from the workpath, so a root outside it reads back as `../reports/...`.
 
 | Operation | Answers with |
 |---|---|

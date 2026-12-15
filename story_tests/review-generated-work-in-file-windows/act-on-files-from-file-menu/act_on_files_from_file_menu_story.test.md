@@ -59,12 +59,13 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 *Then* the session refuses it with <refusal>, and nothing is deleted
 *And* the chat that opened the Files app is told *<path> was not deleted*, with the reason
 
+##### Examples
+
 | path | refusal |
 |---|---|
 | notes.md, outside the session's roots | PathOutsideRootsError |
 | board, a root itself | RootDeleteRefused |
-| board/deep, a folder holding the root board/deep/nested/root a person added | RootDeleteRefused, naming the root it holds |
-| board/notes.md, a file a person added to a practice | RootDeleteRefused, saying it is a file a practice reads as a root |
+| board/deep, a folder holding board/deep/stories, the folder the repository's config names for Stories | RootDeleteRefused, naming the folder it holds |
 | .sessions/checkout-flow/session.json | SessionRecordWriteRefused |
 | .sessions/checkout-flow, the folder holding session.json | SessionRecordWriteRefused |
 | board/.git/config | VersionControlPathRefused |

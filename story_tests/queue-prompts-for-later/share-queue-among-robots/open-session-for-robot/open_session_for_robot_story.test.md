@@ -37,12 +37,12 @@
 *When* the Person picks the open ticket ++queue-fixes++
 *Then* ++queue-fixes++ is Sparky's session, and Sparky works in ++queue-fixes++'s worktree on its branch
 
-#### Scenario: A robot works in its session's worktree, under its roots
+#### Scenario: A robot works in its session's worktree, on its areas
 
-*Given* Bolt's session is ++pause-button++, whose Stories root the Person chose in the roots dialog as ++story_tests/queue-prompts-for-later++
+*Given* Bolt's session is ++pause-button++, whose primary area of change holds the story Pause The Queue
 *When* the Person starts Bolt
 *Then* Bolt works ++Add the pause button++ in ++pause-button++'s worktree, on its branch  
-  *And* Bolt writes its Stories under ++story_tests/queue-prompts-for-later++, and every other practice under its default root
+  *And* Bolt's card names ++pause-button++'s session file, so every session tool Bolt calls works on ++pause-button++'s areas
 
 #### Scenario: The Person chooses how robots close their sessions when switching session per robot on
 

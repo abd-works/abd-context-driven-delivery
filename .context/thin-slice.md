@@ -524,7 +524,6 @@ section: body
 - *Open Session In Chat*
 - *Show Open Session*
 - *Choose Session Workpath*
-- *Set Up Session Practice Roots*
 - *Append Session Log*
 - *Close Work Session*
 - *Commit Checkout With Message*
@@ -560,7 +559,7 @@ section: body
 - *Select Session Branch And Worktree*
 - *Switch Session*
 - *Create Session*
-- *Choose Session Root And Practice Roots*
+- *Choose Session Workpath And Areas*
 - *Restrict Actions To Active Session*
 - *Hand Off Session*
 - *Toggle Stages*

@@ -218,11 +218,7 @@ Observed (`Sessions.current`, `Session.show`; `/current-session`, `sessions.curr
 
 ### (S) Agent --> Choose Session Workpath
 
-Observed (`Session.choose_workpath`, `space/session/session.py`; `session.choose_workpath`): makes a folder in the repository the session's workpath, the folder its practices write under and its graph loads from; an empty path is the whole repository. Each practice root a person chose is kept against the new workpath, so it still names the same folder.
-
-### (S) Agent --> Set Up Session Practice Roots
-
-Observed (`Session.set_up_roots`, `Ticket.set_up_roots`; `/set-up-roots` skill): proposes roots for the pieces the session works on, in every practice, from what the ticket names and its branch changed, and sets them once the person confirms.
+Observed (`Session.choose_workpath`, `space/session/session.py`; `session.choose_workpath`): makes a folder in the repository the session's workpath, the folder its practices write under and its graph loads from; an empty path is the whole repository.
 
 ### (S) Agent --> Append Session Log
 
@@ -363,7 +359,7 @@ Observed: `Ticket.new` calls `Session.new`; a person can open the ticket on a fo
 
 #### (S) Person --> [Choose Ticket Workpath And Areas](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas)
 
-Observed (checked 2026-11-10, as Choose Ticket Workpath And Roots): a person browses to the folder a ticket's work goes in (the roots dialog; `root-choice-view.tsx`, `steer-ticket-sessions.story.shared.py`). Split from Open Ticket Session on 2026-11-24.
+Observed (checked 2026-11-10, as Choose Ticket Workpath And Roots): a person browses to the folder a ticket's work goes in (the areas dialog; `root-choice-view.tsx`, `steer-ticket-sessions.story.shared.py`). Split from Open Ticket Session on 2026-11-24.
 
 Requested (2026-12-14, the person: "session now has a filter property remove all roots", "3 paths - treated as editable over time by session"; CDR 0007 in harness/graph): the dialog shows the ticket's workpath and the three areas its session narrows the repository's graph to, primary area of change first, then areas impacted and areas depended on, each node by its name and path; the person asks the ticket's chat to work them out from the graph (Set up with the chat, `session.set_up_areas`), and adds or takes out a node as the work goes on (`session.add_to_area`, `session.remove_from_area`). Where each practice writes is no longer chosen per ticket: the repository's `.context/config.json` names it.
 
@@ -859,11 +855,11 @@ What a session works with, chosen from the chat bar: its practices, its folders,
 
 ### (S) Person --> Choose Session Folders From Chat Bar
 
-Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath and practice roots are not set, one dialog opens above the chat bar to choose the workpath and each practice's root, as the board's Choose Where A Backlog Item Works and Choose Session And Practice Roots do.
+Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath is not set, one dialog opens above the chat bar to choose the workpath, then to set up the session's three areas with the chat, as the board's Choose Where A Backlog Item Works and Choose Ticket Workpath And Areas do.
 
-**Partly built** (checked 2026-12-06):
+**Partly built** (checked 2026-12-15):
 
-- Built: the server sets the workpath and practice roots (`session.set_up_roots`, `session.choose_workpath`); the chat bar reads the workpath.
+- Built: the server sets the workpath and the areas (`session.choose_workpath`, `session.set_up_areas`); the chat bar reads the workpath.
 - Missing: a chat bar dialog to choose them.
 
 ### (S) Person --> [Choose Graph Overlays](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-graph-overlays)
@@ -1295,9 +1291,9 @@ Requested (2026-12-07, "create also like the chat ui does").
 
 Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> [Choose Session Root And Practice Roots](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-choose-session-root-and-practice-roots)
+### (S) Person --> [Choose Session Workpath And Areas](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-choose-session-workpath-and-areas)
 
-Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"): the guidance panel chooses the open session's root and each practice's root, as the CDD Kanban's roots dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`), and opens that dialog when a session is created, or switched to, with its roots not set. Brings into the panel [Choose Ticket Workpath And Roots](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-roots), [Choose Session And Practice Roots](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-session-and-practice-roots) and Choose Session Folders From Chat Bar.
+Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"; changed on 2026-12-14 by the person: "session now has a filter property remove all roots", CDR 0007 in harness/graph): the guidance panel chooses the folder the open session works in, its workpath, and the three areas its session narrows the knowledge graph to, primary area of change first, then areas impacted and areas depended on, as the CDD Kanban's areas dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`, `areas-view.tsx`), and opens that dialog when a session is created, or switched to, with its areas not set. Where each practice writes is no session's choice: the repository's `.context/config.json` names it. Brings into the panel [Choose Ticket Workpath And Areas](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas), [Work Out Session Areas From Graph](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph) and Choose Session Folders From Chat Bar.
 
 ### (S) Person --> Select Session Branch And Worktree
 
@@ -2341,7 +2337,7 @@ Built (2026-11-15): the file bar's Changed button, with its count, lists only th
 
 ### (S) Person --> [List Every File In Session Folders](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-list-every-file-in-session-folders)
 
-Requested (the person, 2026-11-26): an All files scope button, before the file bar's ▤ and Δ scope buttons, lists every file and folder in the session's folders, its workpath and each root its practices write under, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's roots and their child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-every-file-in-session-folders.story.ui_e2e_spec.py`, in this story's folder.
+Requested (the person, 2026-11-26): an All files scope button, before the file bar's ▤ and Δ scope buttons, lists every file and folder in the session's folders, its workpath and each folder its practices write under, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's roots and their child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-every-file-in-session-folders.story.ui_e2e_spec.py`, in this story's folder.
 
 ### (S) Person --> [Keep Folders Open In Files App](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-keep-folders-open-in-files-app)
 
@@ -3356,7 +3352,7 @@ Requested (2026-12-11, card 227abb888015, the person: "start and pause per bot b
 
 ### (S) Person --> [Open Session For Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/open-session-for-robot/open_session_for_robot_story.test.md#story-open-session-for-robot)
 
-Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", "the plus button here is what you want for the bot", "or a new session", "a new session by default creates a branch, you then create a worktree for the branch", "closing it offers handoff, commit, push, merge, and branch and worktree: this would be a bot level option, one you set when you enable per bot sessions; have a dialog to present them and bots obey"), not built: with session per robot on, a robot does not start until it has a session. A + on the robot's line opens the chat bar's session list for that robot (Steer Sessions): an open ticket, the field that names a new session with the folder chosen beside it (`ticket.create`), and the BACKLOG section (`backlog-item.start`). A new session opens through the activation dialog, its branch and worktree chosen (Open Session, `ticket.activate`), and becomes the robot's session; the robot works its cards in that worktree, on that branch, under the roots chosen in the roots dialog. Switching session per robot on opens a dialog of the close dialog's choices (Choose Close Steps For Ticket Worktree, `ticket.close_choices`): a handoff, commit, push, merge, delete the branch and delete the worktree, only delete the worktree chosen at first (the person: "defaults are delete worktree only"); the robots keep them, and a robot whose last card is done and whose work the person has reviewed (its [human review] accepted) closes its session with them (`ticket.close`), asking nothing; while its work waits for review the session stays open.
+Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", "the plus button here is what you want for the bot", "or a new session", "a new session by default creates a branch, you then create a worktree for the branch", "closing it offers handoff, commit, push, merge, and branch and worktree: this would be a bot level option, one you set when you enable per bot sessions; have a dialog to present them and bots obey"), not built: with session per robot on, a robot does not start until it has a session. A + on the robot's line opens the chat bar's session list for that robot (Steer Sessions): an open ticket, the field that names a new session with the folder chosen beside it (`ticket.create`), and the BACKLOG section (`backlog-item.start`). A new session opens through the activation dialog, its branch and worktree chosen (Open Session, `ticket.activate`), and becomes the robot's session; the robot works its cards in that worktree, on that branch, on the areas set in the areas dialog. Switching session per robot on opens a dialog of the close dialog's choices (Choose Close Steps For Ticket Worktree, `ticket.close_choices`): a handoff, commit, push, merge, delete the branch and delete the worktree, only delete the worktree chosen at first (the person: "defaults are delete worktree only"); the robots keep them, and a robot whose last card is done and whose work the person has reviewed (its [human review] accepted) closes its session with them (`ticket.close`), asking nothing; while its work waits for review the session stays open.
 
 ## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/) 
 

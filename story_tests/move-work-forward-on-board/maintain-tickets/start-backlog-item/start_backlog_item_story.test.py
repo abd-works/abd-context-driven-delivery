@@ -12,7 +12,7 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # Actor: Person
 with story("Start Backlog Item"):
     with scenario("Start a backlog item in a chosen folder"):
-        # Evidence: observed: root-choice-client.spec 'with a backlog item a person has asked to start' — 'should browse the top of the repository for its workpath before it starts', 'should not start it yet', 'should open its ticket with that folder as its workpath', 'should stay open on the new ticket's roots'; backlog-item-client.spec 'should say so in a toast'.
+        # Evidence: observed: root-choice-client.spec 'with a backlog item a person has asked to start' — 'should browse the top of the repository for its workpath before it starts', 'should not start it yet', 'should open its ticket with that folder as its workpath', 'should stay open on the new ticket's areas'; backlog-item-client.spec 'should say so in a toast'.
         with given("the [backlog item](../../../.context/kanban-model.md#backlogitem--card) Gift cards is in the Backlog"):
             pass
         with and_("the [repository](../../../.context/kanban-model.md#repo) has the folders src/billing and src/visits"):
@@ -25,7 +25,7 @@ with story("Start Backlog Item"):
             pass
         with and_("Gift cards is still in the Backlog"):
             pass
-        with when("the Person chooses src/visits as its root"):
+        with when("the Person chooses src/visits as its workpath"):
             # Person -> BacklogItem.start(path='src/visits')
             # BacklogItem -> Ticket.create('Gift cards', 'feature', '', 'src/visits')
             # Ticket -> Sessions.create('gift-cards', <repo>/src/visits, title, scope, parent)
@@ -35,7 +35,7 @@ with story("Start Backlog Item"):
             pass
         with then("the [ticket](../../../.context/kanban-model.md#ticket--card) gift-cards is In progress in Discovery with root src/visits"):
             pass
-        with and_("the roots dialog stays open on gift-cards so its practices' roots can be set"):
+        with and_("the dialog stays open on gift-cards so its areas can be set"):
             pass
         with and_("a toast says Gift cards started in Discovery"):
             pass

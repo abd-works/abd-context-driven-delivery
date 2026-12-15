@@ -610,7 +610,7 @@ def _listed(session: Session) -> list[str]:
 
 
 # The person's answer (2026-11-26): the Files app's All files button lists every file in the session's folders, the
-# folder it works in and each root a person added to its practices, whatever the stages, practices and formats selected.
+# folder it works in and each folder its practices write under, whatever the stages, practices and formats selected.
 # Each context lists its session's files once, in its before.all, and its examples read that listing.
 with description("session.all_files") as self:
     with after.all:

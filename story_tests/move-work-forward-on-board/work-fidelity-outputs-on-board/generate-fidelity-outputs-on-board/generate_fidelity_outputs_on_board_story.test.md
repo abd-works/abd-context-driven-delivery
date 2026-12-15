@@ -90,24 +90,18 @@ section: body
 
 ## Story: Resolve Fidelity Output Paths
 
-#### Scenario: Put a fidelity's files under its practice's root
+#### Scenario: Put a fidelity's files under its practice's folder
 
 *Given* the [session](../../../../space/kanban/.context/kanban-model.md#session) alpha works in /work
 *And* the story_map fidelity declares markdown .context/story-map.md and drawio .context/story-map.drawio
 *When* Claude Code asks where story_map's files go
 *Then* the markdown file is /work/.context/story-map.md
 
-#### Scenario: Use the practice's root named in session.json
+#### Scenario: Use the folder the repository's config names for the practice
 
-*Given* alpha's session.json names docs/stories as the stories root
+*Given* the repository's .context/config.json names docs/stories as the folder Stories writes in
 *When* Claude Code asks where story_map's files go
 *Then* the markdown file is /work/docs/stories/.context/story-map.md
-
-#### Scenario: Prefer the fidelity's own root
-
-*Given* alpha's session.json names docs/stories for stories and docs/map for story_map
-*When* Claude Code asks where story_map's files go
-*Then* the drawio file is /work/docs/map/.context/story-map.drawio
 
 #### Scenario: Rename a single-file output and keep a pattern
 

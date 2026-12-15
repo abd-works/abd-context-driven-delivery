@@ -63,7 +63,7 @@ def _(s):
         expect_action(world.data_of(world.ticket), STORY_MAP, "generate", "done")
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Put a fidelity's files under its practice's root")
+@shared_stories.scenario("Resolve Fidelity Output Paths", "Put a fidelity's files under its practice's folder")
 def _(s):
     @s.given("the session alpha works in /work")
     def _(world):

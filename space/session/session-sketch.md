@@ -120,7 +120,7 @@ Sessions, a session, and its log
 + work_root: Path
 	// workpath, or the whole repository
 + session_file: Path
-	// `session.json` in the session's record folder: title, workpath, practice roots, practices
+	// `session.json` in the session's record folder: title, workpath, areas, practices
 + session_file_from_project: str
 	// data field `session_file`: the name every board command gives this session
 + workpath_from_checkout: str
@@ -164,8 +164,7 @@ Sessions, a session, and its log
 	// MCP `session.close`, slash `/close-session`
 	-> Sessions.close
 + choose_workpath(path: str): Session
-	// MCP `session.choose_workpath`; a practice root a person chose is saved again against the new workpath
-	-> PracticeSessionOutput.keep_root
+	// MCP `session.choose_workpath`
 + folder_files(): list[FileEntry]
 	// MCP `session.folder_files`
 	-> SessionFiles.in_folder
@@ -201,7 +200,6 @@ Sessions, a session, and its log
 - Every tool acts on the session its `session` argument names, never on whichever session happens to be open.
 - A session without a folder writes nothing: its log has no path and its fields are empty.
 - save keeps every field others stored in session.json, such as a board ticket's title, scope, and parent.
-- A practice root a person chose still names the same folder after the workpath moves.
 
 ### **SessionLog**
 
@@ -348,13 +346,9 @@ Sessions, a session, and its log
 + working: FidelitySessionOutput | None
 	// what the fidelity the practice was made at has in the session, the one that fidelity holds; none at no fidelity
 + folder: Path
-	// the root chosen in session.json, else the folder config.json names, else the guidance's default folder
+	// the folder config.json names, else the guidance's default folder
 + output_root: Path
-	// the root chosen or configured, else the session's root
-+ root: str
-	// data field
-+ is_root_chosen: bool
-	// data field
+	// the folder config.json names, else the session's root
 ----
 + load(session: str, practice: str, project: Path): PracticeSessionOutput
 	// the `@tool_subject` of the `practice-session-output.*` tools
@@ -362,11 +356,6 @@ Sessions, a session, and its log
 	-> Session.practice
 + enable(is_enabled: bool): PracticeSessionOutput
 	// MCP `practice-session-output.enable`
-+ choose_root(path: str): PracticeSessionOutput
-	// MCP `practice-session-output.choose_root`; a root inside `.context` holds the practice's documents itself
-+ use_default_root(): PracticeSessionOutput
-	// MCP `practice-session-output.use_default_root`
-+ keep_root(root: Path): None
 + of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
 	// what PracticeGuidance.work_in gives each fidelity
 
@@ -383,7 +372,7 @@ Sessions, a session, and its log
 	// a log line names its name and the format it works in
 + reports_folder: Path
 + root: Path
-	// the fidelity's own root when session.json names one, else the practice's output root
+	// the practice's output root
 + chosen_formats: list[str]
 	// data field: the formats chosen for the fidelity in the session, in the order chosen; its default until one is chosen
 ----
@@ -612,24 +601,12 @@ it should list every practice CDD has, opened or not
   -> expect(session.practices.keys()).to equal PRACTICE_CATALOGUE.names
 ```
 
-##### that a person chooses a folder as the practice's root
+##### whose practice the repository's config names a folder for
 
 ```
--> session.practice(name).choose_root(folder)
 it should write the practice's files under that folder
   -> expect(the fidelity's output paths).to start with folder
-it should refuse a .context folder
-  -> expect(choose_root(".context/stories")).to write story-map.md in .context/stories
-```
-
-##### with a root a person chose for the practice
-
-```
--> session.practice(name).keep_root(folder)
-it should point that practice's folder at that folder
-  -> expect(session.practice(name).folder).to equal folder
-it should keep that folder in the session's session.json and nowhere else
-  -> expect(repo_path / ".context" / "practices.json").not to exist
+it should keep no folder of a practice in the session's session.json
 ```
 
 ### a session's handoff

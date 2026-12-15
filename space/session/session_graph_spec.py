@@ -814,7 +814,7 @@ with description("a session's graph"):
 
     # ryder-04 (card b8576717bdd3): the folds of a file made the session's whole graph current, which read the whole
     # working copy again (fifteen minutes and more on this repository) once the Graph app had narrowed the graph to its
-    # practice roots, and held the Graph app's next open behind it. A file's folds come from that one file.
+    # practices' folders, and held the Graph app's next open behind it. A file's folds come from that one file.
     with context("asked, as the viewer asks, for the folds of a code file and what its lines open, with no rules"):
         with before.all:
             def read(session):

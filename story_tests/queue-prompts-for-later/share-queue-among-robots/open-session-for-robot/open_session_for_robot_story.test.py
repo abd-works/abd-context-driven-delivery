@@ -66,8 +66,8 @@ with story("Open Session For Robot"):
         with and_("Bolt's line names ++pause-button++ and its branch"):
             expect(self.queue.robot_sessions[BOLT]["branch"]).to(equal("pause-button"))
 
-    with scenario("A robot works in its session's worktree, under its roots"):
-        with given("Bolt's session is ++pause-button++, whose Stories root the Person chose in the roots dialog as ++story_tests/queue-prompts-for-later++"):
+    with scenario("A robot works in its session's worktree, on its areas"):
+        with given("Bolt's session is ++pause-button++, whose primary area of change holds the story Pause The Queue"):
             self.queue = queue_with_bolt()
             self.queue.switch_session_per_robot_on(["delete_worktree"])
             self.queue.open_robot_session(BOLT, PAUSE_BUTTON)
@@ -75,8 +75,8 @@ with story("Open Session For Robot"):
             self.card = self.queue.hand_out({})["cards"][0]
         with then("Bolt works ++Add the pause button++ in ++pause-button++'s worktree, on its branch"):
             expect((self.card["text"], self.card["worktree"], self.card["branch"])).to(equal((ADD_THE_PAUSE_BUTTON, PAUSE_BUTTON["worktree"], PAUSE_BUTTON["branch"])))
-        with and_("Bolt writes its Stories under ++story_tests/queue-prompts-for-later++, and every other practice under its default root"):
-            # The roots are the session's own, kept in its session.json; the robot names that session to every session tool.
+        with and_("Bolt's card names ++pause-button++'s session file, so every session tool Bolt calls works on ++pause-button++'s areas"):
+            # The areas are the session's own, kept in its session.json; the robot names that session to every session tool.
             expect(self.card["session_file"]).to(equal(PAUSE_BUTTON["session_file"]))
 
     with scenario("The Person chooses how robots close their sessions when switching session per robot on"):

@@ -15,7 +15,7 @@ Story map: [Check Artifacts Against Rules](../../../.context/story-map.md#e-chec
 
 - ++rule++ — one named check of a practice or fidelity, such as `verb-noun-format` (`harness/guidance/rule.py` `Rule`).
 - ++session's graph++ — the knowledge graph the session holds; a validate naming `graph: true` checks it, built from what the fidelity has written when none is saved (`CheckedGraph`).
-- ++written output++ — the folders a fidelity declares its files in, such as each module folder under the practice's root for code.
+- ++written output++ — the folders a fidelity declares its files in, such as each module folder under the practice's folder for code.
 
 > In steps: the bookshop project and its files are the examples below.
 

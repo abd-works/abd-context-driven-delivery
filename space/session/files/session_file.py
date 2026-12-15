@@ -521,7 +521,7 @@ class SessionFile:
         """The session's graph made to hold this file as it is now, once for this view of the file: as it is, when what
         the graph was read from keeps the file as it is now, else by reading this one file again, as the check after an
         edit does; none when nothing was read. Making the whole graph current instead reads the whole working copy
-        whenever the graph holds less, such as after the Graph app read only the practice roots, which takes many
+        whenever the graph holds less, such as after the Graph app read only the practices' folders, which takes many
         minutes on a large repository and holds every other call to the graph behind it (ryder-04)."""
         graph = self._session.graph
         if graph.manifest is not None and graph.manifest.file_key.keeps_as_is(self._located):

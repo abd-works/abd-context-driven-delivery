@@ -196,7 +196,7 @@ with description("Story: Send Failure To Be Fixed") as self:
         with after.all:
             self.page.close()
 
-        with it("Then the failure band lists the most common causes of session roots that are wrong or missing"):
+        with it("Then the failure band lists the most common causes of a session's workpath that is wrong or missing"):
             expect(self.causes).to(equal(list(FAILURE_KINDS.named("session_workpath").causes)))
 
         with it("And it shows the fix command"):

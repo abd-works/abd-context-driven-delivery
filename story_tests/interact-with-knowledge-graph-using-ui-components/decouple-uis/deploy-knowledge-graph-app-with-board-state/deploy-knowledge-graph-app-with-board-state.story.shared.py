@@ -63,6 +63,6 @@ def _(s):
     def _(world):
         expect(world.board().active.name).to(equal(BILLING_REPORT.name))
 
-    @s.and_("the graph shows billing-report's practice roots on its next read, without a reload")
+    @s.and_("the graph shows billing-report's nodes on its next read, without a reload")
     def _(world):
         expect(epics_shown(world.graph)).to(equal([BILLING_REPORT.epic]))

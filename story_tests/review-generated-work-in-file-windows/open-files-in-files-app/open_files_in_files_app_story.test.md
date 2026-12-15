@@ -90,7 +90,7 @@ Requested 2026-11-22. Observed (`space/session/files/session_files_spec.py`). Th
 
 Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The folder tree is listed by `file-manager.list`, which asks the same `SessionRecord.is_left_beside`, so the folder's file list and its tree leave out the same files.
 
-*Given* checkout-flow's practice root holds its session folder *.sessions/checkout-flow*
+*Given* the folder checkout-flow works in holds its session folder *.sessions/checkout-flow*
 *And* a change to *session.json* left its lock file *session.json.lock* there
 *And* a killed writer left its staged text *session.json.4242.1.tmp* there
 *When* the Person opens *.sessions/checkout-flow* in the Files app's folder tree

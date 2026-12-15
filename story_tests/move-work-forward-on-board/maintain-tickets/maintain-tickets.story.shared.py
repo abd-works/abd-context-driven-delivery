@@ -715,7 +715,7 @@ def _(s):
     def _(world):
         world.folders = world.Board.load().folders(path="")
 
-    @s.then("the roots dialog lists the top folders of the repository")
+    @s.then("the dialog lists the top folders of the repository")
     def _(world):
         expect(world.folders).to(equal(["src"]))
 
@@ -727,7 +727,7 @@ def _(s):
     def _(world):
         world.started = world.data_of(world.BacklogItem.load(GIFT_CARDS_IN_BACKLOG.heading).start(path=VISITS_ROOT))
 
-    @s.then("the ticket gift-cards is In progress in Discovery with root src/visits")
+    @s.then("the [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card) gift-cards is In progress in Discovery with workpath src/visits")
     def _(world):
         expect_placed(world.started, "Discovery", is_done=False)
         expect(world.started["session"]["workpath"]).to(equal(VISITS_ROOT))

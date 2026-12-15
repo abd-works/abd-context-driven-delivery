@@ -40,8 +40,8 @@ test.describe('Start Backlog Item', () => {
 
     test.afterEach(() => rmSync(join(fixtureRoot, 'src'), { recursive: true, force: true }))
 
-    test("Then the roots dialog stays open on gift-cards so its practices' roots can be set", async ({ page }) => {
-      await expect(page.getByRole('dialog').getByRole('heading', { name: 'Roots of Gift cards' })).toBeVisible({ timeout: 8_000 })
+    test("Then the dialog stays open on gift-cards so its areas can be set", async ({ page }) => {
+      await expect(page.getByRole('dialog').getByRole('heading', { name: 'Areas of Gift cards' })).toBeVisible({ timeout: 8_000 })
     })
 
     test('And a toast says Gift cards started in Discovery', async ({ page }) => {

@@ -234,7 +234,7 @@ class Ux(PracticeGuidance):
 
     def placed_under(self, declared: PurePosixPath, root: Path) -> Path | None:
         """Where a path a UX fidelity declares lands under root. A design canvas (``design-canvas/...``) lands in the
-        UX practice's own root, the folder the session names for it (``ux`` by default), where
+        UX practice's own root, the folder the repository's ``.context/config.json`` names for it (``ux`` by default), where
         ``CanvasVersions.in_practice_root`` keeps its versions, rather than in the session's root."""
         if declared.parts[:1] == (DESIGN_CANVAS_FOLDER,) and self._session_output is not None:
             return Path(self._session_output.folder) / declared

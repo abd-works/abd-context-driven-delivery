@@ -43,18 +43,15 @@ class EmptyPathNamedError(ValueError):
 
 
 class RootDeleteRefused(PermissionError):
-    """A delete aimed at one of the session's roots, the folder it works in, a folder a practice writes under, or a file
-    or folder a person added to a practice, or at a folder holding one: deleting it would take every file the session
-    works on there, and leave its practices reading and writing into nothing. It names the path refused, and the root it
-    holds when it is not the root itself."""
+    """A delete aimed at one of the session's roots, the folder it works in or a folder a practice writes under, or at a
+    folder holding one: deleting it would take every file the session works on there, and leave its practices reading
+    and writing into nothing. It names the path refused, and the root it holds when it is not the root itself."""
 
-    def __init__(self, path: str, root: str, is_folder: bool) -> None:
+    def __init__(self, path: str, root: str) -> None:
         if root:
             reason = f"{path} holds {root}, one of the session's roots, which is not deleted: delete the files and folders beside it"
-        elif is_folder:
-            reason = f"{path} is one of the session's roots, which is not deleted: delete the files and folders in it"
         else:
-            reason = f"{path} is one of the session's roots, a file a practice reads as a root, which is not deleted while it is one"
+            reason = f"{path} is one of the session's roots, which is not deleted: delete the files and folders in it"
         super().__init__(reason)
         self.path = path
 
@@ -277,7 +274,7 @@ class SessionFiles:
         root = next((root for root in self._roots if root == target or (target in root.parents and root.exists())), None)
         if root is not None:
             held = "" if root == target else self._session.repo.path_from_top(root)
-            raise RootDeleteRefused(str(named), held, target.is_dir() and not is_link(target))
+            raise RootDeleteRefused(str(named), held)
         return target
 
     def existing(self, named: str | Path) -> Path:

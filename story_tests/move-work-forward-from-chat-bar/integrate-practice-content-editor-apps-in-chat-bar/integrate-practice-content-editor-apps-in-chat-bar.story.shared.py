@@ -8,7 +8,7 @@ Model: harness/.context/editor-apps/.context/editor-apps-model.md#app.
 
 The status row reads each app from the server health report and a press calls `app.open`, so a step reads the row from
 `report()` and presses through `open_app(label)`, which the tier hands it. Left to other increments: the story map, the
-graph's practice roots, and the outlined ticket the opened page shows, and the side panel itself, which is the chat
+graph's nodes, and the outlined ticket the opened page shows, and the side panel itself, which is the chat
 bar's TypeScript.
 
 The file viewer's editor tile is the Python's decision: a Stories file's tab carries its practice's editor, the Story UI

@@ -86,11 +86,11 @@ Seed state from `space/kanban/session_board_examples.py`, which the shared stori
 *Given* the [backlog item](../../../space/kanban/.context/kanban-model.md#backlogitem--card) Gift cards is in the Backlog
 *And* the [repository](../../../space/kanban/.context/kanban-model.md#repo) has the folders src/billing and src/visits
 *When* the Person starts Gift cards
-*Then* the roots dialog lists the top folders of the repository
+*Then* the dialog lists the top folders of the repository
 *And* Gift cards is still in the Backlog
-*When* the Person chooses src/visits as its root
-*Then* the [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card) gift-cards is In progress in Discovery with root src/visits
-*And* the roots dialog stays open on gift-cards so its practices' roots can be set
+*When* the Person chooses src/visits as its workpath
+*Then* the [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card) gift-cards is In progress in Discovery with workpath src/visits
+*And* the dialog stays open on gift-cards so its areas can be set
 *And* a toast says Gift cards started in Discovery
 
 #### Scenario: Keep the idea file with the new ticket

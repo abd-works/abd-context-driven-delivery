@@ -269,7 +269,7 @@ class CanvasVersions:
 
     @classmethod
     def in_practice_root(cls, practice_root: str | Path, scope: str = "") -> CanvasVersions:
-        """The canvas the UX practice keeps in its root, the folder session.json names for it (``practices.ux.root``),
+        """The canvas the UX practice keeps in its root, the folder the repository's ``.context/config.json`` names for it,
         beside its other outputs, named for scope."""
         return cls(Path(practice_root) / DESIGN_CANVAS_FOLDER, scope)
 

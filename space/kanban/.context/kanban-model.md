@@ -37,7 +37,7 @@
 ### session
 
 - Has the work that is done. It knows its past work by reading its own log, and it finds the files that work produced by asking the knowledge graph.
-- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice root*: the folder the repository's `.context/config.json` names for it (`practice_folders`), or else the workpath plus the practice's default folder; a session chooses none, and narrows what it shows by its three areas instead.
+- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice folder*: the folder the repository's `.context/config.json` names for it (`practice_folders`), or else the workpath plus the practice's default folder; a session chooses none, and narrows what it shows by its three areas instead.
 - Its *work required* is every fidelity of its active practices. A practice is active until a person turns it off for this session, so tickets can work on different practices on one board.
 - Each fidelity goes through Generate, then Validate. Each action on a fidelity is to do, in progress, or done.
 - A fidelity is done once Generate and Validate are done. Validate is done when its latest activity on that fidelity names no graph-rule violations and the judgment the validating agent added to its latest report fails no rule.

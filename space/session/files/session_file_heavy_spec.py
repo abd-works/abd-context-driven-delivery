@@ -1,7 +1,7 @@
 """A session's file as the Files app's viewer opens it with its folds, once the Graph app has read the session's practice
 roots, with the graph built in a worker process as the cdd server builds it for a chat's page (ryder-04): the folds come
 from that one file, and the whole working copy is never read again for them. The Graph app's load narrows the graph to
-the files under the practice roots, so making the whole graph current for one file's folds read the whole working copy
+the files under the practices' folders, so making the whole graph current for one file's folds read the whole working copy
 again, fifteen minutes and more on this repository, and held the Graph app's next open behind it."""
 import json
 import shutil
@@ -69,7 +69,7 @@ with description("a session's file opened in the viewer with its folds") as self
         shutil.rmtree(Path(self.session.checkout.root).parent, ignore_errors=True)
         self.home.close()
 
-    with context("once the Graph app has read the session's practice roots"):
+    with context("once the Graph app has read the folders of the session's practices"):
         with before.all:
             self.session.graph.load_practice_roots(call=FROM_A_CHAT)
             self.steps = _counting_builds(self.session)
