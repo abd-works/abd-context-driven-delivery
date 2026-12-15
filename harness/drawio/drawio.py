@@ -75,7 +75,7 @@ class DrawioCell:
 
     @property
     def id(self) -> str:
-        return (self._holder if self._holder is not None else self.element).get("id", "")
+        return self.holder.get("id", "")
 
     @property
     def label(self) -> str:
@@ -96,6 +96,16 @@ class DrawioCell:
     @property
     def target(self) -> str:
         return self.element.get("target", "")
+
+    @property
+    def parent(self) -> str:
+        """The id of the cell this one is in: the page's layer, or a container."""
+        return self.element.get("parent", "")
+
+    @property
+    def holder(self) -> ET.Element:
+        """The element the cell is written as on its page: the UserObject round a linked one, else the mxCell."""
+        return self._holder if self._holder is not None else self.element
 
     @property
     def is_vertex(self) -> bool:

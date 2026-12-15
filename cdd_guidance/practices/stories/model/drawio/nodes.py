@@ -7,8 +7,10 @@ Two views:
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Collection
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
@@ -31,7 +33,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
 from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
-from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, StoryMapDrawnAgain
+from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, RoomMade, StoryMapDrawnAgain
 from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
@@ -203,8 +205,8 @@ class DrawIOEpic(LaidOutEpic):
         return self.width - self.tighten * 2
 
     @property
-    def _bar_box(self) -> Box:
-        return self.placed_bar or Box(self.x, self.y, self.bar_width if isinstance(self.parent, Epic) else self.width, self.height)
+    def laid_bar(self) -> Box:
+        return Box(self.x, self.y, self.bar_width if isinstance(self.parent, Epic) else self.width, self.height)
 
     @property
     def style(self) -> str:
@@ -224,7 +226,7 @@ class DrawIOEpic(LaidOutEpic):
         if not isinstance(self.parent, Epic):
             return self._epic_cells()
         drawn = [DrawIOStoryMap.Vertex.in_box(
-            self.cell_id, self.name, self._bar_box, self.style,
+            self.cell_id, self.name, self.bar_box, self.style,
         ).linked(self)]
         for story in self.stories:
             drawn.extend(story.cells(self.cell_id))
@@ -259,7 +261,7 @@ class DrawIOEpic(LaidOutEpic):
 
     def _epic_cells(self) -> List["DrawIOStoryMap.Vertex"]:
         drawn = [DrawIOStoryMap.Vertex.in_box(
-            self.cell_id, self.name, self._bar_box, self.style,
+            self.cell_id, self.name, self.bar_box, self.style,
         ).linked(self)]
         for story in self.stories:
             drawn.extend(story.cells(self.cell_id))
@@ -348,6 +350,14 @@ class _KeptPlaces:
         kept._dropped = frozenset(cells)
         return kept
 
+    def with_room(self, room: RoomMade) -> "_KeptPlaces":
+        """These places once room is made on the drawing that held them."""
+        kept = _KeptPlaces()
+        kept._places = dict(self._places)
+        for cell_id in room.changed & set(self._places):
+            kept._places[cell_id] = geometry_with_room(self._places[cell_id], *room.of(cell_id))
+        return kept
+
     # The ids of the cells placed anew.
     _dropped: frozenset[str] = frozenset()
 
@@ -386,6 +396,44 @@ class _KeptPlaces:
         kept_width = kept.get("width", vertex.width)
         if not (isinstance(vertex.node, Epic) and float(kept_width) < float(vertex.width)):
             vertex.width = kept_width
+
+
+def geometry_with_room(geometry: Dict[str, str], rightward: float, wider: float) -> Dict[str, str]:
+    """A cell's mxGeometry fields once the cell moved rightward and grew wider."""
+    changed = {"x": rightward, "width": wider}
+    return {**geometry, **{side: str(_measure(float(geometry.get(side) or 0) + by)) for side, by in changed.items() if by}}
+
+
+class _OwnCells:
+    """The cells of a person's own on the page of a drawing that holds its story map, each where the room made for new
+    bars puts it. A render draws them itself when one of them moved or grew, since the save puts back as it stood each
+    cell the render does not draw."""
+
+    def __init__(self, drawing: str, room: RoomMade) -> None:
+        self._page = story_map_page(DrawioFile.from_text(drawing))
+        self._room = room
+
+    def draw_on(self, page: DrawioPage) -> None:
+        """Put each on page after the cells it has, in the order the drawing held them; none when none of them
+        changed."""
+        drawn = {cell.id for cell in page.cells}
+        own = [cell for cell in self._page.cells if cell.id not in drawn and _PlacedCell(cell).role not in _PlacedCell.DRAWN_ROLES]
+        if not any(cell.id in self._room.changed for cell in own):
+            return
+        for cell in own:
+            page.element.append(self._moved(cell))
+
+    def _moved(self, cell: DrawioCell) -> ET.Element:
+        element = copy.deepcopy(cell.holder)
+        geometry = next(element.iter("mxGeometry"), None)
+        if geometry is not None and cell.id in self._room.changed:
+            geometry.attrib.update(geometry_with_room(dict(geometry.attrib), *self._room.of(cell.id)))
+        return element
+
+
+def story_map_page(drawing: DrawioFile) -> DrawioPage:
+    """The page of drawing that holds its story map: the first with an epic on it; the whole of a drawing with none."""
+    return next((page for page in drawing.pages if any(_PlacedCell(cell).role == "epic" for cell in page.cells if cell.is_vertex)), drawing.whole)
 
 
 class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
@@ -510,22 +558,37 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             RewrittenLines.note(cell_id)
         if not written.previous:
             return drawn.save()
-        held = self.held_in(str(written.previous))
+        drawn.previous = str(written.previous)
+        held = self.held_in(drawn.previous)
         return StoryMapDrawnAgain(drawn, held).text() if held.cells else drawn.save()
 
     @classmethod
     def held_in(cls, text: str) -> HeldStoryMap:
         """The story map the drawing text holds, as a render drawn over it finds it; an empty one for text that is no
-        draw.io file."""
+        draw.io file. A cell of the person's put in a container is held where it stands on the page."""
         try:
-            vertices = [cell for cell in DrawioFile.from_text(text).whole.cells if cell.is_vertex and cell.box is not None]
+            vertices = {cell.id: cell for cell in story_map_page(DrawioFile.from_text(text)).cells if cell.is_vertex and cell.box is not None}
         except UnreadableDrawio:
-            vertices = []
-        cells = {cell.id: placed for cell in vertices if (placed := _PlacedCell(cell)).role in _PlacedCell.DRAWN_ROLES}
-        return HeldStoryMap(cells, {cell.id: cell.box for cell in vertices}, lambda: cls.held_in(cls().parse(text).save()))
+            vertices = {}
+        cells = {name: placed for name, cell in vertices.items() if (placed := _PlacedCell(cell)).role in _PlacedCell.DRAWN_ROLES}
+        containers = {name: cell.parent for name, cell in vertices.items() if name not in cells and cell.parent in vertices}
+        boxes = {name: cell.box for name, cell in vertices.items()}
+        for name in containers:
+            holder = containers[name]
+            while holder:
+                boxes[name] = boxes[name].shifted(vertices[holder].box.x, vertices[holder].box.y)
+                holder = containers.get(holder, "")
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers)
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.
     kept_places: Optional[_KeptPlaces] = None
+    previous = ""
+    """The drawing this one replaces, as it stood; empty while the map is drawn afresh."""
+    room: Optional[RoomMade] = None
+    """The room made on that drawing for new bars; none while it stands as it was."""
+
+    def take_room(self, room: Optional[RoomMade]) -> None:
+        self.room = room
 
     def save(self) -> str:
         """Draw this story map, laid out with no drawing before it; each cell links where the links of the folder it was
@@ -533,7 +596,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         return self._drawn_with(None)[0]
 
     def drawn_keeping(self, fresh: Collection[str]) -> Tuple[str, List[Epic]]:
-        drawn, misplaced = self._drawn_with((self.kept_places or _KeptPlaces()).without(fresh))
+        kept = self.kept_places or _KeptPlaces()
+        drawn, misplaced = self._drawn_with((kept.with_room(self.room) if self.room else kept).without(fresh))
         return drawn, [epic for epic in self.drawn_epics if epic.cell_id in misplaced]
 
     def element_ids(self, epics: List[Epic]) -> frozenset[str]:
@@ -556,6 +620,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
                 if vertex.is_card:
                     cards[epic.cell_id][str(vertex.cell_id)] = vertex.box
                 vertex.draw_on(page)
+        if self.room is not None:
+            _OwnCells(self.previous, self.room).draw_on(page)
         drawn = drawing.save()
         return drawn, set() if kept is None else self._epics_read_otherwise(drawn) | self._epics_overlaid(cards, kept.keeps)
 

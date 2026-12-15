@@ -6,13 +6,17 @@ import math
 import re
 from collections.abc import Collection
 from functools import cached_property
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.practice_formats import Written
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard import Box
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.story_map_places import RoomMade
+
 
 def drawn_shape(epic: Epic) -> tuple:
     """What a drawing shows of epic and reads back by where its cards sit: its name, whether it has an estimate, each
@@ -147,13 +151,13 @@ class DiagramStoryCell:
         return self.x <= across < self.x + self.width
 
     def beneath(self, bars: List["DiagramStoryCell"], across: Optional[float] = None) -> Optional["DiagramStoryCell"]:
-        """The deepest bar spanning this cell's center, or ``across`` when given; the nearest bar when the cell was
-        dragged past every bar's edge."""
+        """The deepest bar spanning this cell's center, or ``across`` when given; the bar whose edge is nearest, the
+        deepest of those, when the cell was dragged past every bar's edge."""
         where = self.center if across is None else across
         spanning = [bar for bar in bars if bar.spans(where)]
         if spanning:
             return max(spanning, key=lambda bar: bar.depth)
-        return min(bars, key=lambda bar: abs(bar.center - where), default=None)
+        return min(bars, key=lambda bar: (max(bar.x - where, where - bar.x - bar.width), -bar.depth), default=None)
 
     @property
     def estimate(self) -> str:
@@ -171,6 +175,12 @@ class DiagramStoryCell:
         if named is not None and (over is None or over is named or named_id.startswith(f"{over.cell_id}/")):
             return named
         return over if over is not None else self.beneath(bars.cells, across=where)
+
+    def estimate_owner(self, owners: "BarsInColumns") -> Optional["DiagramStoryCell"]:
+        """The epic or sub-epic among owners whose estimate this cell is, by the bar its left edge stands under."""
+        if self.kind == "epic":
+            return self.beneath([owner for owner in owners.cells if owner.depth < 0], across=self.x)
+        return self.owner_among(owners, across=self.x)
 
 
 class _CellsInColumns:
@@ -331,6 +341,15 @@ class LaidOutEpic(DiagramEpic):
         raise NotImplementedError(f"{type(self).__name__} must name its estimate")
 
     @property
+    def laid_bar(self) -> Box:
+        """Where the epic's bar is laid out."""
+        raise NotImplementedError(f"{type(self).__name__} must lay out its bar")
+
+    @property
+    def bar_box(self) -> Box:
+        return self.placed_bar or self.laid_bar
+
+    @property
     def estimate_box(self) -> Box:
         """Where the epic's estimate is laid out."""
         raise NotImplementedError(f"{type(self).__name__} must lay out its estimate")
@@ -374,6 +393,11 @@ class DiagramStoryMap(StoryMap):
         the top epics that has to place again: each it reads back otherwise, or one of whose new cards stands over
         another."""
         raise NotImplementedError(f"{type(self).__name__} must draw itself over a drawing")
+
+    def take_room(self, room: Optional[RoomMade]) -> None:
+        """Draw this map from now on as if the drawing it replaces had the room made on it: each element it held, a
+        person's own too, where the room puts it; as that drawing stood with none."""
+        raise NotImplementedError(f"{type(self).__name__} must draw itself over a drawing with room made on it")
 
     def element_ids(self, epics: List[Epic]) -> frozenset[str]:
         """The id of every element epics are drawn as."""

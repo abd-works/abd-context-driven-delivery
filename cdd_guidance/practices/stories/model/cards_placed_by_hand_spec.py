@@ -1,19 +1,22 @@
 """A story map drawn again in draw.io and on a whiteboard over a drawing whose cards a person moved: one story's card far
-below its line, and a whole epic moved right and down. Each edit of the map is drawn over that drawing by itself."""
+below its line, and a whole epic moved right and down, or cards moved sideways, with notes and a frame of the person's own
+beside them. Each edit of the map is drawn over that drawing by itself."""
 
 import json
 import xml.etree.ElementTree as ET
 
 from expects import be_empty, equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from harness.drawio import DrawioFile
+from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Written
-from harness.whiteboard import Whiteboard
+from harness.markdown.format import Format
+from harness.whiteboard import Box, Whiteboard
 
 STORY_MAP = """# (E) Sell Books
 ## (E) Fill Cart
@@ -40,7 +43,24 @@ EDITS = {
     "estimate of a sub-epic with no story": STORY_MAP.replace("## (E) Give Gifts\n", "## (E) Give Gifts\n\n* approx 4 more stories\n\n"),
     "moved": STORY_MAP.replace(EMPTY_CART, "").replace(ADD_BOOK, EMPTY_CART + ADD_BOOK),
 }
+COUNT_STOCK_ESTIMATED = STORY_MAP.replace("## (E) Count Stock\n", "## (E) Count Stock\n\n* approx 4 more stories\n\n")
 ESTIMATE = "* approx 4 more stories"
+EXCHANGE = "## (E) Exchange Books\n### (S) Clerk --> Check Receipt\n### (S) Clerk --> Swap Book\n"
+BUY_STOCK = "# (E) Buy Stock\n" + EXCHANGE
+GIFTS, SHOP = "## (E) Give Gifts\n", "# (E) Run Shop\n"
+# Each edit that adds a bar, with the bar it goes after and the first bar right of it.
+BARS_ADDED = {
+    "sub-epic between two": (STORY_MAP.replace("## (E) Return Books\n", EXCHANGE + "## (E) Return Books\n"), "Exchange Books", "Check Out", "Return Books"),
+    "sub-epic first": (STORY_MAP.replace("## (E) Fill Cart\n", EXCHANGE + "## (E) Fill Cart\n"), "Exchange Books", "", "Fill Cart"),
+    "sub-epic last": (STORY_MAP.replace(GIFTS, GIFTS + EXCHANGE), "Exchange Books", "Give Gifts", "Run Shop"),
+    "epic between two": (STORY_MAP.replace(SHOP, BUY_STOCK + SHOP), "Buy Stock", "Sell Books", "Run Shop"),
+    "epic first": (BUY_STOCK + STORY_MAP, "Buy Stock", "", "Sell Books"),
+}
+# The widest space a layout leaves between two bars side by side: between two epics on a whiteboard.
+WIDEST_GAP = 18
+# The person's own: a note under the card of Refund Book, one that reaches from Check Out over Return Books, and a frame
+# round both of these.
+NOTE, REACHING, FRAME = "Ask finance", "Before the summer", "Counter"
 # How far a person moved the card of Change Quantity down, and the epic Run Shop right and down.
 CARD_DOWN, EPIC_RIGHT, EPIC_DOWN = 900, 700, 60
 
@@ -57,8 +77,9 @@ class Drawn:
         return [cls(format, format().render(MarkdownStoryMap().parse(STORY_MAP))) for format in (DrawIOStoryMap, WhiteboardStoryMap)]
 
     def again(self, markdown: str) -> "Drawn":
-        """The story map markdown writes, drawn over this drawing."""
-        return Drawn(self._format, self._format().render(MarkdownStoryMap().parse(markdown), Written(self.text)))
+        """The story map markdown writes, drawn over this drawing and saved onto it, the person's own elements kept."""
+        rendered = self._format().render(MarkdownStoryMap().parse(markdown), Written(self.text))
+        return Drawn(self._format, KeptDocument(Format("drawio" if self._format is DrawIOStoryMap else "whiteboard"), layout_kept=True).onto(self.text, rendered).text)
 
     @property
     def outline(self) -> list:
@@ -69,17 +90,66 @@ class Drawn:
         """The box of each bar, story card and estimate, by its words."""
         if self._format is DrawIOStoryMap:
             return {cell.label.strip(): cell.box for cell in DrawioFile.from_text(self.text).whole.cells if cell.is_vertex and cell.label and not cell.id.endswith("/actor")}
-        return {shape.text.splitlines()[-1]: shape.box for shape in Whiteboard.from_text(self.text).shapes}
+        return {element.record["text"].splitlines()[-1]: Box(*(element.record[side] for side in "xywh")) for element in Whiteboard.from_text(self.text).whole_elements}
 
     @property
     def cards(self) -> dict:
-        bars = ("Sell Books", "Fill Cart", "Check Out", "Return Books", "Give Gifts", "Run Shop", "Count Stock")
-        return {words: box for words, box in self.boxes.items() if words not in bars}
+        bars = ("Sell Books", "Fill Cart", "Check Out", "Return Books", "Give Gifts", "Run Shop", "Count Stock", "Exchange Books", "Buy Stock")
+        return {words: box for words, box in self.boxes.items() if words not in (*bars, FRAME)}
+
+    def moved_from(self, held: "Drawn") -> dict:
+        """How far right and down each bar, card and element of the person's stands from where held has it."""
+        return {words: (round(self.boxes[words].x - box.x, 3), round(self.boxes[words].y - box.y, 3)) for words, box in held.boxes.items()}
+
+    def wider_than(self, held: "Drawn", words: str) -> float:
+        return round(self.boxes[words].w - held.boxes[words].w, 3)
 
     def laid_out_by_hand(self) -> "Drawn":
         """This drawing once the person moved one card down and the second epic right and down."""
         first, card = self.boxes["Run Shop"].x, self.boxes["Change Quantity"]
         return Drawn(self._format, (self._drawing_moved if self._format is DrawIOStoryMap else self._board_moved)(lambda x: self._moved_by(x, first, card)))
+
+    def moved_sideways(self) -> "Drawn":
+        """This drawing once the person put the cards of Fill Cart one below another, moved the card of Count Books past
+        the right of its bar, and drew two notes and a frame of their own."""
+        boxes = self.boxes
+        add, change, empty = boxes["Add Book"], boxes["Change Quantity"], boxes["Empty Cart"]
+        moves = {"Change Quantity": (add.x - change.x, CARD_DOWN), "Empty Cart": (add.x - empty.x, 2 * CARD_DOWN), "Count Books": (3 * add.w, 0)}
+        refund, first, last = boxes["Refund Book"], boxes["Check Out"], boxes["Return Books"]
+        own = {
+            NOTE: Box(refund.x + 4, refund.y + refund.h + 120, refund.w - 8, 30),
+            REACHING: Box(first.x + 4, boxes["Sell Books"].y - 300, _right(last) - first.x - 8, 30),
+            FRAME: Box(first.x - 2, first.y - 2, _right(last) - first.x + 4, refund.y + refund.h + 200 - first.y),
+        }
+        return self.with_cards_moved(moves, own)
+
+    def with_cards_moved(self, moves: dict, own: "dict | None" = None) -> "Drawn":
+        """This drawing once the person moved each card moves names right and down, and drew own, each of their words in
+        its box."""
+        return Drawn(self._format, (self._drawing_with if self._format is DrawIOStoryMap else self._board_with)(moves, own or {}))
+
+    def _drawing_with(self, moves: dict, own: dict) -> str:
+        drawing = DrawioFile.from_text(self.text)
+        for cell in drawing.whole.cells:
+            words = next((words for words in moves if cell.label.strip() == words or cell.id.removesuffix("/actor").endswith(words.lower().replace(" ", "-"))), None)
+            if words is not None:
+                place = cell.element.find("mxGeometry")
+                for side, by in zip("xy", moves[words]):
+                    place.set(side, str(float(place.get(side)) + by))
+        for words, box in own.items():
+            drawing.pages[0].add(f"own-{words.split()[0].lower()}", words, "shape=note;whiteSpace=wrap;", box)
+        return drawing.save()
+
+    def _board_with(self, moves: dict, own: dict) -> str:
+        board = json.loads(self.text)
+        for element in board["elements"].values():
+            right, down = moves.get(element["text"].splitlines()[-1] if element["text"] else "", (0, 0))
+            element.update(x=element["x"] + right, y=element["y"] + down)
+        for words, box in own.items():
+            name = f"own-{words.split()[0].lower()}"
+            board["elements"][name] = {"type": "container" if words == FRAME else "note", "text": words, "x": box.x, "y": box.y, "w": box.w, "h": box.h}
+            board["order"].append(name)
+        return json.dumps(board)
 
     def _moved_by(self, x: float, first: float, card) -> tuple:
         return (EPIC_RIGHT, EPIC_DOWN) if x >= first else (0, CARD_DOWN if x == card.x else 0)
@@ -112,6 +182,9 @@ with description("the drawings of a story map whose cards a person moved, drawn 
         self.by_hand = [drawn.laid_out_by_hand() for drawn in self.laid_out]
         self.after = {edit: [drawn.again(markdown) for drawn in self.by_hand] for edit, markdown in EDITS.items()}
         self.placed = lambda edit: [drawn.boxes for drawn in self.after[edit]]
+        self.sideways = [drawn.moved_sideways() for drawn in self.laid_out]
+        among_them = [STORY_MAP + WRAP, EDITS["added last, beside a sub-epic"], EDITS["estimate"], COUNT_STOCK_ESTIMATED, STORY_MAP.replace("## (E) Fill Cart\n", "## (E) Fill Cart\n\n* approx 4 more stories\n\n")]
+        self.among_them = [(held.again(markdown), held, markdown) for held in self.sideways for markdown in among_them]
 
     with it("should leave every card and bar it held where it stood"):
         moved = {edit: [(words, box) for drawn, held in zip(again, self.by_hand) for words, box in held.boxes.items() if (drawn.boxes[words].x, drawn.boxes[words].y) != (box.x, box.y)] for edit, again in self.after.items() if edit != "moved"}
@@ -146,3 +219,111 @@ with description("the drawings of a story map whose cards a person moved, drawn 
         line = [drawn.again(EDITS["added last, beside a sub-epic"]).boxes for drawn in self.laid_out]
         names = ("Add Book", "Change Quantity", "Empty Cart", "Wrap Gift", "Pay For Cart", "Refund Book", "Count Books")
         expect([(len({boxes[name].y for name in names}), sorted(names, key=lambda name: boxes[name].x) == list(names)) for boxes in line]).to(equal([(1, True)] * 2))
+
+    with it("should put a story and an estimate where a person moved cards sideways among them, moving nothing"):
+        expect([set(again.moved_from(held).values()) for again, held, _ in self.among_them]).to(equal([{(0, 0)}] * 10))
+        expect([again.outline == outline(MarkdownStoryMap().parse(markdown), with_scenarios=False) for again, _, markdown in self.among_them]).to(equal([True] * 10))
+
+    with context("with a sub-epic or an epic added where no room is left for its bar"):
+        with before.all:
+            self.added = [(edit, bar, before_it, after_it, held, held.again(markdown)) for edit, (markdown, bar, before_it, after_it) in BARS_ADDED.items() for held in self.sideways]
+            self.moved = [again.moved_from(held) for *_, held, again in self.added]
+            # How far the first bar right of each new one moved.
+            self.amounts = [moved[after_it][0] for (_, _, _, after_it, *_), moved in zip(self.added, self.moved)]
+
+        with it("should put the bar just after the one before it, its stories side by side under it"):
+            placed = []
+            for _, bar, before_it, after_it, held, again in self.added:
+                boxes, start = again.boxes, _right(held.boxes[before_it]) if before_it else held.boxes[after_it].x
+                check, swap = boxes["Check Receipt"], boxes["Swap Book"]
+                placed.append((0 <= boxes[bar].x - start <= WIDEST_GAP, check.y == swap.y, boxes[bar].x < check.x < swap.x < _right(boxes[bar]) - swap.w / 2))
+            expect(placed).to(equal([(True, True, True)] * 10))
+
+        with it("should move everything right of the bar right by the same amount, and nothing left of it"):
+            right_of = {
+                "Return Books": {"Return Books", "Refund Book", "Give Gifts", NOTE},
+                "Fill Cart": {"Fill Cart", "Add Book", "Change Quantity", "Empty Cart", "Check Out", "Pay For Cart", "Return Books", "Refund Book", "Give Gifts", NOTE, REACHING, FRAME},
+                "Run Shop": set(),
+                "Sell Books": {"Sell Books", "Fill Cart", "Add Book", "Change Quantity", "Empty Cart", "Check Out", "Pay For Cart", "Return Books", "Refund Book", "Give Gifts", NOTE, REACHING, FRAME},
+            }
+            shop = {"Run Shop", "Count Stock", "Count Books"}
+            wanted = [{words: (amount if words in right_of[after_it] | shop else 0, 0) for words in moved} for (_, _, _, after_it, *_), moved, amount in zip(self.added, self.moved, self.amounts)]
+            expect(self.moved).to(equal(wanted))
+            expect([amount > 0 for amount in self.amounts]).to(equal([True] * 10))
+
+        with it("should grow the epic that holds a new sub-epic by that amount"):
+            grown = [(again.wider_than(held, "Sell Books"), amount) for (edit, *_, held, again), amount in zip(self.added, self.amounts) if edit.startswith("sub-epic")]
+            expect([by for by, _ in grown]).to(equal([amount for _, amount in grown]))
+
+        with it("should keep a person's note beside the card it stood beside"):
+            beside = [(again.boxes[NOTE].x - again.boxes["Refund Book"].x, again.boxes[NOTE].y, again.boxes[NOTE].w) for *_, again in self.added]
+            expect(beside).to(equal([(held.boxes[NOTE].x - held.boxes["Refund Book"].x, held.boxes[NOTE].y, held.boxes[NOTE].w) for *_, held, _ in self.added]))
+
+        with it("should leave a person's note that reaches across the place where it stood, at its size"):
+            expect([again.boxes[REACHING] for edit, *_, again in self.added if edit == "sub-epic between two"]).to(equal([held.boxes[REACHING] for held in self.sideways]))
+
+        with it("should grow a person's frame round both sides by that amount"):
+            across = [(again.wider_than(held, FRAME), amount, moved[FRAME]) for (edit, *_, held, again), amount, moved in zip(self.added, self.amounts, self.moved) if edit == "sub-epic between two"]
+            expect(across).to(equal([(amount, amount, (0, 0)) for _, amount, _ in across]))
+
+        with it("should read back as the story map, no card drawn over another element"):
+            otherwise = [edit for edit, *_, again in self.added if again.outline != outline(MarkdownStoryMap().parse(BARS_ADDED[edit][0]), with_scenarios=False)]
+            covered = [(edit, words, other) for edit, *_, again in self.added for at, (words, box) in enumerate(again.cards.items()) for other, its in list(again.cards.items())[at + 1:] if box.overlaps(its)]
+            expect((otherwise, covered)).to(equal(([], [])))
+
+    with context("with a sub-epic or an epic added where the person left room for its bar"):
+        with before.all:
+            self.in_room = [(BARS_ADDED[edit][1:3], held, held.again(BARS_ADDED[edit][0])) for edit in ("sub-epic last", "epic between two") for held in self.by_hand]
+
+        with it("should move nothing"):
+            expect([set(again.moved_from(held).values()) for _, held, again in self.in_room]).to(equal([{(0, 0)}] * 4))
+
+        with it("should put the bar just after the one before it"):
+            expect([0 <= again.boxes[bar].x - _right(held.boxes[before_it]) <= WIDEST_GAP for (bar, before_it), held, again in self.in_room]).to(equal([True] * 4))
+
+    with context("with a card dragged past every bar, or half under the bar beside its own, and an estimate added"):
+        with before.all:
+            # Past every bar in draw.io alone, whose id names the bar: a whiteboard reads such a card under the nearest one.
+            pay, count = self.laid_out[0].boxes["Pay For Cart"], self.laid_out[0].boxes["Count Books"]
+            past = self.laid_out[0].with_cards_moved({"Pay For Cart": (count.x + 1.5 * count.w - pay.x, CARD_DOWN)})
+            half = [drawn.with_cards_moved({"Pay For Cart": (-0.4 * drawn.boxes["Pay For Cart"].w, CARD_DOWN)}) for drawn in self.laid_out]
+            self.estimated = [(held.again(markdown), held, markdown) for held, markdown in ((past, COUNT_STOCK_ESTIMATED), *((held, EDITS["estimate"]) for held in half))]
+
+        with it("should read the card and the estimate under their own sub-epics"):
+            expect([again.outline == outline(MarkdownStoryMap().parse(markdown), with_scenarios=False) for again, _, markdown in self.estimated]).to(equal([True] * 3))
+
+        with it("should move nothing"):
+            expect([set(again.moved_from(held).values()) for again, held, _ in self.estimated]).to(equal([{(0, 0)}] * 3))
+
+    with context("with a card put a little past the left of its bar, or an estimate past every bar, and a bar added there"):
+        with before.all:
+            exchange, last = BARS_ADDED["sub-epic between two"][0], COUNT_STOCK_ESTIMATED + BUY_STOCK
+            left = [drawn.with_cards_moved({"Refund Book": (-0.3 * drawn.boxes["Refund Book"].w, 0)}) for drawn in self.laid_out]
+            self.with_its_bar = [(held.again(exchange), held, exchange) for held in left]
+            # Past every bar in draw.io alone, as above.
+            past = self.laid_out[0].again(COUNT_STOCK_ESTIMATED)
+            past = past.with_cards_moved({ESTIMATE: (3 * past.boxes[ESTIMATE].w, 0)})
+            self.past = (past.again(last), past, last)
+
+        with it("should move the card with its bar, and leave the estimate where it stood"):
+            moved = [again.moved_from(held) for again, held, _ in self.with_its_bar]
+            expect([(by["Refund Book"] == by["Return Books"], by["Return Books"][0] > 0) for by in moved]).to(equal([(True, True)] * 2))
+            expect(self.past[0].moved_from(self.past[1])[ESTIMATE]).to(equal((0, 0)))
+
+        with it("should read back as the story map"):
+            expect([again.outline == outline(MarkdownStoryMap().parse(markdown), with_scenarios=False) for again, _, markdown in (*self.with_its_bar, self.past)]).to(equal([True] * 3))
+
+    with context("with an estimate a person dragged under another bar"):
+        with before.all:
+            self.dragged = []
+            for laid_out in self.laid_out:
+                drawn = laid_out.again(EDITS["estimate"])
+                under = drawn.boxes["Refund Book"].x - drawn.boxes[ESTIMATE].x
+                held = drawn.with_cards_moved({ESTIMATE: (under, CARD_DOWN)})
+                self.dragged.append((held.again(EDITS["estimate"] + WRAP), held))
+
+        with it("should put the estimate back under its own sub-epic, moving nothing else"):
+            moved = [{words for words, by in again.moved_from(held).items() if by != (0, 0)} for again, held in self.dragged]
+            expect(moved).to(equal([{ESTIMATE}] * 2))
+            bars = [(again.boxes["Check Out"], again.boxes[ESTIMATE]) for again, _ in self.dragged]
+            expect([bar.x <= estimate.x < _right(bar) for bar, estimate in bars]).to(equal([True] * 2))
