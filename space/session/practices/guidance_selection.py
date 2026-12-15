@@ -267,20 +267,34 @@ class GuidanceSelection:
         return self._uncommitted.mark
 
     @property
-    @data_field
-    def node_filter(self) -> dict[str, list[str]] | None:
+    def graph_filter(self) -> dict[str, list[str]] | None:
         """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
-        the fidelities covered write (``node_types_shown``) and the format groups shown, nothing while every file shows,
-        and while only the changes do, the files changed too. None when no node shows, since nothing changed. A page
-        sends it with its own."""
+        the fidelities covered write (``node_types_shown``), the format groups shown, and the files a node must be written
+        in, those of the fidelities covered while a stage is off, and of these the ones changed while only the changes
+        show; nothing while every file shows. Two stages write nodes of one type, such as the scenario of a scenarios file
+        and that of a story test, so the files tell them apart. None when no file shows, so no node does. No answer of the
+        selection holds it, since which fidelity a file is of can wait for the graph."""
         if self.files_shown == ALL_FILES:
             return {}
         chosen = {"types": self.node_types_shown, "formats": self.formats_shown}
-        if self.files_shown == CHANGES:
-            chosen["paths"] = self._uncommitted.from_work_root
-            if not chosen["paths"]:
+        files = self._files_shown_of(are_all_covered=not chosen["types"])
+        if files is not None:
+            if not files:
                 return None
+            chosen["written_in"] = files
+            # Of a few files changed, the folders the graph has not read yet say nothing, so no view stands them in its tree.
+            chosen["paths"] = files if self.files_shown == CHANGES else []
         return {key: named for key, named in chosen.items() if named}
+
+    def _files_shown_of(self, are_all_covered: bool) -> list[str] | None:
+        """The files Session files lists, or Changes of them, named from the folder the session works in, as the nodes of
+        its graph name theirs; none named when no file is left out."""
+        changed = self._uncommitted.from_work_root if self.files_shown == CHANGES else None
+        if are_all_covered:
+            return changed
+        files = self._session.session_files
+        listed = files.named_from_work_root(entry.path for entry in files.listed_by(self.listing(self.fidelities), files.in_roots()) if entry.is_listed)
+        return listed if changed is None else sorted(set(changed) & set(listed))
 
     @property
     def node_types_shown(self) -> list[str]:

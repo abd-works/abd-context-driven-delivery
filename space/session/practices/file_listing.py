@@ -6,6 +6,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.markdown.format import Format
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
@@ -26,6 +27,8 @@ class FileListing:
     person pressed off in the panel or on the chat bar. Once the session has areas,
     a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
     ``is_in_changes``, so a page draws what Python decided and restates no rule."""
+
+    _CODE = Format("python").group
 
     def __init__(self, selection: GuidanceSelection, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
         self._selection = selection
@@ -95,12 +98,12 @@ class FileListing:
 
     def _in_formats(self, format: str, entry: FileEntry, slugs: list[str]) -> bool:
         """Whether entry, in format, is in a format one of the fidelities called slugs chose and no chip left out, or is
-        published to a link;
+        published to a link; a code file is in the code format whatever language its project writes it in, and
         a file of no fidelity listed has no formats chosen for it, so no format leaves it out."""
         groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
         shown = self._formats_shown
-        formats = [name for group in groups if not shown or group.label in shown for name in group.formats]
-        return not groups or bool(entry.link) or format in formats
+        chosen = [group for group in groups if not shown or group.label in shown]
+        return not groups or bool(entry.link) or any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen)
 
     def _chosen_groups_of(self, slug: str) -> list:
         """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's

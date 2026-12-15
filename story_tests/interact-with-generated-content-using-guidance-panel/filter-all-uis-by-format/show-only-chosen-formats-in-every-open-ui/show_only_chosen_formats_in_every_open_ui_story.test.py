@@ -32,7 +32,7 @@ def files_drawn(page: GuidancePageProject) -> set[str]:
     """The files the nodes the Knowledge Graph app holds of Stories were read from: the pane sends the graph
     the filter the session's selection answers."""
     page.ask(page.repository, "graph.load_practice_roots")
-    trees = page.ask(page.repository, "graph.explorer_trees", {"filter": {"practices": ["stories"], **page.guidance()["node_filter"]}})
+    trees = page.ask(page.repository, "graph.explorer_trees", {"filter": {"practices": ["stories"], **page.graph_filter()}})
     return {entry["node"]["source"]["file"] for tree in trees for entry in tree["children"] if entry["node"]["type"] == "Epic"}
 
 

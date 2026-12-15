@@ -192,6 +192,14 @@ class SessionGuidanceTools:
         """Return the session's guidance selection: each stage and practice selected or not, the formats the selected stages' fidelities of the selected practices offer, each selected or not, those fidelities by slug, and the version every change raises. The chat bar's stage buttons, practice dots and format chips and the Files app's toggles all show it."""
         return self.guidance
 
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def graph_filter(self) -> dict[str, list[str]] | None:
+        """Return what the session's guidance selection narrows every view of the knowledge graph to, as graph.explorer_trees takes it as its filter: the node types the chosen stages and practices write, the format groups shown, and, while a stage is off or only the changes show, the files a node must be written in, named from the folder the session works in. Empty while nothing narrows it, as with All files; none when no file shows, so no node does. A page reads it again whenever the guidance selection changes."""
+        return self.guidance.graph_filter
+
     @mcp
     @agent_tool
     @noSessionLog

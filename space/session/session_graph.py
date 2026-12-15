@@ -28,6 +28,7 @@ from harness.graph.violation import Violation
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.practices.guidance_selection import ALL_FILES
 from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
@@ -486,7 +487,7 @@ class SessionGraph(WriteFailuresTold):
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
         files, from its folder, a file above it with ``..``, to the node types and the format groups the session's
-        guidance selection shows (``GuidanceSelection.node_filter``), of every type for a view that follows a node
+        guidance selection shows (``node_types_shown``, ``formats_shown``), of every type for a view that follows a node
         already chosen (every_type), and to the session's areas when it holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
@@ -495,14 +496,15 @@ class SessionGraph(WriteFailuresTold):
         folder = self.graph.folder
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        shown = self._session.guidance.node_filter or {}
-        types = [] if every_type else shown.get("types", [])
+        guidance = self._session.guidance
+        is_narrowed = guidance.files_shown != ALL_FILES
+        types = [] if every_type else guidance.node_types_shown if is_narrowed else []
         wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
         if types and wanted:
             types = [node_type for node_type in types if node_type in wanted]
             if not types:
                 return None
-        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": shown.get("formats", [])})
+        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else []})
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),

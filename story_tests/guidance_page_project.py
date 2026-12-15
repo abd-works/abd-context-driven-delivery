@@ -112,13 +112,19 @@ class GuidancePageProject:
         """What the page's waiting read answers once checkout-flow's guidance selection is another than drawn."""
         return self.ask(self.repository, "session.guidance_selection_after", {"session": "checkout-flow", "version": drawn["version"], "changes_mark": drawn["changes_mark"]})
 
+    def graph_filter(self) -> dict | None:
+        """What checkout-flow's guidance selection narrows every view of the graph to, as the Knowledge Graph app reads it
+        and sends it with its trees."""
+        with patch.object(WORKING_COPY_FILES, "tracked_under", self._tracked_under):
+            return self.ask(self.repository, "session.graph_filter", {"session": "checkout-flow"})
+
     def nodes_drawn(self) -> list[tuple[str, str]]:
         """The type and name of every node the Knowledge Graph app shows of checkout-flow with every row opened: the pane
-        sends the graph the filter the selection answers."""
-        guidance = self.guidance()
-        if guidance["node_filter"] is None:
+        sends the graph the filter the session answers."""
+        graph_filter = self.graph_filter()
+        if graph_filter is None:
             return []
-        wanted = {"practices": [practice["key"] for practice in guidance["practices"] if practice["is_selected"]], **guidance["node_filter"]}
+        wanted = {"practices": [practice["key"] for practice in self.guidance()["practices"] if practice["is_selected"]], **graph_filter}
         if not wanted["practices"]:
             return []
         self.ask(self.repository, "graph.load_practice_roots")

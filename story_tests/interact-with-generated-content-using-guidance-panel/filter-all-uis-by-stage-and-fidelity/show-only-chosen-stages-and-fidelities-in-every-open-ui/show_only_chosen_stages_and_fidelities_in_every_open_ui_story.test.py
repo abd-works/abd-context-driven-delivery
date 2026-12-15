@@ -31,6 +31,40 @@ def open_with_scenarios() -> GuidancePageProject:
     return page
 
 
+# The story Remove Book's scenario, which only its test in code holds, as a person's project in TypeScript writes it.
+STORY_TEST = "story_tests/sell-books/fill-cart/remove-book/remove_book_story.test.ts"
+STORY_TEST_TEXT = """/**
+ * Epic: Fill Cart
+ */
+import { scenario, story } from "../../../story-test";
+
+/**
+ * Story: Remove Book
+ * Actor: Customer
+ */
+story("Remove Book", () => {
+  scenario("Remove the only book", ({ given, when, then }) => {
+    given("a cart with one book", () => {});
+    when("the Customer removes it", () => {});
+    then("the cart is empty", () => {});
+  });
+});
+"""
+
+
+def open_with_a_story_test() -> GuidancePageProject:
+    """checkout-flow at Discovery with Stories on alone, Add Book's scenario in its scenarios file and Remove Book's in a
+    story test alone."""
+    page = open_with_scenarios()
+    page.write(STORY_MAP, (page.repository / STORY_MAP).read_text(encoding="utf-8") + "\n### (S) Customer --> Remove Book\n")
+    page.write(STORY_TEST, STORY_TEST_TEXT)
+    return page
+
+
+def scenarios_and_stories(shown: list[tuple[str, str]]) -> list[str]:
+    return sorted(name for kind, name in shown if kind in ("Story", "Scenario"))
+
+
 # Story: Show Only Chosen Stages And Fidelities In Every Open UI
 # Actor: Person
 with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
@@ -71,6 +105,53 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             expect(self.shown).to(contain(("Story", "Add Book"), ("Scenario", "Add one book")))
         with and_("the File Explorer lists the story map and the scenarios file"):
             expect(self.files).to(contain(STORY_MAP, SCENARIOS))
+
+    with scenario("Turn Specification off while Implementation shows its story tests"):
+        with given("Discovery, Specification and Implementation are chosen, so the Knowledge Graph app shows the scenario Add one book of Add Book's scenarios file and Remove the only book of Remove Book's story test"):
+            self.page = open_with_a_story_test()
+            self.page.press("stage", "specification")
+            self.page.press("stage", "implementation")
+            expect(scenarios_and_stories(self.page.nodes_drawn())).to(equal(["Add Book", "Add one book", "Remove Book", "Remove the only book"]))
+        with when("the Person turns Specification off in the guidance panel"):
+            self.page.press("stage", "specification")
+            self.shown = self.page.nodes_drawn()
+        with then("the Knowledge Graph app no longer shows Add one book, and still shows Remove the only book under Remove Book"):
+            expect(scenarios_and_stories(self.shown)).to(equal(["Add Book", "Remove Book", "Remove the only book"]))
+
+    with scenario("Turn Implementation off while Specification shows its scenarios"):
+        with given("Discovery, Specification and Implementation are chosen"):
+            self.page = open_with_a_story_test()
+            self.page.press("stage", "specification")
+            self.page.press("stage", "implementation")
+        with when("the Person turns Implementation off in the guidance panel"):
+            self.page.press("stage", "implementation")
+            self.shown = self.page.nodes_drawn()
+        with then("the Knowledge Graph app no longer shows Remove the only book, and still shows Add one book under Add Book"):
+            expect(scenarios_and_stories(self.shown)).to(equal(["Add Book", "Add one book", "Remove Book"]))
+
+    with scenario("Show only what a stage writes, under the stories it is of"):
+        with given("only Discovery is chosen, so the Knowledge Graph app shows the stories alone"):
+            self.page = open_with_a_story_test()
+            expect(scenarios_and_stories(self.page.nodes_drawn())).to(equal(["Add Book", "Remove Book"]))
+        with when("the Person turns Implementation on and Discovery off in the guidance panel"):
+            self.page.press("stage", "implementation")
+            self.page.press("stage", "discovery")
+            self.shown = self.page.nodes_drawn()
+        with then("the Knowledge Graph app shows Remove the only book under its story Remove Book and its epics"):
+            expect([each for each in self.shown if each[0] in ("Epic", "SubEpic", "Story", "Scenario")]).to(equal([("Epic", "Sell Books"), ("SubEpic", "Fill Cart"), ("Story", "Remove Book"), ("Scenario", "Remove the only book")]))
+
+    with scenario("Show no node of a code file while markdown alone is chosen"):
+        with given("Discovery, Specification and Implementation are chosen, with the markdown and code formats on"):
+            self.page = open_with_a_story_test()
+            self.page.press("stage", "specification")
+            self.page.press("stage", "implementation")
+            self.page.press("format", "code")
+            expect(scenarios_and_stories(self.page.nodes_drawn())).to(equal(["Add Book", "Add one book", "Remove Book", "Remove the only book"]))
+        with when("the Person turns the code format off in the guidance panel, leaving markdown alone"):
+            self.page.press("format", "code")
+            self.shown = self.page.nodes_drawn()
+        with then("the Knowledge Graph app shows Add one book and not Remove the only book"):
+            expect(scenarios_and_stories(self.shown)).to(equal(["Add Book", "Add one book", "Remove Book"]))
 
     with scenario("Turn a practice off to take it out of both panes"):
         with given("checkout-flow works on Stories and DDD, with only Discovery chosen"):

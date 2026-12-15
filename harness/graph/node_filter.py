@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
     for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
-    rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the format groups a view chose (``formats``, such as
+    rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the files a node must itself be written in (``written_in``), the format groups a view chose (``formats``, such as
     ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
     practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
     name. A practice and a node type may be written in any case: ``BDD`` or ``Clean Engineering``, ``description`` or
@@ -40,6 +40,7 @@ class FilterRequest(TypedDict, total=False):
     violations: bool
     paths: list[str]
     path: str
+    written_in: list[str]
     formats: list[str]
     areas: dict[str, list[str]]
 
@@ -163,6 +164,10 @@ class Filter:
         # The paths as a node names its file, made once: a page listing every file of a repository names thousands, and
         # every node of the graph is checked against them, its parents too.
         self._listed_files = {posix for path in self.paths if (posix := self._posix(path))}
+        # The files a node must itself be read from or written in, named as paths are: unlike paths, a node read from
+        # another file is not kept for sitting under one that is, since a scenario of a scenarios file and one of a story
+        # test sit under the same story of the story map, and only their files tell which stage wrote them.
+        self._written_in_files = {posix for path in request.get("written_in") or [] if (posix := self._posix(path))}
         # Whether each node is listed or sits below a listed one, worked out once for this request by node id, since
         # every node below a node asks it again on its way up.
         self._listed_below: dict[str, bool] = {}
@@ -209,6 +214,8 @@ class Filter:
         if self.relationships and not self._on_relationship(node):
             return False
         if self.areas and not self._in_areas(node):
+            return False
+        if self._written_in_files and not self._is_written_in_named(node):
             return False
         return not self.paths or self._listed_or_below_listed(node)
 
@@ -315,6 +322,14 @@ class Filter:
 
     def _own_file_listed(self, node: Node) -> bool:
         return self._source_listed(node.source) or self._other_place_passes(node, self._under_paths)
+
+    def _is_written_in_named(self, node: Node) -> bool:
+        """Whether node was read from, or is written in, one of the files ``written_in`` names."""
+        named = self._written_in_files
+        source = node.source
+        if self._posix(source.file) in named or self._posix(self._named_from_folder(source)) in named:
+            return True
+        return self._other_place_passes(node, lambda file: self._posix(file) in named)
 
     def _in_chosen_format(self, node: Node) -> bool:
         """Whether a file node was read from or is written in is of a format group the request chose."""

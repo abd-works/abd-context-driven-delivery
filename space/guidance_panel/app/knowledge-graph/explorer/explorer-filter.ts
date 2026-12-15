@@ -6,7 +6,7 @@ import { failures, graphs } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import type { LoadStatus } from './load-status';
 
-// What the guidance panel's selection narrows every view of the graph to (GuidanceSelection.node_filter); null when no
+// What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
 type PanelFilter = Record<string, string[]> | null;
 

@@ -224,6 +224,12 @@ class SessionFiles:
         named = {root / path.relative_to(real) for path in changed if path.is_relative_to(real)}
         return (named - looked.links) | {link for link in looked.links if link.resolve() in changed}
 
+    def named_from_work_root(self, paths: Iterable[str]) -> list[str]:
+        """paths, each named from the project's top as a listing names it, named from the folder the session works in, as
+        the nodes of its graph name their files."""
+        top = os.path.relpath(self._session.repo.root, self._session.work_root)
+        return [Path(os.path.normpath(os.path.join(top, path))).as_posix() for path in paths]
+
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
         root outside it, a file a person added as a root itself; each once, in path order, with whether the branch

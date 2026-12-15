@@ -44,7 +44,6 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   files_shown: 'session',
   change_count: 0,
   changes_mark: '',
-  node_filter: { types: ['Epic', 'Story'] },
   commands: {},
 });
 
@@ -57,6 +56,8 @@ const opened = (path: string) => ({ path, text: `# What ${path} says\n`, languag
 class GuidancePageServer {
   sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE) };
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
+  // What each session's selection narrows the graph to, which a press in the panel changes.
+  graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null }[] = [];
@@ -84,7 +85,11 @@ class GuidancePageServer {
     if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
-    if (name?.[2] === 'toggle-guidance') return { ...selection(99, ['stories', 'clean_engineering', 'ux']) };
+    if (name?.[2] === 'toggle-guidance') {
+      this.graphFilters[name[1]] = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
+      return { ...selection(99, ['stories', 'clean_engineering', 'ux']) };
+    }
+    if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers only once it changes, which nothing here does.
     if (name?.[2] === 'guidance-selection-after') return new Promise(() => undefined);
     if (name?.[2] === 'show') return this.sessions[name[1]];
@@ -128,9 +133,16 @@ describe('the guidance page opened on the session graph-fixes', () => {
     expect(panel().compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('should give the Knowledge Graph what the chosen stages and fidelities show', async () => {
+  it('should give the Knowledge Graph what the session narrows the graph to', async () => {
     await openPage();
     await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story"]}'));
+  });
+
+  it('should give the Knowledge Graph what the session narrows the graph to once a stage is pressed', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Stages' })).getByRole('button', { name: /Implementation/ }));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story","Scenario"],"written_in":["story-map.md"]}'));
   });
 
   it('should say it reads the open session until the server answers it', async () => {

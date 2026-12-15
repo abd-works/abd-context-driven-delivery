@@ -23,6 +23,11 @@ export class GuidancePanel {
   readonly sessions: SessionsClientGenerated;
   readonly layout: PaneLayoutClientGenerated;
   guidance: GuidanceSelectionData | null = null;
+  // What the selection narrows every view of the graph to (session.graph_filter), as one text, so a pane that reads it
+  // can tell when it changed; null until it is read for the selection drawn.
+  graphFilter: string | null = null;
+  // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
+  private filterAskedFor = -1;
   // The open session's patterns; null until a session is open.
   patterns: SessionPatterns | null = null;
   private patternsAsked: Promise<void> = Promise.resolve();
@@ -61,11 +66,6 @@ export class GuidancePanel {
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
   get practicesOn(): string | null {
     return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
-  }
-
-  // What the selection narrows every view of the graph to, as one text, as practicesOn is; null until it is read.
-  get nodeFilter(): string | null {
-    return this.guidance ? JSON.stringify(this.guidance.node_filter) : null;
   }
 
   onChanged(listener: () => void): () => void {
@@ -168,6 +168,7 @@ export class GuidancePanel {
     this.api.openOn(opened.root);
     this.openSession = opened;
     this.guidance = null;
+    this.graphFilter = null;
     this.generation += 1;
     this.patterns = new SessionPatterns(this.api, opened.name);
     void this.readPatterns();
@@ -197,6 +198,18 @@ export class GuidancePanel {
     if (!answer || generation !== this.generation || (this.guidance && answer.version <= this.guidance.version)) return;
     this.guidance = answer;
     this.changed();
+    void this.readGraphFilter(answer.version, generation);
+  }
+
+  // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked
+  // apart from the selection, whose presses draw at once.
+  private async readGraphFilter(version: number, generation: number): Promise<void> {
+    this.filterAskedFor = version;
+    await this.attempt('Reading what the stages, practices and formats show', async () => {
+      const filter = await this.sessionClient().graphFilter();
+      if (generation !== this.generation || version !== this.filterAskedFor) return;
+      this.graphFilter = JSON.stringify(filter ?? null);
+    });
   }
 
   private async attempt(what: string, work: () => Promise<void>): Promise<boolean> {

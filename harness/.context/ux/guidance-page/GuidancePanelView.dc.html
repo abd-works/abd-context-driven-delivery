@@ -65,8 +65,6 @@ body{margin:0}
 </div>
 </sc-if>
 <div style="display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-top: 1px solid #2A2A2A; border-bottom: 1px solid #2A2A2A; flex-wrap: wrap">
-<sc-for list="{{patterns}}" as="pattern" hint-placeholder-count="2"><button type="button" onClick="{{pattern.flip}}" aria-pressed="{{pattern.on}}" title="{{pattern.tip}}" style="{{pattern.style}}">{{pattern.name}}</button></sc-for>
-<button type="button" title="Turn on the pattern kept in a folder" style="border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: #9B9BA8">Add folder…</button>
 <sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
 <button type="button" onClick="{{toggle.toggle}}" title="{{toggle.tip}}" style="{{toggle.style}}"><span style="{{toggle.dotStyle}}"></span>{{toggle.title}}<span style="{{toggle.noteStyle}}">{{toggle.note}}</span></button>
 </sc-for>
@@ -75,6 +73,8 @@ body{margin:0}
 <sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
 <button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button>
 </sc-for>
+<sc-for list="{{patterns}}" as="pattern" hint-placeholder-count="2"><button type="button" onClick="{{pattern.flip}}" aria-pressed="{{pattern.on}}" title="{{pattern.tip}}" style="{{pattern.style}}">{{pattern.name}}</button></sc-for>
+<button type="button" title="Turn on the pattern kept in a folder" style="border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: #9B9BA8">Add folder…</button>
 </span>
 <sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
 <button type="button" onClick="{{syncAll}}" title="Make every following pane show what the parent selected" style="align-self: center; margin-left: 8px; color: #E5531A; background: transparent; border: 1px solid #E5531A; border-radius: 4px; padding: 3px 10px; font-weight: 600">⇄ Sync all</button>
@@ -128,13 +128,6 @@ class Component extends DCLogic {
       stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
         name, pick: () => c.stage(name),
         style: 'border: 0; border-radius: 999px; padding: 4px 10px; font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; line-height: 1; ' + (s.stages[name] ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; background: transparent;')),
-      // the patterns laid over the session's graph, beside its practices
-      patterns: ['LERN', 'MERN'].map(name => {
-        const on = !!(this.state && this.state.patterns || {})[name];
-        return { name, on, tip: (on ? 'on' : 'off') + ': click to turn ' + (on ? 'off' : 'on'),
-          flip: () => this.setState({ patterns: Object.assign({}, this.state && this.state.patterns, { [name]: !on }) }),
-          style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: ' + (on ? BRAND.text : BRAND.muted) + ';' + (on ? ' font-weight: 600;' : '') };
-      }),
       })),
       practices: Object.keys(s.practices).map(name => ({
         name, toggle: () => c.togglePractice(name), flip: () => c.flipPractice(name),
@@ -143,6 +136,13 @@ class Component extends DCLogic {
         dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : BRAND.border) + ';'),
         style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? ('color: ' + BRAND.muted + '; opacity: 0.5; text-decoration: line-through;') : s.practiceOn[name] ? ('color: ' + BRAND.text + ';') : ('color: ' + BRAND.muted + ';')),
       })),
+      // the patterns laid over the session's graph, beside its practices
+      patterns: ['LERN', 'MERN'].map(name => {
+        const on = !!(this.state && this.state.patterns || {})[name];
+        return { name, on, tip: (on ? 'on' : 'off') + ': click to turn ' + (on ? 'off' : 'on'),
+          flip: () => this.setState({ patterns: Object.assign({}, this.state && this.state.patterns, { [name]: !on }) }),
+          style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: ' + (on ? BRAND.text : BRAND.muted) + ';' + (on ? ' font-weight: 600;' : '') };
+      }),
       // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
       toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
         const app = appHealth[p.kind];
