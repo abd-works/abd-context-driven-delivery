@@ -142,6 +142,36 @@ def _with_its_bars_crowded(board: str) -> str:
     return json.dumps(document)
 
 
+# How far a person moved one card in its lane, and how much wider they made another.
+_A_LITTLE, _WIDER = (10, 6), 40
+_WIDENED_CARD = "Submit Order"
+
+
+def _drawn_on(drawn: str) -> dict:
+    """Where each cell of a drawing, or element of a board, that says something stands and how wide it is, by its last
+    line of words."""
+    if drawn.lstrip().startswith("{"):
+        return _on_the_board(drawn)
+    return {label: (box.x, box.y, box.w) for label, box in _boxes(drawn).values() if label}
+
+
+def _with_cards_nudged(drawn: str) -> str:
+    """drawn once a person moved one card a little, inside its lane, and made another wider."""
+    moves = {_MOVED_CARD: (*_A_LITTLE, 0), _WIDENED_CARD: (0, 0, _WIDER)}
+    if drawn.lstrip().startswith("{"):
+        board = json.loads(drawn)
+        for element in board["elements"].values():
+            for side, by in zip("xyw", moves.get((element.get("text") or "").split("\n")[-1], ())):
+                element[side] += by
+        return json.dumps(board)
+    page = ET.fromstring(drawn)
+    for cell in page.iter("mxCell"):
+        for side, by in zip(("x", "y", "width"), moves.get(cell.get("value") or "", ())):
+            geometry = cell.find("mxGeometry")
+            geometry.set(side, str(float(geometry.get(side)) + by))
+    return ET.tostring(page, encoding="unicode")
+
+
 def _lanes(read) -> list:
     return [(increment.name, [story.name for story in increment.stories]) for increment in read.increments]
 
@@ -304,6 +334,30 @@ with description("a thin slice written in thin-slice.md beside its story map") a
 
         with it("should keep the card a person moved within its lane where they put it"):
             expect(_on_the_board(self.saved)[_MOVED_CARD]).to(equal(_on_the_board(self.before)[_MOVED_CARD]))
+
+    with context("that a worker process draws onto a drawing and a board where a person moved one card a little in its lane and made another wider"):
+        with before.all:
+            _written(self)
+            thin_slice = [str(self.context / "thin-slice.md")]
+            self.nudged = []
+            for format, name in (("drawio", "thin-slice.drawio"), ("claude_artifact", "thin-slice.whiteboard")):
+                first, file = self.fidelity.render_files(format, thin_slice, "markdown").content, self.context / name
+                file.write_text(_with_cards_nudged(first), encoding="utf-8")
+                before, saved = _drawn_on(file.read_text(encoding="utf-8")), RenderedFile(file, Format(format), Format("markdown"))
+                rendered = self.fidelity.render_files(format, thin_slice, "markdown", saved.previous)
+                saved.save(Rendered.from_data(json.loads(json.dumps(rendered.answer))))
+                self.nudged.append((_drawn_on(first), before, _drawn_on(file.read_text(encoding="utf-8"))))
+
+        with it("should keep the card they moved where they put it"):
+            expect([before[_MOVED_CARD] != first[_MOVED_CARD] for first, before, _ in self.nudged]).to(equal([True] * 2))
+            expect([after[_MOVED_CARD] for *_, after in self.nudged]).to(equal([before[_MOVED_CARD] for _, before, _ in self.nudged]))
+
+        with it("should keep the card they made wider as wide as they made it in the drawing"):
+            expect([after[_WIDENED_CARD] for *_, after in self.nudged]).to(equal([before[_WIDENED_CARD] for _, before, _ in self.nudged]))
+
+        with it("should move no bar and no lane"):
+            moved = [{words for words in first if words not in (_MOVED_CARD, _WIDENED_CARD) and after[words] != first[words]} for first, _, after in self.nudged]
+            expect(moved).to(equal([set()] * 2))
 
     with after.all:
         made = getattr(self, "made_describe", None)

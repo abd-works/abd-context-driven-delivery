@@ -27,9 +27,9 @@ class ThinSlicePlaces:
     column after column left to right, so a header the drawing held where the map no longer puts it never overlaps
     another or stretches past its stories. A lane the drawing held keeps its height and stands where it stood, moved down
     only as far as the header rows and the lane above it need, and is as wide as the columns. A card the drawing held
-    inside its column and lane keeps its place in them, since a person may have stacked the cards of a lane made taller
-    by hand, so long as it still stands inside its column as laid out now; any other card takes the first free place in
-    its column in its lane. The cards of a lane's column then stand in the order its increment delivers their stories
+    keeps its place in its column and lane, and its size, since a person may have moved it a little or stacked the cards
+    of a lane made taller by hand, so long as its middle is under its own header and in its own lane, where a reader
+    takes it for theirs; any other card takes the first free place in its column in its lane. The cards of a lane's column then stand in the order its increment delivers their stories
     (``_in_order``). With no drawing before it, this is the layout's own: one row of cards in each lane, each column as
     wide as its fullest lane."""
 
@@ -88,7 +88,7 @@ class ThinSlicePlaces:
     def _placed_cards(self, at: _ColumnAt) -> float:
         """Place the cards the lanes put in the column where at lays it out: the drawing's own cards first, where they
         stood in their column and lane, then each other card in a free place; answer where the column must end to hold
-        them."""
+        those, since a card a person put over its edge widens no column."""
         named = self._named[at.index]
         kept = [{cell_id: box for cell_id, _ in cards if (box := self._kept_card(cell_id, lane, at)) is not None} for lane, cards in enumerate(named)]
         for boxes in kept:
@@ -96,9 +96,9 @@ class ThinSlicePlaces:
         end = at.x + at.width
         for lane, cards in enumerate(named):
             free = [self._free_place(at, self.lanes[lane]) for cell_id, _ in cards if cell_id not in kept[lane]]
+            end = max([end, *(box.x + box.w + self._spacing.gap for box in free)])
             for (cell_id, story), box in zip(cards, self._in_order(self._first_place(at, self.lanes[lane]), kept[lane], free)):
                 self.cards[lane].append((cell_id, story, box))
-                end = max(end, box.x + box.w + self._spacing.gap)
         return end
 
     def _in_order(self, first: Box, kept: Dict[str, Box], free: List[Box]) -> List[Box]:
@@ -115,17 +115,18 @@ class ThinSlicePlaces:
 
     def _kept_card(self, cell_id: str, lane: int, at: _ColumnAt) -> Optional[Box]:
         """Where the card the drawing held as cell_id stands now: as far into its column, now where at lays it out, and
-        its lane as it stood in the drawing's; none for a card the drawing did not hold, held outside its column or
-        lane, or that would stand past the column's width now, which the layout sets and a card never stretches."""
+        its lane as it stood in the drawing's; none for a card the drawing did not hold, or whose middle it held outside
+        its column or lane, or would stand past the column's width now, which the layout sets and a card never
+        stretches."""
         x, width = at.x, at.width
         card, before = self._kept.card(cell_id), self._kept_lanes[lane]
         header = self._kept.box_of(self._surface.header_cell(self._layout.columns[at.index].node))
         if card is None or header is None or before is None:
             return None
-        if not (header.x <= card.x and before.y <= card.y and card.y + card.h <= before.y + before.h):
+        across, down = card.x + card.w / 2 - header.x, card.y + card.h / 2 - before.y
+        if not (0 <= across < width and 0 <= down < before.h):
             return None
-        place = Box(x + card.x - header.x, self.lanes[lane].y + card.y - before.y, card.w, card.h)
-        return place if place.x + place.w <= x + width and place.y + place.h <= self.lanes[lane].y + self.lanes[lane].h else None
+        return Box(x + card.x - header.x, self.lanes[lane].y + card.y - before.y, card.w, card.h)
 
     def _card_id(self, increment: Increment, story: Story) -> str:
         """The id of a story's card in an increment's lane; a story the lane holds again takes the next number."""

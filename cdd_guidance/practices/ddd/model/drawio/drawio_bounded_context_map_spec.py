@@ -330,6 +330,9 @@ with description("an aggregate view of code drawn from the knowledge graph"):
         expect('link="cart.py"' in self.text).to(equal(True))
 
 
+_WIDENED_CARD = "ordering-custom-order--payment"
+
+
 def _line_moved_to_basket(text):
     """text, the bookshop's domain model, with the card of OrderLine moved from the Order aggregate to Basket."""
     start, end = text.index("#### OrderLine"), text.index("#### Payment")
@@ -347,6 +350,10 @@ with description("an aggregate view drawn again over the drawing as it is"):
             held = self.before.replace("ordering-custom-order--orderline", "ordering-custom-basket--orderline")
             moved = MarkdownBoundedContextMap().parse(_line_moved_to_basket(BOOKSHOP))
             self.after = DrawIOBoundedContextMap().render(moved, Written(held))
+            widened = ET.fromstring(held)
+            size = next(cell.find("mxGeometry") for cell in widened.iter() if cell.get("id") == _WIDENED_CARD and cell.find("mxGeometry") is not None)
+            size.set("width", "420")
+            self.widened = DrawIOBoundedContextMap().render(moved, Written(ET.tostring(widened, encoding="unicode")))
             self.frames = _containers(self.after, "aggregate")
             self.cards = {card: box for (_module, card), box in _class_cards(self.after).items()}
 
@@ -359,3 +366,7 @@ with description("an aggregate view drawn again over the drawing as it is"):
 
         with it("should draw no two frames over each other"):
             expect(_overlapping(self.frames.values())).to(be_empty)
+
+        with it("should keep a card a person made wider as wide as they made it"):
+            cards = {card: box for (_module, card), box in _class_cards(self.widened).items()}
+            expect(cards[_WIDENED_CARD].w).to(equal(420))

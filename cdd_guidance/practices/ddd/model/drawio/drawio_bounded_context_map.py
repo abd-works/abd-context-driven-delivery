@@ -164,14 +164,15 @@ class AggregateViewPage(ClassDiagramPageWriter):
         return [self._writer.cell_ids[id(oclass)] for oclass in module.classes]
 
     def _keep_placed(self, cards: Dict[str, DiagramClass], positions: Dict[str, Tuple[float, float]]) -> None:
-        """Cards a person already placed stay where they left them. A card new to an aggregate the drawing frames, or
+        """Cards a person already placed stay where they left them, as large as they made them. A card new to an aggregate the drawing frames, or
         moved to it from another's frame, stands in that frame, made taller for it (*KeptFrames*); any other new one
         stands below them all, as laid out."""
         if not any(cell_id in positions for cell_id in cards):
             return
         for cell_id in cards:
             if cell_id in positions:
-                cards[cell_id].geometry = cards[cell_id].geometry.moved_to(*positions[cell_id])
+                drawn, held = cards[cell_id].geometry, self._writer.held_boxes.get(cell_id, cards[cell_id].geometry)
+                cards[cell_id].geometry = Box(*positions[cell_id], max(drawn.w, held.w), max(drawn.h, held.h))
         self._frames = self._frames_held()
         held = {**self._frames, **{cell_id: card.geometry for cell_id, card in cards.items() if cell_id in positions}}
         moved = KeptFrames(self._aggregate_frames(), held, {cell_id: card.geometry for cell_id, card in cards.items()}, _ROOM).moved()
@@ -235,11 +236,12 @@ class AggregateViewDiagram(ClassDiagramWriter):
     every aggregate it has, however many classes the model holds. The page is named for the domain model it draws."""
 
     single_page = ("Domain Model", "domain-model")
-    # The box of each cell of the page drawn over, by its id; none when no page is.
+    # The box of each cell of the page drawn over, by the id the cell has now; none when no page is.
     held_boxes: Dict[str, Box] = {}
 
     def _held_by_ids_now(self, drawn: "ClassDiagramPage | None") -> tuple:
-        self.held_boxes = drawn.page.boxes() if drawn is not None else {}
+        now = self._ids_now_of_held() if drawn is not None else {}
+        self.held_boxes = {now.get(cell, cell): box for cell, box in drawn.page.boxes().items()} if drawn is not None else {}
         return super()._held_by_ids_now(drawn)
 
     @property

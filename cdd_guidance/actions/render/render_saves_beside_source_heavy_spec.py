@@ -120,6 +120,8 @@ _TWO_EPIC_THIN_SLICE = """# Thin Slice
 
 ### Increment 1: Walking skeleton
 
+**Stories in this increment:**
+
 - *Add Book To Cart*
 - *Submit Order*
 """
