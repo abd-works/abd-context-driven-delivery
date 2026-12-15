@@ -5,7 +5,7 @@ the story test (card d8a4494eed73)."""
 from dataclasses import replace
 from pathlib import Path
 
-from expects import contain, equal, expect, start_with
+from expects import contain, end_with, equal, expect, start_with
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -46,6 +46,9 @@ FILES = {
 }
 # The story test once a person put the When of the second row's scenario under a helper of theirs.
 HELPED = FILES[TEST].replace('        with when("the Person opens a drawing"):\n            self.shown = open_board("drawing")\n', HELPED_WHEN)
+
+# The second row's scenario once a person set it up in a step the outline does not say.
+KEPT_DRAWING = DRAWING.replace('        with when("the Person', '        with given("a drawing is kept"):\n            keep("drawing")\n        with when("the Person')
 
 
 def waiting(kind: str, path: str, name: str, **kept) -> NodeChange:
@@ -293,6 +296,31 @@ with description("an outline whose Python story test writes each row as a scenar
 
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
+
+    # Ten of the 111 rows this repository's story tests run so write more or fewer steps than their outline.
+    with context("with a step edited, where one row's scenario writes a step more than the outline, so another stands at its place"):
+        with before.all:
+            kept = {**FILES, TEST: f"{HEAD}{WHITEBOARD}\n{KEPT_DRAWING}"}
+            self.removed, self.renamed, self.celled = BoardsProject(kept), BoardsProject(kept), BoardsProject(kept)
+            edit(self.removed, "step.remove", "step-1")
+            edit(self.renamed, "step.rename", "step-2", name="the board lists {shown}")
+            edit(self.celled, "example.edit_field", "example-2", field="shown", text="its shapes")
+
+        with it("should leave that scenario's steps as they are, with their code"):
+            expect(self.removed.text_of(TEST)).to(end_with(KEPT_DRAWING))
+            expect(self.renamed.text_of(TEST)).to(end_with(KEPT_DRAWING))
+            expect(self.celled.text_of(TEST)).to(end_with(KEPT_DRAWING.replace("| its cells", "| its shapes")))
+
+        with it("should edit the step in the other row's scenario"):
+            expect(self.removed.text_of(TEST)).not_to(contain("the Person opens a whiteboard"))
+            expect(self.renamed.text_of(TEST)).to(contain("the board lists its cards"))
+
+        with it("should name the line it left alone"):
+            expect(self.removed.sent["code_left"]).to(equal(f"{TEST}\n11: a drawing is kept"))
+            expect(self.renamed.sent["code_left"]).to(equal(f"{TEST}\n13: the Person opens a drawing"))
+
+        with it("should fail in Python for nothing"):
+            expect([each.python_failure for each in (self.removed, self.renamed, self.celled)]).to(equal(["", "", ""]))
 
     with context("with a step moved before another"):
         with before.all:

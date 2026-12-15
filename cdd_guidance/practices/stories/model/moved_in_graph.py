@@ -19,6 +19,7 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, CodeBody
 from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 from cdd_guidance.practices.stories.model.name_facts_in_graph import NameFactsInGraph
+from cdd_guidance.practices.stories.model.said_otherwise import SAID_OTHERWISE_FACT
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, StepId
 from cdd_guidance.practices.stories.model.term_links import term_targets
@@ -451,12 +452,13 @@ class StoryMovedInGraph(MovedInGraph):
     def _written_elsewhere(self, nodes: list[Node]) -> list[_OfOtherFiles]:
         """What the graph holds of each of nodes from the other files that write it, such as a step's block in its story
         test, before the nodes are read again from this one: the facts that say where it is written there, the one of a
-        second story test that writes it too among them, and the code of that block, which a step's links to the
+        second story test that writes it too, and that of a line which says another step
+        (*SaidOtherwise*), among them, and the code of that block, which a step's links to the
         examples it runs on are read from (``_links_read_again``)."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 
-        return [_OfOtherFiles({fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT) if node.data.get(fact)}, _code_of(node)) for node in nodes]
+        return [_OfOtherFiles({fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT, SAID_OTHERWISE_FACT) if node.data.get(fact)}, _code_of(node)) for node in nodes]
 
     def _keep_written_elsewhere(self, written: list[_OfOtherFiles], nodes: list[Node | None]) -> None:
         """Give each of nodes, read again from this file, what its node before held from its other files
