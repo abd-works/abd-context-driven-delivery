@@ -335,16 +335,31 @@ class GraphReads:
         it asks, unless the graph has read it."""
         self.open_files(self._graph.practices.named(practice_key).reading.files_behind(node))
 
-    def open_path(self, practice_key: str, read_path: str) -> None:
-        """Read what the node at read_path holds, and what each node above it holds (``open_node``), as an edit of that
-        node asks before it writes: an edit of a story's notes on the story map writes its scenarios file too, and a
-        step under a story is held only once the story's scenarios file is read."""
+    def open_path(self, practice_key: str, read_path: str, written_in: Path | None = None) -> None:
+        """Read what the node at read_path holds (``open_node``), as an edit of that node asks before it writes: an edit
+        of a story's notes on the story map writes its scenarios file too. While the graph holds no node at read_path,
+        read what the nearest node above it holds, then the next one up, until it does: a step under a story is held
+        only once the story's scenarios file is read, and a class an area names only once its module's files are.
+
+        An edit naming the file its node is written in (written_in) reads of a node above only that file: the node can
+        be nowhere else. Reading what each node above held read every file of harness/graph, 256 files, before a class
+        path mistyped on its model document was refused, 35 s (card 9eb5fa46b8a1)."""
         if not self.opened_by_names:
             return
         reading = self._graph.practices.named(practice_key).reading
         parts = read_path.split("/")
-        files = [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_behind(node)]
-        self.open_files(files)
+        for end in range(len(parts), 0, -1):
+            if end < len(parts) and reading.in_graph.nodes_at_path(read_path):
+                return
+            nodes = reading.in_graph.nodes_at_path("/".join(parts[:end]))
+            if not nodes:
+                continue
+            if end < len(parts) and written_in is not None:
+                self.open_files([written_in])
+                return
+            self.open_files([path for node in nodes for path in reading.files_behind(node)])
+            if end == len(parts):
+                return
 
     def open_files(self, files: list[Path]) -> None:
         """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run.
