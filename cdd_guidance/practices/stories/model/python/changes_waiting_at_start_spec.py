@@ -6,7 +6,7 @@ failure graph.synch did not meet seconds later, and a story's rename was passed 
 from dataclasses import replace
 from pathlib import Path
 
-from expects import contain, equal, expect, have_length
+from expects import equal, expect
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -105,15 +105,14 @@ with description("a change waiting for a Python story test as the server starts 
         with it("should be written in the story test, its step found in the file the move put it in"):
             expect([self.project.python_failure, self.project.sources]).to(equal(["", self.at_once.sources]))
 
-    # A story's test files stay in the folder of the epic's old name until they are moved, and were looked for under the
-    # new name alone.
+    # The epic's rename takes the story's test files to the folder of its new name.
     with context("which renamed a story, its epic renamed after it"):
         with before.all:
             edits = [("story.rename", {"file": MAP_FILE, "read_path": STORY, "name": "Open Every Board"}), ("epic.rename", {"file": MAP_FILE, "read_path": EPIC, "name": "See Boards"})]
             self.project = BoardsProject(TWO_STORIES).started_again_after(edits)
 
-        with it("should be written in the shared story file in the folder of the epic's old name"):
-            expect([self.project.python_failure, self.project.shared]).to(equal(["", RENAMED_FILES[SHARED_FILE]]))
+        with it("should be written in the shared story file in the folder of the epic's new name"):
+            expect([self.project.python_failure, self.project.text_of(SHARED_FILE.replace("open-boards/", "see-boards/"))]).to(equal(["", RENAMED_FILES[SHARED_FILE]]))
 
     with context("which renamed a scenario, its epic renamed and its story tests moved after it"):
         with before.all:
@@ -129,22 +128,6 @@ with description("a change waiting for a Python story test as the server starts 
 
         with it("should be written in the shared story file that moved"):
             expect([self.project.python_failure, self.project.sources]).to(equal(["", self.at_once.sources]))
-
-    with context("which renamed a scenario, its epic renamed after it and its story tests left where they were"):
-        with before.all:
-            edits = [("scenario.rename", {"file": SCENARIOS_FILE, "read_path": SCENARIO, "name": "Open one board"}), ("epic.rename", {"file": MAP_FILE, "read_path": EPIC, "name": "See Boards"})]
-            self.project = BoardsProject(TWO_STORIES).started_again_after(edits)
-            self.failures = self.project.synch()
-            self.project.call_from_chat("epic.move_story_tests", file=MAP_FILE, read_path="show-boards/see-boards", old_path=EPIC)
-            self.failures_once_moved = self.project.synch()
-
-        with it("should tell which folder to move them to, rather than that somebody changed the file"):
-            expect(self.failures).to(have_length(1))
-            expect(self.failures[0]).to(contain("epic.move_story_tests"))
-            expect(self.failures[0]).not_to(contain("changed by hand"))
-
-        with it("should be written once they are moved there"):
-            expect([self.failures_once_moved, [file for file, text in self.project.sources.items() if "Open a board" in text]]).to(equal([[], []]))
 
     with context("which a server before it passed as written, a story's rename its story test never took"):
         with before.all:

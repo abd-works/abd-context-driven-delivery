@@ -108,6 +108,7 @@ scenario:
     - reconcile-live-immediately
     - flagged-writes-intended-gwt
     - person-stories-show-the-person-acting
+    - story-test-writes-its-scenarios-steps
 
 step:
   fidelity: scenarios

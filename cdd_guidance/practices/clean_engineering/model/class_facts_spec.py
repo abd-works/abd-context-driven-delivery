@@ -101,7 +101,17 @@ PARTS = (
     Fact("a concept taken off a class whose code names none", _TRAY, "remove_concept", {"concept": f"{_TRAY}/taking-a-line-in"}, {DESK_CARD: "+ lines: list[Line]\n----\n+ empty(): None\n+ hold("}, {DESK_CARD: "// Taking"}),
     Fact("a dependency added", _DESK, "link", {"relation": "dependsOn", "target": "[hands over through](#desk/runner)"}, {DESK_CARD: "---<<hands over through>>--> Runner\n"}),
     Fact("a dependency said another way", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": "[hands lines to](#desk/runner)"}, {DESK_CARD: "---<<hands lines to>>--> Runner\n"}, {DESK_CARD: "---<<hands over"}),
+    Fact("an invariant of an operation below one that writes an arrow", "desk/runner", "new_invariant", {"member": "desk/runner/stop", "text": "once a day"},
+         {DESK_CARD: "+ run(): None\n\t---<<raises>>--> Line\n+ stop(): None\n\t// once a day\n---<<asks>>--> Desk\n"}),
+    Fact("an arrow under an operation taken off", "desk/runner", "unlink", {"relation": "dependsOn", "target": _LINE},
+         {DESK_CARD: "+ run(): None\n+ stop(): None\n\t// once a day\n---<<asks>>--> Desk\n"}, {DESK_CARD: "<<raises>>"}),
     Fact("a dependency of a class with two on another", "desk/runner", "link", {"relation": "dependsOn", "target": "desk/line"}, {DESK_CARD: "---<<asks>>--> Desk\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}),
+    Fact("one of two dependencies on a class taken off", "desk/runner", "unlink", {"relation": "dependsOn", "target": f"[asks](#{_DESK})"},
+         {DESK_CARD: "+ stop(): None\n\t// once a day\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}, {DESK_CARD: "---<<asks>>"}),
+    Fact("a second dependency on a class", "desk/runner", "link", {"relation": "dependsOn", "target": f"[waits for](#{_DESK})"},
+         {DESK_CARD: "---<<tells>>--> Desk\n---<<uses>>--> Line\n---<<waits for>>--> Desk\n"}),
+    Fact("one of two dependencies on a class said another way", "desk/runner", "relink", {"relation": "dependsOn", "old": f"[tells](#{_DESK})", "new": f"[calls](#{_DESK})"},
+         {DESK_CARD: "---<<calls>>--> Desk\n---<<uses>>--> Line\n---<<waits for>>--> Desk\n"}, {DESK_CARD: "---<<tells>>"}),
     Fact("a dependency on another class", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": _SHELF}, {DESK_CARD: "---<<uses>>--> Shelf\n"}, {DESK_CARD: "---<<hands"}),
     Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<uses>>--> Shelf"}),
 )
@@ -432,6 +442,8 @@ with description("an edit of a member a class cannot take"):
             "a member renamed on the card to another's name": refusal_of("rename_member", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", name="total"),
             "an invariant of an operation the card lists not": refusal_of("new_invariant", _TRAY, DESK, {**FILES, DESK_CARD: FILES[DESK_CARD].replace("+ empty(): None\n", "+ emptied: int\n")}, member=f"{_TRAY}/empty", text="once a day"),
             "an invariant an operation does not keep": refusal_of("edit_invariant", _DESK, DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
+            "one of two dependencies on a class, named by the class alone": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=_DESK),
+            "a dependency in words the class does not write": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=f"[calls](#{_DESK})"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
@@ -439,4 +451,4 @@ with description("an edit of a member a class cannot take"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
         no_rule = ("ClassPartNotEditable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, moved]))
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), moved]))

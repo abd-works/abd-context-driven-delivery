@@ -661,7 +661,7 @@ class NodeSource(NodeAnswer):
         if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
             return []
         documents = self._node.graph.documents
-        file_node = documents.file_node(Path(source.root, source.file))
+        file_node = documents.target(Path(source.root, source.file))
         if file_node is None:
             return []
         start, end = source.start_line or 1, source.end_line or source.start_line or 1

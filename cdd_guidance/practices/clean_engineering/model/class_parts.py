@@ -216,8 +216,21 @@ class DependencyLinks(WrittenLinks):
     links: a link's words are what the arrow says, and a link that names the class alone says it uses it. The file names
     the class and not its path, so a link is held, and found, by the class's name."""
 
+    are_told_by_words = True
+
     def __init__(self) -> None:
         super().__init__("dependsOn", "dependencies")
+
+    def held_named(self, node: "PersistentNode", written: str) -> list[str]:
+        """The arrows node's card writes to the class written names, the one of its words alone when it gives any; an
+        arrow written under two operations, as `raises` can be, is one."""
+        words, held = self._words_of(node, written), list(dict.fromkeys(super().held_named(node, written)))
+        return [link for link in held if not words or LinkText(link).words == words]
+
+    def _words_of(self, node: "PersistentNode", written: str) -> str:
+        """What a caller's link to a class has its arrow say; empty for one that only names the class."""
+        link = LinkText(written)
+        return "" if link.words == self.named_by(node, written) else link.words
 
     def held_by(self, node: "PersistentNode") -> list[str]:
         """The arrows node's card writes; none for a class with no card, whose code shows each as the call that makes it."""
@@ -256,9 +269,9 @@ class DependencyLinks(WrittenLinks):
 
     def by_name(self, node: "PersistentNode", written: str) -> str:
         """written, a caller's link to a class, as the arrow to it holds it: with the class's name, and what the arrow
-        says."""
-        link, name = LinkText(written), self.named_by(node, written)
-        return f"[{link.words if link.words and link.words != name else _DEPENDENCY_LABEL}](#{name})"
+        says: its words, else those of the arrow the class has to it already, else that it uses it."""
+        words, held = self._words_of(node, written), self.held_named(node, written)
+        return held[0] if held and not words else f"[{words or _DEPENDENCY_LABEL}](#{self.named_by(node, written)})"
 
     def taken(self, moved: "MovedInGraph", node: "PersistentNode", links: list[str]) -> None:
         """Nothing here: the graph reads the class's file again, which gives its node each arrow it now writes."""

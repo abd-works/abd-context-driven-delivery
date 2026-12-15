@@ -57,7 +57,7 @@ from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
 from .background_in_code import BackgroundInCode
 from .givens_not_run import GivensNotRun
-from .said_otherwise import SaidOtherwise, StepInCode, is_said
+from .said_otherwise import OTHER_STEPS_FACT, SaidOtherwise, StepInCode, is_another_step, is_said
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import lines_with_code
 from .story_test_left import StoryTestLeft
@@ -2757,6 +2757,8 @@ class Scenario(Grounded):
         self.code_file = ""
         # The scenario as each other story test writes it, such as one in another language, each with its file.
         self.other_code: List[Tuple["Scenario", str]] = []
+        # What each step says whose line in a story test says another step, by the story test.
+        self.other_steps: Dict[str, List[str]] = {}
 
     def _copy_fields(self, original: "Scenario", copy_part: CopyPart) -> None:
         self.sequential_order, self.is_outline, self.note = original.sequential_order, original.is_outline, original.note
@@ -2764,6 +2766,7 @@ class Scenario(Grounded):
         self.evidence, self.source = list(original.evidence), original.source
         self.code_written, self.code_file = original.code_written, original.code_file
         self.other_code = list(original.other_code)
+        self.other_steps = {file: list(steps) for file, steps in original.other_steps.items()}
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.steps = [copy_part(step, type(self).step_class) for step in original.steps]
         self.examples = original.examples.clone(self)
@@ -3260,7 +3263,8 @@ class Scenario(Grounded):
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
         gives the step of this one it is paired with (``_paired_steps``) its body and, when this one writes no
         realization, its realization, a step paired by its kind alone with one that says other words keeping what that
-        one says (*SaidOtherwise*); and, unless this one is an
+        one says (*SaidOtherwise*), and taking no code from one that is another step (``is_another_step``), which this
+        scenario keeps (``other_steps``); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         if self.code_file and self.code_file != file:
@@ -3268,11 +3272,14 @@ class Scenario(Grounded):
         self.code_written, self.code_file = written_again, file
         own, again = _step_lines(self.steps), _step_lines(written_again.steps)
         for step, code in _paired_steps(own, again):
+            if len(own) != len(again) and _words_told_apart(step) != _words_told_apart(code):
+                step.said_otherwise[file] = code.text
+                if is_another_step(step.words_in_code, code.words_in_code):
+                    self.other_steps.setdefault(file, []).append(step.words_in_code)
+                    continue
             if step.code_written is not None and step.code_file != file:
                 step.other_code.append((step.code_written, step.code_file))
             step.code_written, step.code_file = code, file
-            if len(own) != len(again) and _words_told_apart(step) != _words_told_apart(code):
-                step.said_otherwise[file] = code.text
             step.body = code.body
             if not step.call_graph:
                 step.call_graph = code.call_graph
@@ -3308,6 +3315,8 @@ class Scenario(Grounded):
         node.set_fact("is_outline", bool(self.is_outline))
         if self.note:
             node.set_fact(NOTE_FACT, self.note)
+        if self.other_steps:
+            node.set_fact(OTHER_STEPS_FACT, self.other_steps)
         self._take_facts_of_files(recording, node, story)
         recording.graph.edges.link("scenarios", parent, node)
         for background in self.own_backgrounds():

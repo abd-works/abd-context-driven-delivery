@@ -135,6 +135,7 @@ Where lines are handed over.
 ------
 ----
 + run(): None
+	---<<raises>>--> Line
 + stop(): None
 ---<<asks>>--> Desk
 ---<<tells>>--> Desk

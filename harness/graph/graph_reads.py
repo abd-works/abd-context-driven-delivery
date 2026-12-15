@@ -377,6 +377,12 @@ class GraphReads:
         if self.opened_by_names and node.practice is not None and not node.is_group:
             self.open_files(node.practice.reading.files_viewed(node))
 
+    def open_own_file(self, node: Node) -> None:
+        """Read the one file node is written in (``PracticeReading.own_file``), unless the graph has read it: all the
+        source of a node shows, such as a story's lines on its map, whose scenarios a view reads as it opens the story."""
+        if self.opened_by_names and node.practice is not None and not node.is_group:
+            self.open_files(node.practice.reading.own_file(node))
+
     def open_path(self, practice_key: str, read_path: str) -> None:
         """Read what the node at read_path holds, and of each node above it what holds the path below it
         (``PracticeReading.files_toward``), as an edit of that node asks before it writes: an edit of a story's notes on
