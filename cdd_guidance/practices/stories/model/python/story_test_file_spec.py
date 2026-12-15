@@ -21,10 +21,16 @@ SCENARIOS = f"{FOLDER}/close_any_board_story.test.md"
 TEST = f"{FOLDER}/close_any_board_story.test.py"
 TYPESCRIPT = f"{FOLDER}/close_any_board_story.test.ts"
 SHARED = f"{FOLDER}/close-any-board.story.shared.py"
+CALLED = "story_tests/show-boards/open-boards/open-boards.story.shared.py"
 SHARED_TEXT = (
     'from story_test import SharedStories, then, when\n\nshared_stories = SharedStories("Open Boards")\n\n\n'
     '@shared_stories.scenario("Close Any Board", "Close a board")\ndef _(s):\n'
     '    with when("the Person closes the board"):\n        s.close_board()\n    with then("the list of boards shows"):\n        s.expect_list()\n'
+)
+# The same, as the practice's template writes it: a function of the story's blocks, which each tier calls with its world.
+CALLED_TEXT = (
+    'from story_test import scenario, story, then, when\n\n\ndef close_any_board(world) -> None:\n    with story("Close Any Board"):\n        with scenario("Close a board"):\n'
+    '            with when("the Person closes the board"):\n                world.close()\n            with then("the list of boards shows"):\n                world.expect_list()\n'
 )
 STORY = "show-boards/open-boards/close-any-board"
 STORY_MAP = "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n### (S) Person --> Close Any Board\n"
@@ -177,6 +183,38 @@ with description("a story's own story test in Python") as self:
 
         with it("should leave it as it was"):
             expect(self.kept).to(equal(SHARED_TEXT))
+
+    with context("of a story a shared story file writes in a function each tier calls"):
+        with before.all:
+            self.files = {MAP_FILE: f"{STORY_MAP}## (E) Keep Boards\n### (S) Person --> Save Board\n", SCENARIOS: FILES[SCENARIOS], CALLED: CALLED_TEXT}
+            self.project = BoardsProject(self.files)
+            self.made_again = refusal(self.project, "story.make_story_test")
+            self.removed = refusal(self.project, "story.remove_story_test", with_code=True)
+
+        with it("should be made no second time beside it, saying which file writes the story"):
+            expect(self.made_again).to(contain(CALLED, "writes it already"))
+            expect((self.project.root / TEST).exists()).to(equal(False))
+
+        with it("should be refused a removal, saying other files run it"):
+            expect(self.removed).to(contain(CALLED, "other files run"))
+
+        with context("with its scenario renamed"):
+            with before.all:
+                self.project.call_from_chat("scenario.rename", file=SCENARIOS, read_path=f"{STORY}/close-a-board", name="Shut a board")
+
+            with it("should write the name in the function"):
+                expect(self.project.text_of(CALLED)).to(equal(CALLED_TEXT.replace("Close a board", "Shut a board")))
+
+        with context("with its story moved to another sub-epic"):
+            with before.all:
+                self.moved = BoardsProject(self.files)
+                self.moved.call_from_chat("story.move_before", file=MAP_FILE, read_path=STORY, other={"file": MAP_FILE, "read_path": "show-boards/keep-boards/save-board"})
+
+            with it("should leave the function in its file, which the files of each tier import"):
+                expect(self.moved.text_of(CALLED)).to(equal(CALLED_TEXT))
+
+            with it("should say which function to move by hand, and where to"):
+                expect(self.moved.python_failure).to(contain("line 5", "to story_tests/show-boards/keep-boards/close-any-board/close_any_board.story.shared.py", "graph.synch"))
 
     with after.all:
         made = getattr(self, "made_describe", None)

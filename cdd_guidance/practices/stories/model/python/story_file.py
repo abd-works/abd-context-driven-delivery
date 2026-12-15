@@ -18,13 +18,15 @@ class PythonStoryFile(BlockStoryFile):
     """One Python story file, parsed once: its `with story(...)` blocks and the blocks inside each."""
 
     def story_blocks(self) -> Optional[List[StoryBlock]]:
-        """Each `with story(...)` block of the file; None for a file Python cannot parse, whose stories are read from its
-        text."""
+        """Each `with story(...)` block of the file, one in a function of it among them, as a shared story file writes
+        each story for a tier to call with its world (``def add_book_to_cart(world):``); None for a file Python cannot
+        parse, whose stories are read from its text."""
         try:
             tree = ast.parse(self.text)
         except SyntaxError:
             return None
-        return [block for block in (PythonBlock(self, item) for item in tree.body) if block.call == "story"]
+        written = [inside for item in tree.body for inside in (item.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) else [item])]
+        return [block for block in (PythonBlock(self, item) for item in written) if block.call == "story"]
 
 
 class PythonBlock(StoryBlock):

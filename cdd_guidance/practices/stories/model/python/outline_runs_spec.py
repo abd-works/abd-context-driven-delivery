@@ -86,6 +86,14 @@ with description("an outline whose Python story test writes each row as a scenar
             with it("should call that row's scenario by the cell's new words"):
                 expect(self.project.text_of(TEST)).to(contain('with scenario("Open a board by its kind | drawing | its shapes"):'))
 
+            with it("should say them in each step that names the cell, and leave the step's code and the other step as they were"):
+                expect(self.project.text_of(TEST)).to(contain('"the board shows its shapes"):\n            expect(self.shown).to(equal("its cells"))', 'with when("the Person opens a drawing"):'))
+
+            with it("should tell the chat which code it left, by line, since it may still use the old value"):
+                told = self.project.sent["code_left"]
+                expect(told).to(contain(TEST, 'expect(self.shown).to(equal("its cells"))'))
+                expect(told).not_to(contain("open_board"))
+
             with it("should fail in Python for nothing"):
                 expect(self.project.python_failure).to(equal(""))
 
