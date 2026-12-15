@@ -32,7 +32,19 @@ print(took)
 # Twice what it takes, and under half of the 12 ms it took on a clock of 16 ms steps.
 LOOK_MILLISECONDS = 5
 
+# The files a first check after a start looks at, up to 1,000 of them, each read for its hash beside two long calls; prints
+# the milliseconds a file took.
+_HASHED_BESIDE_TWO_LONG_CALLS = _BESIDE_TWO_LONG_CALLS.replace("import os, sys, threading, time", "import os, sys, threading, time\nfrom pathlib import Path").replace(
+    "done = False", "from harness.graph.graph_manifest import content_hash\nfiles = list((Path(sys.argv[1]) / 'harness').rglob('*.py'))[:1000]\ndone = False", 1
+).replace("for _ in range(200): os.stat(sys.argv[1])", "for file in files: content_hash(file)").replace("* 1000 / 200", "* 1000 / len(files)")
+# It takes about 1; it took 10 while Python handed the interpreter on at each call that reaches the disk.
+HASH_MILLISECONDS = 3
+
 with description("a call that looks at files beside two long calls"):
     with it("should wait a few milliseconds for the interpreter at each"):
         took = subprocess.run([sys.executable, "-c", _BESIDE_TWO_LONG_CALLS, str(_REPO)], capture_output=True, text=True, check=True).stdout
         expect(float(took)).to(be_below(LOOK_MILLISECONDS))
+
+    with it("should hash each file without waiting for the interpreter at every call to the disk"):
+        took = subprocess.run([sys.executable, "-c", _HASHED_BESIDE_TWO_LONG_CALLS, str(_REPO)], capture_output=True, text=True, check=True).stdout
+        expect(float(took)).to(be_below(HASH_MILLISECONDS))
