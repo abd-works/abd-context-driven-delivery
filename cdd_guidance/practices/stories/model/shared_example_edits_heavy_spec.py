@@ -1,5 +1,8 @@
 """An example the scenarios of a story share, and the links an example writes, each edited through the node tools of the
-example: its cells and its name, the class its table is the examples of, and the example a cell names."""
+example: its cells and its name, the class its table is the examples of, and the example a cell names.
+
+Heavy: each of its 19 contexts builds the Bookshop on a server of its own, edits it, then reads it again whole, about
+2.2 s a context and 43 s for the file. How a step's term is linked runs in the unit tier, in step_terms_spec.py."""
 
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
