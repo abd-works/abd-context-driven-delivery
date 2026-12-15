@@ -93,9 +93,13 @@ class SettledHeap:
         """Keep the collector from running while the block makes the objects of a whole graph, which a settle walks once
         after it: every few hundred objects made set off a collection walking every young object the process holds,
         and restoring this repository's saved graph of 97 000 nodes set off 6 000 of them, 6.4 s of a 10.4 s restore
-        (#207). The collector, if it ran before, runs again once the last block that paused it ends, on any thread."""
+        (#207). The collector, if it ran before, runs again once the last block that paused it ends, on any thread.
+        The first block collects what was made since the last freeze before it pauses the collector, since what such a
+        block makes is frozen without being walked (``settle_held``), and the garbage made before it, such as the board
+        and tickets a call let go of, would be frozen with it (card 03161d30b750)."""
         with self._guard:
             if self._pauses == 0:
+                self._collect_new()
                 self._was_on = self._collector.isenabled()
                 self._collector.disable()
             self._pauses += 1
@@ -120,11 +124,12 @@ class SettledHeap:
         self._settled_whole()
 
     def settle_new(self) -> None:
-        """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
-        still held: the frozen objects are left out of the collection, and so are the older ones a collection kept, so
-        it walks only the few the last moments made. A full collection of everything the server made since the last
-        settle held the interpreter after each worker's answer (#205). An object frozen let go of since in a cycle,
-        or one let go of after a collection kept it, waits for the next ``settle``, which this is once the objects
+        """Collect the objects made since the last freeze that are no longer held, then freeze everything still held:
+        the frozen objects are left out of the collection, so it walks only what was made since, never the graph. What
+        a call let go of after a collection of the youngest objects kept it while the call used it, such as a board and
+        its tickets, each a cycle, is freed here; collecting only the youngest froze it dead, and the cdd server held 604
+        boards and 38,000 tickets 40 minutes after its start (card 03161d30b750). An object frozen and let go of since
+        in a cycle waits for the next ``settle``, which this is once the objects
         frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last, or a whole settle is left to do, at a
         moment the heap may be walked; at any other moment it is left to the thread that waits for one. What it freezes
         is counted as the young objects still held once it has collected, every one made since the last freeze, so
@@ -135,8 +140,13 @@ class SettledHeap:
                 return
             self._leave_whole_settle()
         with self._settling:
-            self._collector.collect(0)
+            self._collect_new()
             self._freeze_counting_young()
+
+    def _collect_new(self) -> None:
+        """Collect every object made since the last freeze that is no longer held, cycles among them: every generation
+        of the collector, which walks none of the frozen objects (``gc.freeze``)."""
+        self._collector.collect()
 
     def _freeze_counting_young(self) -> None:
         """Freeze every object held, counting those made since the last freeze: the youngest generation by the count the

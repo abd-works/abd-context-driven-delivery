@@ -22,6 +22,8 @@ class _Collector:
         self.young = 0
         self.frozen = 0
         self.calls: list[str] = []
+        # Whether the frozen objects are given back to the collector, so a collection walks them too.
+        self.unfrozen = False
         # The generations whose objects were listed, each listing an object of every object in it.
         self.listed: list[int] = []
 
@@ -38,15 +40,25 @@ class _Collector:
 
     def freeze(self) -> None:
         self.calls.append("freeze")
+        self.unfrozen = False
         self.frozen += self.young
         self.young = 0
 
     def unfreeze(self) -> None:
         self.calls.append("unfreeze")
+        self.unfrozen = True
 
     def collect(self, generation: int = 2) -> int:
-        self.calls.append("collect" if generation == 2 else f"collect {generation}")
+        self.calls.append(_collection(generation, self.unfrozen))
         return 0
+
+
+def _collection(generation: int, unfrozen: bool) -> str:
+    """How a call notes a collection: a whole walk ("collect") once the frozen objects are given back, one of every
+    generation that leaves them out ("collect new"), or one of a single younger generation ("collect 0")."""
+    if generation != 2:
+        return f"collect {generation}"
+    return "collect" if unfrozen else "collect new"
 
 
 def _eventually(happened, seconds: float = 2.0) -> bool:
@@ -68,8 +80,9 @@ with describe("the heap settled after a graph is built"):
     # frees is settled_heap_heavy_spec's. These settle what is held without walking it first (``settle_held``), so a
     # collection walks only what the example made.
 
-    # Issue #205: py-spy of the cdd server showed the after-edit check holding the interpreter in settle_new, a full
-    # collection of every object the server made since the last settle, after each worker's answer.
+    # Card 03161d30b750: the cdd server held 604 boards and 38,000 tickets 40 minutes after its start. Each board is a
+    # cycle a collection frees, but it lived through a collection of the youngest objects while its call used it, and a
+    # settle that collected only the youngest froze it dead, until a whole settle a busy server rarely gets.
     with describe("with a cycle made since the last settle, kept through a collection, then let go of"):
 
         with before.each:
@@ -80,9 +93,16 @@ with describe("the heap settled after a graph is built"):
             gc.collect(0)
             del first, second
 
-        with it("leaves it to the next whole settle when only what is new is settled"):
+        with it("frees it when only what is new is settled"):
             SETTLED_HEAP.settle_new()
-            expect(self.cycle()).not_to(be_none)
+            expect(self.cycle()).to(be_none)
+
+        # A restore makes a whole graph with the collector paused and freezes it without walking it (``settle_held``),
+        # so what a call let go of before the restore began is collected as the pause begins, or it is frozen dead.
+        with it("frees it as the collector is paused for a graph to be made"):
+            with SETTLED_HEAP.paused():
+                pass
+            expect(self.cycle()).to(be_none)
 
     with describe("with a cycle made and let go of since the last settle"):
 
@@ -115,7 +135,7 @@ with describe("the heap settled after a graph is built"):
                 self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
                 self.heap.settle_new()
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect 0", "freeze", "collect 0", "freeze"]))
+                expect(self.collector.calls).to(equal(["collect new", "freeze", "collect new", "freeze"]))
 
         with describe("more than are worth a whole settle"):
 
@@ -123,7 +143,7 @@ with describe("the heap settled after a graph is built"):
                 self.collector.young = FROZEN_GROWTH_WORTH_SETTLING + 1
                 self.heap.settle_new()
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect 0", "freeze", "unfreeze", "collect", "freeze"]))
+                expect(self.collector.calls).to(equal(["collect new", "freeze", "unfreeze", "collect", "freeze"]))
 
         with describe("after a restore settled without walking it"):
 
@@ -133,7 +153,7 @@ with describe("the heap settled after a graph is built"):
                 self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
                 self.heap.settle_new()
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["freeze", "collect 0", "freeze", "collect 0", "freeze"]))
+                expect(self.collector.calls).to(equal(["freeze", "collect new", "freeze", "collect new", "freeze"]))
 
         # Card 0a45fcb26c4c: counting every frozen object (gc.get_freeze_count walks them all) took 0.09 s of each batch
         # of the rules a catch-up runs, on this repository's graph of 2.9 million objects, whatever the batch ran.
@@ -189,7 +209,7 @@ with describe("the heap settled after a graph is built"):
             with it("settles only what is new"):
                 self.collector.calls.clear()
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect 0", "freeze"]))
+                expect(self.collector.calls).to(equal(["collect new", "freeze"]))
 
         with describe("then a quiet moment comes, with no call answered"):
 
@@ -265,7 +285,7 @@ with describe("the heap settled after a graph is built"):
             expect(self.quiets_asked).to(equal([5.0 * QUIET_MULTIPLE_OF_LAST_WALK]))
 
         def _collected_in_five_seconds(self, generation: int = 2) -> int:
-            self.collector.calls.append("collect" if generation == 2 else f"collect {generation}")
+            self.collector.calls.append(_collection(generation, self.collector.unfrozen))
             if generation == 2:
                 self.now += 5.0
             return 0
@@ -301,6 +321,10 @@ with describe("the heap settled after a graph is built"):
     # Issue #207: the cdd server's warm-up restored the saved graph with the collector running, and the collections the
     # objects it made set off took 6.4 s of the 10.4 s restore, while every call waited for the interpreter.
     with describe("with the collector paused while a graph is made"):
+
+        with before.each:
+            # The pause collects what was made since the last freeze, so the spec process's own heap is frozen first.
+            SETTLED_HEAP.settle_held()
 
         with it("keeps the collector from running inside the block"):
             with SETTLED_HEAP.paused():
