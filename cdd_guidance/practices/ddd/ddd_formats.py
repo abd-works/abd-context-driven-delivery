@@ -51,7 +51,7 @@ class DddFormats(PracticeFormats):
         rendered = super().render(request)
         if not getattr(self.adapter(request.format), "has_moved_frames", False):
             return rendered
-        return Rendered(rendered.format, rendered.content, True, rendered.unlinked, rendered.unjoined, rendered.rewritten)
+        return Rendered(rendered.format, rendered.content, True, rendered.unlinked, rendered.unjoined, rendered.rewritten, rendered.put_back)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one domain model document, whose whole map the reading keeps as it read it

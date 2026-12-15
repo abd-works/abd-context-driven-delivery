@@ -45,7 +45,7 @@ class CleanEngineeringFormats(PracticeFormats):
         if not calls:
             return rendered
         said = " ".join(part for part in (rendered.unlinked, CALLS_WITHOUT_CARD.format(calls=", ".join(calls))) if part)
-        return Rendered(rendered.format, rendered.content, rendered.layout_kept, said, rendered.unjoined, rendered.rewritten)
+        return Rendered(rendered.format, rendered.content, rendered.layout_kept, said, rendered.unjoined, rendered.rewritten, rendered.put_back)
 
     def drawn_in(self, graph: Any, files: list[Path]) -> CleanEngineeringModel | None:
         """The class model graph's Clean Engineering reading holds of files, each class and module carrying the place its

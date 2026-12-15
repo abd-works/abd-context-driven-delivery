@@ -39,7 +39,9 @@ DECIDE_EACH = (
     "identity and stands at no place of a node the file held, so it took none of the file's words, links or identity: "
     "open the file, find the node the file held for it, if any, under another name or at another place, and give the "
     "written node what that one held, then give the source the identity the file wrote it with, so the next render joins "
-    "them. Decide each by reading both: who added it or who "
+    "them. An entry that names place_not_kept is a card or bar the person moved or sized in the drawing, which the render "
+    "drew where its node belongs: tell the person, with the place it had; to move a story to another sub-epic, move it in "
+    "the story map itself and render again. Decide each by reading both: who added it or who "
     "removed it plays no part, and no rule decides it for you. Where reading both does not tell you, ask the person, "
     "naming the file, the leftover and what may have replaced it. Until you have decided an entry, it stays where it is."
 )
@@ -164,6 +166,24 @@ class UnjoinedNode(Migration):
     @property
     def member(self) -> str:
         return self._unjoined
+
+
+class PlaceNotKept(Migration):
+    """A card, bar or lane of the drawing already there that the render drew elsewhere, or smaller, than a person left
+    it (``PutBackPlaces``). Named with the place it had, so nobody finds their own change undone without a word."""
+
+    def __init__(self, file: Path, place: str) -> None:
+        super().__init__(file)
+        self._place = place
+
+    @property
+    @data_field
+    def place_not_kept(self) -> str:
+        return self._place
+
+    @property
+    def member(self) -> str:
+        return self._place
 
 
 class SignatureDiffers(Migration):

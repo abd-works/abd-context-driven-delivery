@@ -8,10 +8,12 @@ Two views:
 from __future__ import annotations
 
 import copy
+import re
 from collections.abc import Collection
+from html import unescape
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from typing import Dict, Iterator, List, Optional, Set, Tuple
+from typing import Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -33,17 +35,21 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
 from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
-from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, RoomMade, StoryMapDrawnAgain
+from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, RoomMade, StoryMapDrawnAgain, WordsDrawn
 from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.guidance.kept_drawing import is_drawn_by_a_person
 from harness.guidance.practice_formats import Written
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard import Box
 
 # A sub-epic's estimate is never drawn narrower than this, however little room its bar leaves.
 _ESTIMATE_MIN_WIDTH = 80
+# The size draw.io sets words in when a style says none, how much of it a letter takes across, and a line down.
+_FONT_SIZE, _LETTER_WIDTH, _LINE_HEIGHT = 12, 0.6, 1.5
+_LINE_BREAK, _TAG = re.compile(r"<(?:br|/?div|/?p)\b[^>]*>|\n", re.IGNORECASE), re.compile(r"<[^>]*>")
 # An epic's estimate is never drawn wider than this, however wide the epic.
 _EPIC_ESTIMATE_MAX_WIDTH = 160
 
@@ -405,30 +411,57 @@ def geometry_with_room(geometry: Dict[str, str], rightward: float, wider: float)
 
 
 class _OwnCells:
-    """The cells of a person's own on the page of a drawing that holds its story map, each where the room made for new
-    bars puts it. A render draws them itself when one of them moved or grew, since the save puts back as it stood each
-    cell the render does not draw."""
+    """The cells on the page of a drawing that holds its story map that are none of the map's, a person's and those an
+    earlier render kept, each where the room made for new bars puts it, an arrow's bends and loose ends too. A render
+    draws them itself when one of them moved or grew, since the save puts back as it stood each cell the render does not
+    draw. One the save leaves out is left to it: a cell the render takes off, and an earlier render's card that the
+    render draws again under another name."""
 
-    def __init__(self, drawing: str, room: RoomMade) -> None:
+    def __init__(self, drawing: str, room: RoomMade, taken_off: FrozenSet[str]) -> None:
         self._page = story_map_page(DrawioFile.from_text(drawing))
         self._room = room
+        self._taken_off = taken_off
 
-    def draw_on(self, page: DrawioPage) -> None:
-        """Put each on page after the cells it has, in the order the drawing held them; none when none of them
-        changed."""
-        drawn = {cell.id for cell in page.cells}
-        own = [cell for cell in self._page.cells if cell.id not in drawn and _PlacedCell(cell).role not in _PlacedCell.DRAWN_ROLES]
-        if not any(cell.id in self._room.changed for cell in own):
-            return
-        for cell in own:
-            page.element.append(self._moved(cell))
+    def draw_on(self, page: DrawioPage) -> bool:
+        """Put each on page after the cells it has, in the order the drawing held them; none when none of them changed.
+        Whether it put any."""
+        drawn, held = {cell.id: cell.label for cell in page.cells}, {cell.id for cell in self._page.cells}
+        again = {words for name, words in drawn.items() if words and name not in held}
+        own = [cell for cell in self._page.cells if cell.id not in drawn and cell.id not in self._taken_off and (is_drawn_by_a_person(cell.id) or cell.label not in again)]
+        moved = [self._moved(cell) for cell in own]
+        if all(ET.tostring(now) == ET.tostring(cell.holder) for now, cell in zip(moved, own)):
+            return False
+        page.element.extend(moved)
+        return True
 
     def _moved(self, cell: DrawioCell) -> ET.Element:
         element = copy.deepcopy(cell.holder)
         geometry = next(element.iter("mxGeometry"), None)
-        if geometry is not None and cell.id in self._room.changed:
+        if geometry is None:
+            return element
+        if cell.id in self._room.changed:
             geometry.attrib.update(geometry_with_room(dict(geometry.attrib), *self._room.of(cell.id)))
+        # An arrow's bends and the ends it joins to no cell; an offset is measured from the arrow itself.
+        for point in (point for point in geometry.iter("mxPoint") if cell.is_edge and point.get("as") != "offset"):
+            across = float(point.get("x") or 0)
+            now = self._room.point_at(across, cell.parent)
+            if now != across:
+                point.set("x", str(_measure(now)))
         return element
+
+
+def _words_drawn(cell: DrawioCell) -> Optional[WordsDrawn]:
+    """How draw.io sets the words of a cell a person drew: in its middle unless its style says its top or its bottom, and
+    a container's at its top; none for a cell with no words, or whose words stand beside it."""
+    style = cell.style
+    lines = [unescape(_TAG.sub("", line)).strip() for line in _LINE_BREAK.split(cell.label)]
+    lines = [line for line in lines if line]
+    beside = style.value("verticalLabelPosition") in ("top", "bottom") or style.value("labelPosition") in ("left", "right")
+    if not lines or beside:
+        return None
+    size = style.number("fontSize") or _FONT_SIZE
+    at = "top" if style.role == "swimlane" else style.value("verticalAlign") or "middle"
+    return WordsDrawn(len(lines) * size * _LINE_HEIGHT, max(map(len, lines)) * size * _LETTER_WIDTH, (at if at in ("top", "bottom") else "middle",))
 
 
 def story_map_page(drawing: DrawioFile) -> DrawioPage:
@@ -554,7 +587,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             drawn.links = StoryMapLinks(written.folder)
         drawn.kept_places = _KeptPlaces.from_text(written.previous or None)
         # An actor or an estimate taken out leaves no cell to draw, and the save would put its old one back.
-        for cell_id in (cell_id for epic in drawn.drawn_epics for cell_id in epic.cells_taken_off() if drawn.kept_places.holds(cell_id)):
+        drawn.taken_off = frozenset(cell_id for epic in drawn.drawn_epics for cell_id in epic.cells_taken_off() if drawn.kept_places.holds(cell_id))
+        for cell_id in sorted(drawn.taken_off):
             RewrittenLines.note(cell_id)
         if not written.previous:
             return drawn.save()
@@ -567,10 +601,13 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         """The story map the drawing text holds, as a render drawn over it finds it; an empty one for text that is no
         draw.io file. A cell of the person's put in a container is held where it stands on the page."""
         try:
-            vertices = {cell.id: cell for cell in story_map_page(DrawioFile.from_text(text)).cells if cell.is_vertex and cell.box is not None}
+            page = story_map_page(DrawioFile.from_text(text))
         except UnreadableDrawio:
-            vertices = {}
+            return HeldStoryMap({}, {}, lambda: cls.held_in(cls().save()))
+        vertices = {cell.id: cell for cell in page.cells if cell.is_vertex and cell.box is not None}
         cells = {name: placed for name, cell in vertices.items() if (placed := _PlacedCell(cell)).role in _PlacedCell.DRAWN_ROLES}
+        arrows = any(cell.is_edge for cell in page.cells)
+        words = {name: said for name, cell in vertices.items() if name not in cells and (said := _words_drawn(cell)) is not None}
         containers = {name: cell.parent for name, cell in vertices.items() if name not in cells and cell.parent in vertices}
         boxes = {name: cell.box for name, cell in vertices.items()}
         for name in containers:
@@ -578,12 +615,14 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             while holder:
                 boxes[name] = boxes[name].shifted(vertices[holder].box.x, vertices[holder].box.y)
                 holder = containers.get(holder, "")
-        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers, frozenset(name for name, cell in vertices.items() if cell.label.strip()))
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers, words, arrows)
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.
     kept_places: Optional[_KeptPlaces] = None
     previous = ""
     """The drawing this one replaces, as it stood; empty while the map is drawn afresh."""
+    taken_off: FrozenSet[str] = frozenset()
+    """The cells of that drawing this one takes off, such as the actor of a story that has none now."""
     room: Optional[RoomMade] = None
     """The room made on that drawing for new bars; none while it stands as it was."""
 
@@ -620,10 +659,12 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
                 if vertex.is_card:
                     cards[epic.cell_id][str(vertex.cell_id)] = vertex.box
                 vertex.draw_on(page)
-        if self.room is not None:
-            _OwnCells(self.previous, self.room).draw_on(page)
         drawn = drawing.save()
-        return drawn, set() if kept is None else self._epics_read_otherwise(drawn) | self._epics_overlaid(cards, kept.keeps)
+        misplaced = set() if kept is None else self._epics_read_otherwise(drawn) | self._epics_overlaid(cards, kept.keeps)
+        # Put on the page once the map is read back from it, since a card the map no longer has is no story of it.
+        if self.room is not None and _OwnCells(self.previous, self.room, self.taken_off).draw_on(page):
+            drawn = drawing.save()
+        return drawn, misplaced
 
     def _epics_read_otherwise(self, drawn: str) -> Set[str]:
         """The cell id of each top epic of this map that drawn reads back with other stories, sub-epics, order or
@@ -662,14 +703,19 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         Rows 3+: One horizontal lane per increment; story cells placed in their
                  epic-column position within the lane.
         """
-        return _ThinSliceDrawing(self, DrawioFile(), (self.kept_places or _KeptPlaces()).thin_slice()).text()
+        return self._slice_over((self.kept_places or _KeptPlaces()).thin_slice()).text()
+
+    def _slice_over(self, kept: KeptSlice) -> "_ThinSliceDrawing":
+        return _ThinSliceDrawing(self, DrawioFile(), kept)
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as its thin slice over the drawing written holds: each lane, card and bar stands
         where that drawing had it, so the layout a person gave the thin slice stays. A lane or card that drawing held and
         the increments no longer have is noted as taken off, so the save leaves it out."""
         self.kept_places = _KeptPlaces.from_text(written.previous or None)
-        return self.save_thin_slice()
+        drawing = self._slice_over(self.kept_places.thin_slice())
+        drawing.places.note_put_back(lambda: self.copy_of(self).load_thin_slice(str(written.previous))._slice_over(_KeptPlaces().thin_slice()).places)
+        return drawing.text()
 
     def load_thin_slice(self, text: str) -> "DrawIOStoryMap":
         """Read a thin-slicing.drawio document into this map's increments, each delivering the map's own stories

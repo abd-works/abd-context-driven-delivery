@@ -706,6 +706,13 @@ class ThinSliceLayout:
         held = [epic, *epic.descendants.epics()]
         return [column for column in self.columns if any(column.node is node for node in held)]
 
+    @property
+    def headers(self) -> List[Tuple[Epic, List[ThinSliceColumn], float]]:
+        """Each epic and sub-epic with the columns its header is over, and the top of its header row."""
+        tops = [(epic, DiagramEpic.row_y) for epic in self._epics]
+        subs = [(sub, self.header_y(sub.depth)) for epic in self._epics for sub in epic.descendants.epics()]
+        return [(epic, self.columns_under(epic), top) for epic, top in [*tops, *subs]]
+
     def draw_on(self, surface: "ThinSliceSurface") -> None:
         """Draw the layout on surface: each epic's header, then the header of each sub-epic in it, nested ones after the
         one they are nested in, then each lane in the increments' order."""
@@ -729,6 +736,11 @@ class KeptSlice:
     def box_of(self, cell_id: str) -> Optional[Box]:
         """The box the cell cell_id stood in; none for one the drawing did not hold."""
         return self._boxes.get(cell_id)
+
+    @property
+    def boxes(self) -> Dict[str, Box]:
+        """The box of each cell it held, by its id."""
+        return dict(self._boxes)
 
     def card(self, cell_id: str) -> Optional[Box]:
         """The box of the story card cell_id; none for one the drawing did not hold as a card of a lane."""

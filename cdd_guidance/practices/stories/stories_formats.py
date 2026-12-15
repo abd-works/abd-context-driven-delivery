@@ -10,6 +10,7 @@ from typing import Any
 
 from harness.graph.held_still import HeldStill
 from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.put_back_places import PutBackPlaces
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
 
@@ -160,14 +161,14 @@ class StoriesFormats(PracticeFormats):
         written as those files, each by the path the fidelity declares for it."""
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
-            with RewrittenLines.gathering() as rewritten:
+            with RewrittenLines.gathering() as rewritten, PutBackPlaces.gathering() as put_back:
                 content = request.drawn.drawn_by(diagram, request.written)
-            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout and bool(request.previous), rewritten=tuple(rewritten))
+            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout and bool(request.previous), rewritten=tuple(rewritten), put_back=tuple(put_back))
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn
-            with RewrittenLines.gathering() as rewritten:
+            with RewrittenLines.gathering() as rewritten, PutBackPlaces.gathering() as put_back:
                 content = self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written)
-            return Rendered(request.format, content, layout_kept=self._keeps_layout(request), rewritten=tuple(rewritten))
+            return Rendered(request.format, content, layout_kept=self._keeps_layout(request), rewritten=tuple(rewritten), put_back=tuple(put_back))
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)
@@ -175,7 +176,7 @@ class StoriesFormats(PracticeFormats):
         rendered = super().render(request)
         if not self._keeps_layout(request):
             return rendered
-        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten)
+        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten, put_back=rendered.put_back)
 
     def _keeps_layout(self, request: RenderRequest) -> bool:
         """Whether a story map drawn for request places the cells of the drawing it is drawn over itself, so the save

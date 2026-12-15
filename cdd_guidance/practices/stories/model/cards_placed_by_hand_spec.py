@@ -176,6 +176,45 @@ def _right(box) -> float:
     return box.x + box.w
 
 
+SMALL_SHOP = """# (E) Sell Books
+## (E) Fill Cart
+### (S) Customer --> Add Book
+## (E) Check Out
+### (S) Customer --> Pay For Cart
+## (E) Return Books
+### (S) Clerk --> Refund Book
+# (E) Run Shop
+## (E) Count Stock
+### (S) Clerk --> Count Books
+### (S) Clerk --> Order Books
+"""
+# What the map held before and holds no more: a story among the others, and an epic at the end.
+OLD_STORY, OLD_EPIC = "### (S) Clerk --> Lend Book\n", "# (E) Post Books\n## (E) Send Parcel\n### (S) Clerk --> Weigh Parcel\n"
+OLD = {"Lend Book", "Post Books", "Send Parcel", "Weigh Parcel"}
+EXCHANGED = SMALL_SHOP.replace(SHOP, "## (E) Exchange Books\n" + SHOP)
+COPY = "Count Books Again"
+# The id the draw.io editor gives a cell a person copies.
+COPY_ID = "Xk2mQ9ZtLr4WvB7nHs1P-12"
+
+
+def _arrow(cell_id: str, points: "dict[str, tuple]", **ends: str) -> ET.Element:
+    """An arrow drawn by hand in draw.io, joined to the cells ends names, through bends, its loose ends at points."""
+    cell = ET.Element("mxCell", attrib={"id": cell_id, "style": "endArrow=classic;", "edge": "1", "parent": "1", **ends})
+    geometry = ET.SubElement(cell, "mxGeometry", attrib={"relative": "1", "as": "geometry"})
+    for name in ("sourcePoint", "targetPoint"):
+        if name in points:
+            ET.SubElement(geometry, "mxPoint", attrib={"x": str(points[name][0]), "y": str(points[name][1]), "as": name})
+    bends = ET.SubElement(geometry, "Array", attrib={"as": "points"})
+    for x, y in points.get("bends", ()):
+        ET.SubElement(bends, "mxPoint", attrib={"x": str(x), "y": str(y)})
+    return cell
+
+
+def _points_of(drawing: str, cell_id: str) -> list:
+    cell = next(cell for cell in ET.fromstring(drawing).iter("mxCell") if cell.get("id") == cell_id)
+    return [(float(point.get("x")), float(point.get("y"))) for point in cell.iter("mxPoint")]
+
+
 with description("the drawings of a story map whose cards a person moved, drawn again after an edit") as self:
     with before.all:
         self.laid_out = Drawn.in_each_format()
@@ -341,3 +380,56 @@ with description("the drawings of a story map whose cards a person moved, drawn 
 
         with it("should move nothing"):
             expect([set(again.moved_from(held).values()) for again, held, _ in self.noted]).to(equal([{(0, 0)}] * 4))
+
+    with context("with cards and bars an earlier render kept though the map no longer has them, and a sub-epic added left of them"):
+        with before.all:
+            longer = SMALL_SHOP.replace(SHOP, OLD_STORY + SHOP) + OLD_EPIC
+            drawings = [Drawn(format, format().render(MarkdownStoryMap().parse(longer))) for format in (DrawIOStoryMap, WhiteboardStoryMap)]
+            exchanged = SMALL_SHOP.replace("## (E) Return Books\n", EXCHANGE + "## (E) Return Books\n")
+            self.kept = [(held.again(exchanged), held) for held in (drawn.again(SMALL_SHOP) for drawn in drawings)]
+
+        with it("should move them right with the cards and bars of the map beside them"):
+            amounts = [again.moved_from(held) for again, held in self.kept]
+            expect([{moved[words] for words in (*OLD, "Return Books", "Refund Book", "Run Shop", "Count Books")} for moved in amounts]).to(equal([{moved["Run Shop"]} for moved in amounts]))
+            expect([moved["Run Shop"][0] > 0 for moved in amounts]).to(equal([True] * 2))
+
+        with it("should draw no card over one of them"):
+            covered = [(words, old) for again, _ in self.kept for words, box in again.cards.items() for old in ("Lend Book", "Weigh Parcel") if words != old and words not in OLD and box.overlaps(again.boxes[old])]
+            expect(covered).to(be_empty)
+
+    with context("with a sub-epic added left of what a person drew on a drawing of their own"):
+        with before.all:
+            self.laid = [Drawn(format, format().render(MarkdownStoryMap().parse(SMALL_SHOP))) for format in (DrawIOStoryMap, WhiteboardStoryMap)]
+
+        with it("should move a story card the person copied by hand, in draw.io, with everything beside it"):
+            drawing = DrawioFile.from_text(self.laid[0].text)
+            count = next(cell for cell in drawing.whole.cells if cell.label.strip() == "Count Books")
+            drawing.pages[0].add(COPY_ID, COPY, count.style.text, Box(395, 500, count.box.w, count.box.h))
+            held = Drawn(DrawIOStoryMap, drawing.save()).again(SMALL_SHOP)
+            moved = held.again(EXCHANGED).moved_from(held)
+            expect((moved[COPY], moved["Run Shop"][0] > 0)).to(equal((moved["Run Shop"], True)))
+
+        with it("should move the bends and the loose ends of an arrow in draw.io, right of the bar, with everything beside them, and none left of it"):
+            drawing, boxes = DrawioFile.from_text(self.laid[0].text), self.laid[0].boxes
+            ids = {cell.label.strip(): cell.id for cell in drawing.whole.cells}
+            shop = boxes["Run Shop"].x
+            drawing.pages[0].element.append(_arrow("joined", {"bends": [(shop + 20, 450), (shop + 80, 450)]}, source=ids["Count Books"], target=ids["Order Books"]))
+            drawing.pages[0].element.append(_arrow("loose", {"sourcePoint": (30, 600), "targetPoint": (shop + 80, 520), "bends": [(40, 560), (shop + 10, 560)]}))
+            held = Drawn(DrawIOStoryMap, drawing.save()).again(SMALL_SHOP)
+            again = held.again(EXCHANGED)
+            by = again.moved_from(held)["Run Shop"][0]
+            moved = [[now[0] - was[0] for now, was in zip(_points_of(again.text, arrow), _points_of(held.text, arrow))] for arrow in ("joined", "loose")]
+            expect((by > 0, moved)).to(equal((True, [[by, by], [0, by, 0, by]])))
+
+    with context("with a note a person drew round the last card, its words in its middle, and a story added after that card"):
+        with before.all:
+            laid = [Drawn(format, format().render(MarkdownStoryMap().parse(SMALL_SHOP))) for format in (DrawIOStoryMap, WhiteboardStoryMap)]
+            self.round_last = []
+            for drawn, (width, height) in zip(laid, ((220, 80), (600, 190))):
+                card = drawn.boxes["Order Books"]
+                held = drawn.with_cards_moved({}, {NOTE: Box(card.x - 10, card.y - (height - card.h) / 2, width, height)})
+                self.round_last.append(held.again(SMALL_SHOP + WRAP))
+
+        with it("should put the card off the line of the note's words"):
+            words = [(again.boxes[NOTE], again.boxes["Wrap Gift"]) for again in self.round_last]
+            expect([card.overlaps(Box(note.x, note.y + note.h / 2 - 8, note.w, 16)) for note, card in words]).to(equal([False] * 2))

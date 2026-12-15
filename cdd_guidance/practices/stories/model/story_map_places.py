@@ -5,30 +5,48 @@ free place of its epic. RoomForBars makes the room a bar new to the drawing take
 from __future__ import annotations
 
 import copy
+import math
 from bisect import bisect_left
+from collections.abc import Collection
 from typing import Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import BarsInColumns, DiagramStoryCell, DiagramStoryMap, LaidOutEpic, LaidOutStory
+from cdd_guidance.practices.stories.model.places_put_back import DrawnCell, PlacesPutBack
 from cdd_guidance.practices.stories.model.story_map import Epic, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.practice_formats import PartDrawnWhole
+from harness.guidance.put_back_places import PutBackPlaces
 from harness.whiteboard import Box
 
-# How much higher than a card a frame round it is drawn to have a line for words of its own, such as its title.
-_LINE_OF_WORDS = 20
+
+class WordsDrawn(NamedTuple):
+    """The words of an element a person drew, as its format sets them in its box: how high and wide they run on one line,
+    and the lines of the box they may stand on, its top, its middle or its bottom, more than one where the format does not
+    say; none when it sets them beside the box."""
+
+    height: float
+    width: float
+    set_at: Tuple[str, ...]
+
+    def boxes_in(self, box: Box) -> List[Box]:
+        """Each line of box, from side to side, the words may stand on, as high as they run once broken to its width."""
+        high = min(box.h, self.height * max(1, math.ceil(self.width / max(box.w, 1))))
+        tops = {"top": box.y, "middle": box.y + (box.h - high) / 2, "bottom": box.y + box.h - high}
+        return [Box(box.x, tops[line], box.w, high) for line in self.set_at]
 
 
 class HeldStoryMap(NamedTuple):
     """The story map drawing a render is drawn over, as it stood: the cell of each bar, card, actor and estimate it held,
     by its id, the box of every element on its page, a person's own too, the drawing a render makes of the map it reads
-    back as, with no drawing before it, the container each element a person put in one is in, and the elements that say
-    words."""
+    back as, with no drawing before it, the container each element a person put in one is in, the words of each element
+    that draws none of its cells, and whether it has arrows with places of their own."""
 
     cells: Dict[str, DiagramStoryCell]
     boxes: Dict[str, Box]
     laid_out: "Callable[[], HeldStoryMap]"
     containers: Dict[str, str] = {}
-    worded: FrozenSet[str] = frozenset()
+    words: Dict[str, WordsDrawn] = {}
+    has_arrows: bool = False
 
     @property
     def places(self) -> List[tuple]:
@@ -39,14 +57,32 @@ class HeldStoryMap(NamedTuple):
     def bars(self) -> List[DiagramStoryCell]:
         return [cell for cell in self.cells.values() if cell.role in ("epic", "subepic")]
 
+    def cells_drawn(self, others: Collection[str] = frozenset()) -> List[DrawnCell]:
+        """Its bars, cards and estimates, each in the column of the bar a reader takes it to be under, without others."""
+        cells = {name: cell for name, cell in self.cells.items() if name not in others and cell.role != "actor"}
+        bars = BarsInColumns([cell for cell in cells.values() if cell.role in ("epic", "subepic")])
+        names = {id(cell): name for name, cell in cells.items()}
+        drawn: List[DrawnCell] = []
+        for name, cell in cells.items():
+            is_bar = cell.role in ("epic", "subepic")
+            owner = cell if is_bar else cell.estimate_owner(bars) if cell.role == "estimate" else cell.owner_among(bars)
+            column = names.get(id(owner), "")
+            drawn.append(DrawnCell(name, cell.text.strip(), cell.box, column, column, cell.role == "story"))
+        return drawn
+
     @property
     def frames(self) -> Set[str]:
-        """Each element of the person's drawn round a bar or a card, which stands in no card's way. One whose words have
-        no line of their own above or below what it is drawn round is none: a card put in it would cover them."""
+        """Each element of the person's drawn round a bar or a card, which stands in no card's way but where its words
+        are (``words_framed``)."""
         drawn = [cell.box for cell in self.cells.values()]
         narrowest = min((box.w for box in drawn), default=0)
         own = ((name, box) for name, box in self.boxes.items() if name not in self.cells and box.w >= narrowest)
-        return {name for name, box in own if any(_is_round(box, each) and (name not in self.worded or box.h >= each.h + _LINE_OF_WORDS) for each in drawn)}
+        return {name for name, box in own if any(_is_round(box, each) for each in drawn)}
+
+    @property
+    def words_framed(self) -> List[Box]:
+        """Where the words of the frames may stand, which a card would cover."""
+        return [line for name in self.frames if name in self.words for line in self.words[name].boxes_in(self.boxes[name])]
 
 
 class MapPart(NamedTuple):
@@ -110,10 +146,12 @@ class MapPart(NamedTuple):
 
 class RoomMade:
     """What making room for new bars did to a drawing people laid out: how far right each element it held moved, how much
-    wider each grew, and where each element now stands, the new bars and their cards too."""
+    wider each grew, and where each element now stands, the new bars and their cards too. Each of steps is the room made
+    for one bar: where what moved starts, and how far right it moved."""
 
-    def __init__(self, held: HeldStoryMap, boxes: Dict[str, Box], cells: Dict[str, DiagramStoryCell]) -> None:
+    def __init__(self, held: HeldStoryMap, boxes: Dict[str, Box], cells: Dict[str, DiagramStoryCell], steps: "List[Tuple[float, float]] | None" = None) -> None:
         self._held = held
+        self._steps = steps or []
         self._boxes = boxes
         # The cells of the new bars and of their cards, by their ids.
         self._cells = cells
@@ -129,6 +167,14 @@ class RoomMade:
         """How far right the element called name moved on its container, or on the page, and how much wider it grew."""
         right, wider = self._moves.get(name, (0, 0))
         return right - self._moves.get(self._held.containers.get(name, ""), (0, 0))[0], wider
+
+    def point_at(self, across: float, container: str) -> float:
+        """Where a point of an arrow, across on container or on the page, stands now: moved with what is right of a bar."""
+        before, now = (boxes[container].x if container in boxes else 0.0 for boxes in (self._held.boxes, self._boxes))
+        place = across + before
+        for start, by in self._steps:
+            place += by if place >= start else 0
+        return place - now
 
     @property
     def drawing(self) -> HeldStoryMap:
@@ -159,8 +205,20 @@ class StoryMapDrawnAgain:
         bars = RoomForBars(self._map, self._held)
         if not misplaced and not bars.has_new_bar and not StoryMapPlaces(self._map, self._held).has_new_card:
             return drawn
-        if self._held.laid_out().places == self._held.places:
-            return self._laid_out()
+        drawn = self._drawn_with_room(drawn, misplaced, bars)
+        if PutBackPlaces.is_gathering():
+            others = bars.others
+            for place in PlacesPutBack(self._held.boxes, self._map.held_in(drawn).cells_drawn(others), lambda: self._held.laid_out().cells_drawn()).named():
+                PutBackPlaces.note(place)
+        return drawn
+
+    def _drawn_with_room(self, drawn: str, misplaced: List[Epic], bars: "RoomForBars") -> str:
+        """The drawing once each bar and card that has no place in it has one; drawn and the epics misplaced in it are
+        the map drawn with none of them placed."""
+        if self._held.laid_out().places == self._held.places and not (bars.has_new_bar and (bars.others or self._held.has_arrows)):
+            laid_out = self._laid_out()
+            if not self._covers_others(bars.others):
+                return laid_out
         room = bars.made()
         self._refuse_room_beside(room)
         self._map.take_room(room)
@@ -171,6 +229,18 @@ class StoryMapDrawnAgain:
         places.take_back()
         self._map.take_room(None)
         return drawn if not misplaced else self._epics_laid_out(misplaced)
+
+    def _covers_others(self, others: FrozenSet[str]) -> bool:
+        """Whether a card or bar the layout puts where the drawing had none stands over one of others, what the drawing
+        holds that is none of the map's, or over the words of one drawn round a card."""
+        if not others:
+            return False
+        frames, bars = self._held.frames, {name for name, cell in self._held.cells.items() if cell.role in ("epic", "subepic")}
+        taken = [self._held.boxes[name] for name in others if name not in frames and name not in bars] + self._held.words_framed
+        epics = [epic for top in self._map.drawn_epics if isinstance(top, LaidOutEpic) for epic in [top, *top.descendants.epics()]]
+        cards = [part for epic in epics for part in MapPart.every(epic) if not part.is_bar]
+        moved = [part.reach for part in cards if (held := self._held.boxes.get(part.drawn_id)) is None or (held.x, held.y) != (part.laid.x, part.laid.y)]
+        return any(reach.overlaps(box) for reach in moved for box in taken)
 
     def _refuse_room_beside(self, room: RoomMade) -> None:
         """Refuse to draw one epic alone when the room made in it moves what is beside it (*PartDrawnWhole*)."""
@@ -203,7 +273,7 @@ class StoryMapPlaces:
         self._top = [epic for epic in story_map.drawn_epics if isinstance(epic, LaidOutEpic)]
         self._epics: List[LaidOutEpic] = [each for epic in self._top for each in [epic, *epic.descendants.epics()]]
         self._bars = held.bars
-        self._frames = held.frames
+        self._frames, self._words = held.frames, held.words_framed
         self._loose = {id(story) for epic in self._epics for story in self._out_of_place(epic)}
         bars = BarsInColumns(self._bars)
         self._loose |= {id(epic) for epic in self._epics if self._estimate_is_out_of_place(epic, bars)}
@@ -260,7 +330,8 @@ class StoryMapPlaces:
         moved = {drawn for epic in self._epics for story in epic.stories if id(story) in self._loose for drawn in story.drawn_ids}
         moved |= {epic.estimate_id for epic in self._epics if id(epic) in self._loose}
         bars = {id(bar) for bar in self._bars}
-        self._taken = TakenPlaces(self._pitch, [box for name, box in self._held.boxes.items() if name not in moved and name not in self._frames and id(self._held.cells.get(name)) not in bars])
+        stand = [box for name, box in self._held.boxes.items() if name not in moved and name not in self._frames and id(self._held.cells.get(name)) not in bars]
+        self._taken = TakenPlaces(self._pitch, [*stand, *self._words])
         for epic in self._epics:
             for story in epic.stories:
                 story.placed = None if id(story) in self._loose else story.placed
@@ -384,8 +455,10 @@ class BarsBeside(NamedTuple):
 class RoomForBar:
     """The room one new bar takes on a drawing people laid out, between the bar before it and the first one after it in
     the map's order. What is right of it moves right by the same amount, just enough to fit the bar, and nothing moves
-    where it fits already; the epics over it grow to cover it. A person's own element that reaches across the place
-    stays as it is, but one drawn round both sides, which grows."""
+    where it fits already; the epics over it grow to cover it. So does what the drawing holds that is none of the map's
+    (its own): the person's elements, a card or bar the map no longer has, which an earlier render kept, and a card the
+    person copied. One of its own that reaches across the place stays as it is, but one drawn round both sides, which
+    grows."""
 
     def __init__(self, new: List[MapPart], beside: BarsBeside, parts: List[MapPart], held: HeldStoryMap, boxes: Dict[str, Box]) -> None:
         self._new = new
@@ -402,7 +475,9 @@ class RoomForBar:
         self._fixed = [part for part in self._parts if id(part) not in over]
         self._moving = {part.drawn_id for part in self._fixed if self._is_right(part)}
         drawn = {name for part in parts for name in part.drawn_ids}
-        own = [name for name in boxes if name not in drawn and name not in held.cells and name not in held.containers]
+        own = [name for name in boxes if name not in drawn and name not in held.containers]
+        # Those drawn as a bar or a card is, though the map has none for them.
+        self._old = {name: held.cells[name] for name in own if name in held.cells}
         self._own = sorted(own, key=lambda name: boxes[name].w * boxes[name].h)
         self._contents = {name: [part for part in self._parts if _is_round(boxes[name], boxes[part.drawn_id])] for name in own}
         self._growing: List[str] = []
@@ -410,7 +485,7 @@ class RoomForBar:
         self._inside = held.containers
 
     def make(self) -> Tuple[float, float]:
-        """Make the room in the drawing's boxes; how far right and down of its layout the new bar goes."""
+        """Make the room in the drawing's boxes; where what moved starts, and how far right it moved."""
         bar = self._bar.laid
         rightward, downward = self._leftmost_free() - bar.x, self._downward()
         by = self._moved_by(rightward, downward)
@@ -424,7 +499,7 @@ class RoomForBar:
             self._move(by)
         for part in self._new:
             self._boxes[part.drawn_id] = part.reach.shifted(rightward, downward)
-        return rightward, downward
+        return self._edge, by
 
     def _start_of_bar(self) -> float:
         """Where the bar starts when nothing is in its way: after the one before it, as far as a layout puts it; with
@@ -461,17 +536,25 @@ class RoomForBar:
         return self._parts.index(part) > self._parts.index(self._after)
 
     def _side_own(self) -> None:
-        """Say which of the person's own elements move with what is right of the place, and which grow over it."""
+        """Say which of the drawing's own elements move with what is right of the place, and which grow over it."""
         for name in self._own:
-            box = self._boxes[name]
+            box = self._boxes[self._card_of(name)]
             if box.x < self._edge < _right(box):
                 moves, stays = self._sides_held(name)
                 if (moves and stays) or any(holder in self._contents[name] for holder in self._holders):
                     self._growing.append(name)
                 elif moves:
                     self._moving.add(name)
-            elif box.x >= self._edge and not self._keeps_to_what_stays(name):
+            elif box.x >= self._edge and (name in self._old or not self._keeps_to_what_stays(name)):
                 self._moving.add(name)
+
+    def _card_of(self, name: str) -> str:
+        """The card the element called name goes with, when it is the actor of one the map no longer has; else itself."""
+        card = name.rpartition("/")[0]
+        return card if name in self._old and self._old[name].role == "actor" and card in self._old else name
+
+    def _is_old_bar(self, name: str) -> bool:
+        return name in self._old and self._old[name].role in ("epic", "subepic")
 
     def _sides_held(self, name: str) -> Tuple[bool, bool]:
         """Whether the element called name is drawn round anything that moves, and round anything that stays."""
@@ -498,7 +581,7 @@ class RoomForBar:
         left = self._start
         columns = [part for part in self._fixed if part.drawn_id not in self._moving and part.is_read_by_column]
         bars = [self._boxes[part.drawn_id] for part in self._fixed if part.drawn_id not in self._moving and part.is_bar]
-        own = [self._boxes[name] for name in self._own if name not in self._moving and not self._contents[name]]
+        own = [self._boxes[name] for name in self._own if name not in self._moving and not self._contents[name] and not self._is_old_bar(name)]
         cards = [self._boxes[part.drawn_id] for part in columns]
         read = [(part.read_at(box), _right(box)) for part, box in zip(columns, cards)]
         while True:
@@ -571,6 +654,13 @@ class RoomForBars:
         self._new = list(self._bars_to_place(self._top, None))
 
     @property
+    def others(self) -> FrozenSet[str]:
+        """The ids of what the drawing holds that is none of the map's: a person's elements, and what an earlier render
+        kept of a map that had more."""
+        parts = (part for epic in self._top for each in self._with_those_under(epic) for part in MapPart.every(each))
+        return frozenset(self._held.boxes) - {name for part in parts for name in part.drawn_ids}
+
+    @property
     def has_new_bar(self) -> bool:
         return bool(self._new)
 
@@ -583,14 +673,13 @@ class RoomForBars:
         new = [[part for each in self._with_those_under(epic) for part in parts if part.epic is each] for epic in self._new]
         to_place = {name for each in new for part in each for name in part.drawn_ids}
         boxes = {name: box for name, box in self._held.boxes.items() if name not in to_place}
-        for each in new:
-            RoomForBar(each, self._beside(each[0].epic, bars, boxes), parts, self._held, boxes).make()
+        steps = [RoomForBar(each, self._beside(each[0].epic, bars, boxes), parts, self._held, boxes).make() for each in new]
         cells = {}
         for part in (part for each in new for part in each):
             by = (boxes[part.drawn_id].x - part.reach.x, boxes[part.drawn_id].y - part.reach.y)
             part.place(*by)
             cells[part.drawn_id] = part.cell_at(*by)
-        return RoomMade(self._held, boxes, cells)
+        return RoomMade(self._held, boxes, cells, steps)
 
     def _bars_to_place(self, siblings: List[LaidOutEpic], holder: Optional[DiagramStoryCell]) -> Iterator[LaidOutEpic]:
         """Each epic of siblings the drawing does not hold in its place under holder, and each such epic under the

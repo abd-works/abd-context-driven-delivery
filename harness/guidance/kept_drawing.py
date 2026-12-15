@@ -48,6 +48,11 @@ _ENDS = {"source": ("exit", "sourcePoint"), "target": ("entry", "targetPoint")}
 _EDITOR_ID = re.compile(r"(?=.*[A-Z])[A-Za-z0-9_-]{20}-\d+")
 
 
+def is_drawn_by_a_person(cell_id: str) -> bool:
+    """Whether cell_id is of the form the draw.io editor gives the cells a person draws."""
+    return _EDITOR_ID.fullmatch(cell_id) is not None
+
+
 def _words_of(cell: ET.Element) -> str:
     return cell.get("value") or cell.get("label") or ""
 
@@ -314,7 +319,7 @@ class _PageKept:
             if name in self._drawn.cells:
                 continue
             words = _words_of(cell)
-            own = _EDITOR_ID.fullmatch(name) is not None
+            own = is_drawn_by_a_person(name)
             if name in self._taken_off:
                 self.dropped.append(f"{name} '{words}', taken off by the render")
             elif not own and (again := self._rejoined.drawn_again_as(name)):

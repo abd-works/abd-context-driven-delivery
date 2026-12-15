@@ -4,11 +4,13 @@ drawing it replaces: the layout a person gave its lanes and cards kept, each lan
 from __future__ import annotations
 
 import itertools
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, KeptSlice, ThinSliceColumn, ThinSliceLayout, ThinSliceSurface
+from cdd_guidance.practices.stories.model.places_put_back import DrawnCell, PlacesPutBack
 from cdd_guidance.practices.stories.model.story_map import Increment, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
+from harness.guidance.put_back_places import PutBackPlaces
 from harness.whiteboard import Box
 
 
@@ -59,6 +61,22 @@ class ThinSlicePlaces:
         """The header over columns, at y: from the first one's start to the last one's end, short of the next."""
         boxes = [self.columns[self._layout.columns.index(column)] for column in columns]
         return Box(boxes[0].x, y, boxes[-1].x + boxes[-1].w - self._surface.header_inset - boxes[0].x, DiagramEpic.bar_height)
+
+    def cells_drawn(self) -> List[DrawnCell]:
+        """Its headers, lanes and cards, each card in the column of its own sub-epic's header."""
+        headers = [DrawnCell(cell, epic.name, self.header(columns, top), cell, f"headers at {top}") for epic, columns, top in self._layout.headers if columns for cell in [self._surface.header_cell(epic)]]
+        lanes = [DrawnCell(cell, lane.increment.name, Box(box.x, box.y, self.right - box.x, box.h), "lanes", cell) for lane, box in zip(self._layout.lanes, self.lanes) for cell in [self._surface.lane_cell(lane.increment)]]
+        column_of = {cell_id: self._surface.header_cell(column.node) for column, named in zip(self._layout.columns, self._named) for cards in named for cell_id, _ in cards}
+        cards = [DrawnCell(cell_id, story.name, box, column_of[cell_id], lane.cell_id, True) for lane, held in zip(lanes, self.cards) for cell_id, story, box in held]
+        return [*headers, *lanes, *cards]
+
+    def note_put_back(self, laid_out: "Callable[[], ThinSlicePlaces]") -> None:
+        """Note (*PutBackPlaces*) each header, lane and card of the drawing a person moved or sized that this does not
+        keep; laid_out gives the places of the slice that drawing held, drawn over none."""
+        held = self._kept.boxes
+        if held and PutBackPlaces.is_gathering():
+            for place in PlacesPutBack(held, self.cells_drawn(), lambda: laid_out().cells_drawn()).named():
+                PutBackPlaces.note(place)
 
     def _laid_lanes(self, top: float) -> List[Box]:
         """Each lane's box: where the drawing had its background, at the height it had, else below the lane before
