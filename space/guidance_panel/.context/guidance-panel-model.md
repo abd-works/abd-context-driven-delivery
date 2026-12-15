@@ -446,7 +446,7 @@ The *FormatGroupClientGenerated* is the browser's FormatGroup, written by the in
 
 ## FormatGroupView
 
-The *FormatGroupView* draws one format group as a chip with its glyph, pressed while it is chosen. Choosing a group unchooses the others, except while the File Explorer is the parent pane, which takes several formats at once. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
+The *FormatGroupView* draws one format group as a chip with its glyph, pressed while it is chosen. Choosing a group unchooses the others while a pane other than the File Explorer is the parent; with the File Explorer the parent, or no parent, several are chosen at once. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
 
 + FormatGroupView(group: FormatGroupClientGenerated, layout: PaneLayoutClientGenerated)
 ------
@@ -843,7 +843,7 @@ The *PaneClientGenerated* is one pane, written by the installer from the Python 
 + stackOn(other: string): PaneClientGenerated
 	// empty other puts it back beside the others
 	-> Pane.stack_on
-+ makeParent(): PaneClientGenerated
++ makeParent(isParent: boolean): PaneClientGenerated
 	-> Pane.make_parent
 + sync(isSynced: boolean): PaneClientGenerated
 	-> Pane.sync

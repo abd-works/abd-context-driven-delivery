@@ -21,7 +21,8 @@ class FileListing:
     listed are those the selection covers once stages were chosen, else the ones the link names of the practices
     selected, in any stage, so a practice turned off hides its files then too, while the stage the selection shows
     for the ticket until someone chooses hides none a link names. A file is listed in the formats its own fidelity
-    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose. Once the session has areas,
+    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose, but for those whose chip a
+    person pressed off in the panel or on the chat bar. Once the session has areas,
     a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
     ``is_session_work``, so a page draws what Python decided and restates no rule."""
 
@@ -83,15 +84,23 @@ class FileListing:
         return entry.listed_as(True, self._is_work(entry, is_declared=True))
 
     def _hiding(self, slugs: list[str], is_hidden_by_formats: bool) -> list[str]:
-        """The labels of the format groups the fidelities called slugs chose, such as markdown or diagram, when they alone
-        leave a file out; none when they do not, so a page tells a list the formats emptied from one with no files yet."""
-        return list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug))) if is_hidden_by_formats else []
+        """The labels of the format groups the fidelities called slugs chose, such as markdown or diagram, or of the chips
+        on when theirs are all pressed off, when they alone leave a file out; none when they do not, so a page tells a
+        list the formats emptied from one with no files yet."""
+        if not is_hidden_by_formats:
+            return []
+        chosen = list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug)))
+        shown = self._selection.formats_shown
+        return [label for label in chosen if not shown or label in shown] or shown
 
     def _in_formats(self, format: str, entry: FileEntry, slugs: list[str]) -> bool:
-        """Whether entry, in format, is in a format one of the fidelities called slugs chose, or is published to a link;
+        """Whether entry, in format, is in a format one of the fidelities called slugs chose and no chip left out, or is
+        published to a link;
         a file of no fidelity listed has no formats chosen for it, so no format leaves it out."""
-        formats = [name for slug in slugs for group in self._chosen_groups_of(slug) for name in group.formats]
-        return not formats or bool(entry.link) or format in formats
+        groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
+        shown = self._selection.formats_shown
+        formats = [name for group in groups if not shown or group.label in shown for name in group.formats]
+        return not groups or bool(entry.link) or format in formats
 
     def _chosen_groups_of(self, slug: str) -> list:
         """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's

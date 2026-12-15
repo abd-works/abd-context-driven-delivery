@@ -239,6 +239,16 @@ class GuidanceSelection:
 
     @property
     @data_field
+    def formats_shown(self) -> list[str]:
+        """The format groups whose files and nodes every page shows, by label, once a person pressed a chip off: the
+        others offered. Empty, so every format shows, until then and while no chip is left on. A fidelity that could not
+        follow a press keeps its formats, so a page reads this and not what the fidelities chose."""
+        labels = [group.label for group in self.formats]
+        shown = [label for label in labels if self._chips.get(label) is not False]
+        return shown if len(shown) < len(labels) else []
+
+    @property
+    @data_field
     def fidelities(self) -> list[str]:
         """The fidelities selected, of the stages and practices selected, by slug, in stage order: what an action runs
         on, and whose files a page lists. A filter with nothing selected filters nothing, so no fidelity selected means
@@ -311,18 +321,19 @@ class GuidanceSelection:
         """What a page lists of the session's files for this selection and linked, the fidelities its link names."""
         return FileListing(self, linked, self._session.is_repository, self._session.paths, self._session.filter, is_main=self._session.is_main)
 
-    def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
-        chose stages, a stage toggles beside the one the session's ticket stands in. The selection it toggles is read
-        while session.json is held, so a press another chat or page makes at the same moment is kept beside this one."""
+    def toggle(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
+        """Select the stage, practice, or format group called name beside those selected, or alone in their place, or no
+        longer; before anyone chose stages, a stage toggles beside the one the session's ticket stands in. The selection
+        it toggles is read while session.json is held, so a press another chat or page makes at the same moment is kept
+        beside this one."""
         if part not in ("stage", "practice", "format"):
             raise UnknownSelectionPart(part)
-        self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+        self._select_while_held(lambda: self._toggled(part, name, alone), f"guidance {part} {name} toggled")
         return self
 
-    def _toggled(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
+    def _toggled(self, part: SelectionPart, name: str, alone: bool) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
         """The stages, practices, and format groups selected once name, of part, is toggled, None for the parts it leaves
-        as they are. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
+        as they are; selected alone, it takes the place of the others of its part. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
         offered = {
             "stage": lambda: [(stage.name, stage.is_selected) for stage in self.stages],
             "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
@@ -331,7 +342,7 @@ class GuidanceSelection:
         if name not in [each for each, _ in offered]:
             raise UnknownSelectionName(part, name, [each for each, _ in offered])
         selected = [each for each, is_selected in offered if is_selected]
-        toggled = [each for each in selected if each != name] if name in selected else [*selected, name]
+        toggled = [each for each in selected if each != name] if name in selected else [*([] if alone else selected), name]
         return (toggled if part == "stage" else None, toggled if part == "practice" else None, toggled if part == "format" else None)
 
     def select(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> None:

@@ -195,9 +195,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def toggle_guidance(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the Files app asks; part is stage, practice, or format. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it."""
-        return self.guidance.toggle(part, name)
+    def toggle_guidance(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
+        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the Files app asks; part is stage, practice, or format. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. With alone, name selected takes the place of the others of its part in the same change, as the guidance panel chooses one format at a time while a pane other than the File Explorer is the parent."""
+        return self.guidance.toggle(part, name, alone)
 
     @mcp
     @skill

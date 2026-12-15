@@ -16,11 +16,12 @@ CODE = "clean-engineering-code"
 SESSION = "checkout-flow"
 
 
-def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None):
+def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None, formats_shown: list[str] | None = None):
     """A guidance selection as the listing reads it: the fidelities it covers, the format groups each of them chose,
     whether stages were chosen, whether each practice is selected, the fidelities of the practices selected in every
     stage (those it covers when none are given), the format groups a fidelity it does not cover chose, and the format
-    groups one fidelity chose apart from the others, by slug. Each group is labelled by its first format."""
+    groups one fidelity chose apart from the others, by slug; and the format groups left on once a chip was pressed off.
+    Each group is labelled by its first format."""
     def chosen(each: list[list[str]]) -> list[SimpleNamespace]:
         return [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each]
 
@@ -28,6 +29,7 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
     return SimpleNamespace(
         fidelities=fidelities,
         is_stage_chosen=is_stage_chosen,
+        formats_shown=formats_shown or [],
         practices=[SimpleNamespace(is_selected=on) for on in practices],
         fidelities_of_practices=fidelities if of_practices is None else of_practices,
         format_groups_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
@@ -110,6 +112,19 @@ with description("a listing of a session's files") as self:
 
         with it("should say only the story map's own formats leave out its code file"):
             expect(self.listing.of_fidelity(STORY_MAP, FileEntry("src/story_map.py", True)).hidden_by_formats).to(equal(["markdown", "drawio"]))
+
+    # A fidelity keeps its only format when that format's chip is pressed off, so its choice alone does not say what shows
+    # (card 4a77ae0b0333).
+    with context("with the markdown chip pressed off, leaving code on, and a story map that has only markdown chosen"):
+        with before.each:
+            listing = listing_of(selection([STORY_MAP], [["markdown"]], formats_shown=["code"]), is_repository=True)
+            self.entry = listing.of_fidelity(STORY_MAP, FileEntry(".context/story-map.md", True))
+
+        with it("should leave out the story map's markdown"):
+            expect(self.entry.is_listed).to(equal(False))
+
+        with it("should say the code format left on leaves it out"):
+            expect(self.entry.hidden_by_formats).to(equal(["code"]))
 
     with context("before anyone chose stages"):
         with it("should list the fidelities the link names that the selection covers"):

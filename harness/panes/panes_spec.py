@@ -67,6 +67,40 @@ with description("the panes of a guidance page") as self:
             Pane.load(KNOWLEDGE_GRAPH, project=self.repo).turn_on(True)
             expect(shown_on(self.repo)).to(equal(IN_APP))
 
+    with context("that nobody has made a parent of"):
+        with it("should have no parent"):
+            expect(PaneLayout.load(project=self.repo).parent).to(equal(""))
+
+        with it("should have every pane of the master app on still, once one is made the parent"):
+            Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(True)
+            expect(shown_on(self.repo)).to(equal(IN_APP))
+
+    with context("with the Knowledge Graph the parent"):
+        with before.each:
+            self.graph = Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(True)
+
+        with it("should answer it as the parent"):
+            expect(self.graph.is_parent).to(be_true)
+
+        with it("should have the File Explorer alone as the parent once it is made it"):
+            Pane.load("file-explorer", project=self.repo).make_parent(True)
+            expect([pane["kind"] for pane in data_of(PaneLayout.load(project=self.repo).show())["panes"] if pane["is_parent"]]).to(equal(["file-explorer"]))
+
+        with it("should have no parent once it is it no longer"):
+            Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(False)
+            expect(PaneLayout.load(project=self.repo).parent).to(equal(""))
+
+        with it("should keep it as the parent when another pane says it is none"):
+            Pane.load("file-explorer", project=self.repo).make_parent(False)
+            expect(PaneLayout.load(project=self.repo).parent).to(equal(KNOWLEDGE_GRAPH))
+
+        with it("should have no parent while it is off, and have it as the parent again once it is on"):
+            parents = []
+            for is_on in (False, True):
+                Pane.load(KNOWLEDGE_GRAPH, project=self.repo).turn_on(is_on)
+                parents.append(PaneLayout.load(project=self.repo).parent)
+            expect(parents).to(equal(["", KNOWLEDGE_GRAPH]))
+
     with context("with a pane whose UI is not in the master app yet"):
         with before.each:
             self.kanban = Pane.load("kanban", project=self.repo)

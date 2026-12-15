@@ -90,6 +90,8 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + << aggregation >> practices: list[PracticeSessionOutput]
 	// the practices and the patterns, a pattern marked as one
 + << composition >> formats: list[FormatGroup]
++ formats_shown: list[str]
+	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on
 + fidelities: list[str]
 + covered_stages: list[str]
 + commands: dict[str, str]

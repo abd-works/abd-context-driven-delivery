@@ -14,6 +14,7 @@ from space.repo.repo import Repo
 # The file under ``~/.cdd`` that keeps each repository's layout, by the folder of its main clone.
 PANE_LAYOUTS_FILE = "pane-layouts.json"
 _PANES_ON = "panes_on"
+_PARENT = "parent"
 # Every pane of the page in its order from left to right: its kind, which names its UI's folder in the master app
 # (space/guidance_panel/app), its title, and whether the master app has that UI yet.
 _PANES = (
@@ -75,14 +76,33 @@ class PaneLayout:
     def is_on(self, pane: Pane) -> bool:
         """Whether pane is on: as the layout keeps it, and before anyone turned a pane on or off, every pane whose UI
         the master app has."""
-        kept = self._file.read().get(str(self._repository))
-        return pane.is_in_app and (kept is None or pane.kind in kept[_PANES_ON])
+        kinds = self._kept().get(_PANES_ON)
+        return pane.is_in_app and (kinds is None or pane.kind in kinds)
 
     def keep(self, pane: Pane, is_on: bool) -> None:
         """Keep pane on or off beside the others as the file then holds them, so two presses at once both count."""
         with self._file.held():
             kinds = [each.kind for each in self.panes_in_order if (is_on if each is pane else self.is_on(each))]
-            self._file.write({**self._file.read(), str(self._repository): {_PANES_ON: kinds}})
+            self._write(_PANES_ON, kinds)
+
+    @property
+    @data_field
+    def parent(self) -> str:
+        """The kind of the pane the others follow, empty when none: a pane turned off is no parent until it is on again."""
+        kind = self._kept().get(_PARENT, "")
+        return kind if kind and self.is_on(self.pane(kind)) else ""
+
+    def lead_with(self, pane: Pane, is_parent: bool) -> None:
+        """Make pane the parent in place of the one before, or leave no parent when it is it no longer."""
+        with self._file.held():
+            if is_parent or self.parent == pane.kind:
+                self._write(_PARENT, pane.kind if is_parent else "")
+
+    def _kept(self) -> dict:
+        return self._file.read().get(str(self._repository)) or {}
+
+    def _write(self, name: str, value: object) -> None:
+        self._file.write({**self._file.read(), str(self._repository): {**self._kept(), name: value}})
 
     @mcp
     @agent_tool
@@ -131,6 +151,22 @@ class Pane:
     @data_field
     def is_on(self) -> bool:
         return self._layout.is_on(self)
+
+    @property
+    @data_field
+    def is_parent(self) -> bool:
+        """Whether the other panes follow this one; the guidance panel takes several formats only while the File Explorer
+        is the parent, or no pane is."""
+        return self._layout.parent == self._kind
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def make_parent(self, is_parent: bool) -> Pane:
+        """Make this pane the parent the other panes follow, in place of the one that was, or the parent no longer when
+        is_parent is false, in every checkout of the repository."""
+        self._layout.lead_with(self, is_parent)
+        return self
 
     @mcp
     @agent_tool
