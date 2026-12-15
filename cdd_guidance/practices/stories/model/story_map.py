@@ -39,7 +39,7 @@ from cdd_guidance.practices.stories.model.story_map_files import is_story_map_fi
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
-from .name_facts import NameFacts
+from .name_facts import NameFacts, repeats_later, shared_opening
 from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .shown_maps import SHOWN_MAPS
@@ -150,6 +150,12 @@ class LayerBands:
     holding_sub_epics: ChildBand
     sub_epic: ChildBand
     flat_epic: ChildBand
+
+    def of_layer(self, holds_sub_epics: bool, is_sub_epic: bool) -> ChildBand:
+        """The band the children of an epic fit, by whether a sub-epic sits under it and whether it is one itself."""
+        if holds_sub_epics:
+            return self.holding_sub_epics
+        return self.sub_epic if is_sub_epic else self.flat_epic
 
 
 # The one place the numbers of the story map's rules are written. The checks read them here, and the practice's
@@ -2568,20 +2574,7 @@ class Story(Grounded):
         if self not in siblings:
             return False
         held_elsewhere = [name for kind, name in self.parent.parts_held_elsewhere if kind == "Story"]
-        names = [name.strip().lower() for name in (*(story.name for story in siblings), *held_elsewhere)]
-        index = siblings.index(self)
-        left = names[index]
-        return any(self._near_name(left, right) for right in names[index + 1 :])
-
-    def _near_name(self, left: str, right: str) -> bool:
-        if left == right:
-            return True
-        if left.split()[:1] != right.split()[:1]:
-            return False
-        if abs(len(left) - len(right)) > 2:
-            return False
-        shorter, longer = (left, right) if len(left) <= len(right) else (right, left)
-        return longer.startswith(shorter[: max(3, len(shorter) - 1)])
+        return repeats_later([*(story.name for story in siblings), *held_elsewhere], siblings.index(self))
 
     @property
     def code_key(self) -> tuple:
@@ -3064,28 +3057,15 @@ class Epic(CodeHeld):
         with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
         facts = self._name_facts()
         held_elsewhere = self.parts_held_elsewhere
-        facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), self._child_band_for_layer())
+        facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), LAYER_BANDS.of_layer(self._holds_sub_epics, self.is_sub_epic))
         story_names = [*(story.name for story in self.stories), *(name for kind, name in held_elsewhere if kind == "Story")]
-        facts.judge(shared_verb=self._shared_opening(story_names))
+        facts.judge(shared_verb=shared_opening(story_names))
         return facts.facts
 
     @property
     def _holds_sub_epics(self) -> bool:
         """Whether a sub-epic sits under this epic: one it holds, or one only story tests hold (``parts_held_elsewhere``)."""
         return bool(self.epics) or any(kind != "Story" for kind, _name in self.parts_held_elsewhere)
-
-    def _child_band_for_layer(self) -> ChildBand:
-        """The band this node's children fit, by the layer it is (`child-count-fits-layer`, ``LAYER_BANDS``)."""
-        if self._holds_sub_epics:
-            return LAYER_BANDS.holding_sub_epics
-        return LAYER_BANDS.sub_epic if self.is_sub_epic else LAYER_BANDS.flat_epic
-
-    def _shared_opening(self, story_names: list[str]) -> str:
-        names = [name.strip().casefold() for name in story_names if name.strip()]
-        verbs = [name.split()[0] for name in names if name.split()]
-        if len(verbs) < 2 or len(set(verbs)) != 1 or len(set(names)) < 2:
-            return ""
-        return verbs[0]
 
     @property
     def depth(self) -> int:

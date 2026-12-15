@@ -21,7 +21,7 @@ from harness.graph.location import Location
 from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, source_at
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Source
+    from harness.graph.graph import PracticeNodes, Source
     from harness.graph.model_node import ModelChildren
     from harness.guidance.guidance import PracticeGuidance
 
@@ -264,6 +264,32 @@ def _keep_headings(node: Node, headings: list[list]) -> None:
         node.forget_fact(_HEADED_IN_FACT)
 
 
+class EpicHeadings:
+    """*EpicHeadings* is the headings of scenarios files (``# Sub-epic: Pay``) the knowledge graph holds each epic and
+    sub-epic of the story map written under, which a read again of those files, and a move of a story's scenarios into
+    one, gives it again."""
+
+    def __init__(self, nodes: PracticeNodes) -> None:
+        self._nodes = nodes
+
+    def epics_at(self, path: str) -> list[Node]:
+        """Each epic or sub-epic held at path that a story map writes: one only story tests give takes no heading."""
+        return [node for node in self._nodes.nodes_at_path(path) if node.type in _EPIC_TYPES and is_story_map_file(node.source.file or "")]
+
+    def give(self, epic: Node, files: set[str], given: list[list]) -> None:
+        """Give epic given, each a file and a line, in place of the headings it is held under in files, in the order a
+        whole read reads their files."""
+        held = epic.get_fact(_HEADED_IN_FACT) if epic.has_fact(_HEADED_IN_FACT) else []
+        _keep_headings(epic, self._in_reading_order(epic, [*(heading for heading in held if heading[0] not in files), *given]))
+
+    def _in_reading_order(self, epic: Node, headings: list[list]) -> list[list]:
+        """headings, each a file and a line epic is written under, in the order a whole read reads their files."""
+        root = Path(self._nodes.source_root).resolve()
+        map_file = root / (epic.source.file or "")
+        order = {path: at for at, path in enumerate(StoryMapFiles(map_file.parent).scenario_files_among(root / file for file, _line in headings))}
+        return sorted(headings, key=lambda heading: order.get(root / heading[0], len(order)))
+
+
 class StoryRecording:
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
@@ -397,19 +423,11 @@ class StoryRecording:
         """Give each epic of the story map the headings the scenarios files of read_again are written under now, in place
         of those the graph held of those files: an epic's node stays as it was while the files under it are read again.
         An epic only story tests give may stand at the path of one the map holds, and takes no heading."""
-        written = {node.node_id: (node, epic) for epic in self.story_map.descendants.epics() if epic.headings for node in self._in_graph.nodes_at_path(epic.path_by(None)) if node.type in _EPIC_TYPES and is_story_map_file(node.source.file or "")}
+        headings = EpicHeadings(self._in_graph)
+        written = {node.node_id: (node, epic) for epic in self.story_map.descendants.epics() if epic.headings for node in headings.epics_at(epic.path_by(None))}
         held = {node.node_id: (node, None) for file in read_again for node in self._in_graph.naming_lines_of(file) if node.type in _EPIC_TYPES and node.has_fact(_HEADED_IN_FACT)}
         for node, epic in {**held, **written}.values():
-            kept = [heading for heading in (node.get_fact(_HEADED_IN_FACT) if node.has_fact(_HEADED_IN_FACT) else []) if heading[0] not in read_again]
-            given = epic.headings.facts[_HEADED_IN_FACT] if epic is not None else []
-            _keep_headings(node, self._in_reading_order(node, [*kept, *given]))
-
-    def _in_reading_order(self, epic: Node, headings: list[list]) -> list[list]:
-        """headings, each a file and a line epic is written under, in the order a whole read reads their files."""
-        root = Path(self._in_graph.source_root).resolve()
-        map_file = root / (epic.source.file or "")
-        order = {path: at for at, path in enumerate(StoryMapFiles(map_file.parent).scenario_files_among(root / file for file, _line in headings))}
-        return sorted(headings, key=lambda heading: order.get(root / heading[0], len(order)))
+            headings.give(node, read_again, epic.headings.facts[_HEADED_IN_FACT] if epic is not None else [])
 
     def _write_off_the_map(self, counted_again: list[Node]) -> None:
         """Write the stories only story tests hold that the refresh read again, whose nodes went with those files: each

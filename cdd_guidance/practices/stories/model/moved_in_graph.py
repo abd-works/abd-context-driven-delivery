@@ -15,6 +15,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
+from cdd_guidance.practices.stories.model.name_facts_in_graph import NameFactsInGraph
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
 from cdd_guidance.practices.stories.model.story_tree import StepId
 from cdd_guidance.practices.stories.model.term_links import term_targets
@@ -250,12 +251,18 @@ class StoryMovedInGraph(MovedInGraph):
 
     under_kinds = _UNDER_KINDS
     shared_kinds = frozenset({"examples"})
-    children_counted_by = _MOVED_KINDS[0]
 
     def __init__(self, nodes: PracticeNodes, file: str) -> None:
         super().__init__(nodes, file)
         self._names = ScenarioNames(nodes)
         self._as_read = FileAsItReads(nodes, file)
+        self._facts = NameFactsInGraph(nodes)
+
+    def _count_children_of(self, parent: Node) -> None:
+        """Give parent the facts the story map's rules read of it as its name and its children now give them
+        (*NameFactsInGraph*), its count of children among them: a story is sized by its scenarios and a scenario by its
+        steps, so counted by the epic's edge every story edited was held with none (card 74c5be121f19)."""
+        self._facts.give(parent)
 
     def scenario_added(self, path: str, story: str, practice: PracticeGuidance) -> bool:
         """Make the addition of the scenario at path to the story at path story, as its heading was put in: the scenario
@@ -552,5 +559,7 @@ class StoryMovedInGraph(MovedInGraph):
         if not super().renamed(names):
             return False
         self._names.named_as_read(held)
+        for node in held:
+            self._facts.give_renamed(node)
         return True
 

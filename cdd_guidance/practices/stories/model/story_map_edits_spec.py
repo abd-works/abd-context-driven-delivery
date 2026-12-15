@@ -17,7 +17,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import be_false, be_true, contain, equal, expect, have_key, have_length, match, raise_error
+from expects import be_false, be_true, contain, equal, expect, have_key, have_keys, have_length, match, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -43,6 +43,7 @@ from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
+from cdd_guidance.practices.stories.model.name_facts import NameFacts  # noqa: E402
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noqa: E402
@@ -560,6 +561,19 @@ def _built_again(project: StoryMapProject) -> None:
     """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
     change log is kept."""
     ToolCall({}, project.root).session.graph.reads.load(True, False)
+
+
+def _name_facts(project: StoryMapProject) -> dict[tuple[str, str], dict]:
+    """The facts the story map's rules read of each epic and story of the project's session graph, by its type and name."""
+    stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return {(node.type, node.name): {fact: node.data.get(fact) for fact in NameFacts("", "").facts} for kind in ("Epic", "SubEpic", "Story") for node in stories.nodes(kind)}
+
+
+def _headings_and_counts(project: StoryMapProject) -> dict[tuple[str, str], tuple]:
+    """The files each epic, story and scenario of the project's session graph is headed in, and how many children it
+    counts, by its type and name."""
+    stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return {(node.type, node.name): (node.data.get("headed_in"), node.data.get("child_count")) for kind in ("Epic", "SubEpic", "Story", "Scenario") for node in stories.nodes(kind)}
 
 
 def _saved(project: StoryMapProject) -> None:
@@ -3737,6 +3751,63 @@ with description("a story map edited through its tools") as self:
             with it("should take out only the scenario's lines"):
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect(([line for line in removed if line][:1], added)).to(equal((["#### Scenario: A file of another practice has no story-map editor tile"], [])))
+
+        with context("with the last story moved out of the scenarios file that heads its sub-epic into one that headed no story yet (card 74c5be121f19)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                for story in ("Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar"):
+                    self.project.call_from_chat("story.move_scenarios_to", **self.project.named(story), into=JOINED_SCENARIOS_FILE)
+                self.held = _headings_and_counts(self.project)
+                _built_again(self.project)
+                self.read = _headings_and_counts(self.project)
+                self.renamed = StoryMapProject.fresh()
+                self.renamed.write(SCENARIO_FILE, _SHARED_HEAD + _KANBAN_TERM + "\n" + _KANBAN_SECTION)
+                self.renamed.write(JOINED_SCENARIOS_FILE, _JOINED_HEAD)
+                self.renamed.call_from_chat("story.move_scenarios_to", **self.renamed.named("Open Kanban Side Panel From Chat Bar"), into=JOINED_SCENARIOS_FILE)
+                self.renamed.call_from_chat("epic.rename", **self.renamed.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps")
+
+            with it("should head the sub-epic in the other file, as a fresh read of it does"):
+                expect(self.held["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]).to(equal(self.read["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]))
+
+            with it("should count each story's scenarios as a fresh read of it does"):
+                expect(self.held).to(equal(self.read))
+
+            with it("should write a new name given the sub-epic straight after in the other file's heading"):
+                expect([line for path in self.renamed.root.glob("story_tests/**/open_side_panels_story.test.md") for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("# ")]).to(equal(["# Sub-epic: Open Editor Apps"]))
+
+        with context("with a second scenario added to a story, and a step to its first (card 74c5be121f19)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                self.project.call_from_chat("story.new_scenario", **story, name="Press it twice")
+                self.project.call_from_chat("scenario.new_step", file=SCENARIO_FILE, read_path=f"{story['read_path']}/press-opens-the-editor", step_type="then", text="the board stays open")
+                self.held = _headings_and_counts(self.project)
+                _built_again(self.project)
+
+            with it("should count the story's scenarios, and each scenario's steps, as a fresh read does"):
+                expect(self.held).to(equal(_headings_and_counts(self.project)))
+
+        with context("with a story renamed, or the stories beside it removed (card 74c5be121f19)"):
+            with before.all:
+                self.held, self.read = [], []
+                for name in ("Handle Artifacts", "Open Kanban Side Panel From Chat Bars"):
+                    project = StoryMapProject.fresh()
+                    project.call_from_chat("story.rename", **project.named("Trace Story Through Artifacts"), name=name)
+                    self.held.append(_name_facts(project))
+                    _built_again(project)
+                    self.read.append(_name_facts(project))
+                self.left = StoryMapProject.fresh()
+                for name in ("Trace Story Through Artifacts", "Open Kanban Side Panel From Chat Bar"):
+                    self.left.call_from_chat("story.remove", **self.left.named(name))
+
+            with it("should hold what the story map's rules read of the new name, and of the names beside it, as a fresh read does"):
+                expect(self.held).to(equal(self.read))
+
+            with it("should hold the sub-epic left with one story as holding too few"):
+                expect(_name_facts(self.left)["SubEpic", "Integrate Practice Content Editor Apps In Chat Bar"]).to(have_keys(child_count=1, child_band="error"))
 
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):

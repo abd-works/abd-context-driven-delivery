@@ -4,6 +4,7 @@ stories into its own scenarios file (*StorySectionMoved*), taken into the knowle
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
@@ -22,8 +23,8 @@ class StorySectionMovedInGraph:
     """*StorySectionMovedInGraph* is the move of the story held at story_path from shared, the scenarios file it shared,
     to own, its own scenarios file headed at own_line, both named from the practice's source root, made on the Stories
     nodes: each scenario of the story read from shared, and each example of a table that left it (``examples``, by
-    path), dropped with what is under them; the story headed in own where it was headed in shared; and each scenario
-    own writes recorded under the story, as a read of own records it."""
+    path), dropped with what is under them; the story headed in own where it was headed in shared, and its epic where
+    own writes a heading for it; and each scenario own writes recorded under the story, as a read of own records it."""
 
     def __init__(self, nodes: PracticeNodes, practice: PracticeGuidance, story_path: str, files: tuple[str, str, int], examples: set[str]) -> None:
         self._nodes = nodes
@@ -46,6 +47,7 @@ class StorySectionMovedInGraph:
             else:
                 left._removed(node)
         self._headed_in_own(story)
+        self._epic_headed_in_own()
         recorded = self._recorded_from_own(story)
         self._kept_written_elsewhere(elsewhere)
         return recorded
@@ -89,6 +91,23 @@ class StorySectionMovedInGraph:
         headings = [[file, line] for file, line in story.get_fact(_HEADED_IN_FACT) or [] if file != self._shared]
         story.set_fact(_HEADED_IN_FACT, [*headings, [self._own, self._own_line]])
 
+    def _epic_headed_in_own(self) -> None:
+        """Have the epic or sub-epic own's first heading names (``# Sub-epic: Pay``) headed in own, as a read of own
+        heads it once own heads a story: a file that headed none before the move headed no epic either, so a rename of
+        the epic left its old name in own's heading (card 74c5be121f19)."""
+        # The scenarios file's module imports the story map's, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
+        from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
+        from cdd_guidance.practices.stories.model.story_recording import EpicHeadings
+
+        text = "".join(self._nodes.graph.file_texts.of(Path(self._nodes.source_root) / self._own))
+        sections = ScenarioFileReading(text, self._own, MarkdownScenario).read()
+        heading = next((section.tree_heading for section in sections if section.tree_heading is not None and section.tree_heading.path), None)
+        if heading is not None:
+            headings = EpicHeadings(self._nodes)
+            for epic in headings.epics_at(heading.path):
+                headings.give(epic, {self._own}, [[self._own, heading.line]])
+
     def _recorded_from_own(self, story: Node) -> bool:
         """Record under story what own writes of it, as a read of own records it: its Background and the examples of its
         Examples table (*Story* ``record_backgrounds``), then each scenario, in order, as an addition of each is
@@ -107,4 +126,7 @@ class StorySectionMovedInGraph:
             part.record_backgrounds(StoryRecording(read, self._practice, None), story)
         added = StoryMovedInGraph(self._nodes, self._own)
         scenarios = [path for each in read.written_parts if isinstance(each, Scenario) and (path := as_read.path_of(each)).startswith(f"{self._story_path}/")]
-        return all(added.scenario_added(path, self._story_path, self._practice) for path in scenarios)
+        taken = all(added.scenario_added(path, self._story_path, self._practice) for path in scenarios)
+        # own's File node stands for the lines put in it, and the story counts its scenarios again, none of them too.
+        added.kept_as_read([story])
+        return taken
