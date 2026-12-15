@@ -410,6 +410,16 @@ class CodeClass(OoadClass):
         """True for a ``(...)`` constructor, which leaves its parameters to the class's properties."""
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
 
+    def needs_import(self, lines: list[str], name: str) -> bool:
+        """Whether the code lines write needs an import to read name, such as a base given to the class (*BaseImports*);
+        false in a language whose code writes no import yet."""
+        return False
+
+    def imports_put_in(self, lines: list[str], modules: dict[str, str]) -> list[str]:
+        """lines, the code of a file, with an import of each name of modules from its module put in where the language
+        writes imports; as they are in a language whose code writes no import yet."""
+        return list(lines)
+
 
 class CodeModule(Module):
     """A module as one language reads and writes it: its classes and nested modules are that language's."""

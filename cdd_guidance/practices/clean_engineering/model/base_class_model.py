@@ -26,6 +26,7 @@ from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
+from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
@@ -480,12 +481,22 @@ class OoadClass(OoadNode):
     def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in format, as the base node does; an edit of a member is written in
         code on the member's own lines, every other line as a person wrote it, and a member moved to another class on
-        both classes (*MemberEdits*)."""
+        both classes (*MemberEdits*); bases given in code are written with the import each needs (*BaseImports*)."""
+        if operation == "set_bases" and Format(format).is_code:
+            return self._bases_written_in_code(format, place, arguments, logged)
         if operation == "move_member_to":
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
             return self.member_edits.written_in_code(format, place, operation, arguments, logged)
         return super()._span_rendered(format, place, operation, arguments, logged)
+
+    def _bases_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
+        """Write the bases on the class's declaration in format's code, then import each base the code does not have
+        from the one file of the project that declares it; a base declared in several files is refused before any line
+        is written (*BaseNotImportable*)."""
+        imports = BaseImports(self, format, place)
+        modules = imports.modules_of(list(arguments["bases"]))
+        return super()._span_rendered(format, place, "set_bases", arguments, logged) and imports.written(modules)
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each member a member edit names by its path, as this class holds it before the edit; refused when

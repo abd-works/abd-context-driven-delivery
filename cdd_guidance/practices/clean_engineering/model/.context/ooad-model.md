@@ -1075,6 +1075,8 @@ A class as one language writes it. Only a class read from code is one, so only i
 + declaration_lines(texts: FileTexts, place: Location | None): ClassDeclarationLines
 + declared_beside(name: str, description: str, adapter: type): List[str]
 + writes_properties_as_getters(): bool
++ needs_import(lines: List[str], name: str): bool
++ imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
 
 ## ClassDeclarationLines : NodeLines
 
@@ -1160,9 +1162,11 @@ Keeps the syntax tree its file was read into.
 Python spelling. The stereotypes are decorators with no arguments: @aggregate_root.
 ------
 ----
++ needs_import(lines: List[str], name: str): bool
 + PythonOperation.from_function(node: FunctionDef, text: str, owner: ClassDef | None): PythonOperation
 	// the whole operation from its own syntax tree: signature, body as written, and what the rules measure
 	-> PythonFunctionBody
++ imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
 + PythonProperty.from_annotation(node: AnnAssign, order: int): PythonProperty
 
 ## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel

@@ -35,6 +35,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeProperty,
 )
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
@@ -232,6 +233,17 @@ class PythonClass(CodeClass):
         parameters = ", ".join(python_type(name_with_type(name, hint)) for name, hint in self.constructor_parameters(constructor))
         receiver = f"self, {parameters}" if parameters else "self"
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
+
+    def needs_import(self, lines: list[str], name: str) -> bool:
+        """Whether the Python file of lines reads name only once it imports it: no builtin, and nothing the file imports,
+        declares or assigns at its top level (*PythonImports*)."""
+        return not PythonImports(lines).has(name)
+
+    def imports_put_in(self, lines: list[str], modules: dict[str, str]) -> list[str]:
+        """lines with `from module import name` for each name of modules, after the file's imports (*PythonImports*)."""
+        for name, module in modules.items():
+            lines = PythonImports(lines).with_import(module, name)
+        return list(lines)
 
 
 def _documentation_of(tree: ast.Module, text: str) -> str:

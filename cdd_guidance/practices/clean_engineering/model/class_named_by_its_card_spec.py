@@ -112,6 +112,15 @@ class _ToolsProject:
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
 
+    def read(self, file: str) -> None:
+        """Have the session's graph read file, as a graph of the whole working copy holds it."""
+        ToolCall({}, self.root).session.session_graph.current_of("clean_engineering", [self.root / file])
+
+    def changed_by_hand(self, file: str, old: str, new: str) -> None:
+        """Have the graph read file, then write new in place of old in it, as a person's editor does, the graph not told."""
+        self.read(file)
+        (self.root / file).write_text(self.text(file).replace(old, new), encoding="utf-8")
+
     def waiting(self, format: str) -> list[str]:
         """The operation of each change still waiting for format in the session's change log."""
         graph = ToolCall({}, self.root).session.session_graph.graph
@@ -493,3 +502,91 @@ with description("a module its tools name by its folder"):
 
         with it("should write them on its card"):
             expect(self.project.text(_MODULE_CARD)).to(contain("harness/git"))
+
+
+# Card 88e7d1e8f98d: on harness/graph/change_log.py, a class no card declares, ooad-class.remove_member of EditTurn's
+# release, an operation with a written body that __exit__ calls, was refused with "OwnLinesNotWritten: python cannot
+# write the remove_member of PythonClass EditTurn on its own lines"; ooad-class.set_bases to WaitedLock wrote no import
+# of it, so the module did not load; and set_bases back to [] answered the read_path "edit-turn" for
+# "harness/graph/edit-turn".
+_TURN = "tools/prompt_queue/edit_turn.py"
+_TURN_PATH = "tools/prompt-queue/edit-turn"
+_TURN_TEXT = '''"""The turn the edits of one change log take."""
+
+from __future__ import annotations
+
+import threading
+
+
+class EditTurn:
+    """A lock one thread holds at a time, as many times as it takes it, that knows which thread holds it."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        # The thread holding the turn and how many times it took it; none and 0 while no thread holds it.
+        self._holder: int | None = None
+        self._depth = 0
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        """Take the turn; whether it was taken."""
+        taken = self._lock.acquire(blocking, timeout)
+        if taken:
+            self._holder = threading.get_ident()
+            self._depth += 1
+        return taken
+
+    def release(self) -> None:
+        """Let go of the turn this thread took once."""
+        if not self.is_held_here:
+            self._lock.release()
+            return
+        self._depth -= 1
+        if self._depth == 0:
+            self._holder = None
+        self._lock.release()
+
+    def __enter__(self) -> EditTurn:
+        self.acquire()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.release()
+
+    @property
+    def is_held_here(self) -> bool:
+        """Whether this thread holds the turn now."""
+        return self._holder == threading.get_ident()
+'''
+_WAITED_LOCK = {"tools/prompt_queue/waited_lock.py": "class WaitedLock:\n    def take(self) -> None:\n        return None\n"}
+_RELEASE_TEXT = _TURN_TEXT[_TURN_TEXT.index("    def release("):_TURN_TEXT.index("    def __enter__(")]
+
+
+with description("the members and bases of a class only its code declares, edited through that code"):
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with context("that has an operation with a written body taken off, which another operation calls"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files={_TURN: _TURN_TEXT})
+            self.project.call("ooad-class.remove_member", file=_TURN, read_path=_TURN_PATH, member=f"{_TURN_PATH}/release")
+
+        with it("should take the operation and its body out of the code, every other line as it was"):
+            expect(self.project.text(_TURN)).to(equal(_TURN_TEXT.replace(_RELEASE_TEXT, "")))
+
+    with context("that is given a base another file of the project declares"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files={_TURN: _TURN_TEXT, **_WAITED_LOCK})
+            self.project.read(next(iter(_WAITED_LOCK)))
+            self.project.call("ooad-class.set_bases", file=_TURN, read_path=_TURN_PATH, bases=["WaitedLock"])
+
+        with it("should import the base in the code that declares the class"):
+            expect(self.project.text(_TURN)).to(contain("import threading\n\nfrom tools.prompt_queue.waited_lock import WaitedLock\n\n\nclass EditTurn(WaitedLock):\n"))
+
+    with context("that has its bases set back to none, its code changed by hand since the graph read it"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files={_TURN: _TURN_TEXT.replace("class EditTurn:", "class EditTurn(object):")})
+            self.project.changed_by_hand(_TURN, "import threading\n", "import os\nimport threading\n")
+            self.answered = self.project.chat_call("ooad-class.set_bases", file=_TURN, read_path=_TURN_PATH, bases=[])
+
+        with it("should answer the class at the whole path the graph holds it at"):
+            expect(self.answered["read_path"]).to(equal(_TURN_PATH))

@@ -1585,13 +1585,16 @@ class PersistentNode(ModelNode):
     def _lines_written_taking_hand_edit(self, format: str, change: NodeChange) -> bool:
         """Write change in format (``lines_written_in``); when its file was changed by hand, read it into the graph
         again, taking the hand edit, and write change on the node the graph then holds, refused again only when the
-        hand edit conflicts with it (``_after_hand_edit``)."""
+        hand edit conflicts with it (``_after_hand_edit``). That node is the one the edit's answer names, as when its own
+        file is read again (``_made_in_own_format``): a class code declares, whose code is written after the graph took
+        its edit, answered the node the read replaced, its path its name alone (card 88e7d1e8f98d)."""
         try:
             return self.lines_written_in(format, change)
         except FileChangedOutside as refused:
             taken = self._after_hand_edit(refused, change)
             if taken is None:
                 raise
+            self._made_on = taken if taken is not self else None
             return taken.lines_written_in(format, change)
 
     def _passed_in(self, written: list[FidelityFormat], position: int) -> None:

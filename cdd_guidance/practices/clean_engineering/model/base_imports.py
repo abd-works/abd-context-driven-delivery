@@ -1,0 +1,98 @@
+"""The imports a class's bases need in the code that declares it, written beside its edit of its bases
+(``OoadClass.set_bases``): a base the code neither declares nor imports is imported from the one file of the project the
+knowledge graph reads a class of that name from (card 88e7d1e8f98d: ooad-class.set_bases to WaitedLock on
+harness/graph/change_log.py wrote `class EditTurn(WaitedLock):` and no import, so the module did not load)."""
+
+from __future__ import annotations
+
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, Any, Optional
+
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+
+# The kind of node the graph holds a class of the code as.
+_CLASS_TYPE = "OoadClass"
+
+
+class BaseNotImportable(LookupError):
+    """A base was given whose name the graph reads a class of from more than one file of the project, so no one import
+    can be written for it; nothing is written. It names the base and each file, so the caller can name the base again."""
+
+    def __init__(self, oclass: "OoadClass", base: str, files: list[str]) -> None:
+        super().__init__(f"{oclass.name} cannot be given the base {base}: the project declares a class of that name in each of {', '.join(files)}, so no one import names it")
+        self.base = base
+        self.files = files
+
+
+class BaseImports:
+    """The imports oclass's bases need in format's code, its declaration at place there, or the file it was read from
+    when none."""
+
+    def __init__(self, oclass: "OoadClass", format: str, place: Optional[Location]) -> None:
+        self._class = oclass
+        self._format = format
+        node = oclass._graph_node
+        self._file = place.file if place is not None else node.source.file
+        self._path = Path(node.practice.reading.in_graph.source_root) / self._file
+        self._written = oclass._written_by(format)
+
+    def modules_of(self, bases: list[str]) -> dict[str, str]:
+        """The module each of bases the code has not yet is imported from, by its name (``needs_import``): the one file
+        of the project other than this code the graph reads a class of that name from; none for a base no file declares,
+        such as a builtin, nor in a format whose code writes no import. Refused when a base is declared in several files
+        (*BaseNotImportable*)."""
+        held = self._held()
+        modules: dict[str, str] = {}
+        for name in [each for each in dict.fromkeys(_bare(base) for base in bases) if self._written.needs_import(held, each)]:
+            files = self._files_declaring(name)
+            if len(files) > 1:
+                raise BaseNotImportable(self._class, name, files)
+            if files:
+                modules[name] = _module_of(files[0])
+        return modules
+
+    def written(self, modules: dict[str, str]) -> bool:
+        """Write the import of each name of modules the code does not have yet, after its imports, every other line as
+        it was, the graph's nodes of the file moved with it (*NodeLines* ``rewrite_file``); whether it was written."""
+        if not modules:
+            return True
+        held = self._held()
+        lines = self._written.imports_put_in(held, modules)
+        if lines != held:
+            texts = self._class.persisted_on.file_texts
+            ending = texts.new_line(self._path)
+            NodeLines(self._class._graph_node, texts, Location(self._file, 1, 1)).rewrite_file("".join(f"{line}{ending}" for line in lines))
+        return True
+
+    def _held(self) -> list[str]:
+        """The code's lines as the graph keeps its text, without their line endings."""
+        return [line.rstrip("\r\n") for line in self._class.persisted_on.file_texts.of(self._path)]
+
+    def _files_declaring(self, name: str) -> list[str]:
+        """Each code file of this format, other than this code and the specs, the graph reads a class called name from."""
+        in_graph = self._class._graph_node.practice.reading.in_graph
+        suffix = PurePosixPath(self._file).suffix
+        files = {each.source.file for each in in_graph.nodes(_CLASS_TYPE) if each.name == name and _declared_in_code(each, suffix)}
+        return sorted(files - {self._file})
+
+
+def _declared_in_code(node: Any, suffix: str) -> bool:
+    source = node.source
+    return source is not None and source.file.endswith(suffix) and not PurePosixPath(source.file).stem.endswith("_spec")
+
+
+def _bare(base: str) -> str:
+    """The name a base is read by, without the types it is given, such as `Generic` of `Generic[T]`."""
+    return base.split("[", 1)[0].strip()
+
+
+def _module_of(file: str) -> str:
+    """The dotted module a Python file of the project is imported as."""
+    parts = list(PurePosixPath(file).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
