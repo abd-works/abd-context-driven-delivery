@@ -130,6 +130,18 @@ class _StoryMapFolder:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
+def _report_of(guidance: list[str], overlays: tuple[str, ...] = (), **asked) -> str:
+    """The report of one validate in a throwaway project whose session overlays those patterns."""
+    project = ThrowawayProject()
+    try:
+        action = Validate(session=ToolCall(project=project.root).session)
+        if overlays:
+            action.session.choose_overlays(list(overlays))
+        return action.validate(guidance=guidance, **asked)
+    finally:
+        project.close()
+
+
 def _refusal_of(call) -> str:
     try:
         call()
@@ -178,13 +190,14 @@ with description("a validate action on practice guidance") as self:
             expect(self.unruled_report).to(contain("sample-rule-one"))
 
     with context("with one rule named"):
+        with before.all:
+            self.one_rule_report = _report_of(["stories-story-map"], rule="verb-noun-format")
+
         with it("should return validate instructions for that rule"):
-            report = self.action.validate(guidance=["stories-story-map"], rule="verb-noun-format")
-            expect(report).to(contain("Evaluate the current context against this rule (verb-noun-format)"))
+            expect(self.one_rule_report).to(contain("Evaluate the current context against this rule (verb-noun-format)"))
 
         with it("should leave the fidelity's other rules out"):
-            report = self.action.validate(guidance=["stories-story-map"], rule="verb-noun-format")
-            expect(report).not_to(contain("Evaluate the current context against this rule (vocabulary-traces-to-domain-source)"))
+            expect(self.one_rule_report).not_to(contain("Evaluate the current context against this rule (vocabulary-traces-to-domain-source)"))
 
     with context("with a rule named that no listed guidance has"):
         with it("should refuse the rule by name"):
@@ -198,16 +211,14 @@ with description("a validate action on practice guidance") as self:
     # From pml-web: its pml_mern overlay's persistence-wraps-mid-tier-calls was refused as rule=, so checking that one
     # rule needed a whole validate.
     with context("with a rule named that a pattern the session overlays adds"):
-        with before.each:
-            self.action.session.choose_overlays(["lern_domain_driven"])
+        with before.all:
+            self.overlay_report = _report_of(["clean-engineering-code"], ("lern_domain_driven",), rule="node-tier-uses-node-suffix")
 
         with it("should check that rule alone"):
-            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
-            expect(report).to(contain("Evaluate the current context against this rule (node-tier-uses-node-suffix)"))
+            expect(self.overlay_report).to(contain("Evaluate the current context against this rule (node-tier-uses-node-suffix)"))
 
         with it("should leave the practice's own rules out"):
-            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
-            expect(report).not_to(contain("Evaluate the current context against this rule (hide-inner-details)"))
+            expect(self.overlay_report).not_to(contain("Evaluate the current context against this rule (hide-inner-details)"))
 
     with context("with a fidelity active"):
         with it("should pass that fidelity's rules with the shared rules"):
@@ -218,22 +229,26 @@ with description("a validate action on practice guidance") as self:
             expect(report).not_to(contain("spec-rule"))
 
     with context("with stories practice guidance"):
+        with before.all:
+            self.practice_report = _report_of(["stories"])
+            self.fidelity_report = _report_of(["scenarios"])
+
         with it("should load the shared rules collection from the whole practice slug"):
-            report = self.action.validate(guidance=["stories"])
-            expect(report).to(contain("vocabulary-traces-to-domain-source"))
+            expect(self.practice_report).to(contain("vocabulary-traces-to-domain-source"))
 
         with it("should load shared and fidelity rules when the fidelity slug is scenarios"):
-            report = self.action.validate(guidance=["scenarios"])
-            expect(report).to(contain("vocabulary-traces-to-domain-source"))
-            expect(report).to(contain("gwt-steps-trace-to-domain-operations"))
+            expect(self.fidelity_report).to(contain("vocabulary-traces-to-domain-source"))
+            expect(self.fidelity_report).to(contain("gwt-steps-trace-to-domain-operations"))
 
     with context("with ddd and stories guidance"):
+        with before.all:
+            self.both_report = _report_of(["ddd", "stories"])
+
         with it("should return shared and active-fidelity rules from each practice"):
-            report = self.action.validate(guidance=["ddd", "stories"])
-            expect(report).to(contain("ubiquitous-language-everywhere"))
-            expect(report).to(contain("experts-words-preferred"))
-            expect(report).to(contain("do-not-invent-requirements"))
-            expect(report).to(contain("verb-noun-format"))
+            expect(self.both_report).to(contain("ubiquitous-language-everywhere"))
+            expect(self.both_report).to(contain("experts-words-preferred"))
+            expect(self.both_report).to(contain("do-not-invent-requirements"))
+            expect(self.both_report).to(contain("verb-noun-format"))
 
     with context("with graph JSON paths"):
         with it("should append a graph-rule report from summary JSON and still include AI rules"):
