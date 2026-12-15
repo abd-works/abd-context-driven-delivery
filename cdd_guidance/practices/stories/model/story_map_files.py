@@ -193,9 +193,10 @@ class StoryMapFiles:
         return folders[: folders.index(top) + 1]
 
     def _maps_in(self, folder: Path) -> List[Path]:
-        context = folder / CONTEXT_FOLDER
-        beside = list(context.iterdir()) if context.is_dir() else []
-        return sorted(path.resolve() for path in [*folder.iterdir(), *beside] if path.is_file() and is_story_map_file(path))
+        """The story maps in folder and its `.context`; none in a folder that is not there, such as a ticket's worktree
+        before the ticket is opened."""
+        held = [path for place in (folder, folder / CONTEXT_FOLDER) if place.is_dir() for path in place.iterdir()]
+        return sorted(path.resolve() for path in held if path.is_file() and is_story_map_file(path))
 
     def _is_project(self, folder: Path) -> bool:
         return any((folder / mark).exists() for mark in _PROJECT_MARKS)
