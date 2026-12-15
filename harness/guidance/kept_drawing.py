@@ -35,7 +35,8 @@ _LAYER = "1"
 _SIDES = ("x", "y")
 _SIZES = ("width", "height")
 # The id the draw.io editor gives a cell a person draws: twenty random characters, then a number. A render's is a number
-# or the words of what it draws.
+# or the words of what it draws. A person's cell with an id of a render's form cannot be told from an earlier render's,
+# and is left out as one on purpose: kept, every old arrow of a class diagram, numbered by its render, would come back.
 _EDITOR_ID = re.compile(r"[A-Za-z0-9_-]{20}-\d+")
 
 
