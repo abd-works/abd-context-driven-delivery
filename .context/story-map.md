@@ -2314,7 +2314,7 @@ Built (2026-11-14): the file bar collapses to its buttons and expands again, and
 
 ## (E) [Act On Files From File Menu](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md)
 
-A right-click on a file or folder in the file bar acts on it through the session: delete it, validate it, show the rules it breaks, or make it a root of a practice. Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice with a submenu of the session's practices. Every rule (what may be deleted, what a root is) is the session's; the page calls one tool per choice.
+A right-click on a file or folder in the file bar acts on it through the session: delete it, validate it, show the rules it breaks, or add what it holds to one of the session's areas. Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice with a submenu of the session's practices. Every rule (what may be deleted, what an area may hold) is the session's; the page calls one tool per choice.
 
 ### (S) Person --> [Delete File Or Folder From File Menu](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-delete-file-or-folder-from-file-menu)
 
@@ -2972,7 +2972,7 @@ Observed: once no numbered version is left, `start_next` starts `version-1` as a
 
 ### (S) Agent --> Find A Release's Canvas Folder
 
-Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in the root session.json names for the UX practice, beside its other outputs (`versions_spec.py`).
+Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in the folder the project's `.context/config.json` names for the UX practice, beside its other outputs (`versions_spec.py`).
 
 ## (E) Reuse Production Assets On The Canvas
 
