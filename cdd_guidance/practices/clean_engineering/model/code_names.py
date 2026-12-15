@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from functools import cached_property
+from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
@@ -22,6 +23,11 @@ _IMPORTED = re.compile(r"(?:\btype\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?")
 _DEFAULT = re.compile(r"(?:type\s+)?(?!type\b)([\w$]+)")
 _KEYED = re.compile(r"\s*:")
 _NAMESPACE = re.compile(r"\*\s*as\s+([\w$]+)")
+# The object a member is named on, just before its name, `order`, `this.job`, `jobs[0].start()`, and the name it
+# starts with.
+_CHAIN = re.compile(r"(?<![\w$.])(((?:this\.)?[\w$]+)(?:[?!]?\.\s*[\w$]+|\([^()]*\)|\[[^\[\]]*\]|!)*)\s*\??\.\s*$")
+_LONGEST_CHAIN = 300
+_QUOTES = ("'", '"', "`")
 
 
 class CodePlace(NamedTuple):
@@ -48,6 +54,23 @@ class CopiedObject(NamedTuple):
     place: CodePlace
 
 
+class ValueRead(NamedTuple):
+    """A use of an object in the file read with one value the object may have there: the file's lines, written so the
+    code gives it that value alone, where the use is in them, the object as they write it, what tells these lines from
+    the file's written another way (none as it stands), the same use with the value the object's type hint declares,
+    read when the code does not say what this value is, and the objects it may be one of when a function outside the
+    code answers what it is handed, `next(iter(jobs))`, as the lines write each, none for one they do not name; names
+    are those the code reaches the object through."""
+
+    lines: list[str]
+    place: CodePlace
+    expression: str
+    key: object = None
+    declared: "ValueRead | None" = None
+    handed: tuple[str | None, ...] = ()
+    names: frozenset[str] = frozenset()
+
+
 class CodeNames:
     """The names the code file at file, from the source root, writes in lines, each with its line ending."""
 
@@ -55,6 +78,20 @@ class CodeNames:
         self._lines = list(lines)
         self._file = Path(root) / file
         self._root = Path(root)
+
+    @property
+    def lines(self) -> list[str]:
+        """The file's lines, each with its line ending."""
+        return list(self._lines)
+
+    @property
+    def code(self) -> str:
+        """The file's text with its comments, and what is written in its strings, left out."""
+        return self._code
+
+    def code_line(self, line: int) -> str:
+        """The code of one line, without its comments."""
+        return self._code_lines[line - 1]
 
     ## what a rename asks
 
@@ -72,6 +109,57 @@ class CodeNames:
     def copies_giving(self, field: str) -> set[CopiedObject]:
         """Each copy of an object the code makes with another value of field; none in a script, which has no such call."""
         return set()
+
+    def values_at(self, place: CodePlace, member: str, scope: range, is_read_apart: bool) -> list[ValueRead] | None:
+        """The use of an object at place, where the code names member on it, once for each value the object may have
+        there: no value for a literal, which is of no class of the code, and none when they are too many to read. scope is the lines its locals are given their values in, and
+        is_read_apart whether the reading reads those lines on their own, as a function's. In a script a local given
+        several values in reach of the place is read with each alone."""
+        start = self._offset(place)
+        if self._text[:start].rstrip(". \n\t?")[-1:] in _QUOTES:
+            return []
+        chain = _CHAIN.search(self._code, max(0, start - _LONGEST_CHAIN), start)
+        named = re.findall(r"[\w$]+", chain.group(1) + "".join(re.findall(rf"(?<![\w$.]){re.escape(chain.group(2))}\s*=(?![=>])(.*)", self._code))) if chain is not None else []
+        as_it_stands = ValueRead(self._lines, place, chain.group(1) if chain is not None else "", names=frozenset(named))
+        if chain is None or chain.group(2).startswith("this."):
+            return [as_it_stands]
+        given, reaching = self._given_to(chain.group(2), scope, chain.start())
+        if len(given) < 2:
+            return [as_it_stands]
+        return [as_it_stands._replace(lines=self._without([each for each in given if each != kept], len(chain.group(2))), key=(chain.group(2), kept)) for kept in reaching or given]
+
+    def values_of(self, copied: CopiedObject, member: str, is_read_apart: bool) -> list[ValueRead] | None:
+        """The object copied, once for each value it may have where it is copied, as ``values_at`` reads a use."""
+        return [ValueRead(self._lines, copied.place, copied.object)]
+
+    def _given_to(self, name: str, scope: range, at: int) -> tuple[list[int], list[int]]:
+        """Where the lines of scope give name, a local, a value, and where they give it one that reaches at: in no block
+        that ended before at, and after the last declaration of it in reach."""
+        first, last = self._offset(CodePlace(scope.start, 0)), self._offset(CodePlace(scope.stop, 0))
+        given: list[int] = []
+        reaching: list[int] = []
+        for found in re.finditer(rf"(?<![\w$.])(?:(let|const|var)\s+)?({re.escape(name)})\s*(?::[^=;(){{}}]+)?=(?![=>])", self._code[first:last]):
+            start = first + found.start(2)
+            given.append(start)
+            if found.group(1) in ("let", "const") and not self._is_in_block_of(start, at):
+                continue
+            reaching = [start] if found.group(1) in ("let", "const") and start < at else [*reaching, start]
+        return given, reaching
+
+    def _is_in_block_of(self, start: int, at: int) -> bool:
+        """Whether at is in the block start is in, or one within it."""
+        depth = least = 0
+        for character in self._code[min(start, at):max(start, at)]:
+            depth += (character == "{") - (character == "}")
+            least = min(least, depth)
+        return least == 0 if start < at else depth == least
+
+    def _without(self, starts: list[int], length: int) -> list[str]:
+        """The lines with the name at each of starts, of that length, written as one nothing reads."""
+        text = self._text
+        for start in starts:
+            text = f"{text[:start]}{'$' * length}{text[start + length:]}"
+        return text.splitlines(keepends=True)
 
     def passes_on(self, name: str, files: set[str]) -> bool:
         """Whether the file imports name from one of files under that name, so a file importing it from this one gets
@@ -170,6 +258,18 @@ class CodeNames:
     def _code(self) -> str:
         """The text with each character of its comments and strings made a space, so every name keeps its place."""
         return _PROSE.sub(_blanked, self._text)
+
+    @cached_property
+    def _code_lines(self) -> list[str]:
+        return self._code.splitlines(keepends=True)
+
+    @cached_property
+    def _line_starts(self) -> list[int]:
+        return [0, *accumulate(len(line) for line in self._lines)]
+
+    def _offset(self, place: CodePlace) -> int:
+        """How far into the text place is; its end for a line past the last."""
+        return self._line_starts[min(place.line, len(self._line_starts)) - 1] + place.column
 
     def _found(self, written: str, part: str | int = 0) -> set[CodePlace]:
         return {self._place(found.start(part)) for found in re.finditer(written, self._code)}

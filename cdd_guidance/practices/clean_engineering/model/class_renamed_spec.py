@@ -186,12 +186,3 @@ with description("a class or a member renamed where other files name it"):
 
         with it("should be refused by name, with every file as it was"):
             expect(self.refused).to(equal([("UnreadableSource", True)] * 2))
-
-with description("a member renamed where the code does not say whether an object is of its class"):
-    with before.all:
-        unsaid = "from dataclasses import replace\n\nfrom desk.desk import Line\n\n\ndef dearer(line) -> Line:\n    return replace(line, price=9)\n"
-        self.refused, self.is_as_it_was = refused_with("rename_member", _LINE, DESK, {**_FILES, "desk/dearer.py": unsaid}, member=f"{_LINE}/price", name="cost")
-
-    with it("should be refused, naming the line, with every file as it was"):
-        expect((str(self.refused), self.is_as_it_was)).to(equal((
-            "desk/dearer.py line 7 gives price to a copy of line, and the code does not say which object is of Line; give the object a type, or put the calls on lines of their own", True)))

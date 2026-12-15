@@ -255,6 +255,18 @@ class _Read(NamedTuple):
     cause: str = OTHERWISE
 
 
+class ReadOn(NamedTuple):
+    """What a member the code names is read on, where it names it: the class of the object (holder), none when the code
+    does not say it, with why (a cause of ``receiver_causes``), empty for an object that is of no class of the code; the
+    member that class declares or inherits, none when it has none; and the member of each other class the object may be
+    of."""
+
+    holder: "Node | None"
+    cause: str = ""
+    member: "Node | None" = None
+    others: "tuple[Node, ...]" = ()
+
+
 class SpanReach:
     """What one span of code reaches: each member it calls or reads on a receiver whose class the code says, in the
     order its code names them; each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by cause,
@@ -269,6 +281,8 @@ class SpanReach:
         self.unresolved_calls: dict[str, int] = {cause: 0 for cause in UNRESOLVED_CALLS_FACTS}
         # Each member the span's code looked up on a class, as the class, the name, and the member found, if any.
         self.looked_up: list[tuple["Node", str, "Node | None"]] = []
+        # What each member the span's code names after a dot is read on, by where it names it.
+        self.read_on: dict[int, ReadOn] = {}
         self._code = code
         # Where the code names each of members, by its place there; a member not yet placed has none.
         self._named_at: list[int] = []
@@ -1466,6 +1480,8 @@ class _ChainWalk:
             found.place_named(chain.start, chain.end)
         called = bool(self._steps) and self._steps[0].kind == "call"
         self._cause = self._unjoined.of_head(chain.head, called) if self._value is None else OTHERWISE
+        # The steps the first name's own read took: a function or a class of a module, or a field of an unknown object.
+        self._read_on_unknown(self._steps[:self._at], OTHERWISE if self._unjoined.names_a_local(chain.head) else "")
 
     def run(self) -> _Read:
         """What the chain is, where it ends, how the code reaches it, and, when the read cannot tell its class, why. A
@@ -1479,9 +1495,19 @@ class _ChainWalk:
     def _walk(self) -> _Read:
         """Take each step left; what the chain is at its end, how the code reaches it, and why its class is unknown."""
         while self._at < len(self._steps):
-            if not self._take(self._steps[self._at]):
+            at = self._at
+            if not self._take(self._steps[at]):
+                # What an unknown object's member answers is unknown too, for the same reason.
+                self._read_on_unknown(self._steps[at:], self._cause)
                 return _Read(None, self._end, self._reach, self._cause)
         return _Read(self._value, self._end, self._reach, self._cause)
+
+    def _read_on_unknown(self, steps: "list[_Step]", cause: str) -> None:
+        """Keep that each member steps name is read on an object whose class the code does not say, for cause, unless
+        it is kept already."""
+        for step in steps if self._found is not None else ():
+            if step.kind == "member":
+                self._found.read_on.setdefault(step.at, ReadOn(None, cause))
 
     def _take(self, step: _Step) -> bool:
         """Take one step along the chain; whether the walk goes on."""
@@ -1530,11 +1556,13 @@ class _ChainWalk:
         """Go on with a part of value, when step takes one: an item value takes, a mapping's looked up by its key, a
         field of a script's object, or a mapping's values or items; whether it did."""
         if step.kind == "member" and value.by_key is not None and self._took_from_mapping(value.by_key, step.text, calls):
+            self._read_on_unknown([step], "")
             return True
         if step.kind == "item":
             self._reach = LOOKED_UP_BY_NAME if value.by_key is not None else self._reach
             self._value = self._members.item_of(value, step.text)
         elif step.kind == "member" and value.fields:
+            self._read_on_unknown([step], "")
             self._value = dict(value.fields).get(step.text)
         else:
             return False
@@ -1545,8 +1573,7 @@ class _ChainWalk:
         """End the walk on a value of no class: a collection, a call of a call's answer, or an item of a list of classes
         that share no base, whose member each of those classes declares is still reached."""
         if self._found is not None and step.kind == "member" and value.kinds:
-            self._span.reach_member(self._found, value, step.text, None, self._reach, calls)
-            self._found.place_at(step.at)
+            self._span.reach_member(self._found, value, step, None, self._reach, calls)
         self._cause = ON_OUTSIDE_OBJECTS if value.is_many else OTHERWISE
 
     def _member_step(self, value: Typed, step: _Step, calls: bool) -> None:
@@ -1554,8 +1581,7 @@ class _ChainWalk:
         name = step.text
         member = self._members.member_of(value.of, name)
         if self._found is not None:
-            self._span.reach_member(self._found, value, name, member, self._reach, calls)
-            self._found.place_at(step.at)
+            self._span.reach_member(self._found, value, step, member, self._reach, calls)
         answer = self._members.answer_of(value, name, member, calls)
         if answer is None and value.family and member is None and not calls:
             answer = self._members.held_by_extending(value.of, name)
@@ -1609,11 +1635,13 @@ class _SpanCalls:
         to found, when given, what it reaches on the way."""
         return _ChainWalk(self, chain, found).run()
 
-    def reach_member(self, found: SpanReach, value: Typed, name: str, member: "Node | None", reach: str, called: bool) -> None:
-        """Keep the member called name a step reaches on value's class, the operation each class an item of a
-        collection may be overrides, and value's class when the code reaches another object."""
-        reached = [member] if member is not None else []
-        found.members.extend(each for each in [*reached, *self.members.overrides(value, name)] if self._is_reached(each, called))
+    def reach_member(self, found: SpanReach, value: Typed, step: _Step, member: "Node | None", reach: str, called: bool) -> None:
+        """Keep the member step names, where the code names it, that it reaches on value's class, the operation each class
+        an item of a collection may be overrides, and value's class when the code reaches another object."""
+        others = self.members.overrides(value, step.text)
+        found.read_on[step.at] = ReadOn(value.of, member=member, others=tuple(others))
+        found.members.extend(each for each in [*([member] if member is not None else []), *others] if self._is_reached(each, called))
+        found.place_at(step.at)
         if reach != _ITSELF and value.of is not None:
             found.reach_class(value.of, reach)
 

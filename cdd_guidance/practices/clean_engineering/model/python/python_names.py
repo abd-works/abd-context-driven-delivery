@@ -9,12 +9,17 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
-from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ImportedName
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ImportedName, ValueRead
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_of
+from cdd_guidance.practices.clean_engineering.model.python.python_locals import PythonLocals, Way
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 
 _FUTURE = "__future__"
 # The modules whose `replace` copies an object with other values of its fields.
 _COPYING = ("dataclasses", "copy")
+_DECLARING = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_LITERALS = (ast.Constant, ast.JoinedStr, ast.List, ast.Tuple, ast.Dict, ast.Set, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+_COMMENT = re.compile(r"\s+#[^'\"]*$")
 
 
 class PythonNames(CodeNames):
@@ -22,6 +27,12 @@ class PythonNames(CodeNames):
 
     def __init__(self, lines: list[str], file: str, root: Path) -> None:
         super().__init__(lines, file, root)
+        # The object each copy found is made of, by where the copy names the field.
+        self._copied_at: dict[CodePlace, ast.expr] = {}
+        # What is worked out of the file's locals, once for each part of it, and its lines each way they are written.
+        self._parts: dict[int, ast.Module] = {}
+        self._locals: dict[tuple, PythonLocals] = {}
+        self._written_ways: dict[tuple, list[str]] = {}
         try:
             self._nodes = list(ast.walk(ast.parse("".join(lines))))
         except SyntaxError as error:
@@ -71,8 +82,65 @@ class PythonNames(CodeNames):
                 continue
             if copied is not None:
                 written = " ".join((ast.get_source_segment("".join(self._lines), copied) or "").split())
-                copies |= {CopiedObject(written, place) for place in self._given(node, field)}
+                places = self._given(node, field)
+                self._copied_at.update(dict.fromkeys(places, copied))
+                copies |= {CopiedObject(written, place) for place in places}
         return copies
+
+    @property
+    def code(self) -> str:
+        return CodeSpan.code_of("".join(self._lines))
+
+    def code_line(self, line: int) -> str:
+        return _COMMENT.sub("", self._lines[line - 1])
+
+    def values_at(self, place: CodePlace, member: str, scope: range, is_read_apart: bool) -> list[ValueRead] | None:
+        named = next((node for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == member and self._end_named(node) == place), None)
+        return self._values(named.value if named is not None else None, place, member, is_read_apart)
+
+    def values_of(self, copied: CopiedObject, member: str, is_read_apart: bool) -> list[ValueRead] | None:
+        return self._values(self._copied_at[copied.place], copied.place, member, is_read_apart)
+
+    def _values(self, used: ast.expr | None, place: CodePlace, member: str, is_read_apart: bool) -> list[ValueRead] | None:
+        """The use of the object used says, at place, once for each value its locals may have there (*PythonLocals*)."""
+        if used is None:
+            return [ValueRead(self._lines, place, "")]
+        if isinstance(used, _LITERALS):
+            return []
+        part = self._part_around(place.line)
+        key = (id(part), member, is_read_apart)
+        if key not in self._locals:
+            self._locals[key] = PythonLocals(part, self._at, member, is_read_apart)
+        locals_of = self._locals[key]
+        ways = locals_of.ways_of(used)
+        return None if ways is None else [self._value_read(locals_of, used, place, way, key) for way in ways]
+
+    def _value_read(self, locals_of: PythonLocals, used: ast.expr, place: CodePlace, way: Way, key: tuple) -> ValueRead:
+        declared = self._value_read(locals_of, used, place, way.declared, key) if way.declared is not None else None
+        kept = (*key, way.key)
+        if kept not in self._written_ways:
+            self._written_ways[kept] = locals_of.written(self._lines, way)
+        return ValueRead(self._written_ways[kept], locals_of.moved(place, way), locals_of.text_of(used, way), kept, declared, tuple(locals_of.handed(used, way)), locals_of.names_behind(used))
+
+    def _part_around(self, line: int) -> ast.Module:
+        """The module with, of the functions and classes it declares, only what is around line: no other gives a local
+        there a value."""
+        path = []
+        body = self._nodes[0].body
+        while (held := next((each for each in body if isinstance(each, _DECLARING) and _first_line(each) <= line <= each.end_lineno), None)) is not None:
+            path.append(held)
+            body = held.body if isinstance(held, ast.ClassDef) else []
+        innermost = id(path[-1]) if path else 0
+        if innermost not in self._parts:
+            kept: ast.stmt | None = None
+            for declared in reversed(path):
+                if isinstance(declared, ast.ClassDef):
+                    within = _alone(declared.body, kept)
+                    kept = ast.copy_location(ast.ClassDef(**{field: getattr(declared, field) for field in declared._fields if field != "body"}, body=within), declared)
+                else:
+                    kept = declared
+            self._parts[innermost] = ast.Module(_alone(self._nodes[0].body, kept), [])
+        return self._parts[innermost]
 
     def _given(self, call: ast.Call, field: str) -> set[CodePlace]:
         """Where call names field as an argument."""
@@ -142,6 +210,16 @@ class PythonNames(CodeNames):
     def _at(self, line: int, offset: int) -> CodePlace:
         """The place at offset, which a syntax tree counts in bytes."""
         return CodePlace(line, len(self._lines[line - 1].encode("utf-8")[:offset].decode("utf-8")))
+
+
+def _first_line(declared: ast.stmt) -> int:
+    """The line a function or a class starts on, its first decorator's when it has one."""
+    return min([declared.lineno, *(each.lineno for each in declared.decorator_list)])
+
+
+def _alone(body: list[ast.stmt], kept: ast.stmt | None) -> list[ast.stmt]:
+    """body without the functions and classes it declares, but for kept, in place of the one it copies."""
+    return [kept if kept is not None and each.lineno == kept.lineno else each for each in body if not isinstance(each, _DECLARING) or kept is not None and each.lineno == kept.lineno]
 
 
 def _is_called(func: ast.expr, name: str) -> bool:

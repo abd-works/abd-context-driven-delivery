@@ -25,6 +25,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLine
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
+from harness.installation.data_class import data_field
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
@@ -340,17 +341,31 @@ class OoadClass(OoadNode):
         """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
         declaration rendered again with the member's new name by each format's adapter, and each place in code that calls
         or reads it on an object of this class, in its own class or any other file, as the graph's edges to it keep them
-        (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). A line
-        that reaches the name on several objects, none of which the code says is of this class, is refused before any
-        line is written (*CallNotTold*), and so is the name another of its members has (*MemberNotRenamable*)."""
+        (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). A call
+        on an object whose class the code does not say, such as a parameter with no type hint, is left as it is and
+        named in the answer (``calls_left_alone``), so it is looked at before it fails. The name another of the class's
+        members has is refused (*MemberNotRenamable*)."""
         held = self._member_at(member)
         self.member_edits.refused_if_name_taken(held, name)
-        # Asked before any line is written, so a call the code does not tell apart refuses the rename.
-        callers, old = self.references.callers_of(held), held.name
+        # Found before any line is written, by the members as the code still names them.
+        callers, old = self.references.callers_of(self._in_code(held)), held.name
         renamed = self._member_rendered("rename_member", member=member, name=name)
         if Format(self.lines_format).is_code:
             self.references.callers_renamed(callers, old, name)
+        renamed._calls_left_alone = callers.left_alone if callers is not None else []
         return renamed
+
+    @property
+    @data_field
+    def calls_left_alone(self) -> list[str]:
+        """After a member is renamed, each line of code that names it on an object the code does not say the class of,
+        left with the old name: `work/use.py line 6: job.run()`, and each line of another card of the class that declares
+        it. Look at each, and write the new name where the object is of this class. Empty after any other edit."""
+        return self.__dict__.get("_calls_left_alone", [])
+
+    def _in_code(self, member: "Node") -> "Node":
+        """The member as the class's code declares it; itself when no code does."""
+        return next((each for each in self._code_members() if each.name == member.name), member)
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change in format, as the base node does; a member renamed on the class's card has its callers in
@@ -359,7 +374,7 @@ class OoadClass(OoadNode):
             return super()._rendered_in(format, change)
         old = change.named_before["member"]
         declared = next((each for each in self._code_members() if each.name == old), None)
-        callers = self.references.callers_of(declared) if declared is not None else {}
+        callers = self.references.callers_of(declared) if declared is not None else None
         if not super()._rendered_in(format, change):
             return False
         self.references.callers_renamed(callers, old, change.arguments["name"])

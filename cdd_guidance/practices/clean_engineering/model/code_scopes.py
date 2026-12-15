@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import re
 from functools import cached_property
-from typing import TYPE_CHECKING, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Iterable
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.model.code_names import CodePlace, placed_in
-from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan, SpanReach
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan, ReadOn, SpanReach
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -20,16 +20,14 @@ _DECLARED = ("OoadClass", "Operation", "Property")
 _STATE = re.compile(r"(?<![\w.])self\.(?=\w)")
 
 
-class ScopeRead(NamedTuple):
-    """The code of one scope of the file, held, and what it reaches."""
+class ScopeRead:
+    """What code, the code of one scope of the file, held, reads each member it names on."""
 
-    held: list[str]
-    code: str
-    reach: SpanReach
+    def __init__(self, held: list[str], code: str, reach: SpanReach) -> None:
+        self._read_at = {placed_in(held, 1, code, at): read for at, read in reach.read_on.items()}
 
-    def places_of(self, member: "Node") -> set[CodePlace]:
-        """Where the code names member on an object of its class."""
-        return {placed_in(self.held, 1, self.code, at) for at in self.reach.places_of(member)}
+    def read_at(self, place: CodePlace) -> ReadOn | None:
+        return self._read_at.get(place)
 
 
 class CodeScopes:
@@ -55,19 +53,30 @@ class CodeScopes:
         """Whether line is outside every class and function the file declares."""
         return line not in self._declared
 
+    def read_at(self, place: CodePlace) -> ReadOn | None:
+        """What the member named at place is read on, as the code in scope there says."""
+        return self.around(place.line).read_at(place)
+
+    def read_after(self, expression: str, name: str, line: int) -> ReadOn | None:
+        """What name would be read on after expression, as the code in scope at line says."""
+        blocks = self._around[line - 1]
+        code = f"{self._code(self._lines_around(blocks))}\n{_STATE.sub('', expression)}.{name}"
+        return self._file.reach_of(CodeSpan(code, before=self._innermost_first(blocks))).read_on.get(len(code) - len(name))
+
+    def given_in_scope(self, name: str, line: int) -> list[int]:
+        """The lines in scope at line that give name, a local or what a spec keeps on `self`, a value, in the innermost
+        block that does: that one's value is read before an outer block's."""
+        giving = re.compile(rf"(?<![\w.$]){re.escape(name)}\s*(?::[^=]+)?=(?!=)")
+        lines = sorted(each for each in self._lines_around(self._around[line - 1]) if giving.search(self._held[each - 1]))
+        innermost = max((self._around[each - 1] for each in lines), key=len, default=frozenset())
+        return [each for each in lines if self._around[each - 1] == innermost]
+
     def around(self, line: int) -> ScopeRead:
         """What the code in scope at line reaches."""
         blocks = self._around[line - 1]
         if blocks not in self._read:
             self._read[blocks] = self._scope(blocks)
         return self._read[blocks]
-
-    def read_on(self, expression: str, name: str, line: int) -> list["Node"]:
-        """Each member the code in scope at line reaches by name on the object expression is, after that code."""
-        blocks = self._around[line - 1]
-        code = f"{self._code(self._lines_around(blocks))}\n{_STATE.sub('', expression)}.{name}"
-        reach = self._file.reach_of(CodeSpan(code, before=self._innermost_first(blocks)))
-        return [member for member in reach.members if any(at > code.rindex("\n") for at in reach.places_of(member))]
 
     @cached_property
     def _around(self) -> list[frozenset[int]]:
