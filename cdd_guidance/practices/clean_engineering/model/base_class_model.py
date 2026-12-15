@@ -175,8 +175,10 @@ class OoadClass(OoadNode):
     @persisted
     def edit_description(self, description: str) -> OoadClass:
         """Write description as the paragraphs under this class's heading in its markdown file, every other line as it
-        was, and answer it (``PersistentNode.described``); its code is written its doc comment by rendering its
-        declaration through its language's adapter (``writes_edit_in``)."""
+        was, and answer it (``PersistentNode.described``). Named by the code that declares it, its doc comment is
+        written, by rendering its declaration through its language's adapter, and its card is left as it was: the card's
+        paragraphs and the doc comment are two texts, and an edit of one never writes over the other
+        (``writes_edit_in``)."""
         return self.described(description)
 
     @mcp
@@ -501,11 +503,15 @@ class OoadClass(OoadNode):
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a class: each edit its card and its declaration write is rendered through each
-        format's adapter, its doc comment being its description in code and a member added on its card declared in its
-        code; a member taken off or renamed is rendered in the code that declares the class as the edit is made, the
-        graph reading the class's members again from it (``_members_read_again``)."""
+        format's adapter, a member added on its card declared in its code; a member taken off or renamed is rendered in
+        the code that declares the class as the edit is made, the graph reading the class's members again from it
+        (``_members_read_again``). Its description is written only in the file its tools named it by: its card's
+        paragraphs and its code's doc comment are two texts, each written for its own reader, so an edit of one never
+        writes over the other (card 9b7ac53f1672)."""
         if edit in _MEMBER_EDITS and Format(format).is_code:
             return EditWrite.RENDERED
+        if edit == "edit_description" and format != self.lines_format:
+            return EditWrite.NOTHING
         if edit in _CLASS_EDITS_RENDERED or edit in PART_EDITS:
             return self._renders_in(format, edit)
         return super().writes_edit_in(format, edit)

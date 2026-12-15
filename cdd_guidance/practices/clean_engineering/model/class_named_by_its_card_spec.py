@@ -205,6 +205,45 @@ with description("a class with a card, while a spec beside its code has a privat
         expect(self.project.text("tools/prompt_queue/queue_page_spec.py")).to(equal(_HELPER_SPEC["tools/prompt_queue/queue_page_spec.py"]))
 
 
+# Card 9b7ac53f1672: ooad-class.edit_description on space/kanban/.context/kanban-model.md at space/kanban/ticket wrote
+# the card's whole paragraph over the docstring of Ticket in space/kanban/ticket.py. The card's description and the
+# code's docstring are two texts, each written for its own reader.
+_DOCUMENTED_CODE = {_CODE: 'class Queue:\n    """Hold the cards a chat queued."""\n\n    def show(self) -> "Queue":\n        return self\n'}
+
+
+with description("a class's description, written on its card and as its code's docstring, with both active"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
+    with description("that is edited on the card"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files=_DOCUMENTED_CODE)
+            self.project.call("ooad-class.edit_description", file=_MODEL, read_path=_QUEUE, description="Every card a chat queued, in order.")
+
+        with it("should write the description on the card"):
+            expect(self.project.text(_MODEL)).to(contain("## Queue\n\nEvery card a chat queued, in order.\n"))
+
+        with it("should leave the code's docstring as it was"):
+            expect(self.project.text(_CODE)).to(equal(_DOCUMENTED_CODE[_CODE]))
+
+    with description("that is edited through the code"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files=_DOCUMENTED_CODE)
+            self.project.call("ooad-class.edit_description", file=_CODE, read_path=_QUEUE, description="The cards, first to last.")
+
+        with it("should write the description as the code's docstring"):
+            expect(self.project.text(_CODE)).to(contain('"""The cards, first to last."""'))
+
+        with it("should leave the card's description as it was"):
+            expect(self.project.text(_MODEL)).to(contain("## Queue\n\nThe work a chat has queued.\n"))
+
+
 with description("a class added just after a class card of a module's model markdown"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
