@@ -116,10 +116,7 @@ class _ViewsOfTheRepository:
         self.story_map_after = (self.copy / _STORY_MAP_FILE).read_text(encoding="utf-8")
 
     def leave(self) -> None:
-        try:
-            self.graph.build.stop_worker()
-        finally:
-            shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
+        shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
 
 
 with description("a chat's view of Stories on this repository with no saved graph") as self:

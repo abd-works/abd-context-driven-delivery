@@ -182,8 +182,6 @@ with description("a node opened on a graph opened by names") as self:
             expect(self.modelled.graph.reads.has_read("shop/ledger.py")).to(be_false)
 
 
-# The card asks for one graph, in the cdd server, with no helper process: a session's warm opens its graph by names
-# within a chat's call, which sent the names read to a kept worker the server then held (pid 45428, 108 MB, 2026-12-14).
 # Card 1a9077e4d971: the files a view lists were chosen before the graph was made current, and a graph just given other
 # overlays has no manifest, so each counted as read and the view held no class.
 with description("a graph opened by names given other overlays") as self:
@@ -204,41 +202,18 @@ with description("a graph opened by names given other overlays") as self:
         expect((self.shop.names("stories", "Story"), self.shop.names("clean_engineering", "OoadClass"))).to(equal((["Add Book To Cart", "Empty Cart"], [])))
 
 
-with description("a graph opened by names for a chat's call") as self:
-    with before.all:
-        self.apart: list[object] = []
-        with patch.object(GraphBuild, "_run_apart", side_effect=lambda *given: self.apart.append(given)):
-            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
-                self.shop = OpenedBookshop()
-                self.shop.opened("clean_engineering", "Module", "shop")
-            # The links the open owes are made on a thread of their own, which reads the shop's folder.
-            self.shop.graph.build.links_owed.wait_until_made()
-
-    with after.all:
-        self.shop.removed()
-
-    with it("should read every file in the server's own process, never in a worker"):
-        expect(self.apart).to(be_empty)
-
-
-# One graph, in the cdd server, with no helper process (card baf9af6cecfc): a graph of named files read for a chat's
-# call, as DDD's domain model and BDD's specs read theirs, reads them in the server too.
+# A graph of named files read for a chat's call, as DDD's domain model and BDD's specs read theirs (card baf9af6cecfc).
 with description("a graph of named files read for a chat's call") as self:
     with before.all:
         self.shop = OpenedBookshop()
-        self.apart: list[object] = []
         graph = Graph(PRACTICE_CATALOGUE.create_all())
         chat = ToolCall(request=ToolRequest(answers_a_chat=True))
-        with patch.object(GraphBuild, "_run_apart", side_effect=lambda *given: self.apart.append(given)):
-            with CALLS_BEING_ANSWERED.answering(chat):
-                graph.load_files(str(self.shop.root), ["clean_engineering"], ["shop/cart.py"], call=chat)
+        with CALLS_BEING_ANSWERED.answering(chat):
+            graph.load_files(str(self.shop.root), ["clean_engineering"], ["shop/cart.py"], call=chat)
         self.classes = [node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")]
 
     with after.all:
         self.shop.removed()
-
-    with it("should read them in the server's own process, never in a worker"):
-        expect(self.apart).to(be_empty)
 
     with it("should hold what they declare"):
         expect(self.classes).to(contain("Cart"))

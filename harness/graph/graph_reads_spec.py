@@ -6,18 +6,17 @@ import json
 import os
 import shutil
 import threading
-import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 from unittest.mock import PropertyMock, patch
 
-from expects import be, be_a, be_empty, be_none, contain, equal, expect, raise_error
+from expects import be, be_a, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph, PracticeRuleRun
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuild
+from harness.graph.graph_build import BuildStep, GraphBuild
 from harness.graph.graph_reads import GraphReads, RefreshedFiles
 from harness.graph.load_scope import LoadScope
 from harness.graph.render_stamps import RenderedBy
@@ -41,7 +40,7 @@ SHOP_CARD = "shop/.context/module-context.md"
 
 class HeldBuild:
     """A graph's build that counts each build it is asked to run, and each that reads files again (reads), and holds
-    the first one until it is let go, as a worker that takes minutes over a large graph does; each build is then carried
+    the first one until it is let go, as a build over a large graph takes minutes; each build is then carried
     out as the graph's own build would."""
 
     def __init__(self, graph: Graph) -> None:
@@ -134,186 +133,12 @@ def burst(graph: Graph, checked: Path, joins: bool) -> HeldBuild:
     return build
 
 
-class HeldWorkerBuild:
-    """A graph's build whose first run has the graph's worker, with the graph's reads let go, until it is let go, as a
-    check's build in a kept worker does while the worker reads for minutes (*WorkerBuild*); it counts each build it is
-    asked to run, each that reads files again (reads), and each check that waits for the worker's turn."""
-
-    def __init__(self, graph: Graph) -> None:
-        self.runs = 0
-        self.reads = 0
-        self.started = threading.Event()
-        self.waiting_for_worker = CountedLock(threading.Lock())
-        self._let_go = threading.Event()
-        build = graph.build
-        runs = build.run
-        waits = build.wait_for_worker
-
-        def wait_for_worker() -> None:
-            with self.waiting_for_worker:
-                pass
-            waits()
-
-        def run(task, state=None) -> None:
-            self.runs += 1
-            self.reads += task.step is BuildStep.REFRESH
-            if self.runs == 1:
-                # No worker process runs here, so the first run takes the worker's turn as WorkerBuild does.
-                reads, turn = graph.reads.changing, build._worker_turn
-                with reads.let_go(), turn:
-                    self.started.set()
-                    self._let_go.wait(10)
-            runs(task, state)
-
-        build.run = run
-        build.wait_for_worker = wait_for_worker
-
-    def let_go(self) -> None:
-        self._let_go.set()
-
-
-def burst_behind_worker(graph: Graph, checked: Path) -> HeldWorkerBuild:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check on a thread of its own; answer the build, once every refresh is answered."""
-    build = HeldWorkerBuild(graph)
-
-    def refreshed(path: str) -> threading.Thread:
-        thread = threading.Thread(target=graph.reads.refreshed, args=([path], checked / f"{Path(path).stem}.json"), kwargs={"joins": True})
-        thread.start()
-        return thread
-
-    first = refreshed(FIRST)
-    build.started.wait(10)
-    waiting = [refreshed(path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(30)
-    return build
-
-
-class JoinedBuildLettingReadsGo(HeldWorkerBuild):
-    """A graph's build whose first run has the graph's worker until it is let go, as *HeldWorkerBuild*'s does, and whose
-    second run, the refresh the checks waiting behind it joined, lets the graph's reads go while it runs, as a check's
-    build does while its kept worker reads: meanwhile it gives the other checks that joined it a moment to answer."""
-
-    def __init__(self, graph: Graph) -> None:
-        super().__init__(graph)
-        self.answered: dict[str, bool] = {}
-        self.others_answered = threading.Event()
-        held = graph.build.run
-
-        def run(task, state=None) -> None:
-            if self.runs == 1:
-                reads = graph.reads.changing
-                with reads.let_go():
-                    self.others_answered.wait(0.05)
-            held(task, state)
-
-        graph.build.run = run
-
-    def answer(self, path: str, checked: Path) -> None:
-        """Note whether the check of path finds its checked file written as it answers."""
-        self.answered[path] = checked.is_file()
-        if len(self.answered) >= len(WAITING):
-            self.others_answered.set()
-
-
-def burst_behind_joined_build(graph: Graph, checked: Path) -> JoinedBuildLettingReadsGo:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check that joins the next refresh, whose build lets the reads go; answer the build, once every check
-    has answered, with whether each found its checked file written as it answered."""
-    build = JoinedBuildLettingReadsGo(graph)
-
-    def refreshed(path: str) -> threading.Thread:
-        file = checked / f"{Path(path).stem}.json"
-
-        def check() -> None:
-            graph.reads.refreshed([path], file, joins=True)
-            if path != FIRST:
-                build.answer(path, file)
-
-        thread = threading.Thread(target=check)
-        thread.start()
-        return thread
-
-    first = refreshed(FIRST)
-    build.started.wait(10)
-    waiting = [refreshed(path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(30)
-    return build
-
-
-def burst_holding_reads(graph: Graph, checked: Path) -> list[threading.Thread]:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check that holds the graph's reads for its whole check, as a session's check of a changed artifact does,
-    and joins the next refresh, whose build lets the reads go; the threads of the checks, each given a few seconds to
-    end once the build is let go."""
-    build = JoinedBuildLettingReadsGo(graph)
-    changing = graph.reads.changing
-
-    def held_check(path: str) -> None:
-        while not changing.take_if_free():
-            time.sleep(0.001)
-        try:
-            graph.reads.refreshed([path], checked / f"{Path(path).stem}.json", joins=True)
-        finally:
-            changing.release()
-
-    def started(target, *args) -> threading.Thread:
-        thread = threading.Thread(target=target, args=args, daemon=True)
-        thread.start()
-        return thread
-
-    first = started(graph.reads.refreshed, [FIRST], checked / "cart.json", False, True)
-    build.started.wait(10)
-    waiting = [started(held_check, path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(3)
-    return waiting
-
-
-class SlowTurn:
-    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
-    go while it takes the turn gives a call waiting for the graph that moment to take it."""
-
-    def __init__(self, turn) -> None:
-        self._turn = turn
-
-    def acquire(self, blocking: bool = True) -> bool:
-        time.sleep(0.2)
-        return self._turn.acquire(blocking)
-
-    def release(self) -> None:
-        self._turn.release()
-
-    def locked(self) -> bool:
-        return self._turn.locked()
-
-    @property
-    def waiters(self) -> frozenset[int]:
-        return self._turn.waiters
-
-    def __enter__(self):
-        self.acquire()
-        return self
-
-    def __exit__(self, *_failure) -> None:
-        self.release()
-
-
 def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
     """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
-    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
+    thread of its own, and refresh FIRST as the check's joined refresh; what happened, in
     order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
     happened: list[str] = []
     lock = graph.reads.changing = CountedLock(graph.reads.changing)
-    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
 
     def other_call() -> None:
         with lock:
@@ -365,46 +190,8 @@ with description("a graph's after-edit refreshes") as self:
             written = {path: files_checked(self.checked / "apart" / f"{Path(path).stem}.json") for path in WAITING}
             expect(written).to(equal({path: {path} for path in WAITING}))
 
-    # Issue #196: a check's build lets the graph's reads go while it waits for the worker, so each check that arrived
-    # behind it took the reads, found no refresh waiting to join, and queued a build of its own for the worker: fifteen
-    # checks waited minutes each behind one another.
-    with context("that arrive while another check's build has the graph's worker"):
-        with before.all:
-            self.build = burst_behind_worker(shop(self.folder / "behind-worker"), self.checked / "behind-worker")
-
-        with it("should cost one more read of the files, not one for each check"):
-            expect(self.build.reads).to(equal(2))
-
-        with it("should write each waiting check's file with the nodes of its own file"):
-            written = {path: files_checked(self.checked / "behind-worker" / f"{Path(path).stem}.json") for path in WAITING}
-            expect(written).to(equal({path: {path} for path in WAITING}))
-
-    # Board's finding on card e5986fc226b9: thirteen checks of the scenario files one robot wrote failed with
-    # FileNotFoundError reading their checked graphs: each joined a refresh another check had taken, whose build let
-    # the reads go while its worker ran, so each found the refresh taken and read its file before it was written.
-    with context("that joined a refresh whose build lets the graph's reads go while it runs"):
-        with before.all:
-            self.build = burst_behind_joined_build(shop(self.folder / "joined-reads-go"), self.checked / "joined-reads-go")
-
-        with it("should find each waiting check's file written as its check answers"):
-            expect(self.build.answered).to(equal({path: True for path in WAITING}))
-
-    # Card 9dff947f583e: a check that joined a refresh another check carried out waited for it holding the reads it took
-    # for its whole check, so the check carrying it out never took them back once its worker answered, and every call on
-    # the live server's graph waited for ever.
-    with context("that joined a refresh another check carries out, each holding the graph's reads for its whole check"):
-        with before.all:
-            self.checks = burst_holding_reads(shop(self.folder / "holding-reads"), self.checked / "holding-reads")
-
-        with it("should end every check"):
-            expect([check.is_alive() for check in self.checks]).to(equal([False] * len(WAITING)))
-
-    # Card 58bd7c1e8cd8 (defect #135): a check holds the graph for the whole check, yet its joined refresh let the graph
-    # go while it waited for the worker, though no build had it, and a call waiting for the graph took it then, so the
-    # check waited out that call, as changed_artifact_spec's example of #135 did on a busy machine (3.3 s for 1 s).
-    # Card 9eb5fa46b8a1 decided the other way: an edit goes ahead of after-edit checks, which every edit otherwise waited
-    # out, about 24 s each on the cdd server, so the check gives way to every call waiting for the graph.
-    with context("asked by a check that holds the graph, no build having the worker"):
+    # Card 9eb5fa46b8a1: an edit goes ahead of after-edit checks, which every edit otherwise waited out, about 24 s each on the cdd server, so the check gives way to every call waiting for the graph.
+    with context("asked by a check that holds the graph"):
         with before.all:
             self.happened = held_through_refresh(shop(self.folder / "held"), self.checked / "held.json")
 
@@ -944,42 +731,6 @@ with description("a graph opened from the graph saved for its folder, as a warm 
         expect(self.settles).to(equal(["held"]))
 
 
-def first_order_starts_from(graph: Graph) -> str:
-    """The file the order of graph's next refresh in a worker starts from; empty when the order holds the graph written
-    in."""
-    return graph.build._order(BuildTask(BuildStep.REFRESH), None).state_file
-
-
-# Card 2f5349326f11: the first check after a start wrote the whole graph the server had just opened into the worker's
-# order, 2.8 s of the server's turn on this repository, though its saved file held exactly that graph.
-with description("a graph opened from the graph saved for its folder, whose next refresh runs in a worker") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-sends-saved-"))
-        saved_shop(self.folder)
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    # The order names a hard link to the saved file in the graph's answers folder, which keeps the bytes this server
-    # opened when another server saves the shared file again (#225).
-    with it("should send the worker its saved file rather than the graph written into the order"):
-        graph = opened_again(self.folder)
-        expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
-
-    with context("that changed since it was opened, by a change no file read again accounts for"):
-        with it("should send the worker the graph written into the order"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            expect(first_order_starts_from(graph)).to(equal(""))
-
-    with context("that changed since it was opened, then was saved"):
-        with it("should send the worker its saved file as saved again"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            graph.save_json()
-            expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
-
-
 # Card 2f5349326f11: a validate of the session's graph wrote the graph this process held to its saved file and parsed
 # the file back, about three seconds of a five-second validate on this repository.
 with description("a graph read as this process holds it") as self:
@@ -1151,55 +902,6 @@ with description("a graph opened by names, replaying its Change Log as a node ed
 
     with it("should read nothing while the replay runs"):
         expect(self.builds_while_replaying).to(equal(0))
-
-
-class NestedBuilds:
-    """A graph's builds, each noted with how many builds were running when it began, and the files other calls changed
-    while the first ran, as an edit made beside a worker's build notes them (``read_again_after_build``)."""
-
-    def __init__(self, graph: Graph, changed_meanwhile: list[Path]) -> None:
-        self.started: list[tuple[int, BuildTask]] = []
-        self._running = 0
-        build = graph.build
-        runs, noted = build.run, build.read_again_after_build
-        self._changed = list(changed_meanwhile)
-
-        def run(task, state=None) -> None:
-            self.started.append((self._running, task))
-            self._running += 1
-            try:
-                runs(task, state)
-            finally:
-                self._running -= 1
-
-        def read_again_after_build() -> list[Path]:
-            changed, self._changed = self._changed, []
-            return [*noted(), *changed]
-
-        build.run = run
-        build.read_again_after_build = read_again_after_build
-
-
-# Card b1069f11a6e8: the files other calls changed while a refresh's worker built were read again by a refresh nested
-# inside it, on the server's thread, which for a validate linked every call over the code index while chats waited.
-with description("a graph's refresh whose worker build other calls changed files beside") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="changed-meanwhile-"))
-        graph = shop(self.folder)
-        self.builds = NestedBuilds(graph, [self.folder / WAITING[0]])
-        graph.reads.refresh([FIRST], apart=False)
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should read the files changed meanwhile again in a build of their own, after its own, never inside it"):
-        expect([depth for depth, _ in self.builds.started]).to(equal([0, 0]))
-
-    with it("should run no rules on them"):
-        expect(self.builds.started[1][1].checks).to(equal(False))
-
-    with it("should keep that build in a worker however few the files"):
-        expect(self.builds.started[1][1].stays_apart).to(equal(True))
 
 
 class BatchHoldingWrites:
@@ -1654,17 +1356,3 @@ with description("the files a graph's last refresh read, as the steps of an afte
 
         with it("should not hold the files"):
             expect(self.refreshed.hold(self.files, 6, checks=False)).to(equal(False))
-
-
-class KeptWorkerAnswering:
-    """The graph's kept worker carrying out each order at once, answering the graph as the server holds it."""
-    is_alive = True
-    generation = 0
-
-    def __init__(self, graph: Graph) -> None:
-        self._graph = graph
-
-    def run(self, files: list[str]) -> int:
-        Path(files[1]).write_text(SavedGraph.from_graph(self._graph).text, encoding="utf-8")
-        return 0
-

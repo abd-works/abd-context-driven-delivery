@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from expects import be_above, be_below, expect
-from mamba import after, before, description, it
+from mamba import before, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -46,11 +46,6 @@ class _LoadOfTheGraph:
 with description("the graph a start loads, on this repository's saved graph") as self:
     with before.all:
         self.load = _LoadOfTheGraph()
-
-    with after.all:
-        load = getattr(self, "load", None)
-        if load is not None:
-            load.graph.build.stop_worker()
 
     with it("should hold the repository's whole graph"):
         expect(self.load.held).to(be_above(_NODES_OF_THE_REPOSITORY))

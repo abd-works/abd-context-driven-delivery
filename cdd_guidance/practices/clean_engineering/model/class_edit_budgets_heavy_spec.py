@@ -102,8 +102,7 @@ class _ToolsProject:
         return (self.root / path).read_text(encoding="utf-8")
 
     def closed(self) -> None:
-        """Stop the graph's worker and remove the project."""
-        ToolCall({}, self.root).session.graph.build.stop_worker()
+        """Remove the project."""
         self._project.close()
 
 

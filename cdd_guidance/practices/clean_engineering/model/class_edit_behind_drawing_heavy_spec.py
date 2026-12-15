@@ -119,9 +119,8 @@ class _BehindProject:
         return (self.root / path).read_text(encoding="utf-8")
 
     def closed(self) -> None:
-        """Wait for the writes still to make, stop the graph's worker and remove the project."""
+        """Wait for the writes still to make and remove the project."""
         self.written_everywhere()
-        ToolCall({}, self.root).session.graph.build.stop_worker()
         self._project.close()
 
 

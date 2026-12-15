@@ -77,10 +77,7 @@ class _SmallBatchesOfTheRepository:
         return seconds
 
     def leave(self) -> None:
-        try:
-            self.graph.build.stop_worker()
-        finally:
-            shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
+        shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
 
 
 with description("a small batch of the rules not yet run, run in the graph's worker on this repository's graph") as self:

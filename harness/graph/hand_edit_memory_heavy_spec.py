@@ -194,10 +194,7 @@ class _HandEditsOfTheRepository:
         return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
     def leave(self) -> None:
-        try:
-            self.graph.build.stop_worker()
-        finally:
-            shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
+        shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
 
 
 with description("a hand edit read again on this repository's graph") as self:
