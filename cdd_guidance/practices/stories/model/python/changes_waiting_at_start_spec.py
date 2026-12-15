@@ -114,6 +114,33 @@ with description("a change waiting for a Python story test as the server starts 
         with it("should be written in the shared story file in the folder of the epic's new name"):
             expect([self.project.python_failure, self.project.text_of(SHARED_FILE.replace("open-boards/", "see-boards/"))]).to(equal(["", RENAMED_FILES[SHARED_FILE]]))
 
+    # A top-level epic's rename takes every folder under it, the story's among them (card c5873405647e).
+    with context("which renamed a story, its top-level epic renamed after it"):
+        with before.all:
+            edits = [("story.rename", {"file": MAP_FILE, "read_path": STORY, "name": "Open Every Board"}), ("epic.rename", {"file": MAP_FILE, "read_path": "show-boards", "name": "See Boards"})]
+            at_once = BoardsProject(TWO_STORIES)
+            for tool, arguments in edits:
+                at_once.call_from_chat(tool, **arguments)
+            self.at_once, self.project = at_once, BoardsProject(TWO_STORIES).started_again_after(edits)
+
+        with it("should be written in the story files in the folder of the epic's new name, as at once"):
+            expect([self.project.python_failure, self.project.sources]).to(equal(["", self.at_once.sources]))
+
+    with context("which renamed two stories, their epic renamed after them"):
+        with before.all:
+            edits = [
+                ("story.rename", {"file": MAP_FILE, "read_path": STORY, "name": "Open Every Board"}),
+                ("story.rename", {"file": MAP_FILE, "read_path": f"{EPIC}/close-any-board", "name": "Close Every Board"}),
+                ("epic.rename", {"file": MAP_FILE, "read_path": EPIC, "name": "See Boards"}),
+            ]
+            at_once = BoardsProject(TWO_STORIES)
+            for tool, arguments in edits:
+                at_once.call_from_chat(tool, **arguments)
+            self.at_once, self.project = at_once, BoardsProject(TWO_STORIES).started_again_after(edits)
+
+        with it("should write both stories' names in the shared story file in the folder of the epic's new name, as at once"):
+            expect([self.project.python_failure, self.project.sources]).to(equal(["", self.at_once.sources]))
+
     with context("which renamed a scenario, its epic renamed and its story tests moved after it"):
         with before.all:
             edits = [
