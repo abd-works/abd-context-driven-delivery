@@ -2,13 +2,15 @@
 // Which project a request is about, as the story Open Files In Files App asks of a page opened on another project: the
 // folder its header names, refused when it is not there.
 import { describe, expect, it } from 'vitest'
+import { readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { ProjectFolderMissingError, connectionOf } from './files-routes'
+import { ProjectFolderMissingError, connectionOf, filesRoutes } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
 const THERE = tmpdir()
@@ -38,5 +40,28 @@ describe("a request to the page's server", () => {
     it('should say so in words a person reads', () => {
       expect(new ProjectFolderMissingError(GONE).message).toBe(`The project folder ${GONE} is not there: it was moved or removed, such as a ticket's worktree closed since this page opened.`)
     })
+  })
+})
+
+// The page calls a ticket and the board through their generated clients, whose every operation has an address; this server
+// answers only those it names.
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
+const sources = readdirSync(APP, { recursive: true, encoding: 'utf-8' }).filter(file => /\.tsx?$/.test(file) && !/node_modules|\.(test|spec)\./.test(file))
+const addressed = (subject: string, prefix: string): string[] => {
+  const called = sources.flatMap(file => [...readFileSync(join(APP, file), 'utf-8').matchAll(new RegExp(`\\.${subject}\\.([a-zA-Z]+)\\(`, 'g'))].map(match => match[1]!))
+  return [...new Set(called)].map(operation => `${prefix}/${operation.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`)
+}
+
+describe("the addresses the page's server answers", () => {
+  it('should hold every address the page calls of a ticket', () => {
+    const called = addressed('ticket', '/ticket/:ticket')
+    expect(called).toContain('/ticket/:ticket/fidelity-files')
+    expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
+  })
+
+  it('should hold every address the page calls of the board', () => {
+    const called = addressed('board', '/board')
+    expect(called).toContain('/board/show')
+    expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
   })
 })
