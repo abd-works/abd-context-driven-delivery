@@ -21,7 +21,7 @@ from harness.graph.files_naming import FilesNaming
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, WorkerAnswerNotWritten, answers_a_chat
 from harness.graph.graph_manifest import CheckoutCommits, FileKey, GraphManifest, content_hash
-from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.skipped_folders import WALKS
@@ -720,13 +720,18 @@ class GraphReads:
 
         A load made again, as each open of the Graph app makes it, of the same practices and the same files under their
         roots, each still as the last load read it, with nothing changed in the graph since, reads nothing: the graph
-        already holds them so, and reading a whole repository's roots again takes minutes (Ryder-3)."""
+        already holds them so, and reading a whole repository's roots again takes minutes (Ryder-3).
+
+        A session's graph, opened by names, stays the graph its tools edit, holding every practice on its folder, and
+        reads only what it has not read of the files under the roots (``_roots_by_names``)."""
         graph = self._graph
         with self.taken():
             folder = graph.scope.folder
             roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_folders if root.is_dir()])}
             if folder is None or not roots:
                 return GraphLoaded("No practice root of a session is there to read, so nothing was loaded.")
+            if self.opened_by_names:
+                return self._roots_by_names(folder, {root for folders in roots.values() for root in folders}, apart)
             scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])
             chosen = {practice: whole_path(folder) for practice in roots}
             if self._holds_roots(scope, chosen):
@@ -737,6 +742,33 @@ class GraphReads:
             read = self._read_named("Reading the practice roots", apart)
             self._roots_read.keep(states, graph.build.revision)
             return GraphLoaded(f"Loaded {read} files under the practice roots.")
+
+    def _roots_by_names(self, folder: Path, roots: set[Path], apart: bool) -> GraphLoaded:
+        """Have a graph opened by names hold every file under roots a practice reads: the ones that changed since it read
+        them read again, and those it has not read yet, all in one build that runs the rules on them when they are more
+        than a quarter of them, as the first open of the Graph app finds them, else as files opened. Its manifest keeps
+        each of them, so an edit and every later call find what the load gave them, with the same files and ids. Read
+        without keeping them, the next tool call opened the graph by names again, every class with a card was held at
+        its model document without its code, and the next focus of the page read everything again, over 9 minutes on
+        this repository (card 33c0429ed024)."""
+        graph = self._graph
+        rebuilt = self._made_current_by_names(None, None)
+        sources, above = GraphSources(graph), {whole_path(root) for root in roots}
+        files = [path for path in sources.files if path in above or not above.isdisjoint(path.parents)]
+        unread = [path for path in files if not self.has_read(path)]
+        if not unread:
+            return GraphLoaded(f"The {len(files)} files under the practice roots are held as they are now.", rebuilt)
+        if len(unread) <= len(files) * REBUILD_SHARE_OF_CHANGED_FILES:
+            self.open_files(unread)
+            return GraphLoaded(f"Read {len(unread)} more of the {len(files)} files under the practice roots.", rebuilt)
+        kept = {graph.manifest.project / name for name in graph.manifest.file_key.paths}
+        read = sorted(kept.union(files))
+        manifest = GraphManifest.made(folder, sources.key, read)
+        graph.scope = LoadScope(folder, read, over_whole=True)
+        self._read_named("Reading the practice roots", apart)
+        graph.manifest = manifest
+        self._folders_named = self._folders_held()
+        return GraphLoaded(f"Loaded {len(files)} files under the practice roots.", rebuilt)
 
     def _holds_roots(self, scope: LoadScope, chosen: dict[PracticeGuidance, Path]) -> bool:
         """Whether the graph holds the practices chosen read from exactly the files scope names, as they are now: its
