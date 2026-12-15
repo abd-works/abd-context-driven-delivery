@@ -299,7 +299,7 @@ class RenderStamps:
         self._guard = threading.Lock()
         # The folder the stamps are kept in, asked for once it is first needed, since a graph learns it after it is made.
         self._kept_in = kept_in
-        # Where the graph last drew each cell of a drawing, and which a person placed, kept in the same folder.
+        # Where CDD last drew each cell of a drawing, and which a person placed: in the same folder, or the checkout's.
         self.places = DrawnPlaces(kept_in)
         # Told the places a person gave that an edit's draw did not keep, once the drawing is written (``redrawn``).
         self._put_back = put_back

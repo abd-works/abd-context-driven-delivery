@@ -38,6 +38,7 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
+from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
@@ -353,6 +354,21 @@ with description("a session's graph"):
 
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
+
+    with context("that draws a drawing, in a checkout of two sessions"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            self.drawing = self.session.checkout.root / "map.drawio"
+            self.session.graph.render_stamps.places.redrawn(self.drawing, "", "<mxfile/>", CellsPlaced())
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            self.other = sessions.current().graph.render_stamps.places
+
+        with after.all:
+            self.home.close()
+
+        with it("should keep where it drew the cards for the other session's graph too"):
+            expect(self.other.last(self.drawing)).not_to(be_none)
 
     # CDR 0007, kept by the whole check since a session's graph opens by names.
     with context("checked whole for the first time, in a repository whose main session was"):

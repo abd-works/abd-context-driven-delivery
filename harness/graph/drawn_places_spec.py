@@ -58,6 +58,38 @@ with description("the places of a drawing's cells, as CDD last drew them") as se
             self.places.redrawn(self.drawing, renamed, renamed, None, {"add-book": "add-novel"})
             expect(self.places.redrawn(self.drawing, renamed, _drawing("add-novel"), _placed("add-novel"))[0]).to(contain("(add-novel) stood at (40, 461)"))
 
+    with context("in a checkout opened by its sessions"):
+        with before.each:
+            self.within = Path(".sessions") / "main"
+            self.main_clone, self.worktree = self.root / "main-clone", self.root / "worktree"
+            for checkout in (self.main_clone, self.worktree):
+                checkout.mkdir()
+            self.session_of = lambda checkout, name: self._opened(checkout, name)
+            self.session_of(self.main_clone, "main").redrawn(self.main_clone / "map.drawio", "", _drawing(), _placed())
+            (self.main_clone / "map.drawio").write_text(_drawing(across=150), encoding="utf-8")
+
+        def _opened(self, checkout, name):
+            places = DrawnPlaces(lambda: checkout / ".sessions" / name)
+            places.opened_on(checkout, self.main_clone, self.within)
+            return places
+
+        with it("should name the card a person dragged to the next ticket's session"):
+            told = self.session_of(self.main_clone, "next-ticket").redrawn(self.main_clone / "map.drawio", _drawing(across=150), _drawing(), _placed())
+            expect(told).to(equal(("'Add Book' (add-book) stood at (150, 461), and is drawn at (25, 461).",)))
+
+        with it("should name it in a new worktree too, whose drawing is the main clone's"):
+            told = self.session_of(self.worktree, "ticket").redrawn(self.worktree / "map.drawio", _drawing(across=150).replace("\n", "\r\n"), _drawing(), _placed())
+            expect(told).to(equal(("'Add Book' (add-book) stood at (150, 461), and is drawn at (25, 461).",)))
+
+        with it("should start a worktree whose drawing is another than the main clone's from no record"):
+            told = self.session_of(self.worktree, "ticket").redrawn(self.worktree / "map.drawio", _drawing(across=170), _drawing(), _placed())
+            expect(told).to(equal(()))
+
+        with it("should keep what it draws in the worktree alone"):
+            before = self.session_of(self.main_clone, "main").last(self.main_clone / "map.drawio")
+            self.session_of(self.worktree, "ticket").redrawn(self.worktree / "map.drawio", _drawing(across=150), _drawing(), _placed())
+            expect((self.session_of(self.main_clone, "main").last(self.main_clone / "map.drawio"), self.session_of(self.worktree, "other").last(self.worktree / "map.drawio").given)).to(equal((before, {})))
+
     with context("of a practice whose render says nothing of the cells it placed"):
         with it("should keep no record"):
             other = self.root / "modules.drawio"

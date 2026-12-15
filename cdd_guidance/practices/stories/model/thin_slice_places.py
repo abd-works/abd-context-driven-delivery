@@ -7,7 +7,7 @@ import itertools
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, KeptSlice, ThinSliceColumn, ThinSliceLayout, ThinSliceSurface
-from cdd_guidance.practices.stories.model.drawn_cells import DrawnCell, DrawnCells
+from cdd_guidance.practices.stories.model.drawn_cells import DrawnCell, DrawnCells, boxes_of
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
@@ -78,15 +78,24 @@ class ThinSlicePlaces:
         cell = self._surface.lane_cell(increment)
         return DrawnCell(cell, increment.name, Box(box.x, box.y, self.right - box.x, box.h), "lanes", cell)
 
-    def note_placed(self, laid_out: "Callable[[], ThinSlicePlaces]") -> None:
+    def note_placed(self, laid_out: "Callable[[Callable[[DiagramStoryMap], DiagramStoryMap]], ThinSlicePlaces]") -> None:
         """Note (*PlacesGathered*) each header, lane and card this places; laid_out gives the places of the slice the
-        drawing held, drawn over none, asked for only when this moves one of its cells."""
+        drawing held, drawn over none of a map with the epics that slice had (``_headed_as_held``), asked for only when
+        this moves one of its cells."""
         if not PlacesGathered.is_gathering():
             return
         held, drawn = self._kept.boxes, self.cells_drawn()
         cells = DrawnCells(drawn, held)
         moved = any(cell.cell_id in held and held[cell.cell_id] != cell.box for cell in drawn)
-        PlacesGathered.note(CellsPlaced(cells.placed, moved and cells.stand_as(laid_out().cells_drawn())))
+        PlacesGathered.note(CellsPlaced(cells.placed, boxes_of(laid_out(self._headed_as_held).cells_drawn()) if moved else None))
+
+    def _headed_as_held(self, story_map: "DiagramStoryMap") -> "DiagramStoryMap":
+        """story_map with the epics the drawing held a header of alone, left to right as their headers stood, so the
+        layout has the columns the drawing had, not one for a sub-epic the render adds or the order it moves one to."""
+        for holder in [story_map, *story_map.descendants.epics()]:
+            stood = [(box.x, epic) for epic in holder.epics if (box := self._kept.box_of(self._surface.header_cell(epic))) is not None]
+            holder.epics.refill([epic for _, epic in sorted(stood, key=lambda each: each[0])])
+        return story_map
 
     def _laid_lanes(self, top: float) -> List[Box]:
         """Each lane's box: where the drawing had its background, at the height it had, else below the lane before

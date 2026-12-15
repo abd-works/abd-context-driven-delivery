@@ -982,7 +982,7 @@ The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is
 
 ## DrawnPlaces
 
-Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` beside the render stamps, out of git (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. A drawing with no record says once that places may have been put back, and a record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
+Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` of the checkout's main session, out of git, which every session of the checkout shares (`opened_on`); a new worktree starts from the main clone's record while its drawing is the main clone's (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. For a drawing with no record, as in a new clone, the render says where a layout alone puts each cell (`CellsPlaced.laid_out`): each that stands elsewhere may be a person's, and one the new drawing does not keep is told once as places that may have been put back, for a whole sub-epic dragged together and a bar made wider too; nothing is said when nothing was put back. A record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
 
 ## SavedStamps
 

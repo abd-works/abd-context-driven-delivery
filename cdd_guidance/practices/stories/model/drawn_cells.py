@@ -23,6 +23,11 @@ class DrawnCell(NamedTuple):
     is_story: bool = False
 
 
+def boxes_of(cells: List[DrawnCell]) -> Dict[str, Box]:
+    """The box of each of cells, by its id."""
+    return {cell.cell_id: cell.box for cell in cells}
+
+
 def _spans(box: Box, across: float) -> bool:
     return box.x <= across <= box.x + box.w
 
@@ -44,10 +49,6 @@ class DrawnCells:
     def placed(self) -> Tuple[PlacedCell, ...]:
         """Each cell, as a render says it (*CellsPlaced*)."""
         return tuple(PlacedCell(cell.cell_id, cell.words, cell.column, cell.line, self._why_another_bar_has(cell)) for cell in self._drawn)
-
-    def stand_as(self, laid_out: List[DrawnCell]) -> bool:
-        """Whether each cell of laid_out, the drawing that was held laid out with no person's places, stood there."""
-        return all(self._held.get(cell.cell_id) == cell.box for cell in laid_out)
 
     def _why_another_bar_has(self, cell: DrawnCell) -> str:
         """What to do about a story's card that stood under a bar that is neither its own nor over that one; nothing for

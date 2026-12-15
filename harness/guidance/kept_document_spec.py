@@ -292,6 +292,20 @@ with description("a document rendered onto one that is already there") as self:
         with it("should name the card the render drew that the file did not hold, as what may have replaced the note"):
             expect(self.kept.added).to(equal(["order 'Order'"]))
 
+    with context("as a whiteboard, whose file holds an element a person made another size"):
+        with before.each:
+            onto = KeptDocument(Format("claude_artifact")).onto
+            self.width_of = lambda held, rendered: json.loads(onto(_board(20, order=held), _board(20, order=rendered)).text)["elements"]["order"]["w"]
+
+        with it("should keep it as large as the person drew it, and grow it with what the render puts in it"):
+            card = {"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}
+            expect([self.width_of({**card, "w": 300}, card), self.width_of(card, {**card, "w": 300})]).to(equal([300, 300]))
+
+        with it("should leave one drawn in pieces as wide as the render draws it"):
+            onto, bar = KeptDocument(Format("claude_artifact")).onto, {"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 900, "h": 60}
+            board = json.loads(onto(_board(20, order=bar), _board(20, order={**bar, "w": 800}, **{"order~2": {**bar, "text": "", "x": 1000, "w": 800}})).text)
+            expect(board["elements"]["order"]["w"]).to(equal(800))
+
     with context("as a whiteboard whose render placed the file's elements itself, and moved the card the person moved"):
         with before.each:
             kept = KeptDocument(Format("claude_artifact"), layout_kept=True).onto(_board(7777, note=NOTE_ELEMENT), _board(20))
