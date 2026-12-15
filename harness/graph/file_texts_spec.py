@@ -38,6 +38,16 @@ def _failing_drawing() -> list[str]:
     raise LookupError("no such node")
 
 
+def _put_back_after_written_now(texts: FileTexts, path: Path) -> None:
+    """Have an edit write path while writes are held, the held writes then written now, as a batch's joined check has
+    them written (``write_held``), which lets go of what they held before; then fail, and be put back from its own note
+    of the file (card b5bb205ea342)."""
+    with texts.held(), texts.noted() as noted:
+        texts.write(path, ["# Map\r\n", "\r\n", "## Two\r\n"])
+        texts.write_held()
+        texts.put_back(path, noted.before[path.resolve()], [noted.wrote[path.resolve()]])
+
+
 with description("the text a graph keeps of a file its nodes are written in"):
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -125,6 +135,13 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
             with it("should still write what was written before it"):
                 expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
+    with context("that an edit writes while its writes are held, written now, the edit then failing and put back"):
+        with before.each:
+            _put_back_after_written_now(self.texts, self.file)
+
+        with it("should hold the text it had before the edit once the writes are no longer held"):
+            expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## One\r\n"))
 
     with context("that is drawn again three times while its writes are held"):
         with before.each:
