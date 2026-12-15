@@ -20,7 +20,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
-from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, persisted
 from harness.markdown.format import Format
 from harness.markdown.markdown import heading_anchor
 from harness.mcp.mcp_annotations import mcp
@@ -85,6 +85,27 @@ def called_class(callee: str) -> str:
     return named if named[:1].isupper() else ""
 
 
+class DocumentMove(NodeMove):
+    """*DocumentMove* is a DDD node moved under a parent the document it is written in heads, which may keep another
+    file as its place, such as a bounded context read from its own `.context/bounded-context.md`: the domain model
+    heads it too, and a move made there stays in one file (``DddReading.document_place``)."""
+
+    def _is_written_in(self, node: Node, file: str) -> bool:
+        if super()._is_written_in(node, file):
+            return True
+        place = node.practice.reading.document_place(node)
+        return place is not None and place.file == file
+
+    def _line_of(self, node: Node) -> int:
+        """The line node is written on in the file the move is made in, its heading in the document when that file
+        keeps it only there; 0 when that file does not write it."""
+        line = super()._line_of(node)
+        if line:
+            return line
+        place = node.practice.reading.document_place(node)
+        return place.line or 0 if place is not None and place.file == self._moved.change_file else 0
+
+
 class DomainNode(PersistentNode):
     """A node of the DDD model. Most also subclass a Clean Engineering node, and the DDD practice registers itself on
     this class, so each is a node of the DDD practice's graph."""
@@ -106,6 +127,24 @@ class DomainNode(PersistentNode):
         if place is None or not reading.document_edited(node, place.file, lambda sections: edit(sections, place.line), taken):
             raise OwnLinesNotWritten(self, operation)
         return self
+
+    def part_at(self, path: str) -> PersistentNode:
+        """The node at path written in this node's file (``PersistentNode.part_at``), else the node at path that this
+        node's file, a document that describes the domain, heads (``DddReading.document_place``), such as a bounded
+        context read from its own file that an aggregate of the domain model is moved under."""
+        try:
+            return super().part_at(path)
+        except NodeNotReplayable:
+            reading = self._graph_node.practice.reading
+            found = next((each for each in reading.in_graph.nodes_at_path(path) if (place := reading.document_place(each)) is not None and place.file == self.change_file), None)
+            if found is None:
+                raise
+            return found if isinstance(found, PersistentNode) else type(self).from_graph_node(found, self._graph_node.practice, self.change_file)
+
+    def move_checked(self, parent: PersistentNode, before: str = "") -> NodeMove:
+        """This node's move under parent, just before the child at the path before, refused when the graph cannot hold
+        it (*DocumentMove*)."""
+        return DocumentMove(self, parent, before).checked()
 
     def removed(self) -> "DomainNode":
         """Take this node out of its file and off the knowledge graph as any node is, then have the graph hold what the

@@ -251,8 +251,9 @@ class SectionNode(DomainNode):
 
     def moved_under(self, parent: PersistentNode, before: str = "") -> SectionNode:
         """Move this section, with everything under it, under parent, the base class's ``move_under`` tool, in the
-        document that describes it (``_section_moved``)."""
-        move = NodeMove(self, parent, before).checked()
+        document that describes it (``_section_moved``), which may head a parent kept in a file of its own, such as a
+        bounded context's `.context/bounded-context.md` (``move_checked``)."""
+        move = self.move_checked(parent, before)
         if move.changes_nothing:
             return self
         node = self._graph_node

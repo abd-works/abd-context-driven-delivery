@@ -45,6 +45,7 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
+from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block
 
 if TYPE_CHECKING:
@@ -281,19 +282,32 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         lines = NodeLines(node, texts, Location(file, 1, max(1, count)))
         text = "\n".join(lines.text)
         edited = DescribedSections(file, text)
-        before, cards = edited.lines, edited.cards
+        before, cards, headed = edited.lines, edited.cards, _aggregates_headed(edited.map)
         edit(edited)
         if not lines.rendered_over(before, edited.lines):
             return False
         if taken is not None:
             taken()
+        ContextFileLinks(self, file).written(headed, _aggregates_headed(edited.map))
         self.sections_read_again(file, {path for path, written in edited.cards.items() if cards.get(path) != written})
         return True
 
     def document_place(self, node: Node) -> Location | None:
         """Where node, a context, an aggregate or a building block, is written in a document that describes the domain;
-        none for one only code declares."""
-        return next((place for place in node.places.values() if self.describes_the_domain(self.root / place.file)), None)
+        none for one only code declares. A context read from the folder its own file marks keeps that file as its
+        place, so its heading is found in the documents the last read held, domain models first."""
+        found = next((place for place in node.places.values() if self.describes_the_domain(self.root / place.file)), None)
+        return found if found is not None or node.type != "BoundedContext" else self._context_heading(node)
+
+    def _context_heading(self, context: Node) -> Location | None:
+        """The lines of the heading at context's path in the first document held that heads it; none when none does."""
+        for held in self.domain_documents.held:
+            document = self.domain_documents.of(held.relative)
+            line = _written_sections(document).get(context.path, (None,))[0] if document is not None else None
+            if line is not None:
+                start, end = next((lines for each in document.map.every_context if (lines := document.context_lines(each.name))[0] == line), (line, line))
+                return Location(document.relative, start, end)
+        return None
 
     def sections_read_again(self, file: str, cards: set[str] | None = None) -> None:
         """Have the graph hold what file, a document that describes the domain, now says of its sections and of what
@@ -1684,6 +1698,11 @@ class DescribedSections:
         """The context or aggregate whose heading stands at path (``heading_path``), as a read joins it to the node of
         that path."""
         return next(each for each in [*self.map.every_context, *self.map.every_aggregate] if "/".join(heading_path(each)) == path)
+
+
+def _aggregates_headed(described: MarkdownBoundedContextMap) -> dict[str, list[str]]:
+    """The names of the aggregates each context of described heads, by the path the context is headed at."""
+    return {"/".join(heading_path(context)): [aggregate.name for aggregate in context.aggregates] for context in described.every_context}
 
 
 def _written_sections(document: _DomainDocument) -> dict[str, tuple[int, str | None]]:
