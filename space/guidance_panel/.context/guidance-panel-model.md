@@ -390,7 +390,7 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 
 ## PracticeSessionOutputView
 
-The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one FidelitySessionOutputView for each of its fidelities of a chosen stage, and one RulesCollectionView for its shared rules.
+The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one FidelitySessionOutputView for each of its fidelities under its stage, dimmed while that stage does not show, since selecting one chooses its stage, and one RulesCollectionView for its shared rules.
 
 + PracticeSessionOutputView(practice: PracticeSessionOutputClientGenerated)
 ------
@@ -409,7 +409,9 @@ The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutpu
 ------
 + name: string
 + practiceName: string
-+ isEnabled: boolean
++ title: string
++ stage: string
++ isSelected: boolean
 + chosenFormats: string[]
 + offeredFormats: string[]
 + rules: RulesCollectionData
