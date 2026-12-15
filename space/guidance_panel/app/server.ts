@@ -9,7 +9,6 @@ import { chatRoutes } from '@cdd/harness/chat/chat';
 import { graphRoutes } from '@cdd/harness/graph/graph';
 import { paneRoutes } from '@cdd/harness/panes/pane';
 import { paneLayoutRoutes } from '@cdd/harness/panes/pane-layout';
-import { windowsRoutes } from '@cdd/harness/windows/windows';
 import { epicRoutes } from '@cdd/practices/stories/model/epic';
 import { exampleRoutes } from '@cdd/practices/stories/model/example';
 import { incrementRoutes } from '@cdd/practices/stories/model/increment';
@@ -95,7 +94,7 @@ function unanswered(route: string, failure: unknown): void {
 // The Stories nodes' own routes, so the explorer edits a story map node through its generated client.
 const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes];
 const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
-const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+const routes = [...graphRoutes, ...storiesRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));

@@ -775,7 +775,7 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
+  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress')).toEqual([
     'load_practice_roots',
     'explorer_trees',
     'filter_choices',
@@ -1037,16 +1037,7 @@ function operationOf(url: string, init?: RequestInit): string {
   return last.replace(/-/g, '_');
 }
 
-// The project's windows, which the page joins and asks what to follow (harness/windows): alone here, so nothing.
-const WINDOW_OPERATIONS = ['join', 'leave', 'turn', 'choose_parent', 'publish'];
-
 function answer(operation: string, body: Record<string, unknown>): unknown {
-  if (WINDOW_OPERATIONS.includes(operation)) {
-    return { is_on: true, parent: '', version: 0, windows: [] };
-  }
-  if (operation === 'since') {
-    return [];
-  }
   if (operation === 'filter_choices') {
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
@@ -1408,7 +1399,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   it('should load nothing until the panel has read what is on', async () => {
     render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
     await act(async () => undefined);
-    expect(calls.filter((call) => call.operation !== 'progress' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
+    expect(calls.filter((call) => call.operation !== 'progress')).toEqual([]);
   });
 });
 

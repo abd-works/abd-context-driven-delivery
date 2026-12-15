@@ -2,7 +2,6 @@ import type { FilesPage } from '../shared/files/files-page'
 import { FilesNoticesView } from '../shared/files/files-notices-view'
 import { useFilesState } from '../shared/files/use-files-state'
 import type { PageLook } from '../shared/page-look'
-import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
 import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
@@ -47,7 +46,6 @@ function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook 
         <SendsDirectlyView page={page} />
         <LookToggleView look={look} />
       </div>
-      <WindowSyncBar sync={page.sync} />
     </header>
   )
 }

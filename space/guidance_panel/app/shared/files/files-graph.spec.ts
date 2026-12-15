@@ -563,13 +563,6 @@ describe('Open Several Files From Graph Nodes', () => {
       stop()
       expect(partsOf(page)).toEqual([ACTIVATE_PART])
     })
-
-    it('should tell the other windows of the nodes selected, with the lines they sit in', async () => {
-      const { server, stop } = await selectedActivate()
-      stop()
-      const said = server.posted('/windows/publish').filter(({ body }) => body.topic === 'selection').map(({ body }) => JSON.parse(String(body.payload)))
-      expect(said.at(-1)).toEqual({ nodeIds: ['ticket-activate'], files: [{ path: TICKET_CODE, start: 460, end: 465, nodeId: 'ticket-activate' }] })
-    })
   })
 })
 
@@ -616,15 +609,6 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       await settled()
       stop()
       expect([page.state.nodes, page.state.openPath, page.nodes.ids]).toEqual([[], STORY_MAP, []])
-    })
-
-    it('should show the nodes another window selected, with the rules the graph list holds for them', async () => {
-      const { page, stop } = await showingActivate()
-      await page.open(STORY_MAP)
-      await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
-      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
-      stop()
-      expect([partsOf(page), page.state.nodes[0]?.rules.map(rule => rule.slug)]).toEqual([[ACTIVATE_PART], ACTIVATE_RULES.map(rule => rule.slug)])
     })
   })
 })

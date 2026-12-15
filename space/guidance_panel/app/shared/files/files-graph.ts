@@ -231,12 +231,12 @@ export class FilesGraph {
   // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as
   // the operation a step invokes, is that node: its own lines show, never those of the node the group sits under.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
-    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry) }, also)
+    await this.nodes().choose({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry) }, also)
   }
 
   // Chooses the node with a rule entry carries, whose broken places show on the node's lines.
   async selectRule(entry: ExplorerEntryData, rule: RuleOnNodeData): Promise<void> {
-    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), rule: rule.slug })
+    await this.nodes().choose({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), rule: rule.slug })
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read
