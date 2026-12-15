@@ -89,8 +89,10 @@ def _needing_output() -> list[str]:
 
 def _ticket_stage_of(session: Session) -> str:
     """The stage a session's ticket stands in on the board of the project whose sessions hold it, such as `Discovery`;
-    empty for one that is closed."""
-    column = Board.load(session.sessions.root).placement.make_ticket(session).column
+    empty for one that is closed. The board is made on the session's own sessions, inside the answer being given:
+    loaded as a call loads it, it began another, so what was read for this one, this stage among it, was read again for
+    every file of a list."""
+    column = Board(session.sessions).placement.make_ticket(session).column
     return column.name if isinstance(column, Stage) else ""
 
 

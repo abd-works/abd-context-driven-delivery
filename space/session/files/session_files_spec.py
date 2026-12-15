@@ -4,6 +4,7 @@ import json
 import os
 import stat
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
@@ -339,6 +340,102 @@ with description("the files under a session's root, as the Files app lists them 
 
         with it("should ask the disk for the real path of none of its files"):
             expect([name for name in self.resolved if name in ("cart.py", "till.py")]).to(equal([]))
+
+
+class _HoldsCode:
+    """Fake: what one fidelity writes in a session, which holds every .py file it is asked about, noting each ask."""
+
+    def __init__(self) -> None:
+        self.roots = [Path("src")]
+        self.asks = 0
+        self.written = self
+
+    def held_among(self, files: list[Path]) -> list[Path]:
+        self.asks += 1
+        return [file for file in files if file.suffix == ".py"]
+
+
+class _Graph:
+    """Fake: a session's graph, with the counts that say it or a render's places changed."""
+
+    def __init__(self) -> None:
+        self.build, self.render_stamps, self.manifest = SimpleNamespace(revision=1), SimpleNamespace(revision=1), _Graph.Manifest()
+
+    class Manifest:
+        """Fake: the files a graph has read."""
+
+
+# Card 0bcd3fe6578c: every fidelity was asked about every file again for each list, seconds over 8,000 files.
+with description("the files each fidelity of a session holds") as self:
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        self.project = Path(self.tmp.name).resolve()
+        (self.project / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (self.project / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        self.code, self.model = _HoldsCode(), _HoldsCode()
+        self.graph = _Graph()
+        self.practices = {
+            key: SimpleNamespace(enabled=True, fidelities=[SimpleNamespace(slug=slug, session_output=output)])
+            for key, slug, output in (("clean_engineering", "code", self.code), ("ddd", "model", self.model))
+        }
+        session = _working_in(self.project, self.project)
+        self.files = session.session_files
+        self.files._session = SimpleNamespace(
+            own_practices=self.practices, work_root=self.project, record=session.record, repo=session.repo,
+            session_graph=SimpleNamespace(node_counter=lambda: 1, graph=self.graph),
+        )
+        self.held(), self.held()
+
+    with after.each:
+        self.tmp.cleanup()
+
+    def held(self) -> dict[str, list[str]]:
+        files = self.files.files_at(self.project)
+        return {slug: sorted(file.name for file in own) for slug, own in self.files._held_by_fidelity(files).items()}
+
+    with it("should be told by its fidelity"):
+        expect(self.held()).to(equal({"code": ["cart.py", "till.py"], "model": ["cart.py", "till.py"]}))
+
+    with it("should be worked out once while nothing changes"):
+        expect(self.code.asks).to(equal(1))
+
+    with it("should be worked out again once a file is added"):
+        (self.project / "order.py").write_text(CART_TEXT, encoding="utf-8")
+        expect(self.held()["code"]).to(equal(["cart.py", "order.py", "till.py"]))
+
+    with it("should be worked out again once a file changes on the disk"):
+        (self.project / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        self.held()
+        expect(self.code.asks).to(equal(2))
+
+    with it("should leave out a practice once it is switched off"):
+        self.practices["ddd"].enabled = False
+        expect(list(self.held())).to(equal(["code"]))
+
+    with it("should be worked out again once a fidelity writes in another folder"):
+        self.code.roots = [Path("app")]
+        self.held()
+        expect(self.code.asks).to(equal(2))
+
+    with it("should be worked out again once the graph holds something else"):
+        self.graph.build.revision = 2
+        self.held()
+        expect(self.code.asks).to(equal(2))
+
+    with it("should be worked out again once the graph has read other files"):
+        self.graph.manifest = _Graph.Manifest()
+        self.held()
+        expect(self.code.asks).to(equal(2))
+
+    with it("should be worked out again once a render wrote a file"):
+        self.graph.render_stamps.revision = 2
+        self.held()
+        expect(self.code.asks).to(equal(2))
+
+    with it("should be worked out again once the graph is made anew"):
+        self.files._session.session_graph.graph = _Graph()
+        self.held()
+        expect(self.code.asks).to(equal(2))
 
 
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the

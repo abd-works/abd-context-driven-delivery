@@ -355,6 +355,7 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph.
 ------
 + GraphNodePaths(session: Session)
++ opened: OpenedPaths
 ----
 + missing(practice: str, paths: list[str]): list[str]
 	-> PracticeNodes.nodes_at_path
@@ -367,6 +368,14 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 + matching(text: str): list[AreaNode]
 + read_from(path: Path): list[AreaNode]
 + files_of(area: Area): AreaFiles
+
+## OpenedPaths
+
+The node paths of a session's areas whose files its graph was asked to read, each by its practice with the files read for it, so they are looked for on the disk once and not again for every list. A practice's paths are opened again once a file the graph has not read, and the practice may read, is added or changed; a path, once the graph let go of a file read for it.
+
+------
+----
++ open(graph: Graph, paths_by_practice: dict[str, list[str]], stamps: FileStamps): None
 
 ## WrittenPlaces
 

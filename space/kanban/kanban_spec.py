@@ -29,6 +29,7 @@ from space.session.session_log import ParsedLog  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.process.answer_reads import ANSWER_READS  # noqa: E402
 from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
@@ -704,6 +705,13 @@ with description("a ticket") as self:
         # Before anyone chose stages for its session, the chat bar and the Files app show the stage it stands in.
         with it("should show its stage selected in its session's guidance selection"):
             expect([stage.title for stage in self.ticket.session.guidance.stages if stage.is_selected]).to(equal([self.ticket.column.name]))
+
+        # Card 0bcd3fe6578c: the board read for the stage began an answer of its own, so a list of a session's files,
+        # which asks the selection about each file, read the whole board again for each, minutes in all.
+        with it("should read its stage within the answer being given, so it is read once for that answer"):
+            answer = ANSWER_READS.current
+            self.ticket.session.guidance.covered_stages
+            expect(ANSWER_READS.current).to(equal(answer))
 
         with it("should command an action that takes no formats naming none"):
             expect(self.ticket.next_fidelity.commands["validate"]).to(equal("/actions-validate stories-story-map session=.sessions/pet-visits/session.json"))

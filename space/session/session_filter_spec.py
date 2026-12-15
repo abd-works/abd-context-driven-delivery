@@ -285,12 +285,19 @@ class NamesFirstReads:
         held._nodes += [node for node in self._not_read_yet.pop(practice_key, []) if read_path.startswith(node.path) or node.path.startswith(read_path)]
 
 
+class FakedGraph:
+    """Fake: a session's graph, its practices by key and its reads."""
+
+    def __init__(self, practices: SimpleNamespace, reads: NamesFirstReads) -> None:
+        self.practices, self.reads = practices, reads
+
+
 def session_on(reads: NamesFirstReads | None = None, **nodes_by_practice: HeldNodes) -> SimpleNamespace:
     """Fake: a session whose graph holds these practices' nodes, read by reads."""
     reads = reads or NamesFirstReads()
     reads.held = nodes_by_practice
     opened = {key: SimpleNamespace(key=key, reading=SimpleNamespace(in_graph=held)) for key, held in nodes_by_practice.items()}
-    return SimpleNamespace(graph=SimpleNamespace(practices=SimpleNamespace(opened=opened, named=lambda key: opened[key]), reads=reads))
+    return SimpleNamespace(graph=FakedGraph(SimpleNamespace(opened=opened, named=lambda key: opened[key]), reads))
 
 
 with description("the nodes a person sees in a session's areas, and those found to add to one") as self:
@@ -512,3 +519,82 @@ with description("the nodes a file or folder a person adds to an area is read in
     with context("for a folder that is no package and holds two"):
         with it("should be both packages and the class of the file beside them"):
             expect(self.read_from("src")).to(equal(["a", "b", "src/loose"]))
+
+
+class CountedNodes(ReadFiles):
+    """Fake: nodes that note each path they are asked for, so an example sees whether an answer was worked out again."""
+
+    def __init__(self, project: Path, *nodes: SimpleNamespace) -> None:
+        super().__init__(project, *nodes)
+        self.source_root = project
+        self.edge_index.direct_children = lambda node: []
+        self.asked: list[str] = []
+
+    def nodes_at_path(self, path: str) -> list[SimpleNamespace]:
+        self.asked.append(path)
+        return super().nodes_at_path(path)
+
+
+# Card 0bcd3fe6578c: gathering the files of the 499 paths in one session's areas took seconds of every list.
+with description("the files a session's areas are written in") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="area-files-")).resolve()
+        for file in ("orders.py", "refunds.py"):
+            (self.folder / file).write_text("", encoding="utf-8")
+
+    with before.each:
+        self.code = CountedNodes(
+            self.folder,
+            read_node("Order", "shop/order", "Class", ("orders.py", 1)),
+            read_node("Refund", "shop/refund", "Class", ("refunds.py", 1)),
+        )
+        self.session = session_on(clean_engineering=self.code)
+        practice = self.session.graph.practices.opened["clean_engineering"]
+        practice.reading.headings_of = practice.reading.files_behind = lambda node: []
+        for node in self.code.nodes():
+            node.practice = practice
+            node.written_files = {self.folder / node.source.file}
+        self.session.graph.build = SimpleNamespace(revision=1)
+        self.session.graph.reads.opened_by_names = False
+        self.session.graph.reads.has_read = lambda file: True
+        self.stamps = {self.folder / "orders.py": (1, 1)}
+        self.session.session_files = SimpleNamespace(stamps_at=lambda root: dict(self.stamps))
+        self.session.checkout = SimpleNamespace(root=self.folder)
+        self.session.repo = SimpleNamespace(path_from_top=lambda path: path.relative_to(self.folder).as_posix())
+        self.node_paths = GraphNodePaths(self.session)
+        self.first = self.files_of("shop/order")
+        self.code.asked.clear()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def files_of(self, *paths: str) -> list[str]:
+        return self.node_paths.files_of({"clean_engineering": list(paths)}).within("")
+
+    with it("should be the file of a class the areas hold"):
+        expect(self.first).to(equal(["orders.py"]))
+
+    with context("asked for again with nothing changed"):
+        with it("should be the same, without gathering them again"):
+            expect((self.files_of("shop/order"), self.code.asked)).to(equal((["orders.py"], [])))
+
+    with context("asked for once the areas hold another class"):
+        with it("should hold its file too"):
+            expect(self.files_of("shop/order", "shop/refund")).to(equal(["orders.py", "refunds.py"]))
+
+    with context("asked for once the graph holds the class in another file"):
+        with it("should be that file"):
+            self.code.nodes()[0].written_files = {self.folder / "refunds.py"}
+            self.session.graph.build.revision = 2
+            expect(self.files_of("shop/order")).to(equal(["refunds.py"]))
+
+    with context("asked for once the practice is switched off"):
+        with it("should be none"):
+            del self.session.graph.practices.opened["clean_engineering"]
+            expect(self.files_of("shop/order")).to(equal([]))
+
+    with context("asked for once a file is written on the disk"):
+        with it("should be gathered again"):
+            self.stamps[self.folder / "refunds.py"] = (2, 1)
+            self.files_of("shop/order")
+            expect(self.code.asked).to(equal(["shop/order"]))

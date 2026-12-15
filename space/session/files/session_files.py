@@ -5,12 +5,14 @@ from __future__ import annotations
 import os
 import stat
 import time
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path, walk
+from harness.process.whole_path import whole_paths_kept
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
@@ -67,12 +69,17 @@ class PathOutsideAreasError(PermissionError):
         self.path = path
 
 
+# When each file was last written, and its size, as the disk had them: a file with the same stamp holds the same text.
+FileStamps = dict[Path, tuple[int, int]]
+
+
 class FilesLookedAt(NamedTuple):
-    """The files one look at the disk found under a folder, and those of them that are links themselves, whose real path
-    is another file's."""
+    """The files one look at the disk found under a folder, those of them that are links themselves, whose real path is
+    another file's, and the stamp of each."""
 
     files: list[Path]
     links: frozenset[Path]
+    stamps: FileStamps
 
 
 class SessionFiles:
@@ -97,6 +104,8 @@ class SessionFiles:
         self._looked: dict[Path, tuple[list[str], FilesLookedAt]] = {}
         # under_root's answer, with the files and the branch's changes it was made from.
         self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
+        # The files each fidelity holds, with what they were worked out from (``_held_by_fidelity``).
+        self._by_fidelity: tuple[tuple, dict[str, set[Path]]] | None = None
 
     @property
     def file_manager(self) -> FileManager:
@@ -243,9 +252,31 @@ class SessionFiles:
         about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
         of some 6,000 files. None of a fidelity whose practice works in no session, nor of a practice switched off in the
         session, which a page hides the fidelities of and which would otherwise read the graph for nothing, as DDD's
-        claims do (card 16954ff0f043)."""
-        fidelities = [fidelity for practice in self._session.own_practices.values() if practice.enabled for fidelity in practice.fidelities]
-        return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
+        claims do (card 16954ff0f043). Kept while the files, those fidelities, the folders they write in, and what the
+        graph holds and has read stay as they are: a list asked again asked every fidelity about every file again."""
+        outputs = {
+            fidelity.slug: fidelity.session_output
+            for practice in self._session.own_practices.values() if practice.enabled
+            for fidelity in practice.fidelities if fidelity.session_output is not None
+        }
+        made_from = (files, self.stamps_at(self._session.work_root), {slug: output.roots for slug, output in outputs.items()}, self._graph_as_read())
+        kept = self._by_fidelity
+        if kept is not None and kept[0] == made_from:
+            return kept[1]
+        with whole_paths_kept():
+            found = {slug: set(output.written.held_among(files)) for slug, output in outputs.items()}
+        self._by_fidelity = (made_from, found)
+        return found
+
+    def _graph_as_read(self) -> tuple | None:
+        """What tells the session's graph as it is now from the same one once it holds, or has read, anything else, and
+        from one made again; none while it is not made, which asking never makes."""
+        if self._session.session_graph.node_counter is None:
+            return None
+        graph = self._session.session_graph.graph
+        # The manifest, made again for each file the graph reads, says which files those are.
+        read = weakref.ref(graph.manifest) if graph.manifest is not None else None
+        return weakref.ref(graph), graph.build.revision, graph.render_stamps.revision, read
 
     def files_at(self, root: Path) -> list[Path]:
         """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
@@ -254,14 +285,20 @@ class SessionFiles:
         no one's work and is left out; and a root inside a .git folder lists nothing, as git lists nothing there."""
         return self._look_at(root).files
 
+    def stamps_at(self, root: Path) -> FileStamps:
+        """Each file ``files_at`` lists for root with its stamp, so what was worked out from them is told from what must
+        be worked out again; the same one while the listing is kept."""
+        return self._look_at(root).stamps
+
     def _look_at(self, root: Path) -> FilesLookedAt:
         """The files ``files_at`` lists for root, with those of them that are links."""
         if inside_version_control(root.parts):
-            return FilesLookedAt([], frozenset())
+            return FilesLookedAt([], frozenset(), {})
         if root.is_file():
-            return FilesLookedAt([root], frozenset([root] if is_link(root) else []))
+            found = root.lstat()
+            return FilesLookedAt([root], frozenset([root] if is_link(root) else []), {root: _stamp_of(found)})
         if not root.is_dir():
-            return FilesLookedAt([], frozenset())
+            return FilesLookedAt([], frozenset(), {})
         if not self._session.repo.is_clone:
             return self._on_disk(root, self._walked_under(root))
         names = self._listing.tracked_under(root)
@@ -281,15 +318,15 @@ class SessionFiles:
             # A linked folder between root and a file would lead the listing to the file twice, or to one outside root.
             return folder != root and (is_link(folder) or is_under_a_link(folder.parent))
 
-        files, links = [], set()
+        links, stamps = set(), {}
         for path in listed:
-            kind = _kind_at(path)
-            if kind is None or record.is_left_beside(path) or is_under_a_link(path.parent):
+            found = _file_at(path)
+            if found is None or record.is_left_beside(path) or is_under_a_link(path.parent):
                 continue
-            files.append(path)
-            if stat.S_ISLNK(kind):
+            stamps[path] = _stamp_of(found)
+            if stat.S_ISLNK(found.st_mode):
                 links.add(path)
-        return FilesLookedAt(files, frozenset(links))
+        return FilesLookedAt(list(stamps), frozenset(links), stamps)
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
@@ -392,15 +429,19 @@ def _files_below(folder: Path) -> list[Path]:
     return [Path(found, name) for found, _folders, names in walk(folder) for name in names]
 
 
-def _kind_at(path: Path) -> int | None:
-    """What the disk holds at path, a file or a link to one, as its own mode says it, read in one look; none when it
+def _stamp_of(found: os.stat_result) -> tuple[int, int]:
+    return found.st_mtime_ns, found.st_size
+
+
+def _file_at(path: Path) -> os.stat_result | None:
+    """What the disk says of path, a file or a link to one, itself and not what it points to, in one look; none when it
     holds neither."""
     try:
-        kind = os.lstat(long_path(path)).st_mode
+        found = os.lstat(long_path(path))
     except OSError:
         return None
-    is_there = long_path(path).is_file() if stat.S_ISLNK(kind) else stat.S_ISREG(kind)
-    return kind if is_there else None
+    is_there = long_path(path).is_file() if stat.S_ISLNK(found.st_mode) else stat.S_ISREG(found.st_mode)
+    return found if is_there else None
 
 
 # The folders a root outside a repository never lists files from: version control, dependencies, builds, caches.
