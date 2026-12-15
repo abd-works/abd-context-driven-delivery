@@ -401,7 +401,8 @@ class DomainClass(DomainNode, OoadClass):
         # may; the template writes none under a value object's properties, and a drawing shows none.
         self.divides_no_operations = False
         # Whether the card is written with the constructor's line a person gave it, which no card DDD draws has: one read
-        # for an edit of its document, so the edit changes that line with the rest of the card.
+        # for an edit of its document, so the edit changes that line with the rest of the card, and writes the rules and
+        # calls under each member in the order a person wrote them.
         self.keeps_constructors = False
         # Whether that line stands above the card's ``------``, where a class card writes it, rather than among its
         # operations.

@@ -61,3 +61,19 @@ with description("what a block's card says of its members") as self:
 
         with it("should write the arrow below its members, then as it says, then no more"):
             expect(self.edited.texts).to(equal([_SHOP.replace(_CANCEL, f"{_CANCEL}---<<{says}>>--> OrderLine\n") for says in ("uses", "counts")] + [_SHOP]))
+
+    with context("with an operation whose rule stands below its calls put under a concept"):
+        with before.all:
+            self.edited = _Edited(("new_concept", "Placing", [f"{_ORDER}/payment", f"{_ORDER}/place"], "Keeping"))
+
+        with after.all:
+            self.edited.shop.removed()
+
+        with it("should move the operation with its calls and its rule as they are written"):
+            expect(self.edited.shop.text).to(contain(f"// Placing\n+ << association >> payment: Payment\n{_PLACE}"))
+
+        with it("should leave the rule under no other member"):
+            expect(self.edited.shop.text.count("// told once to the customer")).to(equal(1))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
