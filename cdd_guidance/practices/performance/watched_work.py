@@ -156,16 +156,13 @@ def _counted(count: int, of: str) -> str:
 
 def written_targets() -> list[Target]:
     """The targets CDD's own scenarios and its server's operations write, read through a knowledge graph of those few
-    files, in a worker process, so the server goes on answering every chat meanwhile."""
+    files."""
     from harness.graph.graph import Graph
 
     call = ToolCall(project=CHECKOUT, request=ToolRequest(answers_a_chat=True))
     targets: list[Target] = []
     for practice, files in (("stories", SCENARIOS_FILES), ("clean_engineering", (SERVER_WATCH_FILE,))):
         graph = Graph()
-        try:
-            graph.load_files(str(CHECKOUT), [practice], [file for file in files if (CHECKOUT / file).is_file()], call=call)
-            targets.extend(target for _, target in PerformanceOverlay.targets_in(graph))
-        finally:
-            graph.build.stop_worker()
+        graph.load_files(str(CHECKOUT), [practice], [file for file in files if (CHECKOUT / file).is_file()], call=call)
+        targets.extend(target for _, target in PerformanceOverlay.targets_in(graph))
     return targets

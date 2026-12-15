@@ -199,8 +199,7 @@ class ServerWatch:
         """The work of serving one repository for as long as the server runs: all the memory the server's process keeps
         for itself, divided by the repositories whose graph it holds open. A worktree counts with its main clone, and
         every session of one repository shares the one limit. The limit is twice the size of the repository on disk,
-        here 250 MB, which is also what the server aims at (the person, 2026-12-14). The graph's worker processes stand
-        outside it.
+        here 250 MB, which is also what the server aims at (the person, 2026-12-14).
 
         Target: memory at most 500 MB on dataset one-repository-of-250-mb"""
         return WatchedWork(f"{_NODE}/repository-memory", "one-repository-of-250-mb", "the cdd server's memory for each repository it has open")
