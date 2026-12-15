@@ -8,13 +8,13 @@ What the robots of this session's run follow.
 - One master app in `space/guidance_panel/app` shows every UI as a panel, each in its own folder, with shared code in a folder no UI owns and no iframes (the person, 2026-12-14).
 - Follow the `cdd_architecture` and `performance` overlays. Every choice goes one way: view, generated client, MCP tool, one Python operation, `session.json`.
 
-## Visual review after every card
+## Visual review after every story card
 
 The person asked on 2026-12-15 for a visual review after every card, so they judge what they can see and not a description of it.
 
-- Walk the card's scenarios in the running app with `e2e-review.walk`, with a screenshot for each Given, When and Then, and fix what misses before the person sees it. For a card with no scenarios, take a screen of each thing it changed.
+- Walk the card's scenarios in the running app with `e2e-review.walk`, with a screenshot for each Given, When and Then, and fix what misses before the person sees it. For a technical story with no scenarios, take a screen of each thing it changed.
 - The lead opens the running app in the browser pane on what the card changed, and gives the walk report beside it. A robot hands its report and the address to the lead.
-- Start the next card only once the person has accepted the review, because each card builds on the screens of the one before.
+- After a story card, start the next one only once the person has accepted the review, because each card builds on the screens of the one before.
 
 ## Name the story in every accept message
 
@@ -23,6 +23,6 @@ The person asked on 2026-12-15 that each accept message be specific about the st
 - Open the message with each story under review, by its exact name and its path on the story map, such as `Interact With Generated Content Using Guidance Panel › Arrange Panes › Show KG App As Pane`.
 - Under each story, list the scenarios to test by name. For each, say what to do (where to click, on which screen and address), what they should see, and which screenshot shows it.
 - Say which scenarios of the story are not in this review, and which card finishes them.
-- For a card with no story of its own, say so first, then name the existing stories the person tries to check that nothing broke.
+- A card with no story of its own, such as a merge, asks the person to test nothing (the person, 2026-12-15: "i'm not testing this, I need the first story before I test"). The lead checks it, reports the result in a line or two, and goes on to the next story.
 - End with one question that names the stories, such as "Do you accept Show KG App As Pane and Show Guidance Panel Across The Top?", never only the card's number. Ask anything else, such as starting the next card, only as what follows from the yes.
 - A robot writes this list in its report; the lead tries each line in the running app before sending it.
