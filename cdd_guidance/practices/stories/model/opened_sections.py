@@ -52,6 +52,14 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(str(refused))
         return self._save_text(owner, self._path, section.text, lambda in_graph: in_graph.section_read_again(owner.read_path, self._practice))
 
+    def naming_column(self, story: Story, example: str) -> str:
+        """The column of story's own Examples table whose cell names example, one its scenarios share; empty when none
+        does."""
+        # The markdown section's lines import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.section_lines import SectionLines
+
+        return SectionLines(self._text_of(self._path), self._line_headed(story)).naming_of(example)
+
     def given_not_read(self, read_path: str) -> str:
         """What tells that a given of the background read_path names, or lies under, is written in marks its scenarios
         file is not read by (*GivenNotRead*), so the map holds no such background; empty when none is."""
@@ -105,9 +113,40 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(f"no scenarios file writes {background.name} under a heading")
         return node.source.start_line
 
+    def parts_linking(self, path: str) -> list[StoryNode]:
+        """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
+        holds them now, on the map of the scenarios file that writes it."""
+        # The story map's module, which this links the examples of, imports this one.
+        from cdd_guidance.practices.stories.model.example_links import ExampleLinks
+
+        linking = ExampleLinks(self._practice.reading.story_tree).linking({path}).get(path, [])
+        root = Path(self._practice.reading.in_graph.source_root)
+        shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
+        return [shown[node.source.file].part_with(node.path) for node in linking]
+
+    def parts_linking(self, path: str) -> list[StoryNode]:
+        """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
+        holds them now, on the map of the scenarios file that writes it."""
+        # The examples' links import the recording of a story test, whose module imports this one.
+        from cdd_guidance.practices.stories.model.example_links import ExampleLinks
+
+        linking = ExampleLinks(self._practice.reading.story_tree).linking({path}).get(path, [])
+        root = Path(self._practice.reading.in_graph.source_root)
+        shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
+        return [shown[node.source.file].part_with(node.path) for node in linking]
+
+    def example_at(self, path: str) -> Node | None:
+        """The example the knowledge graph holds at path, once it has read the files behind it; none when it holds none."""
+        self._session.graph.reads.open_path(self._practice.key, path)
+        node = self._practice.reading.in_graph.node_at_path(path)
+        return node if node is not None and node.type == "Example" else None
+
     def target_of(self, path: str) -> str:
         """What a link in this file names the class at path by: the model document that writes it, from this file's folder,
-        and the anchor of its heading there. Refused when no model document writes a class at path."""
+        and the anchor of its heading there; path itself when it is written so, as a link to a class no model writes any
+        more is. Refused when no model document writes a class at path."""
+        if ".md#" in path:
+            return path
         reading = self._practice.reading
         models = [model for model in (reading.domain_model, reading.object_model) if model is not None]
         node = next((node for model in models for node in model.in_graph.nodes_at_path(path) if node.source is not None and node.source.file.endswith(".md")), None)

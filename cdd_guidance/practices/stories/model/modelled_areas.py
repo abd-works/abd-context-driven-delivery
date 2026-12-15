@@ -36,7 +36,8 @@ class ExampleObservations:
     Each is read from what every step saves with the graph and from the graph's own edges, so it is the same whichever
     other practices the graph reads."""
 
-    def __init__(self, tree: StoryTree, relinked: RelinkedSteps) -> None:
+    def __init__(self, tree: StoryTree, relinked: RelinkedSteps | None = None) -> None:
+        """Over tree, relinked the steps a read links again; none for an edit, which names its own (``link_again``)."""
         self.tree = tree
         self.graph = tree.stories.graph
         self.lines = StepLines(tree)
@@ -52,6 +53,17 @@ class ExampleObservations:
         under_givens = set() if every else self._thens_under_givens_kept_apart()
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
             if every or relinked.links_observations_of(step) or id(step) in under_givens:
+                self._link_step(step)
+
+    def link_again(self, steps: list["Node"]) -> None:
+        """Relate each of steps, whose lines an edit just wrote, and each other step of their stories, since a Then
+        observes through its Givens, to the examples it observes now, and to no other."""
+        tree, index = self.tree, self.tree.stories.in_graph.edge_index
+        stories = {id(story): story for story in map(tree.story_of, steps) if story is not None}.values()
+        held = [step for story in stories for step in [*tree.background_steps(story), *(step for scenario in tree.scenarios(story) for step in tree.written_steps(scenario))]]
+        for step in {id(step): step for step in [*steps, *held]}.values():
+            index.drop_edges(index.from_parent("observes", step))
+            if tree.step_phase(step):
                 self._link_step(step)
 
     def _thens_under_givens_kept_apart(self) -> set[int]:

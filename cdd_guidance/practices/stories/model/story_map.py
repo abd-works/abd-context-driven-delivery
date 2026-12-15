@@ -25,7 +25,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
-from harness.graph.node_links import LinkText, WrittenLinks
+from harness.graph.node_links import LinkText, RelationNotEditable, WrittenLinks
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -92,6 +92,9 @@ _RUN = "run"
 # What each row of an outline whose columns an edit changes was called by before it, as a story test calls the scenario
 # that runs the row alone, kept under this and the row's name.
 _RUN_OF = "run of "
+# What each step or example that links an example being renamed says before it, as a story test says it, kept under this
+# and its path.
+_LINKING = "linking "
 # The edits of the columns of an examples table.
 _COLUMN_EDITS = ("new_column", "rename_column", "move_column", "remove_column")
 # What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
@@ -524,19 +527,27 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it."""
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Another is
+        refused (*RelationNotEditable*), as each edit of a link is, saying what writes it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, "", target)
         return self.now()
 
     def unlinked(self, relation: str, target: str) -> "StoryNode":
         """Take the link of relation to target off this node; answer it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, target, "")
         return self.now()
 
     def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
         """Link this node by relation to new in the place of old; answer it."""
+        self._refuse_relation(relation)
         self._link_saved(relation, old, new)
         return self.now()
+
+    def _refuse_relation(self, relation: str) -> None:
+        if relation not in self.editable_links:
+            raise RelationNotEditable(self, relation)
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
@@ -1054,6 +1065,13 @@ class Example(StoryNode):
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
+    editable_links = {"demonstrates": WrittenLinks("demonstrates", "heading_links", "demonstratedThrough"), "refersTo": WrittenLinks("refersTo", "example_links")}
+    tool_details = {
+        "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
+                "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
+                "heading says. refersTo leads to the example one of its cells names: the words of the link, else that example's name, are "
+                "underlined and linked where a cell says them first.",
+    }
     on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
@@ -1173,7 +1191,7 @@ class Example(StoryNode):
         it. Save its story map and return it. A column its row does not have is refused with StoryMapEditRefused."""
         if field not in self.row:
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} has no {field} column")
-        if self._names_it(field):
+        if self._is_named_by(field):
             return self.rename(text)
         if not isinstance(self.value, dict):
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} keeps its fields in a {type(self.value).__name__}, not a table row")
@@ -1185,9 +1203,19 @@ class Example(StoryNode):
     @agent_tool
     @persisted
     def rename(self, name: str) -> "StoryMap":
-        """Rename this example, and the cell of its row that names it; save its story map and return it. A row its table
-        names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
-        StoryMapEditRefused."""
+        """Rename this example, and the cell of its row that names it; save its story map and return it. Each link to it,
+        in a step or in a cell of another example, leads to its new path, and says its new name where it said the old
+        one. A row its table names by its place, as `example-1`, has no cell to write the name in, so its rename is
+        refused with StoryMapEditRefused, as the name of another example of its story or outline is."""
+        called, name = self.name, name.strip()
+        if not name:
+            raise StoryMapEditRefused(self, "rename", "an example is called by a name")
+        if any(other is not self and other.name == name for other in self.scope.examples.values()):
+            raise StoryMapEditRefused(self, "rename", f"{self.scope.name} already has an example called {name}")
+        followed = self.story_map.opened.links_followed()
+        if self._is_shared:
+            self.scope.examples.rename(self, name)
+            return followed.saved_with(lambda: self.story_map.opened.save_section(self.scope, lambda lines: lines.example_called(called, name)))
         column = self._column_naming_it() if isinstance(self.value, dict) else self.naming_columns[0]
         code = self._code_left_saying(column)
         if isinstance(self.value, str):
@@ -1195,7 +1223,24 @@ class Example(StoryNode):
         if isinstance(self.value, dict):
             self.value[column] = name
         self.scope.examples.rename(self, name)
-        return self._saved_with_code_left(column, code)
+        return followed.saved_with(lambda: self._saved_with_code_left(column, code))
+
+    @property
+    def _is_shared(self) -> bool:
+        """Whether it is a row of its story's own Examples table, which the story's scenarios share."""
+        return isinstance(self.scope, Story)
+
+    def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
+        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
+        if relation == "demonstrates":
+            led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
+            opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
+            return
+        named = opened.example_at(into.path) if put_in else None
+        if put_in and (named is None or into.path == self.read_path):
+            raise StoryMapEditRefused(self, "link", f"{into.path} is this example itself" if named is not None else f"no example is at {into.path}")
+        words = into.words or (named.name if named is not None and not taken_out else "")
+        opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
     @mcp
     @agent_tool
@@ -1259,8 +1304,18 @@ class Example(StoryNode):
             raise StoryMapEditRefused(self, "rename", f"{self.name} is named by its place in its table, which has no column holding its name")
         return column
 
-    def _names_it(self, field: str) -> bool:
-        """Whether its row names it by field: `example` always does, `name` while it says its name."""
+    def change(self, operation: str, arguments: Dict[str, str]) -> NodeChange:
+        """The change operation makes on it; saying another name in the cell that names it is its rename, so the log has
+        its path follow."""
+        if operation == "edit_field" and self._is_named_by(arguments["field"]):
+            return super().change("rename", {"name": arguments["text"]})
+        return super().change(operation, arguments)
+
+    def _is_named_by(self, field: str) -> bool:
+        """Whether the cell of field names it: `example` always does, `name` while it says its name, and the first
+        column of a table its story's scenarios share."""
+        if self._is_shared:
+            return field == self.story_map.opened.naming_column(self.scope, self.name)
         return field == "example" or (field in self.naming_columns and self.row.get(field) == self.name)
 
     def leave(self) -> None:
@@ -1276,8 +1331,14 @@ class Example(StoryNode):
 
     def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
         """What a story test calls the scenario that runs this row of an outline alone before the edit changes its cells
-        or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example."""
-        return {_RUN: OutlineRuns.called(self)} if self.outline_row and self.scope.is_outline else {}
+        or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example. For a rename,
+        also what it calls the scenario of each other row a cell of which links this one, and the words of each step
+        that does, by the path of each, since they say its new name after it."""
+        run = {_RUN: OutlineRuns.called(self)} if self.outline_row and self.scope.is_outline else {}
+        if operation != "rename":
+            return run
+        linking = self.story_map.opened.parts_linking(self.read_path)
+        return {**run, **{f"{_LINKING}{part.read_path}": part.words_in_code if isinstance(part, Step) else OutlineRuns.called(part) for part in linking}}
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the examples of the scenario that holds this example over the comment lines its block carries them on
@@ -1285,8 +1346,34 @@ class Example(StoryNode):
         whether every block carries them so; and, where a story test writes each row of an outline as a scenario of its
         own, call this row's by its cells now, its steps saying them too (``cell_written``), or take it out
         (*OutlineRuns*). A scenario no story test writes has
-        nothing to write; an example a story or an epic shares is not written yet, and fails loudly."""
+        nothing to write. One a story's scenarios share is written on the line the story's block carries them on
+        (``Story.examples_written_in_code``); one an epic shares is not written yet, and fails loudly. A rename is also
+        written where a step or a cell of another example links it (``_linking_written``)."""
+        written = self._own_written(format, change)
+        return (change.operation != "rename" or self._linking_written(format, change)) and written
+
+    def _linking_written(self, format: str, change: NodeChange) -> bool:
+        """Say its new name in the story tests of format, in each step whose words link it and in each other example a
+        cell of which does, as an edit of that step or that cell is written there; whether each was written."""
+        written = True
+        for part in self.story_map.opened.parts_linking(self.read_path):
+            before = change.named_before.get(f"{_LINKING}{part.read_path}")
+            if before is None:
+                continue
+            if isinstance(part, Step):
+                said = replace(change, node_path=part.read_path, arguments={"name": part.written_text}, named_before={f"{_GIVEN_KEPT} 1": before})
+                written = part.code_edit_written(format, said) and written
+                continue
+            for column in (each for each, cell in part.row.items() if self.name in str(cell)):
+                said = replace(change, node_path=part.read_path, operation="edit_field", arguments={"field": column}, named_before={_RUN: before} if part.outline_row and part.scope.is_outline else {})
+                written = part.code_edit_written(format, said) and written
+        return written
+
+    def _own_written(self, format: str, change: NodeChange) -> bool:
+        """Write its row as it stands after change in each story test of format, as ``code_edit_written`` says."""
         scope = self.scope
+        if isinstance(scope, Story):
+            return scope.examples_written_in_code(format)
         if not isinstance(scope, Scenario):
             return False
         written = scope.examples_written_in_code(format)
@@ -3136,6 +3223,9 @@ class Story(Grounded):
         self.headings = Headings()
         self._backgrounds = ModelChildren(self, "background")
         self._scenarios = ModelChildren(self, "scenarios")
+        # The examples its scenarios share, the rows of its own Examples tables, as the knowledge graph holds them
+        # (*GraphStoryMap*); none on a story read from its file, whose shared Background holds them (``example_rows``).
+        self.examples = Examples(self)
         # The story tests in code that write its scenarios, as paths from the project: the knowledge graph places them
         # (*GraphStoryMap*); none on a story read from its file.
         self.story_test_files: List[str] = []
@@ -3164,6 +3254,11 @@ class Story(Grounded):
     @backgrounds.setter
     def backgrounds(self, backgrounds: List["Background"]) -> None:
         self._backgrounds.refill(backgrounds)
+
+    @property
+    def example_rows(self) -> List["Example"]:
+        """The examples its scenarios share, in the order its file writes them."""
+        return list(self.examples.values()) or [example for background in self.backgrounds_recorded()[0] for example in background.examples.values()]
 
     @property
     @data_field
@@ -4122,7 +4217,7 @@ class StoryMap(StoryNode, FormatAdapter):
             found.append(part)
             held = [*part.parts, *part.examples.values()] if isinstance(part, Epic) else list(part.parts)
             if isinstance(part, Story):
-                held = [*part.backgrounds, *held]
+                held = [*part.examples.values(), *part.backgrounds, *held]
             if isinstance(part, Scenario):
                 held = [*part.backgrounds, *held]
             if isinstance(part, Background):

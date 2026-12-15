@@ -588,6 +588,7 @@ class StoriesReading(PracticeReading):
         references = ExampleReferences(self.story_tree)
         for example in (node for node in nodes if node.type == EXAMPLE_TYPE):
             references.link_example(example)
+        ExampleObservations(self.story_tree).link_again([node for node in nodes if self.story_tree.is_step(node)])
 
     def _examples_placed_apart(self) -> list[Node]:
         """The examples placed apart that the refresh under way kept (``refresh_begins``); none on any other read."""

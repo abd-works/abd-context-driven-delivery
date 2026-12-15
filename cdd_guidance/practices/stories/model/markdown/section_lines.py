@@ -8,13 +8,15 @@ import re
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from harness.annotations.name import Name
+from harness.graph.node_links import LinkText
 
-from cdd_guidance.practices.stories.model.markdown.links import unlink
+from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_parts import ExamplesTable
 from cdd_guidance.practices.stories.model.outline_runs import column_renamed_in, columns_named
 from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
+from cdd_guidance.practices.stories.model.step_terms import StepTerms, TermNotInStep
 
 _LINE_BREAK = "  "
 _NOTE = re.compile(r"^>\s?")
@@ -524,25 +526,88 @@ class SectionLines:
             raise SectionLinesRefused(f"its table has a column {name} already")
         return table, headers
 
-    def first_header_linked(self, line: int, target: str) -> None:
-        """Link the header of the first column of the table whose row is line, counted from 1, to target; take its link
-        out when target is empty."""
-        top = line - 1
-        while top > 0 and TABLE_LINE.match(self.lines[top - 1]):
-            top -= 1
-        cells = table_cells(self.lines[top]) or []
-        self.lines[top] = _row([_linked(unlink(cells[0]), target) if target else unlink(cells[0]), *cells[1:]], self.lines[top])
+    ## one example of its tables
 
-    def cell_linked(self, line: int, name: str, path: str) -> None:
-        """Link the first cell of the row at line that names the example called name to it, at path; take the link to it
-        out when path is empty."""
-        cells = table_cells(self.lines[line - 1]) or []
-        at = next((place for place, cell in enumerate(cells) if place and name in strip_markup(unlink(cell))), None)
-        if at is None:
-            raise SectionLinesRefused(f"no cell of its row names {name}")
-        words = unlink(cells[at])
-        cells[at] = words.replace(name, f"[{name}](#{path})", 1) if path else words
-        self.lines[line - 1] = _row(cells, self.lines[line - 1])
+    def naming_of(self, example: str) -> str:
+        """The column whose cell names example; empty when none does, as when its table names its examples by their
+        place or by its group's heading."""
+        table, at = self._row_of(example)
+        cells = dict(zip(self.headers(table), (strip_markup(cell) for cell in table_cells(self.lines[at]) or [])))
+        named_by = ("example", "name", *(["scenario"] if self.is_scenario else self.headers(table)[:1]))
+        return next((column for column in named_by if cells.get(column)), "")
+
+    def example_called(self, example: str, name: str) -> None:
+        """Call example name, in the cell that names it. Refused when no cell names it."""
+        naming, (table, at) = self.naming_of(example), self._row_of(example)
+        if not naming:
+            raise SectionLinesRefused(f"no cell of its row names {example}: its table names it by its place or its group")
+        cells = table_cells(self.lines[at]) or []
+        place = self.headers(table).index(naming)
+        cells[place] = cells[place].replace(example, name, 1) if example in cells[place] else name
+        self.lines[at] = _row(cells, self.lines[at])
+
+    def cell_linked(self, example: str, out: str, into: str, words: str) -> None:
+        """Lead a link of example's cells, but the one that names it, to another example: words, where a cell says them
+        first, underlined and linked to into; each link to out taken off the words it links; or, given both, each link
+        to out led to into. Refused when no cell says words outside a link, or links out."""
+        _, at = self._row_of(example)
+        naming, (table, _) = self.naming_of(example), self._row_of(example)
+        cells, headers = table_cells(self.lines[at]) or [], self.headers(table)
+        linkable = [place for place in range(len(cells)) if place >= len(headers) or headers[place] != naming]
+        if not out and any(f"]({into})" in cells[place] for place in linkable):
+            return
+        changed = {}
+        for place in linkable:
+            terms = StepTerms(cells[place])
+            try:
+                changed[place] = terms.linked(words, into) if not out else terms.relinked(out, into, LinkText(f"[{words}]({into})")) if into else terms.unlinked(out)
+            except TermNotInStep:
+                continue
+            if not out:
+                break
+        if not changed:
+            raise SectionLinesRefused(f"no cell of {example} links {out}" if out else f"no cell of {example} says {words} outside a link, but for the one that names it: give the words a cell says, as [words](#path)")
+        self.lines[at] = _row([changed.get(place, cell) for place, cell in enumerate(cells)], self.lines[at])
+
+    def table_linked(self, example: str, out: str, into: str, words: str) -> None:
+        """Lead the link that says which class the table of example holds the examples of: the one its group's heading
+        writes, else its first column's header, as a scenarios file is read (*ExamplesTable* ``heading_links``); words,
+        all the heading says when empty, linked to into, the link to out taken off, or, given both, led to into. Refused
+        when the table is linked to another class already, or not to out."""
+        table, _ = self._row_of(example)
+        group = next((at for at in range(table.header - 1, self.heading, -1) if heading_of(self.lines[at])[0] == "heading"), None) if table.group else None
+        cells = table_cells(self.lines[table.header]) or []
+        in_group = group is not None and (LINK.search(self.lines[group]) is not None or LINK.search(cells[0]) is None)
+        marks, said = HEADING_PATTERN.match(self.lines[group]).groups() if in_group else ("", cells[0])
+        led = self._class_led(example, said.strip(), out, into, words)
+        if in_group:
+            self.lines[group] = f"{marks} {led}"
+        else:
+            self.lines[table.header] = _row([led, *cells[1:]], self.lines[table.header])
+
+    def _class_led(self, example: str, said: str, out: str, into: str, words: str) -> str:
+        """said, the heading of example's table, with its link to a class led as ``table_linked`` says."""
+        held = LINK.search(said)
+        if out:
+            if f"]({out})" not in said:
+                raise SectionLinesRefused(f"the heading of its table does not link {example} to {out}, so there is no link of it to change there; a step that links that class straight before {example} links it too, and step.unlink changes that")
+            terms = StepTerms(said)
+            return terms.relinked(out, into, LinkText(f"[{words}]({into})")) if into else terms.unlinked(out)
+        if held is None:
+            if words and words not in said:
+                raise SectionLinesRefused(f"the heading of its table, {said}, does not say {words}: give words it says, as [words](#path), or the path alone to link all of it")
+            return said.replace(words, f"[{words}]({into})", 1) if words else _linked(said, into)
+        if f"]({into})" not in said:
+            raise SectionLinesRefused(f"its table holds the examples of one class, and its heading links {held.group(0)} already: lead that link to this one with example.relink")
+        return said
+
+    def _row_of(self, example: str) -> Tuple[TablePlace, int]:
+        """The table of the section that holds example, and the line its row is written on; refused when none does."""
+        for table in self.tables():
+            called = self._called(table)
+            if example in called:
+                return table, table.header + 2 + called.index(example)
+        raise SectionLinesRefused(f"no examples table of it holds {example}")
 
     def _column(self, headers: List[str], name: str) -> int:
         if name not in headers:

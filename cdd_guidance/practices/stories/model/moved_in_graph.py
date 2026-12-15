@@ -16,9 +16,10 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
+from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 from cdd_guidance.practices.stories.model.name_facts_in_graph import NameFactsInGraph
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
-from cdd_guidance.practices.stories.model.story_tree import StepId
+from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, StepId
 from cdd_guidance.practices.stories.model.term_links import term_targets
 
 if TYPE_CHECKING:
@@ -37,6 +38,9 @@ _DESCRIPTION_FACT = "description_text"
 # What a story or sub-epic's scenarios file writes under its heading, and where each domain term those notes link leads.
 _NOTES_FACT = "notes"
 _TERM_TARGETS_FACT = "term_targets"
+# The relations a step and an example write as links, each with the one the node it leads to records it by.
+_TERM_RELATIONS = {"names": "namedBy"}
+_EXAMPLE_RELATIONS = {"demonstrates": "demonstratedThrough", "refersTo": ""}
 
 
 class ScenarioNames(NodeNames):
@@ -238,14 +242,14 @@ class FileAsItReads:
         return read_here or any(file == self._file for file, _line in node.get_fact(HEADED_IN_FACT) or [])
 
     def example_at(self, node: Node) -> StoryNode | None:
-        """The example node is as the file now reads: the one at node's place among the examples of the scenario that
-        holds it, since a row written again may be called by another name."""
+        """The example node is as the file now reads: the one at node's place among the examples of the scenario or the
+        story that holds it, since a row written again may be called by another name."""
         edge = self._nodes.edge_index.direct_edge(node)
         if edge is None:
             return None
         place = next(at for at, held in enumerate(self._nodes.edge_index.from_parent(edge.kind, edge.parent)) if held.child is node)
-        scenario = self.part_at(self.story_map(), edge.parent.path)
-        rows = list(getattr(scenario, "example_rows", None) or [])
+        holder = self.part_at(self.story_map(), edge.parent.path)
+        rows = list(getattr(holder, "example_rows", None) or [])
         return rows[place] if place < len(rows) else None
 
 
@@ -285,6 +289,37 @@ class StoryMovedInGraph(MovedInGraph):
         self._as_read = FileAsItReads(nodes, file)
         self._facts = NameFactsInGraph(nodes)
 
+    def _took_recorded(self, recorded: list[Node | None], parent: Node, practice: PracticeGuidance) -> bool:
+        """Keep what ``_took`` keeps of recorded, nodes just recorded again under parent, once each step and example of
+        them, and under them, leads to the classes and examples its lines link, as a read of the file leads it."""
+        self._links_read_again([each for top in recorded if top is not None for each in self._read_here_under(top) if each.type == EXAMPLE_TYPE or practice.reading.story_tree.is_step(each)], practice)
+        return self._took(parent)
+
+    def _links_read_again(self, nodes: list[Node], practice: PracticeGuidance) -> None:
+        """Lead each of nodes, steps and examples whose lines the edit wrote, to the classes and examples they now
+        link."""
+        tree = practice.reading.story_tree
+        here = [node for node in self._nodes.naming_lines_of(self._file) if node.source is not None and node.source.file == self._file]
+        # A step that links an example straight after a class links the two, so either's edit leads the other again.
+        examples = [node for node in (here if any(tree.is_step(node) for node in nodes) else nodes) if node.type == EXAMPLE_TYPE]
+        beside = [step for steps in ExampleLinks(tree).linking({node.path for node in examples}, here).values() for step in steps if tree.is_step(step)]
+        again = list({id(node): node for node in [*nodes, *examples, *beside]}.values())
+        for node in again:
+            for relation, back in (_EXAMPLE_RELATIONS if node.type == EXAMPLE_TYPE else _TERM_RELATIONS).items():
+                self.links_given(node, relation, [], back)
+        if again:
+            practice.reading.linked_again(again)
+
+    def _fact_or_none(self, node: Node, fact: str, value) -> None:
+        """Give node value as fact, and no such fact when value is empty, as a read records it."""
+        if value:
+            self.fact_given(node, fact, value)
+        elif fact in node.graph_facts:
+            self.fact_given(node, fact, value)
+        else:
+            node.data.pop(fact, None)
+            node.forget_rules()
+
     def _count_children_of(self, parent: Node) -> None:
         """Give parent the facts the story map's rules read of it as its name and its children now give them
         (*NameFactsInGraph*), its count of children among them: a story is sized by its scenarios and a scenario by its
@@ -313,9 +348,10 @@ class StoryMovedInGraph(MovedInGraph):
         scenario = self._as_read.part_at(read, path)
         if scenario is None:
             return False
+        recording = StoryRecording(read, practice, None)
         with read.batch_schema_sync():
-            scenario.record(StoryRecording(read, practice, None), scenario.parent, story_node)
-        return self._took(story_node)
+            scenario.record(recording, scenario.parent, story_node)
+        return self._took_recorded([recording.node_of(scenario)], story_node, practice)
 
     def step_added(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
         """Make the addition of the step at place among the steps of the scenario carrying scenario, as its line was put
@@ -325,9 +361,10 @@ class StoryMovedInGraph(MovedInGraph):
         found = self._as_read.part_at(read, scenario)
         if scenario_node is None or found is None or place >= len(found.steps):
             return False
+        recording = StoryRecording(read, practice, None)
         with read.batch_schema_sync():
-            found.steps[place].record(StoryRecording(read, practice, None), self._file, scenario_node)
-        return self._took(scenario_node)
+            found.steps[place].record(recording, self._file, scenario_node)
+        return self._took_recorded([recording.node_of(found.steps[place])], scenario_node, practice)
 
     def step_read_again(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
         """Take the step at place among the steps of the scenario carrying scenario as its lines now read, with the
@@ -348,7 +385,7 @@ class StoryMovedInGraph(MovedInGraph):
         self._keep_written_elsewhere(written, [recording.node_of(each) for each in (at.step, *at.step.ands)])
         if place + 1 < len(at.held):
             self._nodes.edge_index.move_before("steps", recording.node_of(at.step), at.held[place + 1].child)
-        return self._took(at.scenario_node)
+        return self._took_recorded([recording.node_of(at.step)], at.scenario_node, practice)
 
     def continuations_read_again(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
         """Take only the steps chained onto the step at place among the steps of the scenario carrying scenario as their
@@ -363,8 +400,9 @@ class StoryMovedInGraph(MovedInGraph):
         with at.read.batch_schema_sync():
             for continuation in at.step.ands:
                 continuation.record(recording, self._file, at.node)
-        self._keep_written_elsewhere(written, [recording.node_of(each) for each in at.step.ands])
-        return self._took(at.scenario_node)
+        chained = [recording.node_of(each) for each in at.step.ands]
+        self._keep_written_elsewhere(written, chained)
+        return self._took_recorded(chained, at.scenario_node, practice)
 
     def steps_read_in_order(self, scenario: str, order: list[str], practice: PracticeGuidance, left: str = "") -> bool:
         """Take the steps of the scenario carrying scenario as its lines now read, once a step's lines moved among them
@@ -386,7 +424,7 @@ class StoryMovedInGraph(MovedInGraph):
                 step.record(recording, self._file, scenario_node)
         for was, step in zip(order, found.steps):
             self._keep_written_elsewhere(written.get(was, []), [recording.node_of(each) for each in (step, *step.ands)])
-        return self._took(scenario_node)
+        return self._took_recorded([recording.node_of(step) for step in found.steps], scenario_node, practice)
 
     def _chained_onto(self, step: Node) -> list[Node]:
         """The steps the graph holds chained onto step, read from this file, in the order the file writes them."""
@@ -447,7 +485,13 @@ class StoryMovedInGraph(MovedInGraph):
         recording.held_as(found, scenario_node)
         with read.batch_schema_sync():
             list(found.examples.values())[-1].record(recording, scenario_node, recording.span_of(found, self._file), found.parent)
-        return self._took(scenario_node)
+        index = self._nodes.edge_index
+        # A read records the outline's own rows before those its story's scenarios share.
+        shared = [edge for edge in index.from_parent("examples", scenario_node) if index.direct_parent(edge.child) is not scenario_node]
+        index.drop_edges(shared)
+        for edge in shared:
+            self._nodes.graph.edges.relate("examples", scenario_node, edge.child, edge.facts)
+        return self._took_recorded([recording.node_of(list(found.examples.values())[-1])], scenario_node, practice)
 
     def example_written(self, path: str) -> bool:
         """Take the example at path as its row now reads: its name, under the graph id that name gives it, and its row's
@@ -462,6 +506,7 @@ class StoryMovedInGraph(MovedInGraph):
                 return False
             self._names.call(node, found.recorded_name)
         self._row_given(node, found)
+        self._links_read_again([node], node.practice)
         self._tree_placed_again()
         return self._names.named_as_read({self._file})
 
@@ -474,9 +519,15 @@ class StoryMovedInGraph(MovedInGraph):
         if isinstance(node, Example):
             node.value = dict(found.value) if isinstance(found.value, dict) else found.value
             node.forget_rules()
+        else:
+            for fact in ("row", "outline_row", "named_by_its_place"):
+                self.fact_given(node, fact, getattr(found, fact))
+        # An example read from its table in this process works its links out from the row it was read from.
+        if hasattr(node, "read_row"):
+            node.read, node.read_row = found.read, dict(found.read_row)
             return
-        for fact in ("row", "outline_row", "named_by_its_place"):
-            self.fact_given(node, fact, getattr(found, fact))
+        for fact in ("heading_links", "example_links"):
+            self._fact_or_none(node, fact, getattr(found, fact, None))
 
     def moved_under(self, moved: Node, parent: Node, node_id: str) -> bool:
         """Make the move of moved to be the last epic under parent, as its lines were moved: its edge from the epic it

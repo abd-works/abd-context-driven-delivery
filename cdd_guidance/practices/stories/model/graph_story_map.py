@@ -224,6 +224,9 @@ class GraphStoryMap:
             if scenario.node_id in kept:
                 story.scenarios.append(self._parts.scenario(scenario, place))
         story.backgrounds = [self._parts.background(edge.child) for edge in self._edges.from_parent("background", node) if edge.child.node_id in kept]
+        for example in self._parts.shared_examples(node):
+            if example.node_id in kept:
+                story.examples[example.name] = example
         self._stories[node.node_id] = story
         return story
 
