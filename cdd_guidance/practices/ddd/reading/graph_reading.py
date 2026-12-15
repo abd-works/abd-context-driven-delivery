@@ -517,6 +517,22 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         clean = None if extended is None else self.graph.practices.loaded(type(extended))
         return _DomainClasses(clean.reading.in_graph if clean is not None else None)
 
+    def documents_heading(self, node: Node, paths: list[str]) -> list[str]:
+        """Each document that describes the domain and heads every one of paths, contexts or aggregates, node among
+        them, as a read joins the headings of two documents at one path into one node (*_HeadingKeys*): the document of
+        node's place, the bounded-context map node or a context around it was headed in too (``CONTEXT_MAP_FACT``), and
+        each document the last read held. A node keeps one place for each format, so the domain model and the map that
+        both head it are found here, and an edit of its section is written in both."""
+        place = self.document_place(node)
+        files = [_posix(place.file)] if place is not None else []
+        held: Node | None = node
+        while held is not None and held.type in ("BoundedContext", "Aggregate"):
+            files.append(_posix(str(held.data.get(CONTEXT_MAP_FACT) or "")))
+            held = self.in_graph.edge_index.direct_parent(held)
+        files += [document.relative for document in self.domain_documents.held]
+        documents = [document for file in dict.fromkeys(files) if file and (document := self.domain_documents.of(file)) is not None]
+        return [document.relative for document in documents if all(path in _written_sections(document) for path in paths)]
+
 
 class _DomainClasses:
     """The classes Clean Engineering read from code, seen by the folders that hold them: which folders hold a domain,
@@ -1641,6 +1657,11 @@ class DescribedSections:
     def holder_of(self, card: OoadClass) -> Aggregate:
         """The aggregate that draws card."""
         return next(each for each in self.map.every_aggregate if any(card is held for held in each.classes))
+
+    def headed_at(self, path: str) -> BoundedContext | Aggregate:
+        """The context or aggregate whose heading stands at path (``heading_path``), as a read joins it to the node of
+        that path."""
+        return next(each for each in [*self.map.every_context, *self.map.every_aggregate] if "/".join(heading_path(each)) == path)
 
 
 def _written_sections(document: _DomainDocument) -> dict[str, tuple[int, str | None]]:
