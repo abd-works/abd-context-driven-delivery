@@ -1359,9 +1359,14 @@ class Example(StoryNode):
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
-        """An example leaves the examples of its scope; nothing holds its place."""
+        """An example leaves the examples of its scope; nothing holds its place, and each row of an outline after it that
+        its table names by its place, as `example-2`, is called by the place it has now, as a read calls it."""
         self._left_map = self.story_map
+        rows = self.scope._own_rows() if self.outline_row else []
         self.scope.examples.drop(self)
+        for place, row in enumerate((row for row in rows if row is not self), start=1):
+            if row.named_by_its_place:
+                self.scope.examples.rename(row, f"example-{place}")
         self.parent = None
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
