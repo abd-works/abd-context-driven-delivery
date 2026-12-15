@@ -16,7 +16,7 @@ What the robots of this session's run follow.
 
 - The person, 2026-12-15, of the back-end fixes on this queue: "im not looking at any of them, don't send for review for me, send to independent judge". Back-end work is whatever changes no screen the person uses: node tools, the knowledge graph, readers and writers, the cdd server, specs and speed. This comes before every line below, and in the global and project instructions, that asks for a `[human review]` step.
 - End such a card with an ordinary step, `Independent judge: <the question the judge answers>`, never a `[human review]` step, and name in your report the commits, what done looks like, and what you could not prove. The lead hands it to the judge, a robot that wrote none of that code.
-- The judge reads the commits against the card, tries to break the change on the smallest example, and answers accept or send back, naming each fault and what shows it. The lead ticks the step on an accept and queues the faults on a send back.
+- The judge reads the commits against the card, tries to break the change on the smallest example, and answers accept or send back, naming each fault and what shows it. The lead marks the step done on an accept; on a send back the faults go on the same card, which stays open until its robot has fixed them.
 - A back-end design question goes to the judge the same way, with the choices and the one you recommend, before you write the code it decides.
 - Only a change to a screen the person uses, or a choice that would lose their content, still goes to the person.
 

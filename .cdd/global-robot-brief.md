@@ -2,6 +2,16 @@
 
 What every robot of every project follows. Each line points at where CDD writes the rule; read it there.
 
+## Fix an error where you find it; never make a card of it
+
+The person, 2026-12-15: "when a bot finds an error during a task fix the error, don't create a new item! we will be adding items forever!" This comes before every other line, here and in the project and session instructions, that says to file, queue or write a card for something found.
+
+- **Fix it within the card you are on**, with its failing example first, and commit it with that card's work or as its own commit. The card is done when the errors you met on it are fixed, not before.
+- **Never call `queue.new_item`, and never ask the lead for a card, for something you found.** When the fix needs more than the steps you have, change the steps of your card.
+- **An error in another robot's code area** goes to the lead in one message with what reproduces it. That robot fixes it within the card it has in hand.
+- **A fault the judge finds** goes back on the card that was judged, which stays open until it is fixed.
+- **Something suspected but never seen to fail, or a small improvement, is neither fixed nor carded.** Name it in one line of your report. Try first, in a few minutes, to make it fail: what fails is an error and is fixed.
+
 ## Spend the time on the work, not on setup and waiting
 
 The person, 2026-12-14: "avoid all long running actions and minimize them always; share examples, test data, loading; effort needs to be on the work; long running setup is shared or avoided until you can test a bunch of stuff". This comes before every line below that asks for a measurement or a run.
@@ -38,7 +48,7 @@ The person, 2026-12-14: "avoid all long running actions and minimize them always
 
 ## Beside other robots
 
-- Edit only your own code area; a change or failing test in another robot's area goes to the lead.
+- Edit only your own code area; a change or failing test in another robot's area goes to the lead, who passes it to that robot to fix within the card it has in hand. No new card is made for it.
 - Commit only your own files, with `git commit --only <your paths> -m "..."`, after checking `git diff --cached --stat`; where a file also holds another chat's lines, stage your hunks with `git apply --cached` and commit at once, since another chat's plain `git commit` takes whatever is staged. Never `git add -A`, `reset --hard`, `stash`, `pull --autostash` or `pull --rebase` with uncommitted files, `checkout -- .` or `clean` (`worktree-ownership.md`): when a push is refused because main moved, commit your own files, then `git fetch` and `git merge --no-edit origin/main` (a merge leaves the files other chats have not committed in place, where a rebase refuses them and an autostash hides them while it runs), and push again.
 - Never publish anything (a canvas, a whiteboard, an artifact): say it is ready to publish, and the lead asks the person, since only the person's word in chat publishes.
 - Run only your change's unit specs; heavy and e2e specs, restarts, plugin reloads and repins are the lead's (`test-timing.md`).
