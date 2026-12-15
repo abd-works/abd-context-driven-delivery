@@ -269,11 +269,32 @@ class StoryNamesInCode:
 
     def _now(self, path: str) -> Node | None:
         """The map's node of the story once at path, where the change log's renames and moves since have taken it under
-        another name; none for a story no change renamed, or one no longer on the map."""
-        now = self._changes.path_of(path)
-        if now is None or now.rpartition("/")[2] == path.rpartition("/")[2] or self._in_markdown(path) is not None:
+        another name; none for a story no change renamed, or one no longer on the map. The story is followed from each
+        path it held before as well (``_held_before``), since a rename of an epic moves its folder as it is made, before
+        a story's rename waiting for the format is written in the story tests there (card 8f4edbaff87d)."""
+        if self._in_markdown(path) is not None:
             return None
-        return self._in_markdown(now)
+        name = path.rpartition("/")[2]
+        for held in self._held_before(path):
+            now = self._changes.path_of(held)
+            if now is not None and now.rpartition("/")[2] != name:
+                return self._in_markdown(now)
+        return None
+
+    def _held_before(self, path: str) -> list[str]:
+        """path, then each path the story at path held before the renames and moves the change log keeps
+        (``ChangeLog.former_paths``). A story test whose folder a rename of an epic moved, while its own text still names
+        that epic by its old name, puts the story under the epic's old name inside the folder of its new one, as
+        ``show-boards/see-boards/open-boards/open-any-board``: that path is also followed as the epic's old path with
+        what lies under it, ``show-boards/open-boards/open-any-board``, which no change gave it otherwise."""
+        former = self._graph.changes.former_paths
+        held = [path, *former(self._practice.key, path)]
+        parts = path.split("/")
+        for end in range(1, len(parts) - 1):
+            for was in former(self._practice.key, "/".join(parts[:end])):
+                if was.rpartition("/")[2] == parts[end]:
+                    held.append("/".join([was, *parts[end + 1:]]))
+        return held
 
     def _in_markdown(self, path: str) -> Node | None:
         """The node of the story at path that a story map or a scenarios file writes; none when neither does."""
