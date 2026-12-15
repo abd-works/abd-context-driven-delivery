@@ -1301,7 +1301,7 @@ Requested (2026-12-07, "displays session, branch, work tree"): the panel names t
 
 Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> Switch Session
+### (S) Person --> [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-switch-session)
 
 Requested (2026-12-07, "change, select ... like the chat ui does").
 
@@ -1311,13 +1311,13 @@ Replaces [Switch Session](../story_tests/interact-with-generated-content-using-g
 
 Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> Restrict Actions To Active Session
+### (S) Person --> [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session)
 
 Requested (2026-12-07, the chat bar's Active session only).
 
 Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> List Session Files
+### (S) Person --> [List Session Files](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md)
 
 ## (E) Track And Sync Changes In Git
 
@@ -3354,11 +3354,11 @@ Requested (2026-12-11, card 227abb888015, the person: "start and pause per bot b
 
 Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", "the plus button here is what you want for the bot", "or a new session", "a new session by default creates a branch, you then create a worktree for the branch", "closing it offers handoff, commit, push, merge, and branch and worktree: this would be a bot level option, one you set when you enable per bot sessions; have a dialog to present them and bots obey"), not built: with session per robot on, a robot does not start until it has a session. A + on the robot's line opens the chat bar's session list for that robot (Steer Sessions): an open ticket, the field that names a new session with the folder chosen beside it (`ticket.create`), and the BACKLOG section (`backlog-item.start`). A new session opens through the activation dialog, its branch and worktree chosen (Open Session, `ticket.activate`), and becomes the robot's session; the robot works its cards in that worktree, on that branch, on the areas set in the areas dialog. Switching session per robot on opens a dialog of the close dialog's choices (Choose Close Steps For Ticket Worktree, `ticket.close_choices`): a handoff, commit, push, merge, delete the branch and delete the worktree, only delete the worktree chosen at first (the person: "defaults are delete worktree only"); the robots keep them, and a robot whose last card is done and whose work the person has reviewed (its [human review] accepted) closes its session with them (`ticket.close`), asking nothing; while its work waits for review the session stays open.
 
-## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/) 
+## (E) Guide Robots Through Cards 
 
 The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories. 
 
-### (S) Robot --> [Report Failing Test In Another Robot's Area](../story_tests/queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robots-area/report_failing_test_in_another_robots_area_story.test.md) 
+### (S) Robot --> Report Failing Test In Another Robot's Area 
 
 Intended (2026-12-08, card f42b7fad8eb5, not built yet): the hand-out tells each robot to fix every failing test it meets in its own code area, one that failed before its change included, and to report a failing test in another robot's code area to the lead with its output instead of fixing it, since that robot may be editing it; the lead has it fixed once no robot owns that area or its robot is done (`queue-instructions.md`, Hand out). 
 
