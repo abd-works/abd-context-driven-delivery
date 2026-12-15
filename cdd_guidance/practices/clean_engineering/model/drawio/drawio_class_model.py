@@ -435,11 +435,12 @@ class _ModulesDiagramWriter(ModulesView):
 
 @dataclass(frozen=True)
 class HeldPage:
-    """What the page drawn over holds, each card under the id it has now: where each stands, each
+    """What the page drawn over holds, each card under the id it has now: where each stands, the class each shows, each
     arrow by its ends, and the highest number an arrow is called by. Empty when no page is drawn over."""
 
     positions: Dict[str, Tuple[float, float]] = field(default_factory=dict)
     edges: Dict[Tuple[str, str], ET.Element] = field(default_factory=dict)
+    names: Dict[str, str] = field(default_factory=dict)
     last_number: int = 0
 
 
@@ -497,8 +498,9 @@ class ClassDiagramWriter(ClassView):
         now = self._ids_now_of_held()
         positions = {now.get(cell, cell): place for cell, place in drawn.page.positions().items()}
         edges = {(now.get(source, source), now.get(target, target)): edge for (source, target), edge in drawn.edges_by_ends().items()}
+        names = {now.get(cell, cell): name for cell, name in drawn.class_names.items()}
         numbers = [int(cell.get('id')) for cell in drawn.cells if (cell.get('id') or '').isdigit()]
-        return HeldPage(positions, edges, max(numbers, default=0))
+        return HeldPage(positions, edges, names, max(numbers, default=0))
 
     def _ids_now_of_held(self) -> Dict[str, str]:
         """The id each card has now, by the id the drawing drawn over gives the same class's card when that differs; a
@@ -539,6 +541,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         to), then draw arrows, keeping the routes already drawn."""
         root_el = _add_graph_root(graph)
         cards, arrows = self.laid_out(held.positions)
+        arrows = [*arrows, *self._arrows_held_only(arrows, held)]
         previous_edges = held.edges
         if self._writer.kept and self._writer.channel.close_gaps and CardSpacing(list(cards.values()), arrows).close_gaps():
             # A card moved, so an arrow kept from the last drawing no longer meets it: every arrow is drawn again.
@@ -559,6 +562,13 @@ class ClassDiagramPageWriter(ClassViewPage):
             self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route(), held.last_number)
         graph.set('pageWidth', str(int(max((card.geometry.x + card.geometry.w for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
         graph.set('pageHeight', str(int(max((card.geometry.y + card.geometry.h for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
+
+    def _arrows_held_only(self, arrows: List[DiagramArrow], held: HeldPage) -> List[DiagramArrow]:
+        """Each arrow an earlier render drew on held that a class still says though a render draws it no more, since
+        another arrow tells a reader as much, such as a dependency beside a solid arrow the other way: taken off, the
+        drawing would lose a relationship its class still names."""
+        drawn, said = {(arrow.source, arrow.target) for arrow in arrows}, self._arrows_said()
+        return [said[pair] for pair, edge in held.edges.items() if pair in said and pair not in drawn and not is_drawn_by_a_person(edge.get('id', ''))]
 
     def enclose(self, root_el: ET.Element, cards: Dict[str, DrawIOClass]) -> None:
         """Draw a cell round each group of the placed cards, such as a container round each module's cards; a page
@@ -596,11 +606,16 @@ class ClassDiagramPageWriter(ClassViewPage):
         edge.set('style', f'{_without_keys(style, (UNMARKED_STYLE_KEY,))}{self._unmarked_style(arrow)}')
 
     def _note_arrows_gone(self, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], held: HeldPage) -> None:
-        """Note (*RewrittenLines*) each arrow an earlier render drew between two of the page's cards that the model
-        relates no more, so the save takes it off the drawing; an arrow a person drew stays."""
+        """Note (*RewrittenLines*) each arrow an earlier render drew from one of the page's own cards to a class the card
+        relates to no more, so the save takes it off the drawing; an arrow a person drew stays. The class an arrow leads
+        to may be one the page draws no card for, such as a base in another module whose card an earlier render drew: it
+        is then found by the name its card shows, for an arrow numbered as a render numbers them alone."""
         related = {(arrow.source, arrow.target) for arrow in arrows}
         for (source, target), edge in held.edges.items():
-            if (source, target) not in related and source in cards and target in cards and not is_drawn_by_a_person(edge.get('id', '')):
+            if (source, target) in related or source not in cards or is_drawn_by_a_person(edge.get('id', '')):
+                continue
+            is_gone = edge.get('id', '').isdigit() and not (self.is_imported(source) or _names_class(cards[source], held.names.get(target, '')))
+            if target in cards or is_gone:
                 RewrittenLines.note(edge.get('id', ''))
 
     def _edge_waypoints(self, edge: ET.Element) -> List[Tuple[int, int]]:
@@ -653,6 +668,12 @@ def _drawn_between(edge_id: str, source: object, target: object, kind: str) -> N
     ends = (getattr(source, 'node_path', ''), getattr(target, 'node_path', ''))
     if all(ends):
         DrawnPaths.drawn(edge_id, *ends, part=kind)
+
+
+def _names_class(oclass: OoadClass, name: str) -> bool:
+    """Whether oclass says it extends, holds or acts on the class called name."""
+    said = [*oclass.bases, *(each.target for each in oclass.dependencies), *(prop.type_hint or '' for prop in oclass.properties)]
+    return re.search(rf'(?<!\w){re.escape(_plain_class_name(name))}(?!\w)', ' '.join(said)) is not None
 
 
 def _without_keys(style: str, keys: Tuple[str, ...]) -> str:

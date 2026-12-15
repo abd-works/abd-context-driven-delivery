@@ -515,6 +515,17 @@ def _joined(drawing: str) -> list:
 
 # Card 1d425694db9c: drawing the repository's 42 class drawings again took off 44 arrows whose class still names the other.
 with description("a class diagram drawn over the drawing an earlier render left") as self:
+    with context("whose class has since come to be held by the class it reads"):
+        with before.all:
+            earlier = _drawn_over(_BILLING.replace("+ << composition >> invoice: Invoice\n", "+ amount: int\n"))
+            self.drawing = _drawn_over(_BILLING, earlier)
+
+        with it("should keep the arrow from the class, which still says it reads the other, beside the new one"):
+            expect(_joined(self.drawing)).to(equal([("invoice", "payment"), ("payment", "invoice")]))
+
+        with it("should draw the two no second time when drawn again"):
+            expect(_joined(_drawn_over(_BILLING, self.drawing))).to(equal([("invoice", "payment"), ("payment", "invoice")]))
+
     with context("that holds an arrow to a base of another module"):
         with before.all:
             self.card = _BILLING.replace("## Invoice", "## Invoice : Document")
@@ -523,3 +534,6 @@ with description("a class diagram drawn over the drawing an earlier render left"
         with it("should keep it when the class names a relationship the drawing lacks, the two arrows under numbers of their own"):
             now = _drawn_over(f"{self.card}---<<settles>>--> Payment\n", self.earlier)
             expect((_joined(now), len(set(_arrow_ids(now))))).to(equal(([("invoice", "document"), ("payment", "invoice"), ("receipt", "payment")], 3)))
+
+        with it("should take it off once the class extends the base no more"):
+            expect(_joined(_drawn_over(_BILLING, self.earlier))).to(equal([("payment", "invoice")]))
