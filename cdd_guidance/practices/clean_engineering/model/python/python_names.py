@@ -9,10 +9,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
-from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, ImportedName
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ImportedName
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_of
 
 _FUTURE = "__future__"
+# The modules whose `replace` copies an object with other values of its fields.
+_COPYING = ("dataclasses", "copy")
 
 
 class PythonNames(CodeNames):
@@ -27,6 +29,61 @@ class PythonNames(CodeNames):
 
     def members_named(self, name: str) -> set[CodePlace]:
         return {self._end_named(node) for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == name}
+
+    def arguments_building(self, class_name: str, files: set[str], field: str, is_constructed: bool) -> set[CodePlace]:
+        imported = {each.local for each in self._imported_from(files) if each.name == class_name}
+        starred = any(each.name == "*" for each in self._imported_from(files))
+        called = imported | ({class_name} if starred or (self._is_one_of(files) and not self._binds(class_name)) else set())
+        reached = self._through_modules(class_name, files)
+
+        def is_class(named: ast.expr) -> bool:
+            return (isinstance(named, ast.Name) and named.id in called) or (isinstance(named, ast.Attribute) and self._end_named(named) in reached)
+
+        def is_partial(made: ast.expr) -> bool:
+            return isinstance(made, ast.Call) and _is_called(made.func, "partial") and bool(made.args) and is_class(made.args[0])
+
+        # A name the code gives the class, or the class with some values given already, builds it too.
+        given = [node for node in self._nodes if isinstance(node, ast.Assign) and (is_class(node.value) or is_partial(node.value))]
+        called |= {target.id for node in given for target in node.targets if isinstance(target, ast.Name)}
+        own = [node for node in self._nodes if isinstance(node, ast.ClassDef) and node.name == class_name and class_name in called and self._is_one_of(files)]
+        inside = {id(node) for each in own for node in ast.walk(each) if isinstance(node, ast.Call)}
+        found: set[CodePlace] = set()
+        for node in self._nodes:
+            if isinstance(node, ast.Call):
+                builds = not is_constructed and (is_class(node.func) or is_partial(node))
+                if builds or (id(node) in inside and (_is_super_constructor(node.func) if is_constructed else _is_own_class(node.func))):
+                    found |= self._given(node, field)
+            elif isinstance(node, ast.MatchClass) and is_class(node.cls):
+                found |= {place for name, pattern in zip(node.kwd_attrs, node.kwd_patterns) if name == field for place in self._before(pattern, field)}
+        return found
+
+    def copies_giving(self, field: str) -> set[CopiedObject]:
+        modules = dict(self._modules())
+        copying = {name for name, module in modules.items() if module in [f"{each}.replace" for each in _COPYING]}
+        copies: set[CopiedObject] = set()
+        for node in (each for each in self._nodes if isinstance(each, ast.Call)):
+            func, copied = node.func, node.args[0] if node.args else None
+            if isinstance(func, ast.Attribute) and func.attr == "_replace":
+                copied = func.value
+            elif not (isinstance(func, ast.Name) and func.id in copying) and not (
+                isinstance(func, ast.Attribute) and func.attr == "replace" and _reached(func.value, modules) in _COPYING
+            ):
+                continue
+            if copied is not None:
+                written = " ".join((ast.get_source_segment("".join(self._lines), copied) or "").split())
+                copies |= {CopiedObject(written, place) for place in self._given(node, field)}
+        return copies
+
+    def _given(self, call: ast.Call, field: str) -> set[CodePlace]:
+        """Where call names field as an argument."""
+        return {self._at(each.lineno, each.col_offset) for each in call.keywords if each.arg == field}
+
+    def _before(self, pattern: ast.pattern, field: str) -> Iterator[CodePlace]:
+        """Where field is named just before pattern, the one a `case` gives it, on the same line."""
+        at = self._at(pattern.lineno, pattern.col_offset)
+        named = re.search(rf"\b{re.escape(field)}\s*=\s*$", self._lines[at.line - 1][: at.column])
+        if named is not None:
+            yield CodePlace(at.line, named.start())
 
     def _imported_from(self, files: set[str]) -> list[ImportedName]:
         statements = [each for each in self._from_imports() if self._reads(f"from {_module(each)} import Named", files)]
@@ -85,6 +142,19 @@ class PythonNames(CodeNames):
     def _at(self, line: int, offset: int) -> CodePlace:
         """The place at offset, which a syntax tree counts in bytes."""
         return CodePlace(line, len(self._lines[line - 1].encode("utf-8")[:offset].decode("utf-8")))
+
+
+def _is_called(func: ast.expr, name: str) -> bool:
+    return (func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")) == name
+
+
+def _is_own_class(func: ast.expr) -> bool:
+    """Whether func is the class the code is written in, as it names itself: `cls`, `type(self)`, `self.__class__`."""
+    return ast.unparse(func) in ("cls", "type(self)", "self.__class__")
+
+
+def _is_super_constructor(func: ast.expr) -> bool:
+    return isinstance(func, ast.Attribute) and func.attr == "__init__" and isinstance(func.value, ast.Call) and _is_called(func.value.func, "super")
 
 
 def _module(statement: ast.ImportFrom) -> str:

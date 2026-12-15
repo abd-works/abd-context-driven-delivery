@@ -228,6 +228,8 @@ class ShopOnGraph(FileOnGraph):
     def __init__(self, files: dict[str, str] = FILES) -> None:
         self.root = Path(SPEC_FOLDERS.made())
         self._key = "clean_engineering"
+        # A spec's blocks, which a class's tools write too, are BDD's nodes.
+        self._beside = ["bdd"] if any(file.endswith("_spec.py") for file in files) else []
         for relative, text in files.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8", newline="\n")
@@ -238,7 +240,7 @@ class ShopOnGraph(FileOnGraph):
 
         graph = Graph()
         files = sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file())
-        graph.load_files(str(self.root), [self._key], files)
+        graph.load_files(str(self.root), [*self._beside, self._key], files)
         return graph.practices.named(self._key)
 
     def read(self) -> Any:

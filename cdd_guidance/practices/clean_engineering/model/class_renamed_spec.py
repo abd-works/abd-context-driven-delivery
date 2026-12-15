@@ -6,7 +6,7 @@ renamed writes the new name, and the knowledge graph holds what a read of the fi
 from mamba import description, context, it, before
 from expects import equal, expect
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of, refused_with
 
 _LEDGER, _JOURNAL, _TILL = "shop/ledger", "shop/journal", "till/till"
 _CLERK, _REPORT = "desk/clerk.py", "desk/report.py"
@@ -16,6 +16,10 @@ _ALIASED, _OTHER, _UNUSED, _LOOSE, _THROUGH, _SCRIPT = "desk/aliased.py", "desk/
 # A class calling two objects' operations of one name on one line, beside a comment, a string, a keyword and a function
 # of that name.
 _PAIR = "desk/pair.py"
+# A spec driving the class and another of an operation of its name, with a helper, a setup, a cleanup, and a context
+# beside its own that keeps another object under the same name; and code giving a dataclass's field its value by name.
+_SPEC, _PRICED = "desk/clerk_spec.py", "desk/priced.py"
+_LINE = "desk/line"
 _FILES = {
     **FILES,
     _CLERK: "from shop.ledger import Ledger\n\n\nclass Clerk:\n    def __init__(self, ledger: Ledger) -> None:\n        self.ledger = ledger\n\n"
@@ -33,10 +37,93 @@ _FILES = {
            '    def told(self, entry: str) -> str:\n        return self.ledger.record(entry) + "self.ledger.record"\n\n'
            "    def twice(self, entry: str) -> str:\n        return self.ledger.record(self.ledger.record(entry))\n\n"
            "    def loose(self, entry: str) -> str:\n        return self.ledger.record(entry=record(entry), record=True)\n",
+    _SPEC: '''from mamba import after, before, context, description, it
+from expects import equal, expect
+
+from desk.desk import Line
+from desk.pair import Tape
+from shop.ledger import Ledger
+
+
+def opened() -> Ledger:
+    ledger = Ledger([])
+    ledger.record("first")
+    return ledger
+
+
+with description("a clerk's ledger"):
+    with before.each:
+        self.tape = Tape()
+        self.kept = Ledger([])
+        self.kept.record("a")  # self.kept.record
+
+    with after.each:
+        self.kept.reopen()
+
+    with context("beside a tape"):
+        with before.each:
+            self.kept = Tape()
+
+        with it("should tape an entry"):
+            expect(self.kept.record("a")).to(equal("a"))
+
+    with context("with an entry"):
+        with it("should keep it"):
+            expect(self.tape.record("a") or self.kept.record(
+                "b")).to(equal("a"))
+
+        with it("should open with a line's price"):
+            self.line = Line(price=3)
+            expect(opened().total).to(equal(self.line.price))
+''',
+    _PRICED: '''from dataclasses import dataclass, replace
+from functools import partial
+
+from desk.desk import Line
+
+
+@dataclass
+class Marked(Line):
+    label: str = ""
+
+    @classmethod
+    def free(cls) -> "Marked":
+        return cls(price=0)
+
+
+@dataclass
+class Coin:
+    price: int = 0
+
+
+def priced(price: int, line: Line, coin: Coin) -> list:
+    made = partial(Line, price=price)
+    return [Line(price=price), Marked(label="a", price=1), replace(line, price=2), replace(coin, price=3), Coin(price=4), made(price=5)]
+
+
+def is_free(line: Line) -> bool:
+    match line:
+        case Line(price=0):
+            return True
+    return False
+
+
+FIRST = Line(price=6)
+PRICES = [FIRST.price, replace(FIRST, price=7)]
+''',
 }
 
 # An operation another file's class calls, a field another file's function and its own class read, then the class itself.
 RENAMES = (
+    Fact("an operation a spec calls in a setup, an observation and a helper", _LEDGER, "rename_member", {"member": f"{_LEDGER}/record", "name": "enter"},
+         {_SPEC: _FILES[_SPEC].replace('ledger.record("first")', 'ledger.enter("first")').replace('self.kept.record("a")  #', 'self.kept.enter("a")  #').replace("self.kept.record(\n", "self.kept.enter(\n")}),
+    Fact("an operation only a spec's cleanup calls", _LEDGER, "rename_member", {"member": f"{_LEDGER}/reopen", "name": "again"}, {_SPEC: "        self.kept.again()\n"}),
+    Fact("a dataclass's field given its value by name", _LINE, "rename_member", {"member": f"{_LINE}/price", "name": "cost"},
+         {_SPEC: "self.line = Line(cost=3)\n            expect(opened().total).to(equal(self.line.cost))",
+          _PRICED: _FILES[_PRICED].replace("cls(price=0)", "cls(cost=0)").replace("partial(Line, price=price)", "partial(Line, cost=price)")
+          .replace("Line(price=price)", "Line(cost=price)").replace('label="a", price=1', 'label="a", cost=1').replace("replace(line, price=2)", "replace(line, cost=2)").replace("made(price=5)", "made(cost=5)")
+          .replace("case Line(price=0)", "case Line(cost=0)").replace("FIRST = Line(price=6)", "FIRST = Line(cost=6)").replace("FIRST.price, replace(FIRST, price=7)", "FIRST.cost, replace(FIRST, cost=7)")}),
+    Fact("the operation renamed back", _LEDGER, "rename_member", {"member": f"{_LEDGER}/enter", "name": "record"}, {_SPEC: 'self.kept.record("a")  #'}),
     Fact("an operation another file calls", _LEDGER, "rename_member", {"member": f"{_LEDGER}/record", "name": "keep"},
          {_CLERK: "return self.ledger.keep(entry)", SHOP_CARD: "+ keep(entry: str): str"},
          {_CLERK: ".record("}),
@@ -55,6 +142,9 @@ RENAMES = (
          {_CLERK: "from shop.ledger import Book\n", _REPORT: "from shop.ledger import Journal, Book\n\n\ndef pages_of(journal: Journal, ledger: Book)",
           SHOP_CARD: "## Book", LEDGER: "def audit(ledger: Book)", _ALIASED: _FILES[_ALIASED].replace("import Ledger", "import Book"), _OTHER: _FILES[_OTHER],
           _UNUSED: '"""Passes the ledger on."""\n\nfrom shop.ledger import Book\n\n__all__ = ["Book"]\n', _THROUGH: "def opened() -> ledger.Book:\n    return ledger.Book.empty()\n",
+          _SPEC: _FILES[_SPEC].replace("import Ledger", "import Book").replace("-> Ledger:", "-> Book:").replace("Ledger([])", "Book([])")
+          .replace("Line(price", "Line(cost").replace("line.price", "line.cost").replace("reopen", "again").replace('ledger.record("first")', 'ledger.keep("first")')
+          .replace('self.kept.record("a")  #', 'self.kept.keep("a")  #').replace("self.kept.record(\n", "self.kept.keep(\n"),
           _LOOSE: 'from desk.unused import Book\n\n\ndef opened(old: "Book | None") -> Book:\n    """A Ledger."""\n    return old or Book([])  # a new Ledger\n'},
          {_CLERK: "Ledger", _REPORT: "Ledger"}),
     Fact("a class a script imports", _TILL, "rename", {"name": "Register"},
@@ -65,13 +155,13 @@ RENAMES = (
 def _of_other_files(held: list[tuple]) -> list[tuple]:
     """What the graph holds of each node read from a file other than the one declaring the renamed classes, which the
     graph takes the rename of itself."""
-    return [each for each in held if each[2] not in (LEDGER, TILL)]
+    return [each for each in held if each[2] not in (LEDGER, TILL, DESK)]
 
 
 with description("a class or a member renamed where other files name it"):
     with context("each renamed by its tool, named by the class's card"):
         with before.all:
-            self.edited = FactsEdited(RENAMES, {"shop": SHOP_CARD, "till": TILL_CARD}, _FILES)
+            self.edited = FactsEdited(RENAMES, {"shop": SHOP_CARD, "till": TILL_CARD, "desk": DESK_CARD}, _FILES)
 
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
@@ -81,7 +171,7 @@ with description("a class or a member renamed where other files name it"):
 
     with context("each renamed by its tool, named by the code that declares the class"):
         with before.all:
-            self.edited = FactsEdited(RENAMES, {"shop": LEDGER, "till": TILL}, _FILES)
+            self.edited = FactsEdited(RENAMES, {"shop": LEDGER, "till": TILL, "desk": DESK}, _FILES)
 
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
@@ -96,3 +186,12 @@ with description("a class or a member renamed where other files name it"):
 
         with it("should be refused by name, with every file as it was"):
             expect(self.refused).to(equal([("UnreadableSource", True)] * 2))
+
+with description("a member renamed where the code does not say whether an object is of its class"):
+    with before.all:
+        unsaid = "from dataclasses import replace\n\nfrom desk.desk import Line\n\n\ndef dearer(line) -> Line:\n    return replace(line, price=9)\n"
+        self.refused, self.is_as_it_was = refused_with("rename_member", _LINE, DESK, {**_FILES, "desk/dearer.py": unsaid}, member=f"{_LINE}/price", name="cost")
+
+    with it("should be refused, naming the line, with every file as it was"):
+        expect((str(self.refused), self.is_as_it_was)).to(equal((
+            "desk/dearer.py line 7 gives price to a copy of line, and the code does not say which object is of Line; give the object a type, or put the calls on lines of their own", True)))

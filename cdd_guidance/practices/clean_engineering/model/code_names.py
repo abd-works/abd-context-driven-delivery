@@ -38,6 +38,14 @@ class ImportedName(NamedTuple):
     place: CodePlace | None
 
 
+class CopiedObject(NamedTuple):
+    """A copy of an object made with another value of a field, `replace(line, price=3)`: the object, as the code writes
+    it, and where the copy names the field."""
+
+    object: str
+    place: CodePlace
+
+
 class CodeNames:
     """The names the code file at file, from the source root, writes in lines, each with its line ending."""
 
@@ -51,6 +59,17 @@ class CodeNames:
     def members_named(self, name: str) -> set[CodePlace]:
         """Where the code reaches a member called name on an object, `.name`."""
         return self._found(rf"(?<=\.){re.escape(name)}(?![\w$])")
+
+    def arguments_building(self, class_name: str, files: set[str], field: str, is_constructed: bool) -> set[CodePlace]:
+        """Where the code gives field its value by name as it builds an object of class_name, the class one of files
+        declares or passes on, `Line(price=3)`; of a class that is_constructed, which writes a constructor of its own,
+        only where that one calls the constructor of the class it extends. None in a script, whose constructor takes
+        its arguments in order."""
+        return set()
+
+    def copies_giving(self, field: str) -> set[CopiedObject]:
+        """Each copy of an object the code makes with another value of field; none in a script, which has no such call."""
+        return set()
 
     def passes_on(self, name: str, files: set[str]) -> bool:
         """Whether the file imports name from one of files under that name, so a file importing it from this one gets
@@ -156,6 +175,17 @@ class CodeNames:
     def _place(self, at: int) -> CodePlace:
         before = self._text[:at]
         return CodePlace(before.count("\n") + 1, at - (before.rfind("\n") + 1))
+
+
+def placed_in(held: list[str], first: int, code: str, at: int) -> CodePlace:
+    """The place in held, a file's lines, of at in code, the code read of its lines from first on, each line of which
+    keeps its place but for the comments left out of it."""
+    start = code.rfind("\n", 0, at) + 1
+    end = code.find("\n", at)
+    line = first + code.count("\n", 0, at)
+    written = code[start: end if end >= 0 else len(code)]
+    moved = held[line - 1].find(written.strip()) - (len(written) - len(written.lstrip()))
+    return CodePlace(line, at - start + moved)
 
 
 def _blanked(prose: re.Match) -> str:

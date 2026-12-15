@@ -1,20 +1,22 @@
 """ClassReferences. Where other code names a class or one of its members, which a rename of either writes the new name
-on: each import of the class, by the file it is declared in and every file that imports it from there, with each use
-the import gives the name to; and each place that calls or reads a member on an object of the class, found again by the
-reading that linked the call, on the lines the knowledge graph's edges to the member keep (``named_on``)
-(cards 971e99fb3a85, 41d08e1e8288 and f0c75b025be9)."""
+on: each import of the class, by the file it is declared in and every file that imports it from there, specs included,
+with each use the import gives the name to; each place that calls or reads a member on an object of the class, found
+again by the reading that linked the call, on the lines the knowledge graph's edges to the member keep (``named_on``),
+and outside every class and function (*CodeScopes*); and each argument that gives a field its value by name
+(cards 971e99fb3a85, 41d08e1e8288, f0c75b025be9 and e8ba6f4fecb3)."""
 
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Iterable
 
-from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, placed_in
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.code_scopes import CodeScopes
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
     from harness.graph.edge import Edge
     from harness.graph.graph import Node
@@ -24,6 +26,10 @@ _CLEAN_ENGINEERING = "clean_engineering"
 _IS_A = "isA"
 # The kinds of node whose own code the practice reads for what it calls.
 _MEMBERS = ("Operation", "Property")
+# BDD's node for a spec file, and the fact of what the file imports, which no folder keeps, since a spec is no production
+# code.
+_SPEC = "Spec"
+_IMPORTED_BY_SPEC = "imported_classes"
 # The facts a read of the code keeps of what each production file imports: on each folder, by file, and on the
 # practice's root, for a file in no folder read, by file with the module that holds it.
 _IMPORTED_BY_FILE = "imported_classes_by_file"
@@ -31,11 +37,11 @@ _IMPORTED_OUTSIDE = "imported_classes_outside"
 
 
 class CallNotTold(ValueError):
-    """A line reaches a member on one of several objects by one name, and the code does not say which object is of the
-    class, so a rename would break one call or another; nothing is written. It names the line and the member."""
+    """A line names a member on an object, or gives it as an argument, and the code does not say whether the object is
+    of the class, so a rename would break one line or another; nothing is written. It names the line and the member."""
 
-    def __init__(self, file: str, line: int, name: str, owner: str) -> None:
-        super().__init__(f"{file} line {line} reaches .{name} on more than one object, and the code does not say which is of {owner}; give the object a type, or put the calls on lines of their own")
+    def __init__(self, file: str, line: int, says: str, owner: str) -> None:
+        super().__init__(f"{file} line {line} {says}, and the code does not say which object is of {owner}; give the object a type, or put the calls on lines of their own")
 
 
 class KeptCalls:
@@ -72,6 +78,8 @@ class ClassReferences:
         self._root = Path(root)
         self._persisted_on = persisted_on
         self._texts = persisted_on.file_texts
+        # The nodes of every practice written in each file, found once an edit asks for those of one.
+        self._nodes_by_file: dict[str, list[Node]] | None = None
 
     @property
     def code_formats(self) -> list[str]:
@@ -131,8 +139,8 @@ class ClassReferences:
         return sorted(set(importers)), passing
 
     def _kept_imports(self, old: str) -> dict[str, list[ClassReference]]:
-        """The imports called old, and the star imports, each production file writes, as the read of the code keeps
-        them, by file."""
+        """The imports called old, and the star imports, each production file and each spec writes, as the reads of the
+        code and of the specs keep them, by file."""
         if self._clean_engineering is None:
             return {}
         in_graph = self._clean_engineering.reading.in_graph
@@ -145,6 +153,10 @@ class ClassReferences:
         outside = root.get_fact(_IMPORTED_OUTSIDE) if root is not None and root.has_fact(_IMPORTED_OUTSIDE) else {}
         for file, held in (outside or {}).items():
             kept.setdefault(file, _called(held.get("classes", []), old))
+        for practice in self._persisted_on.practices.opened.values():
+            for spec in practice.reading.in_graph.nodes(_SPEC):
+                if spec.has_fact(_IMPORTED_BY_SPEC):
+                    kept.setdefault(spec.source.file, _called(spec.get_fact(_IMPORTED_BY_SPEC), old))
         return {file: references for file, references in kept.items() if references}
 
     ## a member's callers
@@ -153,8 +165,10 @@ class ClassReferences:
         """Where code calls or reads member, one of the class's members, on an object of the class, by file: for each
         node a graph's edge to it, from any practice, leaves, in a file of a language that declares the class, the
         places the code index reads the node's code to reach it at (``_reached_by``), and the one place each line the
-        edge keeps (``named_on``) names it at. A line that names it on several objects, none of which the code says is
-        of the class, is refused (*CallNotTold*)."""
+        edge keeps (``named_on``) names it at; the places outside every class and function of a file, such as a spec's
+        setups and observations (``_outside_declared``); and each argument that gives a field its value as an object of
+        the class is built or copied (``_arguments_naming``). A line that names it on several objects, none of which the
+        code says is of the class, is refused (*CallNotTold*)."""
         suffixes = {Format(format).extension for format in self.code_formats}
         if self._code_index is not None:
             # An edit of a member before this one changed the members the index holds, with no read to renew it.
@@ -170,7 +184,107 @@ class ClassReferences:
                 if file not in names:
                     names[file] = self._names(file).members_named(member.name)
                 found.setdefault(file, set()).update(self._named_by(edge, member, names[file]))
+        for read in (self._outside_declared, self._arguments_naming):
+            for file, places in read(member).items():
+                found.setdefault(file, set()).update(places)
         return found
+
+    def _outside_declared(self, member: "Node") -> dict[Path, set[CodePlace]]:
+        """Where the code outside every class and function names member on an object the code says is of the class, by
+        file (*CodeScopes*): of each file that imports the class, and each a node of another practice reaches the class
+        or a member of it from, such as a spec's observation, whose link keeps no line."""
+        found: dict[Path, set[CodePlace]] = {}
+        for file in self._linked_files() | self._importing_files() if self._code_index is not None else ():
+            named = self._names(file).members_named(member.name)
+            if named:
+                scopes = self._scopes(file)
+                found[file] = {place for place in named if scopes.holds(place.line) and place in scopes.around(place.line).places_of(member)}
+        return found
+
+    def _linked_files(self) -> set[Path]:
+        """Each file of the class's languages a node of another practice reaches the class or a member of it from."""
+        suffixes = {Format(format).extension for format in self.code_formats}
+        linked = [self._node, *(edge.child for edge in self._persisted_on.edges.from_parent("owns", self._node))]
+        indexes = [practice.reading.in_graph.edge_index for practice in self._persisted_on.practices.opened.values() if practice is not self._clean_engineering]
+        sources = [edge.parent.source for index in indexes for each in linked for edge in index.reaching(each) if edge.parent.practice is not self._clean_engineering]
+        return {self._root / source.file for source in sources if source is not None and PurePosixPath(source.file).suffix in suffixes}
+
+    ## the arguments that give a field its value
+
+    def _arguments_naming(self, member: "Node") -> dict[Path, set[CodePlace]]:
+        """Where code gives member, a field of a class that writes no constructor, such as a dataclass, its value by
+        name, by file: as an object of the class, or of one extending it, is built, and as an object of one is copied
+        with other values. A copy of an object whose class the code does not say is refused (*CallNotTold*)."""
+        index = self._code_index
+        declaring = index.class_declaring(member) if index is not None and member.type == "Property" and not member.get_fact("is_property") else None
+        if declaring is None or self._is_constructed(declaring):
+            return {}
+        found: dict[Path, set[CodePlace]] = {}
+        copied: dict[Path, set[CopiedObject]] = {}
+        for built in (declaring, *index.subclasses_of(declaring)):
+            importers, passing = self._importers(built.name, built.source.file, {})
+            for file in {built.source.file, *importers}:
+                names = self._names(self._root / file)
+                found.setdefault(self._root / file, set()).update(names.arguments_building(built.name, passing, member.name, self._is_constructed(built)))
+                copied.setdefault(self._root / file, set()).update(names.copies_giving(member.name))
+        for file, copies in copied.items():
+            found[file] |= {each.place for each in copies if self._is_copy_of_class(file, each, member)}
+        return found
+
+    def _is_constructed(self, declared: "Node") -> bool:
+        """Whether declared, a class of the code, writes a constructor or extends a class that does."""
+        waiting, seen = [declared], set()
+        while waiting:
+            each = waiting.pop()
+            if id(each) in seen:
+                continue
+            seen.add(id(each))
+            if self._code_index.constructors_of(each):
+                return True
+            waiting.extend(edge.child for edge in self._persisted_on.edges.from_parent("baseClass", each))
+        return False
+
+    def _is_copy_of_class(self, file: Path, copied: CopiedObject, member: "Node") -> bool:
+        """Whether the object copied is one member is read on, as the code around the copy says; refused when it says
+        nothing of the object (*CallNotTold*)."""
+        relative, line = self._relative(file), copied.place.line
+        callers = [node for node in self._nodes_of(relative) if node.practice is self._clean_engineering and node.type in _MEMBERS and node.source.start_line <= line <= node.source.end_line]
+        if callers:
+            caller = max(callers, key=lambda node: node.source.start_line)
+            held = self._texts.of(file)[caller.source.start_line - 1: caller.source.end_line]
+            span = self._code_index.span_of(caller, [*held, f"\n{copied.object}.{member.name}"])
+            reached = self._code_index.file(relative).reach_of(span)
+            read = [each for each in reached.members if any(at > span.text.rindex("\n") for at in reached.places_of(each))]
+        else:
+            read = self._scopes(file).read_on(copied.object, member.name, line)
+        if not read:
+            raise CallNotTold(relative, line, f"gives {member.name} to a copy of {copied.object}", self._node.name)
+        return any(each is member for each in read)
+
+    ## the files that may name a member
+
+    def _importing_files(self) -> set[Path]:
+        """Each file that imports the class, or one passing it on, from a file of its languages that declares it."""
+        declared = [self._places[format].file for format in self.code_formats]
+        return {self._root / importer for file in declared for importer in self._importers(self._node.name, file, {})[0]}
+
+    def _nodes_of(self, relative: str) -> "list[Node]":
+        """Every practice's nodes written in the file at relative, from the project's folder."""
+        if self._nodes_by_file is None:
+            self._nodes_by_file = {}
+            for practice in self._persisted_on.practices.opened.values():
+                for node in practice.reading.in_graph.nodes():
+                    if node.source is not None and node.source.start_line:
+                        self._nodes_by_file.setdefault(node.source.file, []).append(node)
+        return self._nodes_by_file.get(relative, [])
+
+    def _scopes(self, file: Path) -> CodeScopes:
+        """The code of file outside every class and function it declares."""
+        # Reading code imports this practice's model, so it is imported once the model is.
+        from cdd_guidance.practices.clean_engineering.model.code_scopes import CodeScopes
+
+        relative = self._relative(file)
+        return CodeScopes(self._texts.of(file), self._code_index.file(relative), self._nodes_of(relative))
 
     def _named_by(self, edge: "Edge", member: "Node", named: set[CodePlace]) -> set[CodePlace]:
         """Of named, the places of one file that name member's name on an object, those edge's parent names member at."""
@@ -179,7 +293,7 @@ class ClassReferences:
         for line in set(edge.named_on) - told:
             on_line = {place for place in named if place.line == line}
             if len(on_line) > 1:
-                raise CallNotTold(edge.parent.source.file, line, member.name, self._node.name)
+                raise CallNotTold(edge.parent.source.file, line, f"reaches .{member.name} on more than one object", self._node.name)
             places |= on_line
         return places
 
@@ -197,18 +311,7 @@ class ClassReferences:
         else:
             spans = [(line, index.span_after(held[: line - 1], held[line - 1])) for line in edge.named_on if line <= len(held)]
         file = index.file(caller.source.file)
-        return {self._placed(held, first, span.text, at) for first, span in spans for at in file.reach_of(span).places_of(member)}
-
-    @staticmethod
-    def _placed(held: list[str], first: int, code: str, at: int) -> CodePlace:
-        """The place in held, a file's lines, of at in code, the code read of its lines from first on, each line of
-        which keeps its place but for the comments left out of it."""
-        start = code.rfind("\n", 0, at) + 1
-        end = code.find("\n", at)
-        line = first + code.count("\n", 0, at)
-        written = code[start: end if end >= 0 else len(code)]
-        moved = held[line - 1].find(written.strip()) - (len(written) - len(written.lstrip()))
-        return CodePlace(line, at - start + moved)
+        return {placed_in(held, first, span.text, at) for first, span in spans for at in file.reach_of(span).places_of(member)}
 
     def callers_renamed(self, callers: dict[Path, set[CodePlace]], old: str, new: str) -> None:
         """Write new in place of old at each of callers, every other character of every file as it was; then have the
