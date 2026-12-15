@@ -6,6 +6,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.graph_reading import SpecNotRead
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.bdd.model.spec_files import SpecFileRefused
 from cdd_guidance.practices.bdd.model.specs_on_graph import ADD_ONE, BASKET_SPEC, CART_REALIZATION, CART_SPEC, COUPON_REALIZATION, FILES, SHELF_SPEC, SpecsOnGraph
@@ -233,6 +234,19 @@ def _made_while_writes_held(shop: SpecsOnGraph, edit):
         return edit()
 
 
+def _refused_unread(shop: SpecsOnGraph, file: str) -> SpecNotRead:
+    """How a new spec at file is refused when the file cannot be read once written, as while another program holds it."""
+    reading = shop.practice.reading
+    reading._spec_text = lambda _file: None
+    try:
+        shop.standing(BddModel, "cart").new_spec(file, "a till")
+    except SpecNotRead as refused:
+        return refused
+    finally:
+        del reading._spec_text
+    raise AssertionError(f"{file} was not refused")
+
+
 def _unlike(made: dict[str, tuple[list[str], list[str]]], which: int) -> dict[str, list[str]]:
     """The edits of made that left something, each with what: its files unlike the table, or the graph unlike a read."""
     return {change: left[which] for change, left in made.items() if left[which]}
@@ -347,8 +361,8 @@ with description("the specs of a shop, edited by BDD's node tools"):
         with after.all:
             self.shop.removed()
 
-        with it("should answer the spec it was asked of"):
-            expect(self.answered.name).to(equal("cart"))
+        with it("should answer a chat the new spec, by its own file"):
+            expect(self.answered._edited.source.file).to(equal("shop/till_spec.py"))
 
         with it("should hold the new spec and its describe on the graph"):
             expect(self.shop.names_held("till-spec")).to(equal(["a till"]))
@@ -360,6 +374,7 @@ with description("the specs of a shop, edited by BDD's node tools"):
         with before.all:
             self.shop = SpecsOnGraph()
             self.cart = self.shop.standing(BddModel, "cart")
+            self.files = self.shop.files
 
         with after.all:
             self.shop.removed()
@@ -372,3 +387,42 @@ with description("the specs of a shop, edited by BDD's node tools"):
 
         with it("should refuse a file outside the project"):
             expect(lambda: self.cart.new_spec("../till_spec.py", "a till")).to(raise_error(SpecFileRefused))
+
+        with it("should leave no file of a spec it refused"):
+            expect(self.shop.files).to(equal(self.files))
+
+    with context("with a spec file added that cannot be read once written"):
+        with before.all:
+            self.shop = SpecsOnGraph()
+            self.files = self.shop.files
+            self.refused = _refused_unread(self.shop, "shop/ui/till.spec.ts")
+            self.left = self.shop.files
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should be refused naming the new file"):
+            expect(self.refused.file).to(equal("shop/ui/till.spec.ts"))
+
+        with it("should leave neither the file nor the folder made for it"):
+            expect(self.left).to(equal(self.files))
+
+        with it("should be added at the same place once it can be read"):
+            self.shop.standing(BddModel, "cart").new_spec("shop/ui/till.spec.ts", "a till")
+            expect(self.shop.behind).to(equal([]))
+
+    with context("with a spec file taken away, then added again at the same place"):
+        with before.all:
+            self.shop = SpecsOnGraph()
+            self.shop.standing(BddModel, "cart").new_spec("shop/till_spec.py", "a till")
+            self.shop.standing(BddModel, "till-spec").remove()
+            self.shop.standing(BddModel, "cart").new_spec("shop/till_spec.py", "a drawer")
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should write the new spec there"):
+            expect(self.shop.text_of("shop/till_spec.py")).to(contain('with description("a drawer"):'))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(self.shop.behind).to(equal([]))

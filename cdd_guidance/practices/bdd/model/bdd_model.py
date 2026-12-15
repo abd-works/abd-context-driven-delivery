@@ -114,9 +114,10 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
     def new_spec(self, new_file: str, describe: str) -> "BddModel":
         """Write a new spec file at new_file, a path from the project in a language the practice reads, such as
         ``shop/till_spec.py``, holding one top describe called describe, and take it into the knowledge graph; answer
-        the spec it was asked of. A file already there, or one the project's specs are not named as, is refused
-        (*SpecFileRefused*)."""
-        SpecFiles(self).added(new_file, describe)
+        the spec it was asked of, and a chat the new spec. A file already there, or one the project's specs are not named
+        as, is refused (*SpecFileRefused*), and so is one no spec is read from once written (*SpecNotRead*); a refused
+        spec leaves no file behind."""
+        self._added = SpecFiles(self).added(new_file, describe)
         return self
 
     @mcp

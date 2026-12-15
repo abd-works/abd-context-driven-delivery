@@ -41,14 +41,23 @@ class SpecFiles:
         self._root = Path(self._reading.in_graph.source_root)
 
     def added(self, file: str, describe: str) -> Node:
-        """The graph's node of a new spec written at file, holding one describe called describe."""
+        """The graph's node of a new spec written at file, holding one describe called describe. A spec the graph does not
+        take leaves neither its file nor a folder made for it, so the next try at the same place is not refused for a file
+        no spec was read from."""
         relative = self._free(file)
         spec = self._node.practice.formats.for_file(self._root / relative).named(Path(relative).stem)
         spec.add_child("description", describe)
         text = self._node.practice.formats.for_file(self._root / relative).render(spec)
+        made = [folder for folder in (self._root / relative).parents if not long_path(folder).exists()]
         long_path((self._root / relative).parent).mkdir(parents=True, exist_ok=True)
-        self._write(relative, text)
-        return self._reading.spec_added(relative)
+        try:
+            self._write(relative, text)
+            return self._reading.spec_added(relative)
+        except Exception:
+            self._taken_off_disk(relative)
+            for folder in made:
+                long_path(folder).rmdir()
+            raise
 
     def moved(self, file: str) -> None:
         """Move the spec's file to file, and have the graph read it there."""
@@ -72,7 +81,14 @@ class SpecFiles:
         """Take the spec's file off the disk, and the spec off the graph."""
         file = self._spec.change_file
         MovedInGraph(self._reading.in_graph, self._node.source.file).removed(self._node.path)
-        long_path(self._root / file).unlink(missing_ok=True)
+        self._taken_off_disk(file)
+
+    def _taken_off_disk(self, relative: str) -> None:
+        """Take the file at relative off the disk, any write a batch holds of it made first, and keep it as gone, so a spec
+        added there later is not refused as written over a person's own removal of the file."""
+        self._texts.write_held()
+        long_path(self._root / relative).unlink(missing_ok=True)
+        self._texts.of(self._root / relative)
 
     def _named_by_file(self, was: str, now: str) -> None:
         """Call the spec by its file's new name, when its file's was what named it, and have each realization that draws

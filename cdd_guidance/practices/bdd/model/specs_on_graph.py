@@ -211,6 +211,11 @@ class SpecsOnGraph(FileOnGraph):
         """file as it is now."""
         return (self.root / file).read_text(encoding="utf-8")
 
+    @property
+    def files(self) -> list[str]:
+        """Every file and folder the shop has now, by its path."""
+        return sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*"))
+
     def linked(self, path: str, relation: str) -> list[str]:
         """The path of each node the block at path leads to by relation."""
         in_graph = self.practice.reading.in_graph

@@ -42,11 +42,11 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 
 class SpecNotRead(LookupError):
-    """A spec file written for a new spec gave the knowledge graph no spec when it was read: it is not on disk, or holds
-    nothing the reading reads as a spec."""
+    """A spec file written for a new spec gave the knowledge graph no spec when it was read: it is not on disk, or
+    cannot be read there."""
 
     def __init__(self, file: str) -> None:
-        super().__init__(f"the spec file {file} was written, but no spec was read from it")
+        super().__init__(f"no spec could be read from {file}, the file written for a new spec")
         self.file = file
 
 
@@ -188,7 +188,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         """The spec the new file at relative holds, read into the graph as a read of the file records it; its node. The
         file is read from disk, so the writes a batch of edits holds are written first: graph.batch held the new file's
         until its last edit, nothing was read, and spec.new_spec answered a bare StopIteration (card 000a78a7ea66).
-        Refused when the file holds no spec the reading reads (*SpecNotRead*)."""
+        Refused when the file cannot be read (*SpecNotRead*)."""
         self.graph.file_texts.write_held()
         file = Path(self.in_graph.source_root) / relative
         with schema_sync_paused():
