@@ -24,6 +24,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownOoadClass  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonClass  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -86,12 +87,13 @@ class _Shop:
             self.server.answer(f"ooad-class.{operation}", call)
         WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
-    def replayed(self, operation: str, member: str, **arguments: str) -> None:
+    def replayed(self, operation: str, member: str, file: str = _MODEL, **arguments: str) -> None:
         """Keep operation's edit of member, or of the class when none, in the Change Log with no format having written
         it, then synch the graph."""
-        kind = f"{MarkdownOoadClass.__module__}.{MarkdownOoadClass.__qualname__}"
+        node_class = PythonClass if file == _CODE else MarkdownOoadClass
+        kind = f"{node_class.__module__}.{node_class.__qualname__}"
         said = {**({"member": f"{_LEDGER}/{member}"} if member else {}), **arguments}
-        self.graph.changes.append(NodeChange(kind, _LEDGER, _MODEL, operation, said, node_name="Ledger", practice="clean_engineering", named_before={"member": member} if member else {}))
+        self.graph.changes.append(NodeChange(kind, _LEDGER, file, operation, said, node_name="Ledger", practice="clean_engineering", named_before={"member": member} if member else {}))
         self.graph.synch(ToolCall({}, self.root))
 
     def waiting(self) -> list[tuple[str, str]]:
@@ -253,6 +255,16 @@ with description("a member edit replayed from the Change Log") as self:
 
         with it("should leave the code as it was"):
             expect(self.shop.text(_CODE)).to(equal(_CODE_TEXT))
+
+    with context("that moved the class to a file that declares it now"):
+        with before.all:
+            self.shop = _Shop()
+            (self.shop.root / _CODE).rename(self.shop.root / "shop/books.py")
+            self.shop.graph.synch(ToolCall({}, self.shop.root))
+            self.shop.replayed("move_to", "", file=_CODE, to="shop/books.py")
+
+        with it("should leave no change waiting for a format, and the file as it was"):
+            expect((self.shop.waiting(), self.shop.failures.told, self.shop.text("shop/books.py"))).to(equal(([], [], _CODE_TEXT)))
 
 
 def _held(lines: list[str], operation: str, member: str, **arguments: str) -> bool:

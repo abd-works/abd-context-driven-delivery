@@ -84,7 +84,7 @@ class CodeNames:
         on on_lines alone, the lines the graph says name the class."""
         imported = self._imported_from(files)
         places = {each.place for each in imported if each.name == old and each.place is not None}
-        places |= self._through_modules(old, files)
+        places |= self.through_modules(old, files)
         if self._brings_in(old, imported) or (self._is_one_of(files) and not self._binds(old)):
             places |= self._uses(old)
         elif not self._binds(old):
@@ -135,7 +135,7 @@ class CodeNames:
         """Whether the name found is an object's key, `{ Ledger: 1 }`, which names no class."""
         return _KEYED.match(self._code, found.end()) is not None and self._code[: found.start()].rstrip().endswith(("{", ","))
 
-    def _through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
+    def through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
         """Where the code reaches the class name through a module of files it imports whole, `ns.Ledger`."""
         spaces = [_NAMESPACE.search(each.group(2)) for each in self._statements() if self._reads_from(each, files)]
         return {place for space in spaces if space for place in self._found(rf"(?<![\w$.]){re.escape(space.group(1))}\.(?P<at>{re.escape(name)})(?![\w$])", "at")}

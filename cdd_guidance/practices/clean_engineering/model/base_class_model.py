@@ -1247,12 +1247,12 @@ class OoadClass(OoadNode):
         (*ClassMove*): its declaration, decorators and body as they stand, at the end of that file, after the imports its
         lines read; each file that imported it from its old module imports it from the new one, as do the lines left
         where it was, and a file left declaring nothing is removed; its card goes to the model document that describes
-        the new folder, when its own does not; and the knowledge graph reads every file written again. Which files
-        import it is found by the graph's edges to it and its members: a file that imports it and never uses it is not
-        changed. What it reads of its old file is imported, as are that file's own names it reads. A move to the file
+        the new folder, when its own does not; and the knowledge graph reads every file written again. An
+        import of it under ``if TYPE_CHECKING:`` or in a function is changed too, in specs as in other code. What it reads of its old file is imported, as are that file's own names it reads. A move to the file
         it is in changes nothing, as a replay of the move finds it. Refused before any line is written: a class no code
         declares, code whose language writes no import yet, a file of another language, a folder not there, a file
-        declaring a class of its name, and a card no model document above the new file would hold (*ClassNotMovable*).
+        declaring a class of its name, a card no model document above the new file would hold, a file that names its
+        module in front of it, `ledger.Ledger`, and files that would each load the other first (*ClassNotMovable*).
         Its drawings are not drawn again yet."""
         move = ClassMove(self, to).checked()
         if move.changes_nothing:

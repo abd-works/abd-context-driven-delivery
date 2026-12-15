@@ -422,9 +422,9 @@ class CodeClass(OoadClass):
         writes imports; as they are in a language whose code writes no import yet."""
         return list(lines)
 
-    def loads(self, root: Path) -> PythonLoads | None:
+    def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads | None:
         """The files of the project at root a file of its language loads as it is imported, which an import put in must
-        not bring back to the file it is put in; none in a language whose code writes no import yet."""
+        not bring back to the file it is put in, those of written as the lines given say; none in a language whose code writes no import yet."""
         return None
 
     def import_module_of(self, file: str) -> str:

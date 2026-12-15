@@ -247,9 +247,9 @@ class PythonClass(CodeClass):
             lines = PythonImports(lines, file).with_import(module, name)
         return list(lines)
 
-    def loads(self, root: Path) -> PythonLoads:
-        """The files of the project at root a Python file loads as it is imported."""
-        return PythonLoads(root)
+    def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads:
+        """The files of the project at root a Python file loads as it is imported, those of written as their lines say."""
+        return PythonLoads(root, written)
 
     def import_module_of(self, file: str) -> str:
         """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``)."""

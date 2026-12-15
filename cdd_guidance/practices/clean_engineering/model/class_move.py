@@ -14,6 +14,7 @@ from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+    from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
     from harness.graph.graph import Node
 
 # The kind of node the graph holds a class of the code as.
@@ -49,7 +50,9 @@ class ClassMove:
         """This move, once nothing refuses it before a line is written (*ClassNotMovable*): a class no code declares, or
         declared in a language whose code writes no import yet; a file of another language, a folder not there, and a
         file declaring a class of its name already; and a class with a card that no model document above the new file
-        would describe. A move to the file it is declared in changes nothing (``changes_nothing``)."""
+        would describe; a file that reaches it through its module, which no import names it in; a file it is moved to that
+        reads it as it loads, before its declaration there; and a move that leaves two files each loading the other
+        first. A move to the file it is declared in changes nothing (``changes_nothing``)."""
         if self._place is None:
             raise ClassNotMovable(self._class, self._to, "no code declares it, so there is no declaration to move")
         if self._written.file_imports([], "") is None:
@@ -65,7 +68,41 @@ class ClassMove:
             raise ClassNotMovable(self._class, self._to, f"{target} declares a class of its name already")
         if self._card is not None and self._card_goes and self._document_of(target) is None:
             raise ClassNotMovable(self._class, self._to, f"its card is in {self._card.file}, and no model document describes {PurePosixPath(target).parent}")
+        self._refused_if_unreachable()
         return self
+
+    def _refused_if_unreachable(self) -> None:
+        """Refuse a move that would leave a file reading the class where it is no more, or a file that cannot load."""
+        source, target, name = self._place.file, self.target, self._class.name
+        reached = {file: sorted({place.line for place in self._class.references.names_in(self._root / file).through_modules(name, {source})}) for file in (*self._importers(source, target), target) if self._is_there(file)}
+        through = [f"{file} line {', '.join(map(str, lines))}" for file, lines in reached.items() if lines]
+        if through:
+            raise ClassNotMovable(self._class, self._to, f"its module is named in front of it in {'; '.join(through)}; import the class by its name there first")
+        if self._is_there(target) and self._written.file_imports(self._held(target), target).needs_as_it_loads(name):
+            raise ClassNotMovable(self._class, self._to, f"{target} reads it as it loads, before the end of the file, where its declaration goes")
+        after = self._files_after()
+        before, then = self._written.loads(self._root), self._written.loads(self._root, after)
+        for file in after:
+            ring = then.way(target, file) if file != target else []
+            if ring and self._loads_target(file, after[file]) and not (file != source and before.way(source, file)):
+                raise ClassNotMovable(self._class, self._to, f"{file} would import it from {target}, which loads {file} ({', '.join(ring)}), so neither file would load")
+
+    def _loads_target(self, file: str, lines: list[str]) -> bool:
+        """Whether file, of lines, imports the class from its new file as it loads."""
+        return f"{self._written.import_module_of(self.target)}.{self._class.name}" in self._written.file_imports(lines, file).modules_loaded()
+
+    def _files_after(self) -> dict[str, list[str]]:
+        """The lines the move leaves in each code file it writes, before any is written."""
+        source, target = self._place.file, self.target
+        old, new = self._written.import_module_of(source), self._written.import_module_of(target)
+        held, block = self._held(source), list(self._written.span_lines_read(self._texts, self._place).text)
+        at = next((at for at in range(len(held)) if held[at: at + len(block)] == block), 0)
+        needed = self._written.file_imports(held, source).lines_read_by(block, old, self._class.name)
+        return {
+            source: self._source_lines([*held[:at], *held[at + len(block):]], source, new),
+            target: self._target_lines(target, old, block, needed),
+            **{file: self._written.file_imports(self._held(file), file).with_name_moved(self._class.name, old, new) for file in self._importers(source, target)},
+        }
 
     @property
     def target(self) -> str:
@@ -102,8 +139,10 @@ class ClassMove:
         held = self._held(source)
         needed = self._written.file_imports(held, source).lines_read_by(block, old, self._class.name)
         lines.taken_out_apart()
-        self._source_left(source, new)
-        self._target_written(target, block, needed)
+        left = self._held(source)
+        if (kept := self._source_lines(left, source, new)) != left:
+            self._write(source, kept)
+        self._write(target, self._target_lines(target, old, block, needed))
         written = [source, target, *(file for file in importers if self._import_moved(file, old, new)), *self._card_moved(target)]
         self._texts.write_held()
         self._removed_if_empty(source)
@@ -127,27 +166,32 @@ class ClassMove:
         ending = self._texts.new_line(self._root / file) if (self._root / file).is_file() else "\n"
         self._texts.write(self._root / file, [f"{line}{ending}" for line in lines])
 
-    def _source_left(self, source: str, new: str) -> None:
-        """Import the class from new in the file it left, when the file still reads it."""
-        imports = self._written.file_imports(self._held(source), source)
-        if imports.reads(self._class.name):
-            self._write(source, imports.with_import(new, self._class.name))
+    def _is_there(self, file: str) -> bool:
+        return (self._root / file).is_file()
 
-    def _target_written(self, target: str, block: list[str], needed: list[str]) -> None:
-        """Write block at the end of target, two blank lines above it, and the imports it needs among target's own."""
-        held = self._held(target) if (self._root / target).is_file() else []
+    def _source_lines(self, held: list[str], source: str, new: str) -> list[str]:
+        """held, the lines of the file the class left, with the class imported from new when the file still reads it."""
+        imports = self._written.file_imports(held, source)
+        return imports.with_import(new, self._class.name) if imports.reads(self._class.name) else held
+
+    def _target_lines(self, target: str, old: str, block: list[str], needed: ReadImports) -> list[str]:
+        """The lines of target with block at their end, two blank lines above it, the imports it needs among target's
+        own, and the class imported from old no more."""
+        held = self._written.file_imports(self._held(target), target).with_name_moved(self._class.name, old, "") if self._is_there(target) else []
         while held and not held[-1].strip():
             held.pop()
         if held:
-            self._write(target, self._written.file_imports([*held, "", "", *block], target).with_lines(needed))
-            return
-        future = [line for line in needed if line.startswith("from __future__")]
-        rest = [line for line in needed if line not in future]
-        self._write(target, [*future, *([""] if future and rest else []), *rest, *(["", ""] if needed else []), *block])
+            lines = self._written.file_imports([*held, "", "", *block], target).with_lines(needed.lines)
+        else:
+            future = [line for line in needed.lines if line.startswith("from __future__")]
+            rest = [line for line in needed.lines if line not in future]
+            lines = [*future, *([""] if future and rest else []), *rest, *(["", ""] if needed.lines else []), *block]
+        return self._written.file_imports(lines, target).with_type_lines(needed.type_lines)
 
     def _importers(self, source: str, target: str) -> list[str]:
-        """Each other code file of the class's language with a line naming the class or one of its members, as the
-        graph's edges to them keep the lines (``named_on``), every practice's: those that may import it."""
+        """Each other code file of the class's language that may import it: those the reads of the code and the specs
+        keep an import of it from (*ClassReferences* ``importing_files``), and those with a line naming the class or one
+        of its members, as the graph's edges to them keep the lines (``named_on``), every practice's."""
         named, pending = set(), [self._node]
         edges = self._class.persisted_on.edges
         while pending:
@@ -156,7 +200,7 @@ class ClassMove:
                 named.add(id(each))
                 pending.extend(edges.direct_children(each))
         suffix = PurePosixPath(source).suffix
-        files: set[str] = set()
+        files = {file.relative_to(self._root).as_posix() for file in self._class.references.importing_files()}
         for practice in self._class.persisted_on.practices.opened.values():
             for edge in practice.reading.in_graph.edge_index.of():
                 parent = edge.parent

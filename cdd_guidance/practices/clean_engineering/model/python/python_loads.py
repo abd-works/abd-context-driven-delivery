@@ -11,10 +11,12 @@ from cdd_guidance.practices.clean_engineering.model.python.python_imports import
 
 class PythonLoads:
     """The files of the project at root a Python file loads when it is imported: those its imports name outside a
-    function and outside ``if TYPE_CHECKING:``, and the ``__init__.py`` of each package they are in."""
+    function and outside ``if TYPE_CHECKING:``, and the ``__init__.py`` of each package they are in. A file of written,
+    by its path from the project, is read as the lines given for it, as an edit not made yet will leave it."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, written: dict[str, list[str]] | None = None) -> None:
         self._root = root
+        self._written = written or {}
 
     def way(self, file: str, to: str) -> list[str]:
         """The files from file to to, each by its path from the project, each loading the next; none when importing
@@ -41,9 +43,14 @@ class PythonLoads:
         return files
 
     def _loaded_by(self, file: str, under_way: set[str]) -> Iterator[str]:
-        lines = (self._root / file).read_text(encoding="utf-8-sig").splitlines()
+        lines = self._written.get(file)
+        if lines is None:
+            lines = (self._root / file).read_text(encoding="utf-8-sig").splitlines()
         for module in PythonImports(lines, file).modules_loaded():
             path = PurePosixPath(*module.split("."))
             packages = [f"{package}/__init__.py" for package in reversed(path.parents) if package.parts]
-            yield from (each for each in packages if each not in under_way and (self._root / each).is_file())
-            yield from (each for each in (f"{path}.py", f"{path}/__init__.py") if (self._root / each).is_file())
+            yield from (each for each in packages if each not in under_way and self._is_there(each))
+            yield from (each for each in (f"{path}.py", f"{path}/__init__.py") if self._is_there(each))
+
+    def _is_there(self, file: str) -> bool:
+        return file in self._written or (self._root / file).is_file()

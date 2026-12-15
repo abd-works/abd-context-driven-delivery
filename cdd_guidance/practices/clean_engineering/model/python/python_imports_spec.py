@@ -11,6 +11,13 @@ _IMPORTING = ["import threading", "", "from harness.graph.file_lines import long
 # A file of the module shop.report importing two classes of shop.ledger, one of them by another name, as a relative import.
 _RELATIVE = ["from .ledger import Journal as Book, Ledger", "", "", "def pages_of(book: Book, ledger: Ledger) -> int:", "    return book.pages"]
 
+# A file importing one class under its type checks and in two functions, one of them as the function's only line.
+_IMPORTED_THRICE = [
+    "from typing import TYPE_CHECKING, Optional", "", "if TYPE_CHECKING:", "    from shop.ledger import Ledger", "", "",
+    "def opened() -> Ledger:", "    from shop.ledger import Ledger", "", "    return Ledger()", "", "",
+    "def loaded() -> None:", "    from shop.ledger import Ledger",
+]
+
 
 with description("an import put in a Python file"):
     with context("that has no import yet"):
@@ -43,3 +50,25 @@ with description("the import of a class moved to another module"):
         expect(PythonImports(_RELATIVE, "shop/report.py").with_name_moved("Journal", "shop.ledger", "shop.journal")[:2]).to(
             equal(["from .ledger import Ledger", "from shop.journal import Journal as Book"])
         )
+
+    with it("should import it from the new module in every place the file imports it, its type checks and functions too"):
+        expect(PythonImports(_IMPORTED_THRICE, "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")).to(
+            equal([line.replace("shop.ledger import Ledger", "desk.ledger import Ledger") for line in _IMPORTED_THRICE])
+        )
+
+    with it("should import it beside a star import of the old module, which no longer gives it"):
+        expect(PythonImports(["from shop.ledger import *", "", "kept = Ledger()"], "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:2]).to(
+            equal(["from shop.ledger import *", "from desk.ledger import Ledger"])
+        )
+
+
+with description("the imports a class moved to another module reads"):
+    with it("should part those its old file writes for type checks alone"):
+        read = PythonImports(_IMPORTED_THRICE, "shop/report.py").lines_read_by(["def pages_of(ledger: 'Ledger') -> Optional[int]: ..."], "shop.report", "Report")
+        expect(read).to(equal((["from typing import Optional"], ["from shop.ledger import Ledger"])))
+
+    with it("should go under the type checks of the new file, which are written when it has none"):
+        written = PythonImports(["import threading", "", "", "class Till:", "    pass"], "till/till.py").with_type_lines(["from shop.ledger import Ledger", "from desk.desk import Desk"])
+        expect(written).to(equal(
+            ["import threading", "", "from typing import TYPE_CHECKING", "", "if TYPE_CHECKING:", "    from shop.ledger import Ledger", "    from desk.desk import Desk", "", "", "class Till:", "    pass"]
+        ))

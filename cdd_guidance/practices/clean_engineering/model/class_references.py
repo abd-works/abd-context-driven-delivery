@@ -102,7 +102,7 @@ class ClassReferences:
         declared = self._declared_in(format)
         importers, passing = self._importers(old, declared, named) if declared is not None else ([], set())
         files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else [])])
-        return {file: self._names(file).class_renamed(old, new, passing, named.get(file, ())) for file in files}
+        return {file: self.names_in(file).class_renamed(old, new, passing, named.get(file, ())) for file in files}
 
     def _declared_in(self, format: str) -> str | None:
         """The file of format's code that declares the class, by its path from the project; none when none does."""
@@ -133,7 +133,7 @@ class ClassReferences:
             imported = asked.pop()
             for file in [file for file, sources in waiting.items() if imported in sources and file != declared]:
                 importers.append(file)
-                if file not in passing and self._names(self._root / file).passes_on(old, {imported}):
+                if file not in passing and self.names_in(self._root / file).passes_on(old, {imported}):
                     passing.add(file)
                     asked.append(file)
         return sorted(set(importers)), passing
@@ -182,7 +182,7 @@ class ClassReferences:
                     continue
                 file = self._root / source.file
                 if file not in names:
-                    names[file] = self._names(file).members_named(member.name)
+                    names[file] = self.names_in(file).members_named(member.name)
                 found.setdefault(file, set()).update(self._named_by(edge, member, names[file]))
         for read in (self._outside_declared, self._arguments_naming):
             for file, places in read(member).items():
@@ -194,8 +194,8 @@ class ClassReferences:
         file (*CodeScopes*): of each file that imports the class, and each a node of another practice reaches the class
         or a member of it from, such as a spec's observation, whose link keeps no line."""
         found: dict[Path, set[CodePlace]] = {}
-        for file in self._linked_files() | self._importing_files() if self._code_index is not None else ():
-            named = self._names(file).members_named(member.name)
+        for file in self._linked_files() | self.importing_files() if self._code_index is not None else ():
+            named = self.names_in(file).members_named(member.name)
             if named:
                 scopes = self._scopes(file)
                 found[file] = {place for place in named if scopes.holds(place.line) and place in scopes.around(place.line).places_of(member)}
@@ -224,7 +224,7 @@ class ClassReferences:
         for built in (declaring, *index.subclasses_of(declaring)):
             importers, passing = self._importers(built.name, built.source.file, {})
             for file in {built.source.file, *importers}:
-                names = self._names(self._root / file)
+                names = self.names_in(self._root / file)
                 found.setdefault(self._root / file, set()).update(names.arguments_building(built.name, passing, member.name, self._is_constructed(built)))
                 copied.setdefault(self._root / file, set()).update(names.copies_giving(member.name))
         for file, copies in copied.items():
@@ -263,7 +263,7 @@ class ClassReferences:
 
     ## the files that may name a member
 
-    def _importing_files(self) -> set[Path]:
+    def importing_files(self) -> set[Path]:
         """Each file that imports the class, or one passing it on, from a file of its languages that declares it."""
         declared = [self._places[format].file for format in self.code_formats]
         return {self._root / importer for file in declared for importer in self._importers(self._node.name, file, {})[0]}
@@ -327,7 +327,7 @@ class ClassReferences:
 
     ## the files written and read again
 
-    def _names(self, file: Path) -> CodeNames:
+    def names_in(self, file: Path) -> CodeNames:
         """The names file's code writes, as its language reads them."""
         from cdd_guidance.practices.clean_engineering.model.python.python_names import PythonNames
 

@@ -34,7 +34,7 @@ class PythonNames(CodeNames):
         imported = {each.local for each in self._imported_from(files) if each.name == class_name}
         starred = any(each.name == "*" for each in self._imported_from(files))
         called = imported | ({class_name} if starred or (self._is_one_of(files) and not self._binds(class_name)) else set())
-        reached = self._through_modules(class_name, files)
+        reached = self.through_modules(class_name, files)
 
         def is_class(named: ast.expr) -> bool:
             return (isinstance(named, ast.Name) and named.id in called) or (isinstance(named, ast.Attribute) and self._end_named(named) in reached)
@@ -97,7 +97,7 @@ class PythonNames(CodeNames):
         written = re.compile(rf"(?<![\w.]){re.escape(name)}(?!\w)")
         return named | {place for text in self._names_as_text() for place in self._in_text(text, written)}
 
-    def _through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
+    def through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
         modules = dict(self._modules())
         found = {}
         for node in self._nodes:

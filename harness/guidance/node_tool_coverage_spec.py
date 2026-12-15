@@ -27,6 +27,7 @@ shelf:
   visits?: [reader]
   holds?: [reader]
   sections?: [room]
+  belongsTo: library
 
 book:
   fidelity: plan
@@ -60,7 +61,7 @@ class Shelf(_LibraryNode):
     editable_fields = {"colour": str}
     editable_links = {"recommends": WrittenLinks("recommends", "recommended_keys")}
     part_types = ("book",)
-    fact_tools = {"book.title": "retitle_book", "holds": "add_hold"}
+    fact_tools = {"book.title": "retitle_book", "holds": "add_hold", "belongsTo": "send_to"}
     facts_not_edited = {"shelvedBy": "derived: read from the rota"}
 
     @agent_tool
@@ -77,6 +78,11 @@ class Shelf(_LibraryNode):
     def move_before(self, other: str) -> str:
         """Move the shelf before another."""
         return other
+
+    @agent_tool
+    def send_to(self, library: str) -> str:
+        """Send the shelf to another library."""
+        return library
 
     @agent_tool
     def edit_field(self, field: str, text: str) -> str:
@@ -203,6 +209,11 @@ with description("the node tool coverage of a practice") as self:
         with it("should ask for a child's add, its move and its removal apart"):
             for tool, edit in {"new_book": "added", "move_book_to": "moved", "remove_book": "removed"}.items():
                 expect(_missing_without(tool, "book.belongsTo")).to(equal([f"book.belongsTo {edit} on Shelf"]))
+
+    with context("whose node class names the tool that moves a node under another parent"):
+        with it("should find the move covered by that tool, and ask for it once the tool is gone"):
+            moved = "shelf.belongsTo moved on Shelf"
+            expect((moved in _missing(), moved in _missing_without("send_to", "shelf.belongsTo"))).to(equal((False, True)))
 
     with context("whose node class has no tool for a relation"):
         with it("should ask for each edit of a link, of the node class that lacks it"):

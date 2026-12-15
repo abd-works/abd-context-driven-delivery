@@ -6,7 +6,7 @@ read of the files then gives (card fd950eebb615)."""
 from mamba import description, context, it, before
 from expects import equal, expect
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, Fact, FactsEdited, ShopOnGraph, refusal_of
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph, refusal_of, refused_with
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 
@@ -29,6 +29,19 @@ MOVES = (
          {LEDGER: "class Ledger", SHOP_CARD: "## Ledger"}),
 )
 
+# A spec and a package that import a class, one that never uses it, and a file the class is moved to that imports it.
+_REPORT_SPEC, _PACKAGE, _AUDIT = "desk/report_spec.py", "shop/__init__.py", "desk/audit.py"
+_IMPORTED = {
+    **_FILES,
+    _REPORT_SPEC: "from mamba import description, it\n\nfrom shop.ledger import Ledger\n\nwith description(\"a ledger\"):\n    with it(\"should open\"):\n        assert Ledger([]).total == 0\n",
+    _PACKAGE: "from shop.ledger import Ledger\n",
+    _AUDIT: "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.ledger import Ledger\n\n\ndef audited(ledger: \"Ledger\") -> int:\n    return ledger.total\n",
+}
+MOVED_TOGETHER = (
+    Fact("a class a spec, its package and its new file import", _LEDGER, "move_to", {"to": _AUDIT},
+         {_REPORT_SPEC: "from desk.audit import Ledger\n", _PACKAGE: "from desk.audit import Ledger\n", LEDGER: "from desk.audit import Ledger\n", _AUDIT: "    return ledger.total\n\n\nclass Ledger:\n"},
+         {_AUDIT: "import Ledger"}),
+)
 
 with description("a class moved to another file"):
     with context("each moved by its tool, named by the class's card"):
@@ -50,6 +63,46 @@ with description("a class moved to another file"):
 
         with it("should leave the graph holding what a read of the files gives"):
             expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+    with context("that specs, its package and the file it goes to import"):
+        with before.all:
+            self.edited = FactsEdited(MOVED_TOGETHER, {"shop": LEDGER}, _IMPORTED)
+
+        with it("should be imported from its new file by each, and by its new file no more"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+    with context("that is the only one its file declares"):
+        with before.all:
+            shop = ShopOnGraph({**_FILES, "till/coin.py": '"""A coin."""\n\nimport enum\n\n\nclass Coin:\n    pass\n'})
+            shop.edited(OoadClass, "till/coin", "till/coin.py", "move_to", {"to": "desk/coin.py"})
+            self.left = [file for file in ("till/coin.py", "desk/coin.py") if (shop.root / file).is_file()]
+            shop.removed()
+
+        with it("should leave no file behind"):
+            expect(self.left).to(equal(["desk/coin.py"]))
+
+    with context("that another file could no longer reach, or that would stop a file from loading"):
+        with before.all:
+            through = {**_FILES, "desk/through.py": "from shop import ledger\n\n\ndef opened() -> None:\n    return ledger.Ledger.empty()\n"}
+            held = {**_FILES, "desk/audit.py": "from shop.ledger import Ledger\n\n\nclass Audit(Ledger):\n    pass\n"}
+            ring = {**_FILES, LEDGER: FILES[LEDGER].replace('        return Ledger([])\n', '        return Ledger([audit(None)])\n')}
+            self.refused = [
+                refused_with("move_to", _LEDGER, LEDGER, through, to="desk"),
+                refused_with("move_to", _LEDGER, LEDGER, held, to=_AUDIT),
+                refused_with("move_to", _LEDGER, LEDGER, ring, to="desk"),
+                refused_with("move_to", "till/safe", TILL_CARD, {**_FILES, TILL_CARD: f"{FILES[TILL_CARD]}\n## Safe\n\n------\n+ code: string\n----\n"}, to="desk"),
+            ]
+
+        with it("should be refused, saying why, with every file as it was"):
+            expect([(str(refused), is_as_it_was) for refused, is_as_it_was in self.refused]).to(equal([
+                ("Ledger cannot be moved to desk: its module is named in front of it in desk/through.py line 5; import the class by its name there first", True),
+                ("Ledger cannot be moved to desk/audit.py: desk/audit.py reads it as it loads, before the end of the file, where its declaration goes", True),
+                ("Ledger cannot be moved to desk: shop/ledger.py would import it from desk/ledger.py, which loads shop/ledger.py (desk/ledger.py, shop/ledger.py), so neither file would load", True),
+                ("Safe cannot be moved to desk: no code declares it, so there is no declaration to move", True),
+            ]))
 
     with context("that cannot be moved there"):
         with before.all:
