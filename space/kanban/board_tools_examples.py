@@ -275,7 +275,7 @@ class ProjectTools:
 
     def call_from_chat(self, tool: str, **arguments):
         """tool's answer to a call as a chat's page sends it, which the cdd server answers: a graph build it asks for
-        runs in a worker process, and a read the graph can put off is put off until it has answered."""
+        is for a chat's call, and a read the graph can put off is put off until it has answered."""
         call = ToolCall(arguments, self.root.resolve(), ToolRequest(tool=tool, answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             result = self.server.answer(tool, call)

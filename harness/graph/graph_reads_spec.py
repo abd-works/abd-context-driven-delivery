@@ -712,7 +712,6 @@ with description("a graph opened from the graph saved for its folder, as a warm 
         self.settles: list[str] = []
         patches = [
             patch.object(SETTLED_HEAP, "settle", lambda: self.settles.append("whole")),
-            patch.object(SETTLED_HEAP, "settle_new", lambda: self.settles.append("new")),
             patch.object(SETTLED_HEAP, "settle_held", lambda: self.settles.append("held")),
             patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
         ]

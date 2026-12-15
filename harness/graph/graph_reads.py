@@ -1164,15 +1164,11 @@ class GraphReads:
         from finding its nodes to changing them, in such a block: the first story call after a restart, whose own
         thread read again a story test changed since, found the story with none of its scenarios, and was told the story
         is on no story map (card a8f3f31312ab). The read of the rest after the practices read first (*ViewsFirst*)
-        lets the reads go beside the views, so the block waits for no read but one of the whole working copy before
-        any view: an edit of a story
-        or a screen, naming its practice among practices, the keys of the practices whose nodes the block reads or
-        changes, is made on the practices read first, whose node it found once the graph held them, and the read of the
-        rest reads its file again once its answer is taken (``_changed_since_read_again``), where it waited about 150 s
-        for the rest on this repository (card 959d64528f45). A block naming another practice, or none, waits for the
-        rest holding neither the turn nor the reads (``_rest_waited_for_holding_nothing``), so the edits that need not
-        wait are made meanwhile: a batch naming Clean Engineering looked its node up on a graph holding none. Only a
-        block inside one that holds the turn already waits holding it, with the reads let go
+        holds the graph's reads for its whole read, as every build in this process does, so an edit of a story or a
+        screen, even of a practice read first, waits for the rest of a first whole read. A block waits holding neither the
+        turn nor the reads (``_rest_waited_for_holding_nothing``), so the edits ahead of it are made meanwhile: a batch
+        naming Clean Engineering looked its node up on a graph holding none. Only a block inside one that holds the
+        turn already waits holding it, with the reads let go
         (``_rest_waited_for_unless_shown``). A thread that holds the reads already, as an after-edit
         check does, waits for no turn: no edit is being made while it holds them, and an edit waiting for them may have
         the turn; naming no practice, it goes on as the block that took them decided."""

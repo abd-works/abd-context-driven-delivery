@@ -84,7 +84,7 @@ class ViewsFirst:
 
     def wait(self, practices: list[str] | None = None) -> None:
         """Wait until the graph holds the practices keyed practices, when all were read first, else until the rest is
-        read; at once when no read is under way. The wait holds no interpreter, so the slow-call watch counts it as
+        read; at once when no read is under way. The wait holds no interpreter, so the server watch counts it as
         waiting."""
         if not self.under_way:
             return

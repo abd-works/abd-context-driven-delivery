@@ -119,7 +119,7 @@ class GraphDocument(TypedDict, total=False):
 
 
 class PracticeChangesRecord(TypedDict):
-    """How one practice changed in a build, as a worker writes it for the server."""
+    """How one practice changed in a build."""
 
     dropped_nodes: list[str]
     nodes: list[NodeRecord]
@@ -435,7 +435,7 @@ class SavedGraph:
 
     def keeping_rendered(self, kept: SavedStamps | None) -> SavedGraph:
         """This saved graph as written over a file holding kept, its render stamps: kept as they are when this graph says
-        nothing of them, as a kept worker's graph, which stamped no drawing, saves it (card 264a2f807953); else its own
+        nothing of them, as a graph that stamped no drawing saves it (card 264a2f807953); else its own
         put over them (``SavedStamps.over``), so a graph that stamped a drawing before it restored the saved stamps
         keeps every other drawing's (card 24d58cf0409a); either way without the stamp of a drawing gone from disk
         (``SavedStamps.standing``, card 8ccf373dd0e5)."""
@@ -766,7 +766,7 @@ class SavedGraphRecords:
     """A graph file read a record at a time into what takes its records (*SavedRecordsTaker*): each practice's nodes,
     edges and violations are handed on as each is read from disk, a piece at a time (``JsonPartsRead.of_file``), and
     let go of once taken, so the read holds no more than the record it is on beside what takes them. Main's graph of
-    247 MB read whole, then restored, held 1.3 GB of private bytes at the peak of every server and worker start (card
+    247 MB read whole, then restored, held 1.3 GB of private bytes at the peak of every server start (card
     b9425cd866d9). What it answers is what the file says of itself, its practices with their roots and no records."""
 
     # Which of a practice's arrays hands its records to which of the taker's operations.
@@ -830,7 +830,7 @@ class SavedGraphFile:
     """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for.
     One holder at a time reads or writes it, in any process (``JsonFile.held``): Windows refuses the swap of a new
     graph.json while another process reads the old one, and a file of a hundred megabytes takes seconds to read, so two
-    servers' workers building one session's graph at once had the swap refused (GitHub #194)."""
+    servers building one session's graph at once had the swap refused (GitHub #194)."""
 
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
@@ -842,8 +842,7 @@ class SavedGraphFile:
         # The file as this object last read or wrote it: its time and size then, its practices and its log position.
         self._held: GraphFileWritten | None = None
         # The render stamps the file held then, none when it held none: what a save puts its own stamps over while the
-        # file is as this object left it (``save``). A kept worker's save keeps them too, so a note that another process
-        # wrote the file leaves them as they are (``written_elsewhere``).
+        # file is as this object left it (``save``). A save that stamped none keeps them too.
         self._rendered: SavedStamps | None = None
 
     def read(self) -> SavedGraph:
@@ -968,7 +967,7 @@ class SavedGraphFile:
         while another holder reads or writes the file, then refuses (*JsonFileBusy*). The document is written a part at
         a time, giving way between parts on a run in the background (*JsonParts*): one ``json.dumps`` of it held every
         call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217). A save that says nothing of
-        the render stamps, as a kept worker's, keeps those the file holds, never writing none over them (card
+        the render stamps, as a graph that stamped none does, keeps those the file holds, never writing none over them (card
         264a2f807953); one whose stamps are not every stamp its graph keeps puts them over the file's (card 24d58cf0409a)."""
         with self._file.held():
             merged = self._merged(saved)
@@ -1015,49 +1014,6 @@ class SavedGraphFile:
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
-
-    @property
-    def stamp_held(self) -> tuple[int, int] | None:
-        """The file's time and size when this object last read or wrote it; none before it did."""
-        return None if self._held is None else self._held.stamp
-
-    @property
-    def held(self) -> GraphFileWritten | None:
-        """The file as this object last read or wrote it: its time and size then, the practices it held and the change
-        log position it held; none before it did."""
-        return self._held
-
-    def written_elsewhere(self, written: GraphFileWritten) -> None:
-        """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
-        built writes it: the next save here keeps the practices it holds without reading it, while the file is as that
-        save left it (card cfed10d7d049), with the render stamps it held before, which a kept worker's save keeps (card
-        264a2f807953). A note of another file says nothing of this one."""
-        if written.path != self.path:
-            return
-        self._held = written
-
-    def copied_at(self, stamp: tuple[int, int], copy: Path) -> bool:
-        """Copy the file to copy while it still holds what it held at stamp, its time and size then, while this holder
-        has the file; whether it did: not once it was written again since, is gone, or another holder keeps it past the
-        wait, as ``bytes_at`` answers none."""
-        try:
-            with self._file.held():
-                if self._stamp() != stamp:
-                    return False
-                shutil.copyfile(self.path, copy)
-                return True
-        except JsonFileBusy:
-            return False
-
-    def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
-        """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder
-        has the file; none once it was written again since, is gone, or another holder keeps it past the wait: a worker
-        sent the file as the graph it starts from then starts from the graph written into its order instead."""
-        try:
-            with self._file.held():
-                return self.path.read_bytes() if self._stamp() == stamp else None
-        except JsonFileBusy:
-            return None
 
     def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
         """The saved graph, when it holds these practices, each on the same root, and these overlays;
@@ -1142,7 +1098,7 @@ class PracticeChanges:
     @classmethod
     def from_record(cls, record: PracticeChangesRecord) -> PracticeChanges:
         """The changes record keeps, made a record at a time, giving way to the calls beside a run in the background
-        (``BACKGROUND_RUNS.through``), as a saved practice's records are: a worker's answer to a put-off read, taken
+        (``BACKGROUND_RUNS.through``), as a saved practice's records are: a put-off read's answer, taken
         on a session's put-off reads, held chats' calls while its nodes and violations were made (#219)."""
         return cls.from_fields(
             [str(node_id) for node_id in record.get("dropped_nodes") or []],
@@ -1226,44 +1182,6 @@ class EdgeOrder:
         for key in keys:
             grouped.setdefault((key[0], key[1]), []).append(key)
         return grouped
-
-
-class GraphChanges:
-    """How a build changed the graph it was given, practice by practice: what a worker answers for a refresh, so the
-    server changes the graph it holds by what the refresh changed instead of reading back the whole graph. A build
-    that changed which practices the graph holds, their roots, or its overlays has no changes to answer (``between``
-    answers none), and its whole graph is read back."""
-
-    def __init__(self, practices: dict[str, PracticeChanges]) -> None:
-        self.practices = practices
-
-    @classmethod
-    def between(cls, before: SavedGraph, after: SavedGraph) -> GraphChanges | None:
-        if set(before.practices) != set(after.practices) or before.overlays != after.overlays:
-            return None
-        if any(before.practices[key].source_root != practice.source_root for key, practice in after.practices.items()):
-            return None
-        return cls({key: PracticeChanges.between(before.practices[key], practice) for key, practice in after.practices.items()})
-
-    @classmethod
-    def from_text(cls, text: str) -> GraphChanges:
-        """The changes text holds, read a part at a time (*JsonPartsRead*), as a saved graph's are (#210)."""
-        with SETTLED_HEAP.paused_while_decoding():
-            document = JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
-        return cls({key: PracticeChanges.from_record(record) for key, record in (document.get("practices") or {}).items()})
-
-    @property
-    def text(self) -> str:
-        return json.dumps(self._document, separators=(",", ":"))
-
-    def written_at(self, file: str | Path) -> Path:
-        """Write the changes as the whole of file, each node and edge encoded on its own (*JsonParts*): the text ``text``
-        holds, without holding it."""
-        return JsonParts(self._document, _RECORDS_DEPTH).written_at(file)
-
-    @property
-    def _document(self) -> dict[str, Any]:
-        return {"practices": {key: changes.record for key, changes in self.practices.items()}}
 
 
 def _on_demand(node: Node) -> bool:

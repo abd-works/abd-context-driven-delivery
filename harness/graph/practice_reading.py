@@ -444,7 +444,7 @@ class PracticeReading:
     @property
     def folders_read(self) -> list[Path]:
         """The folders a read of this practice takes its files from, each absolute, so a session holds its own artifacts
-        and not another session's kept in the same project: those a build order names, in a graph worker; else the
+        and not another session's kept in the same project: those the graph is set to read under (``reads_under``); else the
         folders its session names for it (``PracticeGuidance.session_folders``), and those it names for each practice the
         graph reads that builds on this one's nodes, as DDD finds its building blocks among the classes Clean
         Engineering reads, so the code in DDD's folders is read. None for the whole folder, outside a session, or when

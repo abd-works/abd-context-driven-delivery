@@ -12,7 +12,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph import json_parts
 from harness.graph.json_parts import JsonParts, JsonPartsRead
-from harness.graph.saved_graph import GraphChanges, SavedGraph
+from harness.graph.saved_graph import SavedGraph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SEPARATORS = (",", ":")
@@ -127,17 +127,6 @@ with description("a JSON document written a part at a time"):
 
         with it("should leave no staged file beside it"):
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["graph.json"]))
-
-    with context("a saved graph and the changes a refresh made, as a worker writes them"):
-        with before.each:
-            self.saved = SavedGraph(["lern"], {})
-            self.changes = GraphChanges({})
-
-        with it("should write the saved graph's text"):
-            expect(self.saved.written_at(self.folder / "graph.json").read_text(encoding="utf-8")).to(equal(self.saved.text))
-
-        with it("should write the changes' text"):
-            expect(self.changes.written_at(self.folder / "changes.json").read_text(encoding="utf-8")).to(equal(self.changes.text))
 
 
 with description("a JSON document read a part at a time"):

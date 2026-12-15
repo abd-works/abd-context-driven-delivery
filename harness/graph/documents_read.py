@@ -11,8 +11,7 @@ from harness.process.texts_waiting import mark_waiting
 
 class DocumentsRead:
     """The documents a practice's reading read, each with when it was last written and its size as they were when it
-    was read. A refresh a chat's call asks for is read in a worker process, which hands this process the document's
-    nodes but not the model it read, so a reading that keeps the model of each document asks here whether a document
+    was read. A graph opened from its saved graph holds a document's nodes but not the model it read, so a reading that keeps the model of each document asks here whether a document
     was written since, and reads it again when it was."""
 
     def __init__(self) -> None:

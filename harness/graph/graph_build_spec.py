@@ -437,7 +437,6 @@ class _Settles:
     def __enter__(self) -> list[str]:
         self._patches = [
             patch.object(SETTLED_HEAP, "settle", lambda: self.made.append("whole")),
-            patch.object(SETTLED_HEAP, "settle_new", lambda: self.made.append("new")),
             patch.object(SETTLED_HEAP, "settle_held", lambda: self.made.append("held")),
             patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
         ]

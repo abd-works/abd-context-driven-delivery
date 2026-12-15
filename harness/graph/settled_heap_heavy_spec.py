@@ -37,19 +37,3 @@ with describe("the heap settled after a graph is built"):
         with it("frees the cycle at the next settle"):
             SETTLED_HEAP.settle()
             expect(self.cycle()).to(be_none)
-
-    # Issue #205: settle_new collects only what is new, so a cycle a collection kept waits for the next whole settle.
-    with describe("with a cycle made since the last settle, kept through a collection, then let go of"):
-
-        with before.each:
-            SETTLED_HEAP.settle()
-            first, second = Held(), Held()
-            first.other, second.other = second, first
-            self.cycle = weakref.ref(first)
-            gc.collect()
-            del first, second
-
-        with it("frees it at the next whole settle"):
-            SETTLED_HEAP.settle_new()
-            SETTLED_HEAP.settle()
-            expect(self.cycle()).to(be_none)

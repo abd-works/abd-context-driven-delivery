@@ -22,7 +22,6 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import Clea
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import Graph
-from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -134,15 +133,12 @@ class _WrittenAfterTheRead:
         """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
         relationships with Line as the graph saved after that refresh holds them once read back."""
         graph = self.fixture.practice.reading.graph
-        before = SavedGraph.from_graph(graph).text
-        answered = AnsweredGraph(graph)
         model = self.fixture.root / "pos/.context/pos-model.md"
         lines = "".join(f"+ {member}\n" for member in members)
         model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
         graph.refresh([str(model)])
         restored = Graph()
-        restored.practices.restore(SavedGraph.from_text(before))
-        restored.practices.take(answered.changes())
+        restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
         return _relationship_marks_of_till(restored.practices.named(self.fixture.practice.key).reading, "Line")
 
 

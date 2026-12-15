@@ -632,7 +632,7 @@ class Node:
         places the practice's whole tree first: a node write asks for facts this way, and rebuilt the tree each time
         (#203). A held node no direct edge hangs, such as an operation's parameter, goes up to the node of its file an
         edge the explorer offers leads to it from (``belongs_to``): the parent its parser gave it is no part of the graph, so
-        a node held from a saved graph or a worker's answer has none, and the tree's parent is gone once the tree lets
+        a node held from a saved graph has none, and the tree's parent is gone once the tree lets
         the node go (card 7c08e35f88b9)."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
@@ -1576,7 +1576,7 @@ class PracticeNodes:
 
     @property
     def reads_under(self) -> list[Path] | None:
-        """The folders a build order names for the practice to read under, in a graph worker, which knows no session;
+        """The folders the practice is set to read under, for a graph that knows no session;
         none where the practice asks its session (``PracticeReading.folders_read``)."""
         return self._reads_under
 
@@ -1632,9 +1632,9 @@ class PracticeNodes:
         named files, which opens the practice from its root alone, so the nodes read from the documents a practice reads
         beside the files named, such as a folder's .context model documents, are among them (card 81a03d844366); only
         those read from its files on a refresh. The others were held from before. In a
-        worker process, or in a graph opened from its saved graph, they are plain nodes holding only their saved facts,
+        graph opened from its saved graph, they are plain nodes holding only their saved facts,
         never the objects the practice parsed. A practice that builds its own nodes from another practice's builds them
-        from these, so it sees the same parsed objects whichever process built the graph, and keeps the nodes it built
+        from these, so it sees the same parsed objects however the graph was opened, and keeps the nodes it built
         before from the others."""
         scope = self.graph.scope
         if scope.edited_files is None or not self.graph.build.refreshing:
@@ -2234,7 +2234,7 @@ class PracticeRuleRun:
         not_run.run_for(set(not_run_nodes), not_run_checks)
 
     def run_rules_not_yet_run(self, rules_batch: RulesBatchNotYetRun) -> None:
-        """Leave not yet run what a check run elsewhere, as in the graph's worker, left not yet run (``check``): what runs run of it."""
+        """Leave not yet run what a check left not yet run (``check``): what runs run of it."""
         not_run = RulesNotRun(self._part.root)
         if not self._part.practice.reading.checks():
             not_run.all_run()
@@ -2262,7 +2262,7 @@ class PracticeRuleRun:
         if not not_run_nodes:
             return frozenset()
         # Found by file, not by looking up each of the tens of thousands of nodes a catch-up leaves not yet run, which took a
-        # check after an edit 0.2 s in the server and as long again in the worker (card c62eddea46ce).
+        # check after an edit 0.2 s (card c62eddea46ce).
         return frozenset(node.node_id for file in read for node in self._part.naming_lines_of(file) if node.source_file in read and node.node_id in not_run_nodes)
 
     def keep_rules_not_run(self, reach: RuleReach) -> tuple[frozenset[str], frozenset[str]]:
@@ -2391,8 +2391,7 @@ class PracticeRuleRun:
 
 class PracticeRestore:
     """What one practice takes back from saved records, which its part of the graph makes once and keeps
-    (``practice.reading.in_graph.restore``): a saved graph's practice when a graph is opened from it or holds a worker's whole
-    answer, or the changes a worker answers for a refresh. Nodes come back first, as plain nodes holding their saved
+    (``practice.reading.in_graph.restore``): a saved graph's practice when a graph is opened from it, or the changes of a refresh. Nodes come back first, as plain nodes holding their saved
     facts at the lines they were saved at; the edges and violations come back once every practice's nodes are back,
     since an edge may join another practice's node."""
 
@@ -2435,14 +2434,14 @@ class PracticeRestore:
     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
         the edges are found by their nodes: asking each of the graph's 390,000 edges whether changes named it took a
-        third of the time a check's server spent taking its worker's answer (card c62eddea46ce). An end in another
+        third of the time a check spent taking its changes (card c62eddea46ce). An end in another
         practice is found there, since an edge may join another practice's node."""
         graph = self._part.graph
         found = (self._part.node(node_id) or graph.node(node_id) for _kind, parent, child in edges for node_id in (parent, child))
         return {id(node) for node in found if node is not None}
 
     def _take(self, kept: SavedNode, counted: bool = True) -> None:
-        """Hold the node kept describes, as a saved graph or a worker's changes keep it: a plain node holding its saved
+        """Hold the node kept describes, as a saved graph or a refresh's changes keep it: a plain node holding its saved
         facts at the lines it was saved at, or, when the practice holds a node of that id, that node made what kept says
         in place, so the edges that join it stay."""
         part = self._part
@@ -2625,7 +2624,7 @@ class Graph(GraphExplorer):
     last made (``scope``, a *LoadScope* each read makes for itself), its build (``build``), the schema edges between its
     model objects (``schema_edges``), and its reads (``reads``). Its MCP operations are the one entry: its own loads and
     saves, and the explorer's queries, which *GraphExplorer* publishes under the same toolset name. The call a tool
-    answers stops here: a tool says whether its build runs apart, in a worker process, as it does for a call the cdd
+    answers stops here: a tool says whether its build is for a chat's call (``apart``), which reads the practices its views show first, as it does for a call the cdd
     server answers for a chat."""
 
     def __init__(self, practices: Iterable[PracticeGuidance] | None = None) -> None:
@@ -2866,7 +2865,7 @@ class Graph(GraphExplorer):
         made on its node and written in each format that has not written it (``synch``), and none twice. A file changed
         by hand since the graph read it is not read again here: the hand edit is told and its change waits for
         graph.synch, since the replay runs inside whichever call first loads the graph, and reading a story map's drawing
-        again reads every story in a worker, minutes on a large project, that call never answering meanwhile. While a
+        again reads every story, minutes on a large project, that call never answering meanwhile. While a
         synch is writing already, as graph.synch or a replay on another thread is, the replay writes nothing: that synch
         writes every change waiting, and two writing at once each wrote the same change (card beee8389496c). Nor while
         an edit holds the Change Log's turn: the replay would write into the writes the edit holds, and graph.synch
@@ -3428,8 +3427,7 @@ class Graph(GraphExplorer):
 
     def trim_changes_to(self, position: int) -> None:
         """Drop from the change log each change up to position, the last one a save of the graph holds, keeping every
-        change a fidelity's format has not written and every position a format holds. A save here trims it, and so does a save the graph's kept worker made that this process
-        counts as its own (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
+        change a fidelity's format has not written and every position a format holds. A save here trims it (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
         log's own lock, which nothing holds while it waits for another."""
         log = self.changes
         log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions]))
@@ -3473,6 +3471,6 @@ class Graph(GraphExplorer):
 
 
 def _builds_apart(call: ToolCall | None) -> bool:
-    """Whether a build call asks for runs apart, in a worker process: it does for a call the cdd server answers for a
-    chat, so the server keeps answering every other chat while it runs."""
+    """Whether the build a call asks for is for a chat's call (``apart``), which reads the practices its views show first: it
+    does for a call the cdd server answers for a chat. The build runs in this process, as every build does."""
     return call is not None and call.request.answers_a_chat
