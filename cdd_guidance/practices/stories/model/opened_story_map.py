@@ -1100,6 +1100,14 @@ class OpenedStoryMap(OpenedSections):
         again = [(node, place.file) for node in self._practice.reading.in_graph.nodes_at_path(path) for place in self._practice.reading.written_again_at(node, format)]
         return [*placed, *(StoryTestBlock(node, texts, format, writing, again_in=file) for node, file in again)]
 
+    def step_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
+        """The block of each step the story tests of format write under the scenario at path, and of each chained onto one."""
+        blocks, place = [], 1
+        while self.holds_at(step := f"{path}/step-{place}"):
+            blocks += [*self.story_test_blocks(step, format), *self.step_blocks_under(step, format)]
+            place += 1
+        return blocks
+
     def lines_holding(self, part: StoryNode, format: str, file: str) -> list[int]:
         """The line each block that writes part, found by the path it was read at, begins at in file, a story test of
         format; none for a part read at no path, as one just added is, or one file does not write."""

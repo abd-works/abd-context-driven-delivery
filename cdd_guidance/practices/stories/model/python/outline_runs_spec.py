@@ -32,6 +32,7 @@ def run(kind: str, shown: str) -> str:
     )
 
 
+HELPED_WHEN = '        with signed_in():\n            with when("the Person opens a drawing"):\n                self.shown = open_board("drawing")\n'
 WHITEBOARD, DRAWING, TABLE = run("whiteboard", "its cards"), run("drawing", "its cells"), run("table", "its lines")
 CLOSED = '    with scenario("Close a board"):\n        with when("the Person closes the board"):\n            close_board()\n'
 FILES = {
@@ -43,6 +44,8 @@ FILES = {
     ),
     TEST: f"{HEAD}{WHITEBOARD}\n{DRAWING}",
 }
+# The story test once a person put the When of the second row's scenario under a helper of theirs.
+HELPED = FILES[TEST].replace('        with when("the Person opens a drawing"):\n            self.shown = open_board("drawing")\n', HELPED_WHEN)
 
 
 def waiting(kind: str, path: str, name: str, **kept) -> NodeChange:
@@ -312,6 +315,34 @@ with description("an outline whose Python story test writes each row as a scenar
 
         with it("should name that scenario"):
             expect(self.project.python_failure).to(contain("Open a board by its kind | table | its lines"))
+
+    with context("with a step removed, where a helper of a person's holds that step in one row's scenario"):
+        with before.all:
+            self.project = BoardsProject({**FILES, TEST: HELPED})
+            self.project.call_from_chat("step.remove", file=SCENARIOS, read_path=f"{OUTLINE}/step-1")
+            self.at_once, self.told = self.project.text_of(TEST), self.project.sent.get("code_taken")
+            self.failure = self.project.python_failure
+            self.project.synch()
+            self.waiting = self.project.synch()
+
+        with it("should write none of the scenarios, so no synch takes another step out of the others"):
+            expect([self.at_once, self.project.text_of(TEST)]).to(equal([HELPED, HELPED]))
+
+        with it("should tell that the removal waits, and name no code as taken"):
+            expect(self.failure).to(contain("remove", "step-1", TEST))
+            expect([self.told, len(self.waiting)]).to(equal([None, 1]))
+
+    with context("with a step moved before another, where a helper of a person's holds one in one row's scenario"):
+        with before.all:
+            self.project = BoardsProject({**FILES, TEST: HELPED})
+            self.project.call_from_chat("step.move_before", file=SCENARIOS, read_path=f"{OUTLINE}/step-2", other={"file": SCENARIOS, "read_path": f"{OUTLINE}/step-1"})
+            self.texts = [self.project.text_of(TEST)]
+            for _ in range(2):
+                self.project.synch()
+                self.texts.append(self.project.text_of(TEST))
+
+        with it("should move it in none of the scenarios, and no synch moves it back and forth in the others"):
+            expect(self.texts).to(equal([HELPED] * 3))
 
     with context("that is moved before another scenario"):
         with before.all:

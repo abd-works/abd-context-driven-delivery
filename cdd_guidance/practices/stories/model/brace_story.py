@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.source_code import CodeLanguage
-from cdd_guidance.practices.stories.model.brace_spans import BraceCodeLines, BraceSpanAsRead
+from cdd_guidance.practices.stories.model.brace_spans import BraceCodeLines, BraceSpanAsRead, call_opened
 from cdd_guidance.practices.stories.model.brace_story_file import BraceStoryFile
 from cdd_guidance.practices.stories.model.code_story_map import CodeScenario, CodeStory, CodeStoryMap, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.story_file import StoryFile
@@ -36,7 +36,7 @@ class BraceSyntax(StorySyntax):
     story_mark = re.compile(r"\*\s*Story:")
     story_name_pattern = re.compile(r"\*\s*Story:\s*(?P<name>.+)")
     # A story call and the name it is made with.
-    story_call = re.compile(r"(?i)(?:shareStory|story)\(\s*(['\"])(?P<name>(?:\\.|(?!\1).)*)\1")
+    story_call = re.compile(r"(?i)(?:shareStory|story)\(\s*(?P<q>['\"])(?P<name>(?:\\.|(?!(?P=q)).)*)(?P=q)")
 
     def without_background(self, body: str) -> str:
         """The body with every background call and its callback taken out."""
@@ -120,7 +120,7 @@ class BraceStep(BraceCodeLines, Step):
         """The step its call opens, with the keyword and words it is called with; none when the span opens no step."""
         writing = adapter().writing
         opening = 1 if len(lines) > 1 and lines[1].strip().startswith(".") else 0
-        found = _SYNTAX.step_call.search(lines[opening]) if lines else None
+        found = call_opened(_SYNTAX.step_call, lines[opening:]) if lines else None
         if found is None or found.group("kw").lower() not in _STEP_CALLS:
             return None
         keyword, step_type = _STEP_CALLS[found.group("kw").lower()]
@@ -143,7 +143,7 @@ class BraceStep(BraceCodeLines, Step):
             if read.continuation != chained:
                 raise OwnLinesNotWritten(self, operation)
         elif operation == "remove" and chained:
-            read.span_as_read.unchained = True
+            read.span_as_read.unchained = (read.span_as_read.opening, len(read.span_as_read.lines) - 1)
         elif not self._taken_out(read, operation):
             raise OwnLinesNotWritten(self, operation)
 
@@ -166,7 +166,7 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         """The scenario its call opens, called as its call says, with the examples its comment lines carry; none when
         the span opens no scenario."""
         writing = adapter().writing
-        found = _SYNTAX.scenario_pattern.search(lines[0]) if lines else None
+        found = call_opened(_SYNTAX.scenario_pattern, lines) if lines else None
         if found is None:
             return None
         read = type(self)(unescaped(found.group("name")))
@@ -180,7 +180,7 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         edit puts in, moves or takes out."""
         span = read.span_as_read
         lines = span.call_rendered(_SYNTAX.scenario_pattern, span.writing.scenario_block(read, "")[0])
-        return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), 1))
+        return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), span.opened))
 
     def span_edited(self, read: "BraceScenario", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read: its name; the examples its comment lines carry, and whether it is an outline;
@@ -221,10 +221,10 @@ class BraceStory(BraceCodeLines, CodeStory):
         """The story its call opens, below the doc comment that describes it, with the actor it names and the line that
         names it; none when no line opens a story."""
         writing = adapter().writing
-        opening = next((at for at, line in enumerate(lines) if _SYNTAX.story_call.search(line)), None)
+        opening = next((at for at in range(len(lines)) if call_opened(_SYNTAX.story_call, lines[at:])), None)
         if opening is None:
             return None
-        read = type(self)(unescaped(_SYNTAX.story_call.search(lines[opening]).group("name")), 1)
+        read = type(self)(unescaped(call_opened(_SYNTAX.story_call, lines[opening:]).group("name")), 1)
         read._read_description("\n".join(lines[:opening]))
         read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, opening)
         read.span_as_read.marked = [at for at in range(opening) if _ACTOR_SAID.match(lines[at])]

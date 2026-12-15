@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Background, Epic, Example, Scenario, Step, Story, StoryMap, StoryNode
 
 _EPIC_TYPES = ("Epic", "SubEpic")
+# The kinds of node a step is recorded as, by its phase.
+_STEP_TYPES = ("Step", "Given", "When", "Then")
 # The fact a node keeps of each heading it is written under (``story_map.HEADED_IN_FACT``, which imports this module).
 _HEADED_IN_FACT = "headed_in"
 # The facts the TDD supplement gives a story from the steps its scenarios hold: the tier it is tested at, and what its
@@ -603,11 +605,12 @@ class StoryRecording:
 
     def _align(self, node: Node, story_object: "StoryNode") -> None:
         """Move node, story_object's node, onto the lines that declare it, since the map read it by a nearby line: a
-        step sits on its label's line; a scenario, story, or background runs to the close of its call; an example sits
+        step sits on its label's line, unless its story test said the lines of its call (``_on_its_call``); a scenario, story, or background runs to the close of its call; an example sits
         on its export, or on its row of the table a markdown scenarios file declares it in. Where an example is declared is the story object's to say: the graph may answer with a node it
         already held, such as one added for its file, which knows nothing of the example."""
-        if node.type in {"Step", "Given", "When", "Then"}:
-            node.source.align_to_label(node.name)
+        if node.type in _STEP_TYPES:
+            if not _on_its_call(story_object):
+                node.source.align_to_label(node.name)
         elif node.type in {"Scenario", "Story", "Background"}:
             node.source.widen_to_call_close()
             if node.type == "Scenario" and PurePosixPath(node.source.file or "").suffix.lower() == ".md":
@@ -639,8 +642,9 @@ class StoryRecording:
         the lines that declare it as a node read from that file is (``_align``)."""
         lines = self.span_of(again, file, fallback_text=getattr(again, "text", "") or again.name)
         placed = Source.from_root(self._in_graph.source_root, Location(lines.file, lines.start_line, lines.end_line or lines.start_line))
-        if node.type in {"Step", "Given", "When", "Then"}:
-            placed.align_to_label(again.recorded_name)
+        if node.type in _STEP_TYPES:
+            if not _on_its_call(again):
+                placed.align_to_label(again.recorded_name)
         else:
             placed.widen_to_call_close()
         place = Location(placed.file, placed.start_line, placed.end_line)
@@ -743,6 +747,12 @@ class StoryRecording:
 def _story_id(story: "Story") -> str:
     """The graph id a story is recorded under (``Story.recorded_as``): the file it was read from and its name."""
     return f"stories:Story:{file_of(story)}:{story.name}"
+
+
+def _on_its_call(step: "StoryNode") -> bool:
+    """Whether step was read from a story test in code with the lines its call is written on, which its words need not
+    be on the first of: a formatter wraps a long call, and two scenarios may say one step in the same words."""
+    return bool(step.source is not None and step.source.start_line) and PurePosixPath(file_of(step)).suffix.lower() not in ("", ".md")
 
 
 def file_of(node: "StoryNode") -> str:

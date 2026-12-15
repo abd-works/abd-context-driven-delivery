@@ -3,6 +3,7 @@ put back what they still want."""
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from harness.graph.file_texts import FileChangedOutside
@@ -21,7 +22,8 @@ def code_told(held: list[tuple[str, list[tuple[int, str]]]]) -> list[str]:
 
 class CodeTaken:
     """*CodeTaken* is losing, each story test under root beside the lines of code an edit would take out of it, by their
-    numbers there, read in texts before the edit is made; a story test the edit then left as it was lost none of them."""
+    numbers there, read in texts before the edit is made. Only a line the story test then says fewer times than before
+    was taken: one the edit left is not told."""
 
     def __init__(self, texts: FileTexts, root: Path, losing: list[tuple[str, list[tuple[int, str]]]]) -> None:
         self._texts, self._root = texts, root
@@ -36,7 +38,15 @@ class CodeTaken:
     def said(self) -> str:
         """Each story test that lost lines, with them, asked once the edit is written in every format: the story tests
         are written after the map is saved."""
-        return "\n".join(code_told([(file, lines) for file, lines in self._losing if self._text_of(file) not in (None, self._before[file])]))
+        return "\n".join(code_told([(file, self._gone_of(file, lines)) for file, lines in self._losing]))
+
+    def _gone_of(self, file: str, lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
+        """Those of lines that file says fewer times now; none when it holds what it did, or a hand changed it since."""
+        held, left = self._before[file], self._text_of(file)
+        if left is None:
+            return []
+        before, now = (Counter(line.strip() for line in text or []) for text in (held, left))
+        return [(number, line) for number, line in lines if now[line.strip()] < before[line.strip()]]
 
     def _text_of(self, file: str) -> list[str] | None:
         """The lines of the story test file as the graph holds them; none when a hand changed it since, so no edit wrote it."""
