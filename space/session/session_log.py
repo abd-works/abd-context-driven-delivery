@@ -241,13 +241,16 @@ class KeptLines:
     def __len__(self) -> int:
         return len(self._lines)
 
-    def append(self, lines: list[LogLine]) -> None:
-        """Add lines after those kept, keeping only those a board reads, and count them all."""
+    def append(self, lines: Iterable[LogLine]) -> None:
+        """Add lines after those kept, keeping only those a board reads, and count them all. Each line is let go of as
+        soon as it is passed over, so a log of tens of thousands of lines is never held parsed whole: parsing the logs
+        on disk into one list first left the process 22 MB larger once they were freed."""
         with self._lock:
-            self._lines.extend(line for line in lines if line.verb not in _LINES_NO_BOARD_READS)
-            self.count += len(lines)
-            if lines:
-                self.last_time = lines[-1].time
+            for line in lines:
+                self.count += 1
+                self.last_time = line.time
+                if line.verb not in _LINES_NO_BOARD_READS:
+                    self._lines.append(line)
 
     def first(self, count: int) -> list[LogLine]:
         """The first count lines."""
@@ -359,7 +362,7 @@ class ParsedLog:
         self._ends_in_part = bool(part.strip())
         # The part after the last line end may stop inside a character; it is read again whole once its line ends.
         text = whole.decode("utf-8") + part.decode("utf-8", errors="replace")
-        self._kept.append([LogLine.read(line) for line in text.splitlines() if line.strip()])
+        self._kept.append(LogLine.read(line) for line in text.splitlines() if line.strip())
 
     def _begin_again(self) -> None:
         """Read the log from its first line again: it was written anew, or its last line was read before its end was."""
