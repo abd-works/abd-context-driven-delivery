@@ -152,6 +152,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 + WrittenLinks(relation: str, fact: str, back: str = "")
 ------
++ are_told_by_words: bool
+	// whether a node may write several links to one node, told apart by what they say, as a class card's arrows are
 ----
 + leads_to_one(node: Node): bool
 + held_by(node: PersistentNode): list[str]
@@ -163,6 +165,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + named_by(node: PersistentNode, written: str): str
 	// the path of the link written names
 + target_of(node: PersistentNode, path: str): Node | None
++ held_named(node: PersistentNode, written: str): list[str]
+	// the links node writes that a caller's link names
 + text_of(target: Node): str
 	// the link a path given alone is written as
 + refused(node: PersistentNode, path: str): str
@@ -175,7 +179,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## LinkEdit
 
-*LinkEdit* is one link of a node added, taken out, or put in another's place. Every practice's link tools check an edit here, before any line is written. It refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, and one the schema gives the node's type no link of, saying which it gives it; a link to take out that the node does not have (*LinkNotHeld*); the last link of a relation the schema requires of the node (*LinkRequired*), with the relink call that leads it to another node; and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place. A relation the schema writes optional (`name?:`) may lose its last link.
+*LinkEdit* is one link of a node added, taken out, or put in another's place. Every practice's link tools check an edit here, before any line is written. It refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, and one the schema gives the node's type no link of, saying which it gives it; a link to take out that the node does not have (*LinkNotHeld*), or one of several to the same node that the call names by that node alone (*SeveralLinksHeld*), naming each; the last link of a relation the schema requires of the node (*LinkRequired*), with the relink call that leads it to another node; and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place. A relation the schema writes optional (`name?:`) may lose its last link.
 
 + LinkEdit(node: PersistentNode, relation: str, taken_out: str, put_in: str)
 ------
