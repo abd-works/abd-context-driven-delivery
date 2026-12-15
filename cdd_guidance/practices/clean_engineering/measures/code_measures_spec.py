@@ -600,19 +600,32 @@ def _refreshed_measures(files: dict, refreshed: str, tools: dict, kept: bool = T
     return fixture
 
 
-def _changed_by_hand(asked: list[str]) -> object:
-    """A practice read whole from a module of three files, one of them values alone, none of it measured, then refreshed
-    once the body of one file was changed by hand, as an editor's save refreshes it, running no rules; asked is given
+class _NotingLizard(LinesLizard):
+    """Lizard, stood in for where a module's longest file is read, giving the name of each file it is asked to measure
+    to asked."""
+
+    def __init__(self, asked: list[str]) -> None:
+        super().__init__()
+        self._asked = asked
+
+    def value(self, measure, measured):
+        self._asked.extend(file.name for file in measured.files)
+        return super().value(measure, measured)
+
+
+def _unmeasured_shop(asked: list[str], config: dict = MEASURES_CHOSEN) -> object:
+    """A practice read whole from a module of three files, one of them values alone, none of it measured; asked is given
     the name of each file lizard is asked to measure, from then on."""
-
-    class NotingLizard(LinesLizard):
-        def value(self, measure, measured):
-            asked.extend(file.name for file in measured.files)
-            return super().value(measure, measured)
-
-    files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE, "shop/rates.py": "TAX = 2\n"}
+    files = {**config, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE, "shop/rates.py": "TAX = 2\n"}
     fixture = practice_from_files(files)
-    fixture.practice.reading.measuring_tools.update({"lizard": NotingLizard, "radon": MeasuresNothing})
+    fixture.practice.reading.measuring_tools.update({"lizard": lambda: _NotingLizard(asked), "radon": MeasuresNothing})
+    return fixture
+
+
+def _changed_by_hand(asked: list[str]) -> object:
+    """The shop module no check has measured, refreshed once the body of one file was changed by hand, as an editor's
+    save refreshes it, running no rules; asked is given the name of each file lizard is asked to measure."""
+    fixture = _unmeasured_shop(asked)
     cart = fixture.root / "shop/cart.py"
     cart.write_text(_CART.replace("return not self._lines", "return len(self._lines) == 0"), encoding="utf-8")
     fixture.practice.reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
@@ -651,8 +664,8 @@ with description("a module's measures after a refresh of one of its files") as s
             files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE}
             self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing}, kept=False)
 
-        with it("should measure again the module's files the graph read classes from, and keep the longer one"):
-            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
+        with it("should say the module's longest file is not measured yet, rather than the refreshed file's"):
+            expect([said for said in _said_of_module(self.fixture) if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
 
     # Card 4cf85933af2c: the first body changed by hand in a module after the graph opened measured every file of the
     # module, 1.6 s for 98 files, though the refresh ran no rule to read it.
@@ -675,11 +688,33 @@ with description("a module's measures after a refresh of one of its files") as s
         with it("should say of the module's measures that they are not measured yet, never nothing and never zero"):
             expect([said for said in self.shown if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
 
-        with it("should measure the rest of the module at its next check, every file on disk in it"):
-            expect(sorted(set(self.asked))).to(equal(["cart.py", "invoice.py", "rates.py"]))
+        with it("should measure at its next check only the file the check names"):
+            expect(sorted(set(self.asked))).to(equal(["cart.py"]))
 
-        with it("should then say the module's longest file"):
-            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
+        with it("should still say the module's longest file is not measured yet"):
+            expect([said for said in _said_of_module(self.fixture) if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+    # Card 02991e4881d9: the first check of one file of harness/graph after a start measured all 102 files of the module,
+    # 2.8 s of the check; a check now measures the files it names, and a validate of the module's folder all of them.
+    with context("with the file a check names past the limit, in a module no check has measured"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.asked: list[str] = []
+            limited = {".context/config.json": '{"code_measures": {"limits": {"longest_file_lines": 5}}}'}
+            self.fixture = _unmeasured_shop(self.asked, limited)
+            self.fixture.practice.reading.graph.reads.refreshed(["shop/cart.py"], Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json")
+
+        with after.all:
+            self.made_all.remove()
+
+        with it("should measure only the file named"):
+            expect(sorted(set(self.asked))).to(equal(["cart.py"]))
+
+        with it("should have the module's longest file rule report the file named, which is past the limit whatever the others hold"):
+            expect(self.fixture.hits(BY_SLUG["limit-module-file-lines"])).to(contain(contain("in shop/cart.py, over the limit of 5.")))
+
+        with it("should keep the modules that import the module, which the graph counts without measuring any file"):
+            expect(_kept(self.fixture, "Module", "shop", ["modules_importing"])).to(equal({"modules_importing": 0}))
 
     # Card e2a4ea8ed09c: a block is found only by comparing every production file, so it is measured only by a check
     # that names the whole working copy, as a hardening validate of the repository's top folder does; a narrower check

@@ -92,6 +92,11 @@ class CodeMeasure:
     # check would count only the copies among what it named, and comparing every file at each check held the server's
     # memory and time (card e2a4ea8ed09c).
     over_every_file: bool = False
+    # True for a measure of a module read from every file of it, as its classes' average total complexity is from each
+    # class's own: it is taken once each file of the module has been measured, as one of its files' answers made one
+    # (``combined``) is, since a read measures the files it names alone (card 02991e4881d9). A measure the graph counts,
+    # such as the modules importing a module, waits on no file.
+    over_module_files: bool = False
 
     @property
     def file_fact(self) -> str:
@@ -195,6 +200,7 @@ AVERAGE_CLASS_COMPLEXITY = CodeMeasure(
     "average total complexity of a module's classes",
     "classes whose total complexity averages {value} (the paths through all a class's methods, added up)",
     MODULE,
+    over_module_files=True,
 )
 COPIED_CODE_BLOCKS = CodeMeasure("copied_code_blocks", "blocks of code a module repeats from another file", "{value} blocks of code repeated from another file", MODULE, over_every_file=True)
 ABSTRACTNESS = CodeMeasure("abstractness", "share of a module's classes that are abstract (abstractness, 0 to 1)", "{value} of its classes abstract", MODULE)
