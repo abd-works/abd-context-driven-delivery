@@ -379,10 +379,10 @@ with description("a session's graph"):
             _session_of_its_own(self)
             sessions = Sessions(self.session.checkout.root)
             sessions.switch("main")
-            sessions.current().graph.reads.checked_whole().reads.save_whole()
+            sessions.current().graph.reads.whole_check.held(False).reads.save_whole()
             sessions.switch("desk", self.session.checkout.root, create=True)
             with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
-                self.found = {node.name for node in Sessions(self.session.checkout.root).current().graph.reads.checked_whole().member_nodes()}
+                self.found = {node.name for node in Sessions(self.session.checkout.root).current().graph.reads.whole_check.held(False).member_nodes()}
 
         with after.all:
             self.home.close()

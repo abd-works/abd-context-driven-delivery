@@ -20,6 +20,7 @@ from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
+from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
 
 from space.session.files.file_comments import PROCESSED, FileComment
@@ -29,6 +30,7 @@ from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
 
 if TYPE_CHECKING:
+    from harness.graph.whole_check import BrokenInFile
     from space.session.session import Session
 
 FoldKind = Literal["class", "block", "section"]
@@ -435,6 +437,13 @@ class SessionFile:
         found = self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])])
         return [FileViolation(violation, self.range(violation.line or 1, violation.end_line or violation.line or 1), self._guidance_stating(violation)) for violation in found]
 
+    @property
+    @data_field
+    def files_left(self) -> str:
+        """With cross_file, how many other files changed since the repository was last checked whole were not checked
+        with it: none of them bears on this file, so its violations are right. Empty when none is left."""
+        return files_left_said(self._broken_over_all.files_left) if self._cross_file else ""
+
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;
         none for a practice the session does not hold."""
@@ -483,7 +492,7 @@ class SessionFile:
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
         alone = {self._key(violation) for violation in self._alone.violations()}
-        return [violation for violation in self._broken_over_all if self._is_this_file(violation.location) and self._key(violation) not in alone]
+        return [violation for violation in self._broken_over_all.violations if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
         """Each broken rule once, however many reads found it on the same lines."""
@@ -536,11 +545,11 @@ class SessionFile:
         return self._session.session_graph.current(files=[self._located])
 
     @cached_property
-    def _broken_over_all(self) -> list[Violation]:
-        """What the whole working copy finds broken in this file and in each other of its name, with the session's graph
-        made current first, so this file is in it as it is now."""
+    def _broken_over_all(self) -> BrokenInFile:
+        """What the whole working copy finds broken in this file, with the session's graph made current first, so this file
+        is in it as it is now."""
         self._graph_current_with_this_file
-        return self._session.session_graph.broken_over_all(self._located.name)
+        return self._session.session_graph.broken_over_all(self._located)
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:
