@@ -1602,8 +1602,9 @@ class OpenedStoryMap(OpenedSections):
         own (*StoryNode* ``rendered_on``), every other line left as it was, and having the knowledge graph record the
         example under the scenario's node as a read records it (*MovedInGraph* ``example_added``). Refused
         (``_refused_off_own_lines``) when this file is not a scenarios document or the graph holds no node of the
-        scenario read from it."""
+        scenario read from it, or the scenario's table stands under no Examples heading."""
         nodes = self._scenario_nodes_here(scenario)
+        self._refuse_table_under_no_heading(scenario)
         added = {"name": example.name, "cells": example.cells()}
         return self._save_on_own_lines(LinesEdit(scenario, nodes, lambda lines, node: scenario.rendered_on(node, None, "example_added", added), lambda in_graph: in_graph.example_added(scenario.read_path, self._practice)))
 

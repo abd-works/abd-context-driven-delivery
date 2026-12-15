@@ -337,6 +337,7 @@ class SectionLines:
         """Head it a scenario, not an outline, and take out each Examples heading with its tables, whose rows are gone,
         and the headings of their groups; every other line as it was, a step's own table and a block of code among them.
         Answer each line that still names a column of those tables, by its number once they are out."""
+        self.refuse_table_under_no_heading()
         marks, _, name = self.lines[self.heading].partition("Scenario Outline")
         self.lines[self.heading] = f"{marks}Scenario{name}"
         going, columns = self._emptied_tables()
@@ -348,6 +349,29 @@ class SectionLines:
         self._trimmed()
         named = [(at, [column for column in columns if column in {_column_name(each) for each in columns_named(self.lines[at])}]) for at in range(self.heading + 1, self.end)]
         return [ColumnsNamed(at + 1, self.lines[at].strip(), names) for at, names in named if names]
+
+    def refuse_table_under_no_heading(self) -> None:
+        """Refuse an edit of the scenario's examples when it is an outline whose steps name a column of a table that stands
+        under no Examples heading: a scenarios file is read with no examples there, so the edit would leave that table
+        behind or write a second one."""
+        if not self.is_scenario or self.tables():
+            return
+        named = {_column_name(each) for at in self._own_steps for each in columns_named(self.lines[at])}
+        at = next((at for at in self._first_lines_of_tables if named & {_column_name(cell) for cell in table_cells(self.lines[at]) or []}), None)
+        if at is not None:
+            raise SectionLinesRefused(f"its table on line {at + 1} stands under no Examples heading, so its lines are not read as examples: write {'#' * min(self.level + 1, 6)} Examples above it, then graph.refresh the file and send this again")
+
+    @property
+    def _first_lines_of_tables(self) -> List[int]:
+        """The first line of each table of the section, whatever it stands under, but those of a fenced block."""
+        found, at = [], self.heading + 1
+        while at < self.end:
+            if (fence := _fence_at(self.lines, at)) is not None:
+                at = fence
+            elif TABLE_LINE.match(self.lines[at]) and not TABLE_LINE.match(self.lines[at - 1]):
+                found.append(at)
+            at += 1
+        return found
 
     def _emptied_tables(self) -> Tuple[List[int], List[str]]:
         """Each line of the section that writes its Examples headings, the tables under them that hold no row, and the
@@ -443,6 +467,7 @@ class SectionLines:
     def table(self, group: str) -> TablePlace:
         """The table under the heading of group, or the only one when group is empty; refused when the section writes
         several and group names none of them."""
+        self.refuse_table_under_no_heading()
         held = self.tables()
         found = [each for each in held if each.group == group] if group else held
         if len(found) != 1:
