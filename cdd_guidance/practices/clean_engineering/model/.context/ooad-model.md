@@ -210,20 +210,33 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 ------
 + target: str
 + changes_nothing: bool
++ files: list[str]
 ----
 + checked(): ClassMove
 + made(): Node | None
 + {static} goes_to(file: str, to: str, name: str): bool
+
+## MemberAlreadyHeld
+
+A member was added to a class that holds one of its name already; nothing is written. It names the line that declares the member, so the caller can read it and declare it again (base_class_model.py).
+
+## MemberNotRenamable
+
+A member was renamed to the name another member of its class has already; nothing is written. It names the line that declares the other, so the caller renames one of them to a name of its own (base_class_model.py).
 
 ## ClassReferences
 
 Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse, or a line whose objects the code does not tell apart, refuses the rename before any line is written (class_references.py).
 
 ------
++ code_formats: list[str]
 ----
 + renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): None
 + callers_of(member: Node): dict[Path, set[CodePlace]]
 + callers_renamed(callers: dict[Path, set[CodePlace]], old: str, new: str): None
++ lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]
++ importing_files(): set[Path]
++ names_in(file: Path): CodeNames
 
 ## CodeNames
 
@@ -234,6 +247,60 @@ Where one code file's code names a class or a member of an object, never in a co
 + members_named(name: str): set[CodePlace]
 + passes_on(name: str, files: set[str]): bool
 + class_renamed(old: str, new: str, files: set[str], on_lines: Iterable[int] = ()): list[str]
+
+## CopiedObject
+
+A copy of an object made with another value of a field, `replace(line, price=3)`: the object as the code writes it, and where the copy names the field, so a rename of the field reaches it (code_names.py).
+
+------
++ object: str
++ place: CodePlace
+
+## PythonNames : CodeNames
+
+The names a Python file writes, read from its syntax tree as CodeNames reads a brace language's; a file that is not valid Python is refused as UnreadableSource (python/python_names.py).
+
+## CodeScopes
+
+The lines of a code file outside the classes and functions it declares, such as a spec's setups and observations, read scope by scope: a context of a spec reads what the setups around it make and nothing a context beside it does, so a member called there is told by the object it is called on (code_scopes.py).
+
++ CodeScopes(held: list[str], file: CodeFile, nodes: Iterable[Node])
+------
+----
++ holds(line: int): bool
++ around(line: int): ScopeRead
++ read_on(expression: str, name: str, line: int): list[Node]
+
+## PythonLoads
+
+The files of the project a Python file loads when it is imported: those its imports name outside a function and outside `if TYPE_CHECKING:`, and the `__init__.py` of each package they are in. A file an edit has not written yet is read as the edit will leave it, so a circular import is refused before any line is written (python/python_loads.py).
+
++ PythonLoads(root: Path, written: dict[str, list[str]] | None = None)
+------
+----
++ way(file: str, to: str): list[str]
+
+## TypeImports
+
+The imports an edit of a class's members needs in the code that declares the class, so the file loads whatever types they name: each type the project declares once is imported, one whose file loads this one is written as text, and one several files declare is refused as BaseNotImportable (type_imports.py).
+
+------
+----
++ read_by(block: list[str], target: TypeImports): ReadImports
++ told(before: list[str], after: list[str], logged: bool, given: ReadImports): tuple[list[str], ReadImports]
++ put_in(needed: ReadImports): bool
+
+## PythonTypes
+
+The types the members of a Python class name, before an edit of it and after: the names its file has to import for them, which of those the file reads as it runs, and the lines with a type written as text where the file cannot import it as it loads (python/python_types.py).
+
++ PythonTypes(before: list[str], after: list[str], file_lines: list[str], file: str)
+------
++ names_to_import: list[str]
++ names_run: set[str]
+----
++ {static} bound_by(line: str): str
++ told(imported: set[str]): list[str]
 
 ## KeptCalls
 
