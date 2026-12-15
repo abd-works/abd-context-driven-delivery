@@ -7,7 +7,7 @@ already declares it (``aggregate-view-only``)."""
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BOTH_FILES, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -20,6 +20,16 @@ class OrderFactory:
     """Module: Ordering | custom · Order"""
 
     def create(self, title: Title) -> Order:
+        raise NotImplementedError
+'''
+# The class aggregate.new_factory declares for GiftFactory after the classes of the code of Order, as tactics writes it.
+_GIFT_FACTORY_PY = '''
+
+@factory
+class GiftFactory:
+    """Module: Ordering | custom · Order"""
+
+    def create(self) -> Order:
         raise NotImplementedError
 '''
 
@@ -148,3 +158,75 @@ with description("the factories of an aggregate") as self:
 
         with it("should draw it on the aggregate view on the whiteboard"):
             expect(self.drawn.whiteboard).to(contain("**OrderFactory**"))
+
+    with context("in an aggregate whose classes code declares"):
+        with context("with a factory added"):
+            with before.all:
+                self.edited = EditedShop("ordering/order", "new_factory", "GiftFactory", code=ORDER_PY, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should declare its class after the aggregate's classes, marked a factory, its create answering the root"):
+                expect(self.edited.shop.code).to(equal(ORDER_PY + _GIFT_FACTORY_PY))
+
+            with it("should write its card in the domain model"):
+                expect(self.edited.shop.text).to(contain("#### GiftFactory <<Factory>>\n\n------\n----\n+ create(): Order\n"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a factory its code declares renamed"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/order-factory", "rename", "OrderMaker", code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should rename its class and its card"):
+                expect((self.edited.shop.code, "#### OrderMaker <<Factory>>\n" in self.edited.shop.text)).to(equal((_ORDER_PY_WITH_FACTORY.replace("class OrderFactory:", "class OrderMaker:"), True)))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with the root a factory its code declares creates set to another"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/order-factory", "relink", "creates", "ordering/order/order", "ordering/basket/basket", code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should have its class's create answer that root, and its card's"):
+                written = ("def create(self, title: Title) -> Basket:" in self.edited.shop.code, "+ create(title: Title): Basket\n" in self.edited.shop.text)
+                expect(written).to(equal((True, True)))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a factory its code declares removed"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/order-factory", "remove", code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should take its class out of the code with its decorator, leaving the code as it was before the factory"):
+                expect(self.edited.shop.code).to(equal(ORDER_PY))
+
+            with it("should take its card out of the domain model"):
+                expect(self.edited.shop.text).not_to(contain("OrderFactory"))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+            with it("should answer within the target of one node edit"):
+                expect(self.edited.took).to(be_below(_EDIT_TARGET_S))

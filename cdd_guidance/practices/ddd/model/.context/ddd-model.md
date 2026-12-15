@@ -275,6 +275,8 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + DomainClass.from_heading(heading: str): DomainClass
 + DomainClass.from_code(oclass: OoadClass): DomainClass
 	// the card a class read from code or a class drawing is, holding its own members and intent, without its constructor
++ written_everywhere(change: NodeChange): None
++ references_renamed(format: str, old: str, new: str): None
 
 ## Entity : DomainClass
 
@@ -332,6 +334,14 @@ their order, a repository drawn inside its root's card, and the invariants it li
 ## Specification : DomainClass
 
 ## Factory : DomainClass
+
+## BlockInCode
+
+A new building block of an aggregate as the code that declares the aggregate's classes declares it (`block_in_code.py`): its class, after the last class that file declares of the aggregate, as the code's language writes a class, its stereotypes its decorators and the aggregate's place its doc comment. A factory or a specification a tool adds there is declared in that code too, so the domain model never holds a block its code lacks.
+
+------
+----
++ declared(card: DomainClass, place: list[str]): None
 
 ## MarkdownBoundedContextMap : BoundedContextMap
 

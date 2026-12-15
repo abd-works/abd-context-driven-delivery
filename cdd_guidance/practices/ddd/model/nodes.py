@@ -39,6 +39,7 @@ from cdd_guidance.practices.clean_engineering.model import pascal_type_names
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
@@ -392,8 +393,8 @@ class Aggregate(SectionNode, Module):
         "new_entity": "Identity is the property that names it, such as `paymentId: PaymentId`. It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
         "new_value_object": "It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
         "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
-        "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out.",
-        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out; an entity inside another aggregate is refused, since that aggregate is entered only by its root.",
+        "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
+        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out; an entity inside another aggregate is refused, since that aggregate is entered only by its root. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
         "new_domain_service": "Works_on lists the path of each aggregate it works on.",
         "new_domain_event": "It is a fact in the past tense, such as `OrderPlaced`, which this aggregate publishes; payload declares each property it carries, such as `orderId: OrderId`.",
         "link": "It is an integration from this aggregate to one of another bounded context, written under `Integrations:`; context-mapping.edit_field then writes its pattern and what crosses.",
@@ -468,21 +469,27 @@ class Aggregate(SectionNode, Module):
         """Write the new building block or event add puts in this aggregate in the document that describes it, and have
         the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
         repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*), and an
-        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*)."""
+        entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*). A factory or a
+        specification there is declared in that code too, after the aggregate's classes (*BlockInCode*)."""
         parts = AggregateParts(self._graph_node)
         parts.let_in(f"adding {add.name}", add.kind)
         parts.let_in_code(f"adding {add.name}", add.kind)
         card = None if add.kind == "DomainEvent" and not add.fields.get("payload") else self._card_of(add)
+        place: list[str] = []
 
         def edit(sections: DescribedSections, line: int) -> None:
             described = sections.aggregate(line)
+            place.extend(described.place_labels)
             if add.kind == "DomainEvent":
                 described.publish(add.name)
             if card is not None:
                 beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
                 described.put_card(card, beside)
 
+        code = parts.code_file
         self.document_edited(f"new_{Name(add.kind).snake}", edit)
+        if code and add.kind in DECLARED_BESIDE_THE_AGGREGATE:
+            BlockInCode(self._graph_node, code).declared(card, place)
         self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.local_name == Name(add.name).kebab)
         return self._added
 

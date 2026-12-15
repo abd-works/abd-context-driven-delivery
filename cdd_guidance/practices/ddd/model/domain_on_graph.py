@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import time
+from types import SimpleNamespace
 from typing import Any
 
 from harness.graph.declared_kinds_spec_support import FileOnGraph
@@ -149,17 +150,29 @@ class OrderLine:
 
     title: Title
 '''
+# The formats a session that writes both files chooses for each DDD fidelity: the domain model document for the model,
+# and the code for tactics, as the tactics fidelity writes the blocks code declares.
+BOTH_FILES = {"model": ["markdown"], "tactics": ["python"]}
 _KINDS: dict[str, type] = {"BoundedContext": BoundedContext, "Aggregate": Aggregate, "ContextMapping": ContextMapping, "DomainEvent": DomainEvent}
 
 
 class DomainOnGraph(FileOnGraph):
-    """The bookshop's domain model read into a graph of its own, with the code beside it when it is given."""
+    """The bookshop's domain model read into a graph of its own, with the code beside it when it is given, written in the
+    formats chosen for each fidelity, as a session chooses them, when they are given (``BOTH_FILES``)."""
 
-    def __init__(self, code: str = "", text: str = BOOKSHOP) -> None:
+    def __init__(self, code: str = "", text: str = BOOKSHOP, formats: dict[str, list[str]] | None = None) -> None:
         self._code = code
+        self._formats = formats
         super().__init__("ddd", DOCUMENT, text)
 
     def _read(self) -> Any:
+        practice = self._read_files()
+        if self._formats is not None:
+            for fidelity in practice.fidelities:
+                fidelity.session_output = SimpleNamespace(chosen_formats=list(self._formats.get(fidelity.name, [])))
+        return practice
+
+    def _read_files(self) -> Any:
         if not self._code:
             return super()._read()
         from harness.graph.graph import Graph
@@ -171,6 +184,11 @@ class DomainOnGraph(FileOnGraph):
         graph = Graph()
         graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, CODE, *_CONTEXT_FILES])
         return graph.practices.named("ddd")
+
+    @property
+    def code(self) -> str:
+        """The code of Order as it is now."""
+        return (self.root / CODE).read_text(encoding="utf-8")
 
     def tools_of(self, path: str) -> Any:
         """The node at path, of the kind whose tools edit it, named by the file it was read from."""
@@ -201,10 +219,10 @@ class AggregateViewDrawn:
 
 class EditedShop:
     """The bookshop once one tool edited the node at path, with how long the edit took and its aggregate view drawn
-    again from the model the graph then holds."""
+    again from the model the graph then holds; with Order's code and the formats chosen, when given."""
 
-    def __init__(self, path: str, tool: str, *arguments: Any) -> None:
-        self.shop = DomainOnGraph()
+    def __init__(self, path: str, tool: str, *arguments: Any, code: str = "", formats: dict[str, list[str]] | None = None) -> None:
+        self.shop = DomainOnGraph(code=code, formats=formats)
         started = time.perf_counter()
         self.shop.edited(path, tool, *arguments)
         self.took = time.perf_counter() - started

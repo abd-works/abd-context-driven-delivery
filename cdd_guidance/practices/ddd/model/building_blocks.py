@@ -9,6 +9,7 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 from __future__ import annotations
 
 import re
+from pathlib import PurePath
 from typing import TYPE_CHECKING
 
 from harness.annotations.name import Name
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
     from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContextMap
+    from harness.graph.change_log import NodeChange
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
     from harness.graph.location import Location
@@ -208,7 +210,12 @@ class DomainClass(DomainNode, OoadClass):
 
     def span_lines(self, texts: "FileTexts", place: "Location | None") -> "HeadingNodeLines | None":
         """Its `####` card in the DDD document: its heading and the lines under it up to the next heading, at place,
-        else where it is read from; none for a repository written inside its root's card."""
+        else where it is read from; none for a repository written inside its root's card. In code, its class's
+        declaration as the code's language spans it, the decorators that write its stereotypes with it, so a removal
+        takes them out with the class."""
+        format = Format.from_extension(PurePath(place.file if place is not None else self._graph_node.source.file).suffix).name
+        if Format(format).is_code:
+            return self._written_by(format).span_lines(texts, place)
         return None if self.written_in_root else HeadingNodeLines(self._graph_node, texts, place)
 
     def span_read(self, lines: list[str], adapter: type) -> "DomainClass | None":
@@ -316,6 +323,15 @@ class DomainClass(DomainNode, OoadClass):
             parts.let_go(f"removing {self._graph_node.path}", self._graph_node)
         return super().removed()
 
+    def written_everywhere(self, change: "NodeChange") -> None:
+        """Once every format wrote the removal of a block code declares, have the graph read again the code that
+        declared it and the document of its card, so it holds what a read of both files gives: the class's neighbours
+        no longer name it, and no member of its card is left behind (card 8cfd345b1482)."""
+        if change.operation != "remove" or not change.written_at.code:
+            return
+        files = {change.file, *change.written_at.cards.values(), *(file for declaring in change.written_at.code.values() for file in declaring)}
+        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], apart=False, checks=False)
+
     @mcp
     @agent_tool
     def rename(self, name: str) -> "DomainClass":
@@ -413,8 +429,10 @@ class DomainClass(DomainNode, OoadClass):
         again with the new name by the adapter of the format that writes that file, its card in a DDD document or its
         declaration in code (``_span_rendered``), every line the rename does not change as it was. The class code
         declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and on a
-        card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``)."""
+        card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``); in
+        code, each class beside it names it name among its peers (``_peers_renamed``)."""
         format = self._format_of(lines)
+        old = self._graph_node.name
         if not self._span_rendered(format, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
         declared = self._declared_class
@@ -422,6 +440,29 @@ class DomainClass(DomainNode, OoadClass):
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
         if format == "markdown":
             self._references_renamed_on_cards(name)
+        elif Format(format).is_code and declared is not None:
+            self._peers_renamed(declared.source.file, old, name)
+
+    def references_renamed(self, format: str, old: str, new: str) -> None:
+        """Write new in place of old wherever format's code names the block, as any class does; in code its tools did
+        not name it by, each class beside it names it new among its peers too (``_peers_renamed``)."""
+        super().references_renamed(format, old, new)
+        declared = self._declared_class
+        if Format(format).is_code and declared is not None:
+            self._peers_renamed(declared.source.file, old, new)
+
+    def _peers_renamed(self, file: str, old: str, name: str) -> None:
+        """Have each block of its aggregate that file, its code, declares, and the class it is declared as, name it name
+        among the classes beside it in that file (``peer_names``), where they named it old, as a read of the renamed
+        code names them."""
+        index = self._graph_node.practice.reading.in_graph.edge_index
+        aggregate = index.direct_parent(self._graph_node)
+        blocks = [each for each in index.direct_children(aggregate) if each.source is not None and each.source.file == file] if aggregate is not None else []
+        declared = [edge.child for block in blocks for edge in index.leaving(block) if edge.kind == "isA"]
+        for node in (*blocks, *declared):
+            peers = node.get_fact("peer_names") or []
+            if old in peers:
+                node.set_fact("peer_names", [name if peer == old else peer for peer in peers])
 
     def _format_of(self, lines: "NodeLines") -> str:
         """The format that writes lines' file: the format of the block's place there, or its own file's."""
