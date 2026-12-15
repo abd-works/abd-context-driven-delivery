@@ -76,6 +76,12 @@ class RelinkedSteps:
             return False
         return names_any(code(), self._names)
 
+    @property
+    def changed_names(self) -> set[str]:
+        """Each class and member name Clean Engineering's read declares a different number of times than before: a step
+        or an example none of whose texts writes one, and whose code reaches no member of one, reaches what it did."""
+        return set(self._declared.changed_names) if self._declared is not None else set()
+
     def reaches_as_before(self, unreached: Iterable[str], reached: "list[Node]", code: Callable[[], str]) -> bool:
         """Whether code that looked up each of unreached and reached none by it, and reached each of reached, reaches
         what it did before this read: Clean Engineering's read changed no name it reaches or looked up by, and code,

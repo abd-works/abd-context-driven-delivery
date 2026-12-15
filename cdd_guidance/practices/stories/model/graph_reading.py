@@ -26,7 +26,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached, names_any
 from cdd_guidance.practices.stories.model.map_read_alone import MapReadAlone, MapsParsed
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
@@ -767,6 +767,10 @@ def _markdown_progress(detail: str) -> None:
     report_progress(f"stories · markdown · {detail}")
 
 
+# The edges by which a step or an example reaches the code: a step invokes an operation, an example reads a property.
+_CODE_LINK_EDGES = ("invokes", "retrievedUsing")
+
+
 def _code_text(node: "Node | None") -> str:
     """The text node was read with in a story test in code; none for a node read from markdown or from no file."""
     if node is None or node.source is None or is_markdown(node.source.file or ""):
@@ -809,16 +813,52 @@ class StoryLinks:
         return self.tree.examples()
 
     def link(self) -> None:
-        """Link every step and example on a whole read, and on a refresh those it links again (*RelinkedSteps*);
-        every other one keeps the links the graph holds."""
-        steps = [step for step in self.tree.every_step() if self._links_step(step)]
+        """Link every step and example on a whole read, and on a refresh those it links again (*RelinkedSteps*), weighing
+        only those its change may reach (``_weighed``); every other one keeps the links the graph holds."""
+        weighed_steps, weighed_examples = self._weighed()
+        steps = [step for step in weighed_steps if self._links_step(step)]
         for index, step in enumerate(steps, start=1):
             report_progress(f"stories · steps · {index}/{len(steps)} · {step.name}")
             self._link_step(step)
-        examples = [example for example in self.examples if self.relinked.links_code_of(example, lambda: example.source.text or "")]
+        examples = [example for example in weighed_examples if self.relinked.links_code_of(example, lambda: example.source.text or "")]
         for index, example in enumerate(examples, start=1):
             report_progress(f"stories · examples · {index}/{len(examples)} · {example.name}")
             self._link_example(example)
+
+    def _weighed(self) -> "tuple[list[Node], list[Node]]":
+        """The steps and the examples the read weighs linking again: every one on a whole read; on a refresh those it
+        links whatever they name, and those its change of the code may reach: whose texts, their scenario's or their
+        story test's write a name Clean Engineering's read declares a different number of times (*NamesWritten*), or
+        whose code reaches a member of such a name. Asking every step of this repository, 8,301 of them, took 0.04 to
+        0.33 s of every refresh reading Stories, to link the handful a change of the code reaches (card b1c079246c8a)."""
+        if self.relinked.is_whole:
+            return self.tree.every_step(), self.examples
+        found = {id(node): node for node in self.relinked.kept_apart_nodes()}
+        names = self.relinked.changed_names
+        if names:
+            written = self.tree.names_written
+            for node in [*written.steps_writing(names), *written.steps_of_scenarios(self._scenarios_of_story_tests_writing(names)), *self._reaching_members_named(names)]:
+                found.setdefault(id(node), node)
+        held = sorted(found.values(), key=lambda node: node.node_id)
+        return [node for node in held if self.tree.is_step(node)], [node for node in held if node.type == EXAMPLE_TYPE]
+
+    def _scenarios_of_story_tests_writing(self, names: set[str]) -> "list[Node]":
+        """The scenarios of each story test in code whose text, as Clean Engineering's code index reads it, writes one
+        of names: the code before each of their steps is taken from that text."""
+        in_graph = self.stories.in_graph
+        scenarios: list[Node] = []
+        for file in sorted(in_graph.files_read("Scenario")):
+            if is_markdown(file) or not names_any(self._story_test_text(file), names):
+                continue
+            scenarios.extend(node for node in in_graph.naming_lines_of(file) if node.type == "Scenario" and node.source is not None and node.source.file == file)
+        return scenarios
+
+    def _reaching_members_named(self, names: set[str]) -> "list[Node]":
+        """Each node of Stories whose code reaches a member called one of names: a step invoking it, an example reading
+        it."""
+        edges = self.stories.in_graph.edge_index
+        members = [member for name in sorted(names) for member in self.clean.code_index.members_named(name)]
+        return [edge.parent for member in members for edge in edges.reaching(member) if edge.kind in _CODE_LINK_EDGES]
 
     def _links_step(self, step: "Node") -> bool:
         """Whether this read links step: by the code its link reads, its body and the code that runs before it, put
@@ -970,7 +1010,11 @@ class StoryLinks:
         source = scenario.source
         if source is None or not source.file or is_markdown(source.file):
             return ""
-        return self.clean.code_index.answers.text_of(self._code_file(source.file).relative) or ""
+        return self._story_test_text(source.file)
+
+    def _story_test_text(self, file: str) -> str:
+        """The whole text of the story test in code at file, as Clean Engineering's code index reads it."""
+        return self.clean.code_index.answers.text_of(self._code_file(file).relative) or ""
 
     def _code_file(self, file: str) -> "CodeFile":
         """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes

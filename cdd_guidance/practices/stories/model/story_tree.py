@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import zlib
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Sequence
 
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.practice_reading import PracticeReading
 
+    from cdd_guidance.practices.stories.model.names_written import NamesWritten
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 
 STEP_TYPES = ("Step", "Given", "When", "Then")
@@ -141,6 +143,15 @@ class StoryTree:
 
     def _chain_of(self, step: Node) -> list[Node]:
         return [step, *(found for edge in self._edges.from_parent("ands", step) for found in self._chain_of(edge.child))]
+
+    @cached_property
+    def names_written(self) -> "NamesWritten":
+        """The steps, examples and scenarios by each name their code writes, kept from one refresh to the next
+        (*NamesWritten*)."""
+        # Imported here: the index reads the tree's node types, so this module cannot import it at its top.
+        from cdd_guidance.practices.stories.model.names_written import NamesWritten
+
+        return NamesWritten(self)
 
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""
