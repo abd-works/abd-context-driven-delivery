@@ -1,7 +1,7 @@
-"""What a cdd server and a session graph's kept worker hold in memory on this repository's graph, against budgets set
+"""What a cdd server holds in memory on this repository's graph, against budgets set
 from what the graph needs (card e7b35642083b): a copy of this repository's files at HEAD, two sessions working on it,
-as two sessions whose worktrees are gone both work on the main checkout, the first session's graph read whole in its
-kept worker, the second's restored from the first's saved graph, then let go of as the idle sweep lets it go.
+as two sessions whose worktrees are gone both work on the main checkout, the first session's graph read whole in the
+server, the second's restored from the first's saved graph, then let go of as the idle sweep lets it go.
 
 Measured on 2026-12-13 on that copy (101,887 nodes): one graph restored from its saved file held 880 to 960 MB in a
 process, read whole in one process 1,680 MB, its read caches holding each file's text several times over; the live
@@ -20,7 +20,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.agent_tools.worker_process import WORKER_PROCESSES
-from harness.graph.memory_spec_support import ProcessMemory, copy_of_repository, interpreter_of
+from harness.graph.memory_spec_support import ProcessMemory, copy_of_repository
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
@@ -30,8 +30,6 @@ _SESSIONS = ("first", "second")
 _NODES_OF_THE_REPOSITORY = 50_000
 # The server holding one session's graph, taken from its worker's whole read: 880 to 960 MB restored.
 _SERVER_BUDGET_MB = 1_400
-# The kept worker holding the graph it read whole: 1,680 MB read in one process, 1,550 to 1,900 MB in the live server.
-_WORKER_BUDGET_MB = 2_200
 # Less than a second graph of the same folder takes in the server while it is held: about 350 MB.
 _SECOND_GRAPH_AT_LEAST_MB = 100
 # The share of the objects a graph let go of held that may stay held: the session's own objects made while it opened,
@@ -46,7 +44,7 @@ _LET_GO_ARENAS_BUDGET_MB = 150
 
 class _SessionsOfTheRepository:
     """A copy of this repository at HEAD with two sessions working on its whole folder: the first's graph read whole in
-    its kept worker, the second's restored from the graph the first saved, then let go of as the idle sweep lets it go."""
+    the server, the second's restored from the graph the first saved, then let go of as the idle sweep lets it go."""
 
     def __init__(self) -> None:
         self.project = ThrowawayProject()
@@ -70,7 +68,6 @@ class _SessionsOfTheRepository:
         self.nodes = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.with_one_mb = self.server.kept()
         self.with_one_objects = self.server.objects_kept()
-        self.worker_mb = ProcessMemory(interpreter_of(graph.build._worker._process.pid)).private()
         graph.save_json()
         self.saved = first.session_graph.saved_file
 
@@ -107,9 +104,6 @@ with description("a cdd server's memory on this repository's graph") as self:
 
     with it("should hold one session's graph in the server within 1,400 MB"):
         expect(self.run.with_one_mb).to(be_below(_SERVER_BUDGET_MB))
-
-    with it("should hold the graph in its kept worker within 2,200 MB"):
-        expect(self.run.worker_mb).to(be_below(_WORKER_BUDGET_MB))
 
     with it("should hold a second session's graph of the same folder while it is asked for"):
         expect(self.run.with_two_mb - self.run.with_one_mb).to(be_above(_SECOND_GRAPH_AT_LEAST_MB))
