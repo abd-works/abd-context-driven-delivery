@@ -35,6 +35,7 @@ from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
+from harness.graph.node_rename import NodeRename
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
@@ -67,7 +68,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
     arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
     the node as the graph holds it now (``again``), while no other edit of the graph is made and no read of files
-    changes it (``GraphReads.unchanging``)."""
+    changes it (``GraphReads.unchanging``). A rename to a name another child of the node's parent has is refused before
+    it is logged (*NodeRename*), whichever kind's rename it is."""
 
     @functools.wraps(edit)
     def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
@@ -80,6 +82,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
             node = read.again()
             bound = inspect.signature(edit).bind(node, *arguments, **named)
+            if edit.__name__ == _RENAME:
+                NodeRename(node, bound.arguments["name"]).checked()
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
             said = {name: _said(value) for name, value in handed.items()}
             return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
@@ -117,6 +121,8 @@ _HEADING_EDITS = ("move_before", "edit_description", "remove")
 # The edit that moves a node under another parent, which its heading's lines write in markdown and each drawing draws
 # again; code declares a node in the file of its parent, so a move there is its own kind's to write.
 _MOVE_UNDER = "move_under"
+# The edit that calls a node by a new name, which a name another child of its parent has refuses (*NodeRename*).
+_RENAME = "rename"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
 _FACT_EDITED = {"edit_description": "description", "move_before": "order"}
 # The edit every kind of node writes any of its ``editable_fields`` by.

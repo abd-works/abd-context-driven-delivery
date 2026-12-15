@@ -11,12 +11,13 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import (Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown,
+from cdd_guidance.practices.ux.model.nodes import (Control, Interaction, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown,
                                                    LinkReachesNothing, Screen, StepNotServedAlone, StepsNotServedAlone)
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotHeld, LinkNotWritable
+from harness.graph.node_rename import NodeNotRenamable
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -270,6 +271,23 @@ with description("an interaction given its When→Then pair through a node tool"
         with it("should refuse it, naming the interaction that has the name and its When"):
             expect(lambda: _new_interaction(self.screen, "the Customer acts", _PICKS, [_SHOWN])).to(
                 raise_error(InteractionNameTaken, contain(f"{_SCENARIO}/step-2")))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))
+
+    # Card 8de08893cbec: a rename took a name another interaction of the screen had, and a remove then took the wrong one
+    # out of the file while the graph kept it.
+    with context("renamed through its tool to the name another interaction of the screen has"):
+        with before.all:
+            self.shop = _Shop()
+            self.screen = self.shop.node("Screen", "Book List")
+            _new_interaction(self.screen, "open the list", _OPENS, [_LISTED, _SORTED])
+            _new_interaction(self.screen, "pick a book", _PICKS, [_SHOWN])
+            self.text = self.shop.text
+
+        with it("should refuse it, naming the interaction that has the name"):
+            expect(lambda: self.shop.tool_node(Interaction, "pick a book").rename("open the list")).to(
+                raise_error(NodeNotRenamable, contain("book-list/open-the-list")))
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))

@@ -17,6 +17,7 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.graph.node_rename import NodeNotRenamable
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -107,6 +108,17 @@ class _Reads:
         self.on_refresh()
 
 
+class _Practices:
+    """The practices of a graph, as a rename finds the nodes its practice holds at a path: none, until an example puts a
+    node at a path."""
+
+    def __init__(self) -> None:
+        self.at_paths: dict[str, list] = {}
+
+    def of(self, kind: type) -> SimpleNamespace:
+        return SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: list(self.at_paths.get(path, [])))))
+
+
 class _GraphKept:
     """The part of a graph a persistent node persists on: its change log, its active formats, who is told, and its
     reading of files."""
@@ -120,6 +132,7 @@ class _GraphKept:
         self.replaying_log = False
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
+        self.practices = _Practices()
 
     def node(self, node_id: str) -> None:
         """The node called node_id the graph holds: none, since this part of a graph holds no nodes, so a node edited
@@ -130,6 +143,13 @@ class _GraphKept:
         if self.held is None:
             raise LookupError(f"no node at {change.node_path} in {change.file}")
         return self.held
+
+
+def _names_a_practice(node) -> None:
+    """Have node's kind name a practice, as every kind a practice reads does: the source code base names none of its own,
+    so a rename of it has no practice's nodes to find a sibling among."""
+    if type(node).practice_class is None:
+        type(node).practice_class = _Practices
 
 
 def _failure(call) -> Exception | None:
@@ -477,6 +497,36 @@ with shared_context("a persistent node of a practice"):
 
             with it("should keep the change waiting for the second drawing"):
                 expect(self.graph.changes.behind(WHITEBOARD)).to(equal(1))
+
+    # Card 8de08893cbec: a rename took a name a sibling had, which an add and a move refuse, so a later removal took the
+    # wrong one out of its file while the graph kept it.
+    with context("that is renamed to the name another node under its parent has, at the path that name gives it"):
+        with before.each:
+            _names_a_practice(self.node)
+            self.sibling = PRACTICE_NODES[self.practice][1](type(self.node))
+            self.sibling.name = "Basket"
+            self.graph.practices.at_paths[self.node.path_named("Basket")] = [self.sibling]
+            self.renaming = _failure(lambda: self.node.rename("Basket"))
+
+        with it("should refuse the rename, naming the node that has the name"):
+            expect(lambda: _again(self.renaming)).to(raise_error(NodeNotRenamable, contain(self.sibling.path)))
+
+        with it("should keep nothing of it in the log"):
+            expect(self.graph.changes.after(0)).to(equal([]))
+
+        with it("should leave its name as it was"):
+            expect(self.node.name).to(equal(self.first_name))
+
+    with context("that is renamed to the name a node under another parent has"):
+        with before.each:
+            _names_a_practice(self.node)
+            other = PRACTICE_NODES[self.practice][1](type(self.node))
+            other.name = "Basket"
+            self.graph.practices.at_paths[f"till/{self.node.path_named('Basket')}"] = [other]
+            self.node.rename("Basket")
+
+        with it("should rename it"):
+            expect(self.node.name).to(equal("Basket"))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:
