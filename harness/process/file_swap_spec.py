@@ -20,6 +20,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A process id no process has, as the id a staged file left by an ended cdd server names.
 _ENDED_PROCESS = 999_999_996
+# When an ended process staged its text: 2001, before any process running now started.
+_LONG_AGO = 978_307_260
 # How long a reader keeps the file mapped before it lets go, as a git diff does for one file.
 _MAPPED_SECONDS = 0.03
 # Well under the swap's seconds of retries: a refusal given at once.
@@ -204,6 +206,9 @@ with description("a file written whole by staging its text beside it") as self:
             self.left.write_text("half", encoding="utf-8")
             self.own = self.folder / f"edited-graph.json.{os.getpid()}.1{STAGED_SUFFIX}"
             self.own.write_text("being written", encoding="utf-8")
+            self.earlier = self.folder / f"edited-graph.json.{os.getpid()}.2{STAGED_SUFFIX}"
+            self.earlier.write_text("half", encoding="utf-8")
+            os.utime(self.earlier, (_LONG_AGO, _LONG_AGO))
             self.other = self.folder / f"other.json.{_ENDED_PROCESS}.1{STAGED_SUFFIX}"
             self.other.write_text("another file's", encoding="utf-8")
             FileSwap(self.file).write_text("after")
@@ -211,11 +216,24 @@ with description("a file written whole by staging its text beside it") as self:
         with it("should take away the staged text of the ended process"):
             expect(self.left.exists()).to(equal(False))
 
+        with it("should take away the staged text of an ended process whose id the system gave to one running now"):
+            expect(self.earlier.exists()).to(equal(False))
+
         with it("should keep the staged text of a process still running, which may be swapping it in"):
             expect(self.own.exists()).to(equal(True))
 
         with it("should keep the staged text of another file"):
             expect(self.other.exists()).to(equal(True))
+
+    with context("beside an ended process's staged text that another program holds open"):
+        with before.each:
+            self.left = self.folder / f"edited-graph.json.{_ENDED_PROCESS}.1{STAGED_SUFFIX}"
+            self.left.write_text("half", encoding="utf-8")
+            with patch.object(Path, "unlink", side_effect=PermissionError(13, "held open")):
+                FileSwap(self.file).write_text("after")
+
+        with it("should hold the new text, the staged one left"):
+            expect([self.file.read_text(encoding="utf-8"), self.left.exists()]).to(equal(["after", True]))
 
     # Card 54c25a8ad980: Windows answers an open made the moment a rename with POSIX semantics puts the new file in
     # the target's place as if the target were not there (about 3 opens in 100 while another thread swaps it in again

@@ -1,6 +1,7 @@
 """Putting a whole file in another's place at once, as a writer does that must never leave a reader half a file."""
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import functools
 import os
@@ -20,6 +21,8 @@ SWAP_SECONDS = 5.0
 SWAP_RETRY_SECONDS = 0.05
 # What ends the name of the text a write stages beside the file before renaming it over the file.
 STAGED_SUFFIX = ".tmp"
+# How far back a file system, such as FAT, may round the time a file was written.
+_WRITTEN_TIME_SECONDS = 2
 
 
 # Windows: what a reader lets others do with the file it has open (read, write and delete), and how a rename takes the
@@ -116,18 +119,28 @@ class FileSwap:
         except BaseException:
             staged.unlink(missing_ok=True)
             raise
-        self._clear_left_behind()
+        self.clear_left_behind()
 
-    def _clear_left_behind(self) -> None:
+    def clear_left_behind(self) -> None:
         """Take away the text staged beside target by processes no longer running, such as a cdd server stopped from
         outside while it swapped target in: nothing will ever swap it in or take it away. Staged text of a running
-        process stays, since it may be swapping it in now."""
+        process stays, since it may be swapping it in now, but for one staged before that process started, whose id the
+        system gave it since. One the system refuses to take away stays too: target holds what it should without it."""
+        if not self._target.parent.is_dir():
+            return
         named = re.compile(re.escape(self._target.name) + r"\.(\d+)\.\d+" + re.escape(STAGED_SUFFIX))
         with os.scandir(self._target.parent) as entries:
-            left = [(entry.path, int(found.group(1))) for entry in entries if (found := named.fullmatch(entry.name))]
-        for path, process in left:
-            if process != os.getpid() and not RunningProcess(process).alive:
-                Path(path).unlink(missing_ok=True)
+            left = [(Path(entry.path), RunningProcess(int(found.group(1)))) for entry in entries if (found := named.fullmatch(entry.name))]
+        for staged, process in left:
+            with contextlib.suppress(OSError):
+                if not process.alive or self._is_staged_before(staged, process):
+                    staged.unlink(missing_ok=True)
+
+    def _is_staged_before(self, staged: Path, process: RunningProcess) -> bool:
+        """Whether staged was last written before process started, so another process, gone since, wrote it. Not known of a
+        process whose start the system does not tell."""
+        started = process.started_at
+        return started is not None and staged.stat().st_mtime + _WRITTEN_TIME_SECONDS < started.timestamp()
 
     def swap_in(self, staged: Path) -> None:
         """Rename staged over the target. A target marked read-only refuses every try, so its refusal is raised at

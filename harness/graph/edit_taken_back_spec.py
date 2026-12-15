@@ -7,6 +7,7 @@ import json
 import os
 import re
 from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 from harness.graph.edit_in_log import EditProcess
 from harness.graph.files_of_edit import edit_whole
+from harness.process.file_swap import STAGED_SUFFIX, FileSwap
 from space.session.session_graph import SessionGraph
 
 _CARD = "work/.context/work-model.md"
@@ -28,16 +30,20 @@ _FILES = {
 _CHAT = "7d9f1c52-0b1e-4a55-9d57-2f3c8f1a6b10"
 # A process no longer there, whose id the system gave to this one since.
 _GONE = EditProcess(EditProcess.current().pid, "2001-01-01T00:00:00+00:00")
+# When the process no longer there staged the text of a file, before the one that has its id now started.
+_LONG_AGO = datetime(2001, 1, 1, 0, 1, tzinfo=timezone.utc).timestamp()
 
 
 class _Killed:
     """An edit of project, and the project as it was on disk at each moment its server could be killed: before each file
-    it changes, that write kept in the log already, and once every file is changed, before the edit is answered."""
+    it changes, that write kept in the log already, and once every file is changed, before the edit is answered; at_swaps
+    at the moment between, when a file's text is staged beside it and not yet swapped in."""
 
     def __init__(self, project: EditedProject, edit: Callable[[], object]) -> None:
         self.copies: list[EditedProject] = []
+        self.at_swaps: list[EditedProject] = []
         texts, log = project.graph.file_texts, project.graph.changes
-        about_to_write, answered = texts._about_to_write, log._answered
+        about_to_write, answered, swap_in = texts._about_to_write, log._answered, FileSwap.swap_in
 
         def copied_before(*write: object) -> None:
             about_to_write(*write)
@@ -47,7 +53,12 @@ class _Killed:
             self.copies.append(project.copied())
             answered(edit_made)
 
-        with patch.object(texts, "_about_to_write", copied_before), patch.object(log, "_answered", copied_at_the_end):
+        def copied_at_a_swap(swap: FileSwap, staged: Path) -> None:
+            if ".sessions" not in staged.parts:
+                self.at_swaps.append(project.copied())
+            swap_in(swap, staged)
+
+        with patch.object(texts, "_about_to_write", copied_before), patch.object(log, "_answered", copied_at_the_end), patch.object(FileSwap, "swap_in", copied_at_a_swap):
             edit()
 
 
@@ -58,6 +69,8 @@ class _NextServer:
         self.project, self.told = copy, []
         log = _log_of(copy)
         log.write_text(re.sub(r'"process": \[[^]]*\]', f'"process": {json.dumps([process.pid, process.started])}', log.read_text(encoding="utf-8")), encoding="utf-8")
+        for staged in copy.root.rglob(f"*{STAGED_SUFFIX}"):
+            os.utime(staged, (_LONG_AGO, _LONG_AGO))
         with patch.object(SessionGraph, "_told", lambda _, said, context, chat="": self.told.append((chat, said))):
             self.logged = copy.operations_logged
         self.tree = _tree(copy.root)
@@ -109,6 +122,18 @@ with description("an edit of several files whose server is killed before it answ
 
         with it("should be made whole when the chat makes it again"):
             expect(self.made_again).to(equal({file: text.replace("Job", "Task") for file, text in _FILES.items()}))
+
+    # Card 92a30153e17a: what such a kill left beside a file kept the folder a module move had made for it, so the module
+    # moved again was refused: the folder was there already.
+    with context("between staging a file's text beside it and swapping it in"):
+        with before.all:
+            _, killed = _renamed()
+            self.staged = [sum(file.endswith(STAGED_SUFFIX) for file in _tree(copy.root)) for copy in killed.at_swaps]
+            self.trees = [_NextServer(copy).tree for copy in killed.at_swaps]
+
+        with it("should have every file as before the edit once the next server opened the project, and no staged text"):
+            expect(self.staged).to(equal([1] * 4))
+            expect(self.trees).to(equal([{file: text.encode() for file, text in _FILES.items()}] * 4))
 
     with context("that discards a change waiting for a file"):
         with before.all:
