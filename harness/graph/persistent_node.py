@@ -1383,12 +1383,19 @@ class PersistentNode(ModelNode):
 
     # The node of the graph its add took in (``_taken_in``); none until it adds one.
     _added: Node | None = None
+    # The node the graph held for it once a read of its file, changed by hand, replaced it, which its edit was then made
+    # on (``_made_in_own_format``); none while its edit is made on it.
+    _made_on: PersistentNode | None = None
 
     @property
     def _edited(self) -> object:
         """The node its edit changed, which a chat is sent (``for_chat``): the node an add took in, such as the class
-        ``new_class_after`` put beside this one, else this node. An add that answered the node it was called on told the
-        chat nothing of the node it made (card b79f8c85c203)."""
+        ``new_class_after`` put beside this one, else this node; the node its edit was made on, after a read of its file
+        changed by hand, in its place. An add that answered the node it was called on told the chat nothing of the node
+        it made (card b79f8c85c203), and this node, once that read replaced it, told the chat its old name, its old line
+        and a path of its own name alone (card 99d89c16ccf8)."""
+        if self._made_on is not None:
+            return self._made_on._edited
         return self._added if self._added is not None else self
 
     def for_chat(self, call: ToolCall) -> object:
@@ -1621,6 +1628,7 @@ class PersistentNode(ModelNode):
         except FileChangedOutside as refused:
             taken = None if hand_edit_read else self._after_hand_edit(refused, logged)
             if taken is not None:
+                self._made_on = taken if taken is not self else None
                 return taken._made_in_own_format(logged, taken._made_again_by(logged) if replaying else taken._made_by(logged), replaying, hand_edit_read=True)
             edit = HandEdit.of(logged, refused, format)
             self._told_hand_edit(edit, log)

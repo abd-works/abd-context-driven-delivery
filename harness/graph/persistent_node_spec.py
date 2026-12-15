@@ -518,6 +518,19 @@ with shared_context("a persistent node of a practice"):
         with it("should keep its own format written up to the change"):
             expect(self.graph.changes.behind(MARKDOWN)).to(equal(0))
 
+    # Card 99d89c16ccf8: the chat was sent the node the call loaded, which the read of the file replaced, so it heard the
+    # old name, the old line and a path of the node's own name alone.
+    with context("that is renamed from a chat in a file changed by hand, the graph holding a new node of it once read again"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: self.outcome.__setitem__("written", True)
+            self.graph.held = PRACTICE_NODES[self.practice][1](type(self.node))
+            self.call = ToolCall(request=ToolRequest(answers_a_chat=True))
+            _renamed_in_a_call(self.node, "Basket", lambda: None, call=self.call)
+
+        with it("should answer the chat the node the graph holds then, under its new name"):
+            expect((self.call.edited is self.graph.held, self.call.edited.name)).to(equal((True, "Basket")))
+
     with context("that is replayed from the log, as its graph loads inside a chat's call, into a file changed by hand"):
         with before.each:
             self.outcome["written"] = FileChangedOutside
