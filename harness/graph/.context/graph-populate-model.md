@@ -910,15 +910,17 @@ so graph.json is read no extra time, and a drawing changed since keeps no stamp.
 under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
 checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
 8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
-grow with each drawing ever deleted; and a drawing whose stamp `taken_as_they_are` let go, deleted from disk, is
+grow with each drawing ever deleted; and a drawing whose stamp `let_go_of_deleted` let go, deleted from disk, is
 remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
 stamp of it back, which would refuse the drawing made again as a hand edit. A graph.json whose stamps record is not one
 is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that reads such a file for its practices writes
 over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
 3eef3c04272b).
 
-A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
-the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+A drawing changed by hand is refused until it is rendered again (`stamp`), as the refusal tells the chat; `graph.synch`
+leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
+is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
+does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
 tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
 
 + RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
@@ -937,9 +939,7 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + rendered_by(practice: str): dict[Path, str]
 	// each file still there a render of practice wrote, with the fidelity whose render it was
 + changed_by_hand(file: Path): bool
-	// a file with no stamp has not been written by the graph, so it is read over as it is
-+ taken_as_they_are(): list[Path]
-	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
+	// a file with no stamp is one git ignores or one made since the checkout was opened, so it is read over as it is
 + saved(project: Path): SavedStamps | None
 	// none when nothing is stamped or restored, as a kept worker's graph, so its save keeps the file's; whole once restored
 + kept(): dict[Path, RenderStamp]
@@ -948,7 +948,19 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// the stamps a saved graph kept, each as it was saved, for each drawing this process has not stamped
 + restored_still_matching(stamps: dict[Path, RenderStamp])
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
++ opened_on(in_git: DrawingsInGit)
++ let_go_of_deleted(): list[Path]
 ---<<keeps>>--> RenderStamp
+
+## DrawingsInGit
+
+The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout.
+
+------
++ is_there: bool
+----
++ all(): list[Path]
++ uncommitted(): list[Path]
 
 ## RenderStampsFile
 
@@ -1006,6 +1018,8 @@ from a person's, about a hundred bytes for each file.
 	// the stamp a saved graph keeps; RenderStampsUnreadable naming the field missing or of the wrong type, never cast
 + record: dict
 	// every field as JSON keeps it in the saved graph's rendered record
++ {static} as_it_is(file: Path, clock: Callable[[], int]): RenderStamp
++ {static} of_no_known_text(): RenderStamp
 
 ## RenderedBy
 

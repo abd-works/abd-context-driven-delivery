@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import logging
 import os
 import threading
 import time
@@ -20,10 +21,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from harness.git.git import RepoConnectError
+from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps_file import RenderStampsFile
 from harness.process.file_swap import FileSwap
+
+_LOGGER = logging.getLogger(__name__)
 
 # How long after a file's modification time a save may still leave the file that same time, as *FileTexts* judges it:
 # a stamp taken sooner than this after the file's time is compared by its hash, since a same-size save in that tick
@@ -66,6 +71,11 @@ class RenderStamp:
         status = os.stat(long_path(file))
         return cls(status.st_size, status.st_mtime_ns, _hash_of(written), 0 <= clock() - status.st_mtime_ns < _CLOCK_TICK_NS, by)
 
+    @classmethod
+    def as_it_is(cls, file: Path, clock: Callable[[], int]) -> RenderStamp:
+        """The stamp of the file as it stands, whoever wrote it."""
+        return dataclasses.replace(cls.from_written(file, "", None, clock), written_hash=_hash_on_disk(file))
+
     def matches(self, file: Path) -> bool:
         """Whether the file still holds what was written: its size and time compared first, its text's hash only when
         either differs or the stamp is unsure, so a file written again with the same text still matches. A file that
@@ -76,7 +86,13 @@ class RenderStamp:
             return False
         if (status.st_size, status.st_mtime_ns) == (self.size, self.modified) and not self.unsure:
             return True
-        return _hash_of(_read(file)) == self.written_hash
+        return _hash_on_disk(file) == self.written_hash
+
+    @classmethod
+    def of_no_known_text(cls) -> RenderStamp:
+        """The stamp of a drawing holding changes git does not hold and nobody can tell from a person's: it matches no
+        file, so the drawing counts as changed by hand until it is rendered again."""
+        return cls(0, 0, b"")
 
     @classmethod
     def from_record(cls, record: Any) -> RenderStamp:
@@ -256,7 +272,8 @@ class SavedStamps:
 
 class RenderStamps:
     """*RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*. A file with no stamp
-    has not been written by the graph, so it is read over as it is; a file whose stamp no longer matches was changed by
+    has not been written by the graph, so it is read over as it is, though each drawing git knows is given one as a server
+    opens its checkout (``opened_on``); a file whose stamp no longer matches was changed by
     hand, and a write of it is refused until it is rendered again (``stamp``). With a folder to keep
     them in (kept_in), each is written there as it is taken and let go, and what another server of the folder wrote
     there since is read before any is asked for."""
@@ -280,6 +297,8 @@ class RenderStamps:
         # The folder the stamps are kept in, asked for once it is first needed, since a graph learns it after it is made.
         self._kept_in = kept_in
         self._file: RenderStampsFile | None = None
+        # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
+        self._in_git: DrawingsInGit | None = None
 
     def _on_disk(self) -> RenderStampsFile | None:
         folder = self._kept_in()
@@ -477,13 +496,46 @@ class RenderStamps:
         return {file: by.fidelity for file, by in stamped if by is not None and by.practice == practice and long_path(file).is_file()}
 
     def changed_by_hand(self, file: Path) -> bool:
-        """Whether the file no longer holds what the graph last wrote in it; a file with no stamp has not been written
-        by the graph, so it holds no hand edit."""
+        """Whether the file no longer holds what the graph last wrote in it, or what it held as the checkout was opened; a
+        file with no stamp has not been written by the graph, so it holds no hand edit, but one whose checkout git could
+        not be asked of may (``opened_on``)."""
         resolved = Path(file).resolve()
         with self._guard:
             self._read_kept()
+            if resolved not in self._stamps:
+                self._stamp_unstamped()
             stamp = self._stamps.get(resolved)
-        return stamp is not None and not stamp.matches(resolved)
+            unanswered = self._in_git is not None and self._in_git.is_there
+        return unanswered and long_path(resolved).is_file() if stamp is None else not stamp.matches(resolved)
+
+    def opened_on(self, in_git: DrawingsInGit) -> None:
+        """Stamp each drawing of the checkout a cdd server opens that has no stamp: as it is, so every hand edit made
+        from then on is refused, also in a checkout git brought the drawings to without their stamps; but one with
+        changes git does not hold, which may be a person's only copy, counts as changed by hand
+        (``RenderStamp.of_no_known_text``). So whatever is drawn over is in git. A drawing behind its model cannot be told
+        from one a person changed: of this repository's 42 class diagrams 41 differed from what their models draw (card
+        335eeb2ad3ed). A checkout not made yet, as a new ticket's worktree is when its session opens, or that git could
+        not be asked of, is stamped once a drawing with no stamp is asked for (``changed_by_hand``)."""
+        with self._guard:
+            self._in_git = in_git
+            self._read_kept()
+            self._stamp_unstamped()
+
+    def _stamp_unstamped(self) -> None:
+        """Stamp the drawings of the checkout opened that have no stamp (``opened_on``), once it is there and git answers."""
+        in_git = self._in_git
+        if in_git is None or not in_git.is_there:
+            return
+        try:
+            unstamped = [drawing for drawing in in_git.all() if drawing not in self._stamps]
+            uncommitted = set(in_git.uncommitted()) if unstamped else set()
+        except RepoConnectError as unanswered:
+            # Asked again for the next drawing with no stamp, which counts as changed by hand until git answers.
+            _LOGGER.warning("the drawings with no stamp were not stamped: %s", unanswered)
+            return
+        for drawing in unstamped:
+            self._hold(drawing, RenderStamp.of_no_known_text() if drawing in uncommitted else RenderStamp.as_it_is(drawing, self._clock))
+        self._in_git = None
 
     def let_go_of_deleted(self) -> list[Path]:
         """Let go of the stamp of each drawing deleted since the graph wrote it, so one a person makes in its place is
@@ -513,6 +565,11 @@ def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:
 
 def _hash_of(text: str) -> bytes:
     return hashlib.blake2b(text.encode("utf-8"), digest_size=_HASH_BYTES).digest()
+
+
+def _hash_on_disk(file: Path) -> bytes:
+    """The hash ``_hash_of`` gives the file's text, taken of its bytes, so a file that is no UTF-8 text has one too."""
+    return hashlib.blake2b(long_path(file).read_bytes(), digest_size=_HASH_BYTES).digest()
 
 
 def _read(file: Path) -> str:

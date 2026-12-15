@@ -7,6 +7,7 @@ from pathlib import Path
 from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.git.git import RepoConnectError
 from harness.graph import render_stamps_file
 from harness.graph.render_stamps import RenderedBy, RenderStamps, RenderStampsUnreadable
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
@@ -17,6 +18,24 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 _LATE = lambda: 2**62  # noqa: E731
 _PARTS = [DrawnPart("shop", "Shop")]
 _BY = RenderedBy("ux", "mockup")
+
+
+class _InGit:
+    """The drawings of a checkout as *DrawingsInGit* answers them, with no git."""
+
+    def __init__(self, drawings: list[Path], uncommitted: list[Path]) -> None:
+        self._drawings, self._uncommitted = drawings, uncommitted
+        self.times_asked_uncommitted = 0
+        self.is_there, self.answers = True, True
+
+    def all(self) -> list[Path]:
+        if not self.answers:
+            raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
+        return [each.resolve() for each in self._drawings]
+
+    def uncommitted(self) -> list[Path]:
+        self.times_asked_uncommitted += 1
+        return [each.resolve() for each in self._uncommitted]
 
 
 def _server(root: Path) -> RenderStamps:
@@ -75,6 +94,60 @@ with description("the stamps of a project's drawings, kept on disk"):
             shutil.copytree(self.root, moved)
             (moved / "map.drawio").write_text("drawn by hand", encoding="utf-8")
             expect(_server(moved).changed_by_hand(moved / "map.drawio")).to(be_true)
+
+    with context("as a cdd server opens a checkout whose other drawings have none"):
+        with before.each:
+            self.committed, self.uncommitted = self.root / "committed.drawio", self.root / "uncommitted.drawio"
+            for each in (self.committed, self.uncommitted):
+                each.write_text("drawn before any stamp was kept", encoding="utf-8")
+            self.first.opened_on(_InGit([self.drawing, self.committed, self.uncommitted], [self.uncommitted]))
+
+        with it("should find no hand edit in one git holds as it is"):
+            expect(self.first.changed_by_hand(self.committed)).to(be_false)
+
+        with it("should find the hand edit of it made since, also in the next server"):
+            self.committed.write_text("drawn by hand", encoding="utf-8")
+            expect([self.first.changed_by_hand(self.committed), _server(self.root).changed_by_hand(self.committed)]).to(equal([True, True]))
+
+        with it("should count one with changes git does not hold as changed by hand, also in the next server"):
+            expect([self.first.changed_by_hand(self.uncommitted), _server(self.root).changed_by_hand(self.uncommitted)]).to(equal([True, True]))
+
+        with it("should find no hand edit in that one once it is rendered again"):
+            self.first.stamp(self.uncommitted, self.first.as_it_is(self.uncommitted))
+            expect(self.first.changed_by_hand(self.uncommitted)).to(be_false)
+
+        with it("should keep the stamp of one that has one"):
+            expect(self.first.draws(self.drawing, "drawn once", _PARTS)).to(be_true)
+
+        with it("should not ask git what is uncommitted once every drawing has a stamp"):
+            asked = _InGit([self.drawing, self.committed, self.uncommitted], [])
+            _server(self.root).opened_on(asked)
+            expect(asked.times_asked_uncommitted).to(equal(0))
+
+        with context("git not answering"):
+            with before.each:
+                self.late = self.root / "late.drawio"
+                self.late.write_text("drawn before any stamp was kept", encoding="utf-8")
+                self.in_git = _InGit([self.late], [])
+                self.in_git.answers = False
+                self.first.opened_on(self.in_git)
+
+            with it("should count a drawing with no stamp as changed by hand"):
+                expect(self.first.changed_by_hand(self.late)).to(be_true)
+
+            with it("should find no hand edit in it once git answers"):
+                self.in_git.answers = True
+                expect(self.first.changed_by_hand(self.late)).to(be_false)
+
+        with context("the checkout not made yet, as a new ticket's worktree"):
+            with it("should stamp its drawings once one is asked for"):
+                late = self.root / "late.drawio"
+                in_git = _InGit([late], [late])
+                in_git.is_there = False
+                self.first.opened_on(in_git)
+                late.write_text("drawn by hand", encoding="utf-8")
+                in_git.is_there = True
+                expect(self.first.changed_by_hand(late)).to(be_true)
 
     with context("with a line another server has not finished writing"):
         with it("should read it once it is whole"):

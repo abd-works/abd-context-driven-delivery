@@ -17,6 +17,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
+from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.graph import Graph
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -224,6 +225,7 @@ class SessionGraph(WriteFailuresTold):
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_names(session.work_root)
+        graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
         if session.overlays:
             graph.overlays = session.overlays
         return graph
