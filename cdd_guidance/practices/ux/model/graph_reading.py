@@ -644,6 +644,10 @@ class _LinksAcrossPractices:
         self._graph = reading.graph
         # The story map the graph reads beside UX, found once and handed to each link; none while it reads no Stories.
         self._story_tree = StoryTree.of_graph(reading.graph)
+        # Each domain practice's model headings, by the practice, made once for all the links of one kind: made again
+        # for each term, each resolved the project's folder and read its documents again, about a quarter of a read of
+        # UX after a code file was opened on this repository.
+        self._headings: dict[int, ModelHeadings] = {}
 
 
 class _ServedStoryLinks(_LinksAcrossPractices):
@@ -722,7 +726,9 @@ class _LinksToModelHeadings(_LinksAcrossPractices):
         for practice in self._domain_practices():
             reading = practice.reading
             kinds = {kind for kind in reading.class_types if kind not in _GROUP_TYPES}
-            headings = ModelHeadings(Path(self._reading.root), reading)
+            headings = self._headings.get(id(reading))
+            if headings is None:
+                headings = self._headings[id(reading)] = ModelHeadings(Path(self._reading.root), reading)
             found = [(link, linked) for link in headings.links_in(node, written) for linked in headings.nodes_at(link) if linked.type in kinds]
             if found:
                 return found

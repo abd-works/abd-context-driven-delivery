@@ -2,6 +2,7 @@
 transition, with edges to the stories a screen shows and the domain terms it names."""
 
 import json
+from collections import Counter
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +11,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect  # noqa: E402
+from expects import be_below_or_equal, contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from harness.annotations.name import Name  # noqa: E402
@@ -377,6 +378,15 @@ with description("a UX map read into the graph") as self:
             step = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Then"))
             places = [(place.screen.name, place.control.name, [i.name for i in place.interactions]) for place in ShownPlaces(self.shop.graph).of(step) if place.screen.source.file == _MAP_FILE]
             expect(sorted(places)).to(equal([("Book List", "Open book", ["open"]), ("Book List", "Titles", ["list titles"])]))
+
+        with it("should take each domain practice's model headings once for all the domain terms, and once for all the bound properties, a read of the map links"):
+            from cdd_guidance.practices.ux.model import graph_reading as ux_reading
+
+            made = []
+            real = ux_reading.ModelHeadings
+            with patch.object(ux_reading, "ModelHeadings", side_effect=lambda *given: made.append(given[1]) or real(*given)):
+                self.shop.graph.refresh([_MAP_FILE])
+            expect(max(Counter(id(model) for model in made).values())).to(be_below_or_equal(2))
 
         with it("should lead a step no screen names to the screens its scenario is shown on"):
             given = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Given"))
