@@ -749,10 +749,11 @@ class Node:
         self.forget_rules()
         self._rules_ran = False
 
-    def rules_ran_as_on(self, checked: Node) -> None:
-        """Take what the rules found on checked, this node in another graph that read its file with the same content."""
+    def rules_found(self, violations: list[Violation]) -> None:
+        """Take violations as what the rules found on this node, in another graph that read its file with the same
+        content."""
         self.forget_rules()
-        for violation in checked.violations:
+        for violation in violations:
             self.rules.restore(violation)
         self.rules_were_run()
 

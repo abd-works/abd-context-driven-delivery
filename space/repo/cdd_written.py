@@ -10,6 +10,7 @@ from pathlib import PurePosixPath
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME
 from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
 from harness.graph.drawn_places import DRAWN_PLACES_FOLDER
+from harness.graph.kept_findings import FINDINGS_FILE_NAME
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.installation.context_config import CONTEXT_FOLDER
@@ -45,13 +46,13 @@ VIOLATION_HISTORY_FILE = "violation-history.jsonl"
 
 
 class CddWrittenFiles:
-    """*CddWrittenFiles* are the files CDD writes as it saves, validates, checks an edit and logs: saved graphs, the lock
+    """*CddWrittenFiles* are the files CDD writes as it saves, validates, checks an edit and logs: saved graphs, what the whole checks found, the lock
     and staged text left beside any JSON file while it is written, the change log, what it keeps of each drawing, caches
     and logs. A machine works each
     out again or writes it again, such as where it last drew a drawing's cards, so none is kept in a commit and none is work closing a ticket loses."""
 
     # The names of the files CDD writes anywhere in the session folders.
-    _FILES = (*LEFT_BESIDE, GRAPH_FILE_NAME, EDITED_GRAPH_FILE, CHANGE_LOG_FILE_NAME, RENDER_STAMPS_FILE_NAME, PROGRESS_CACHE_FILE, SESSION_ERROR_FILE,
+    _FILES = (*LEFT_BESIDE, GRAPH_FILE_NAME, FINDINGS_FILE_NAME, EDITED_GRAPH_FILE, CHANGE_LOG_FILE_NAME, RENDER_STAMPS_FILE_NAME, PROGRESS_CACHE_FILE, SESSION_ERROR_FILE,
               LAST_INJECTED_RULES_FILE, INJECTED_RULES_FILE, VIOLATION_HISTORY_FILE)
     # The names of the folders in the session folders CDD writes every file of.
     _FOLDERS = (CHECKED_GRAPHS_FOLDER, DRAWN_PLACES_FOLDER, LAST_DRAWN_FOLDER, CHAT_INJECTIONS_FOLDER, HOOK_LOGS_FOLDER, E2E_RESULTS_FOLDER, f"{BEING_REMOVED_PREFIX}*")
