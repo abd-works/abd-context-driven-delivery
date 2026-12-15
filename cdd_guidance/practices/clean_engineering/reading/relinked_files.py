@@ -1,7 +1,7 @@
 """RelinkedFiles. The code files whose links a refresh works out again: each file it read again; each file holding a
 node the refresh kept that lost an edge to a node it dropped, since what it reached there is a new node now; each code
-file whose text names a class the files read again declare or declared before, or a module function they declare a
-different number of times; and each file whose code looks a member up on a class related to one that now declares a
+file whose text names a class or a module function the files read again declare a different number of times, where its
+imports or its folder lead to one of those files; and each file whose code looks a member up on a class related to one that now declares a
 member name a different number of times than before, related as the class itself, a class it extends or satisfies at
 any depth, or a class extending or satisfying one of those, since a lookup there may find that member now, or another
 one now that one is gone.
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
@@ -93,8 +94,7 @@ class RelinkedFiles:
         self.changed_names = declared.changed_names
         held = in_graph.files_read(*_LINKED_TYPES) - {"", None}
         text_of = reading.code_index.answers.text_of
-        worded = declared.names_found_by_word
-        naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()
+        naming = {file for file in held - files if declared.are_named_in(file, text_of(file))} if declared.names_found_by_word else set()
         looking_up = declared.files_looking_up() & held
         past_read = [node for node in added if node.source.file and node.source.file not in files]
         self._added_past_read = {id(node) for node in past_read}
@@ -199,10 +199,11 @@ class RelinkedFiles:
 
 class ChangedDeclarations:
     """What a refresh changed that a file's code can reach by: the class and member names declared a different number
-    of times, and, for each member name only classes declare, the classes declaring it now or before. A class name, a
-    module function's name, and a name of an operation no class declared before or declares now, which changes how a
-    call of it on a receiver of no known class is counted (``UnjoinedCalls.count``), are found in a file's words; every
-    other member name is followed through the classes related to those declaring it (``files_looking_up``)."""
+    of times, and, for each member name only classes declare, the classes declaring it now or before. A class name
+    and a module function's name are found in a file's words, where the file's imports or its folder lead to a file the
+    read read (``are_named_in``); every other member name is followed through the classes related to those declaring it
+    (``files_looking_up``). A name of an operation no class declared before or declares now changes only how a call of it
+    joined to nothing is counted (``declared_first_or_last``), which links no file again."""
 
     def __init__(self, reading: "GraphReading", read_now: "list[Node]") -> None:
         loading = reading.in_graph.loading
@@ -222,7 +223,15 @@ class ChangedDeclarations:
                 self.names_found_by_word.add(name)
             else:
                 self._owners.setdefault(name, set()).add(str(owner))
-        self.names_found_by_word |= self._counted_differently(now, before)
+        # The classes declared a different number of times now: code that looked any member up on one of them may reach
+        # another, such as one it inherits.
+        self._classes = {name for kind, name, _owner in [*now, *before] if kind == _CLASS_TYPE}
+        self.declared_first_or_last = self._counted_differently(now, before)
+        # Each class name the read left on one class where there were several, or on several where there was one: code
+        # that writes it after a dot, on no module the file imports, means the one class of that name.
+        self._told_apart = self._classes_told_apart(now, before)
+        # The files the read read, those gone among them, whose names other files may mean.
+        self._read_files = {node.source.file for node in read_now if node.source.file} | set(loading.from_root([Path(file) for file in reading.graph.scope.named or []]))
         for name in self.names_found_by_word:
             self._owners.pop(name, None)
 
@@ -238,42 +247,67 @@ class ChangedDeclarations:
                 flipped.add(name)
         return flipped
 
+    def _classes_told_apart(self, now: list, before: list) -> set[str]:
+        added = Counter(name for kind, name, _owner in now if kind == _CLASS_TYPE)
+        gone = Counter(name for kind, name, _owner in before if kind == _CLASS_TYPE)
+        held = {name: len(self._index.classes_named(name)) for name in added.keys() | gone.keys()}
+        return {name for name, count in held.items() if count and (earlier := count - added[name] + gone[name]) > 0 and (count == 1) != (earlier == 1)}
+
+    def are_named_in(self, file: str, text: str) -> bool:
+        """Whether the code of file, text, may mean another class or module function by a name it writes than before the
+        read: one the read declares a different number of times now, in a file that file's imports or folder lead to. A
+        word alone says nothing, since a file uses the names of other folders for things of its own."""
+        names = names_in(text, self.names_found_by_word)
+        if not names:
+            return False
+        if any(f".{name}" in text for name in names & self._told_apart):
+            return True
+        code_file = self._index.file(file)
+        return any(code_file.may_mean_one_of(name, self._read_files) for name in names)
+
     def files_looking_up(self) -> set[str]:
         """The files whose code looks up a changed member name on a class related to one declaring it now or before:
         by an edge to a member of that name on such a class, or by a lookup of it there that reached nothing."""
-        if not self._owners:
+        if not self._owners and not self._classes:
             return set()
-        wanted, related = self._followed()
+        _wanted, related = self._followed()
         found: set[str] = set()
         edges = self._reading.in_graph.edge_index
         for member in related.values():
             found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == "invokes" and edge.parent.source.file)
         in_graph = self._reading.in_graph
         for node in [*in_graph.nodes("Operation"), *in_graph.nodes("Property"), *in_graph.nodes(_CLASS_TYPE)]:
-            unreached = node.data.get(LOOKED_UP_UNREACHED_FACT)
-            if unreached and not wanted.isdisjoint(unreached):
+            if self._may_reach_now(node.data.get(LOOKED_UP_UNREACHED_FACT)):
                 found.add(node.source.file)
         for folder in folders_of(in_graph):
             for file, unreached in (folder.data.get(MODULE_LOOKED_UP_UNREACHED_FACT) or {}).items():
-                if not wanted.isdisjoint(unreached):
+                if self._may_reach_now(unreached):
                     found.add(file)
         return found
+
+    def _may_reach_now(self, unreached: "list[str] | None") -> bool:
+        """Whether one of unreached, each a member looked up on a class and reached by nothing, may be reached now: its
+        name changed on a class related to that class, or the read declares that class anew."""
+        if not unreached:
+            return False
+        wanted, _related = self._followed()
+        return not wanted.isdisjoint(unreached) or any(looked_up.rpartition(".")[0] in self._classes for looked_up in unreached)
 
     def changes_reach(self, unreached: "list[str] | None", reached: "list[Node]") -> bool:
         """Whether code that looked up each of unreached and reached none by it, and reached each of reached, may reach
         other members now: one of reached is a member of a changed name on a class related to one declaring it, or one
         of unreached was looked up on such a class. Code of a story or a spec keeps both as Clean Engineering's code
         does (``looked_up_unreached``), so it is linked again for what it looks up, not for every word it writes."""
-        if not self._owners:
+        if not self._owners and not self._classes:
             return False
-        wanted, related = self._followed()
-        return any(id(member) in related for member in reached) or (bool(unreached) and not wanted.isdisjoint(unreached))
+        _wanted, related = self._followed()
+        return any(id(member) in related for member in reached) or self._may_reach_now(unreached)
 
     def _followed(self) -> "tuple[set[str], dict[int, Node]]":
         """Each changed member name looked up on a class related to one declaring it, as `Class.name`, and each member of
         a changed name such a class declares, by its id; worked out once."""
         if self._related is None:
-            lineage = _ClassLineage(self._reading)
+            lineage = ClassLineage(self._reading)
             wanted: set[str] = set()
             related_members: dict[int, Node] = {}
             for name, owners in self._owners.items():
@@ -295,7 +329,7 @@ class ChangedDeclarations:
         return found
 
 
-class _ClassLineage:
+class ClassLineage:
     """The classes of the graph by name, each with the classes it extends or satisfies, as the edges the graph holds and
     the bases each class written names say, and the classes extending or satisfying it."""
 
@@ -376,8 +410,13 @@ def names_declared_differently(read_now: list, forgotten: Counter) -> set[str]:
     return {name for (kind, name) in before.keys() | now.keys() if before[(kind, name)] != now[(kind, name)]}
 
 
-def names_any(text: str, names: set[str]) -> bool:
-    """Whether text, written as code, uses one of names as a word. Its words are read only when it holds one of names
-    at all, since every code file the graph holds is asked on each refresh and most hold none."""
+def names_in(text: str, names: set[str]) -> set[str]:
+    """Those of names text, written as code, uses as a word. Its words are read only when it holds one of names at all,
+    since every code file the graph holds is asked on each refresh and most hold none."""
     held = {name for name in names if name in text}
-    return bool(held) and not held.isdisjoint(_WORD.findall(text))
+    return held.intersection(_WORD.findall(text)) if held else held
+
+
+def names_any(text: str, names: set[str]) -> bool:
+    """Whether text, written as code, uses one of names as a word (``names_in``)."""
+    return bool(names_in(text, names))

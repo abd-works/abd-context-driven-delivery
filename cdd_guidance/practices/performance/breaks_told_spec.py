@@ -30,7 +30,7 @@ ASKING, CDD_CHAT = "ada-chat", "cdd-chat"
 _BATCH = Target("sell-books/keep-catalogue/rename-books/step-3", SPEED, 3, "two-hundred-books", "story_tests/sell-books/books.md")
 _MEMORY = Target("harness/mcp/server-watch/repository-memory", MEMORY, 500, "one-repository-of-250-mb")
 CAUSE = "the work of graph.synch"
-SLOW_CALLS = "Calls that take 30 seconds or more"
+SLOW_CALLS = "Calls that take 10 seconds or more"
 
 
 def _batch_over(cause: str = CAUSE, figure: float = 41.31, count: int = 1) -> Break:
@@ -240,10 +240,10 @@ with description("a limit passed, told") as self:
                 self.batch_taking(3.2)
             expect([len(self.queue.prompts), _heard(ASKING)]).to(equal([1, []]))
 
-        with it("should put a call that reaches 30 seconds on a card with the time it took"):
+        with it("should put a call that reaches 10 seconds on a card with the time it took"):
             self.batch_taking(47)
             card = self.queue.prompts[-1]
-            expect([card.title, card.steps.listed[0]["title"], card.text.split("; ")[0]]).to(equal([SLOW_CALLS, f"Over the limit: {CAUSE}", "graph.batch of 12 edits took 30 s and is still running"]))
+            expect([card.title, card.steps.listed[0]["title"], card.text.split("; ")[0]]).to(equal([SLOW_CALLS, f"Over the limit: {CAUSE}", "graph.batch of 12 edits took 10 s and is still running"]))
 
         with it("should leave memory over its limit out while the machine has some free"):
             self.watch.memory(WatchedWork(_MEMORY.node_path, _MEMORY.dataset, "the cdd server's memory"), lambda: 5352.0)

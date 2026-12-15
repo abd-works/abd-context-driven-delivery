@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
 
-from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile
 from cdd_guidance.practices.source_code.import_roots import ImportRoots
 from cdd_guidance.practices.source_code.script_paths import aliased, path_aliases
@@ -32,6 +31,9 @@ OTHERWISE = "otherwise"
 ON_PLAIN_VALUES = "on_plain_values"
 ON_WHAT_OUTSIDE_OBJECTS_GIVE = "on_what_outside_objects_give"
 OUTSIDE_CAUSES = frozenset({ON_OUTSIDE_OBJECTS, ON_PLAIN_VALUES, ON_WHAT_OUTSIDE_OBJECTS_GIVE})
+# The calls a class's code makes that the read cannot join, kept on the class as how many of each cause by the name
+# called, whatever the code declares (``UnjoinedCalls``).
+UNJOINED_CALLS_FACT = "unjoined_calls"
 UNRESOLVED_CALLS_FACTS = {cause: f"unresolved_calls_{cause}" for cause in (ON_OUTSIDE_OBJECTS, ON_UNTYPED_VALUES, OTHERWISE)}
 
 # The hints that say a value may be anything.
@@ -74,10 +76,31 @@ _ONE_OF_TWO = re.compile(r"[\w.$]+\s*\|\s*(?!(?:None|null|undefined)\b)")
 _HINTED_NAME = re.compile(r"[A-Za-z_$][\w$.]*")
 
 
+class NamesUnread(str):
+    """<<Value Object>> A cause, with the classes of the code (``unread``) the type that gives it names and no file read
+    so far declares: once a read declares one of them, what the read could not tell may have a class."""
+
+    unread: frozenset[str]
+
+    def __new__(cls, cause: str, unread: frozenset[str]) -> "NamesUnread":
+        named = super().__new__(cls, cause)
+        named.unread = unread
+        return named
+
+
+def unread_by(cause: str) -> frozenset[str]:
+    """The classes no file read so far declares that a receiver with no class for cause may be of."""
+    return cause.unread if isinstance(cause, NamesUnread) else frozenset()
+
+
+def _naming(cause: str, unread: frozenset[str]) -> str:
+    return NamesUnread(cause, unread) if unread else cause
+
+
 def given_by(cause: str) -> str:
     """Why what a value gives, an item or the answer of an operation, has no class, when the value has none for cause: of
     an outside object the code put there, so it may be one of the code's; of any other, for the same cause."""
-    return ON_WHAT_OUTSIDE_OBJECTS_GIVE if cause == ON_OUTSIDE_OBJECTS else cause
+    return _naming(ON_WHAT_OUTSIDE_OBJECTS_GIVE, unread_by(cause)) if cause == ON_OUTSIDE_OBJECTS else cause
 
 
 class ReceiverCauses:
@@ -92,17 +115,24 @@ class ReceiverCauses:
     def of_hint(self, hint: object) -> str:
         """Why a value a type hint types has no class of the code: no hint, or one that says it may be anything, is
         untyped; one naming a built-in, standard-library, or third-party type is outside the code; any other names a
-        type the read cannot reach."""
+        type the read cannot reach. It says too which classes of the code the hint names (*NamesUnread*)."""
         written = str(hint or "").strip().strip("\"'").strip()
-        if not written:
-            return ON_UNTYPED_VALUES
+        return _naming(self._of_written(written), self._named_in(written)) if written else ON_UNTYPED_VALUES
+
+    def _named_in(self, written: str) -> frozenset[str]:
+        """The classes of the code a hint names, by their names alone; one a file read so far declares gives its own
+        members, so it is never waited for."""
+        names = (name for name in _HINTED_NAME.findall(written) if not self.is_outside(name))
+        return frozenset(last for last in (name.rsplit(".", 1)[-1] for name in names) if last.lstrip("_")[:1].isupper() and last not in _WRAPPERS)
+
+    def _of_written(self, written: str) -> str:
         first = _FIRST_NAME.match(written)
         if first is None:
             return OTHERWISE
         name = first.group(0)
         inside = _INSIDE_WRAPPER.match(written)
         if name.rsplit(".", 1)[-1] in _WRAPPERS and inside is not None:
-            return self.of_hint(inside.group(1).split(",")[0])
+            return str(self.of_hint(inside.group(1).split(",")[0]))
         if name.rsplit(".", 1)[-1] in _UNTYPED:
             return ON_UNTYPED_VALUES
         if not self.is_outside(name):
@@ -235,8 +265,9 @@ class UnjoinedCalls:
     """The calls one span of a file's code makes that the read cannot join, counted by why its receiver has no class
     the read can tell: what each name the span writes with no class is (a parameter whose hint names none, or a local
     assigned what the read cannot type), what a function answers, and what a member of a class of the code holds or
-    answers. A call is counted only when some class of the code declares an operation of its name, since only then
-    could the read have missed an edge. The span makes one and keeps it."""
+    answers. Each is kept by the name it calls, and counted on its class only while some class of the code declares an
+    operation of that name (``CallLinks``), since only then could the read have missed an edge. The span makes one and
+    keeps it."""
 
     def __init__(self, file: "CodeFile", index: "CodeIndex") -> None:
         self._file = file
@@ -267,7 +298,9 @@ class UnjoinedCalls:
             return self._causes.of_outside_name(head, called)
         if called:
             function = self._file.function_named(head)
-            return self._causes.of_hint(function.get_fact("return_type") if function is not None else "")
+            if function is not None:
+                return self._causes.of_hint(function.get_fact("return_type"))
+            return _naming(ON_UNTYPED_VALUES, frozenset({head}) if head.lstrip("_")[:1].isupper() else frozenset())
         return self._file.module_cause(head) or OTHERWISE
 
     def of_member(self, holders: "list[Node]", name: str, member: "Node | None", called: bool) -> str:
@@ -293,7 +326,8 @@ class UnjoinedCalls:
             return self._index.file(holder.source.file).receiver_causes.of_hint(hint)
         return self._index.answers.field_cause(holder, name) or ON_UNTYPED_VALUES
 
-    def count(self, unresolved: dict[str, int], name: str, cause: str) -> None:
+    def count(self, unjoined: dict[str, dict[str, int]], name: str, cause: str) -> None:
         """Count a call of name, on a receiver of no class the read can tell, under its cause."""
-        if any(member.type == "Operation" and member.get_fact("owner") != MODULE_FUNCTION_HOLDER for member in self._index.members_named(name)):
-            unresolved[ON_OUTSIDE_OBJECTS if cause in OUTSIDE_CAUSES else cause] += 1
+        counted = unjoined.setdefault(name, {})
+        kept = ON_OUTSIDE_OBJECTS if cause in OUTSIDE_CAUSES else cause
+        counted[kept] = counted.get(kept, 0) + 1

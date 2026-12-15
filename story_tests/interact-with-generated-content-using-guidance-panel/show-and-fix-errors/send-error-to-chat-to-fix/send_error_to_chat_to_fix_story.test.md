@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-Map: [story-map.md](../../../../.context/story-map.md#e-review-files-in-files-app). Acceptance tests: `tools/error_display/failure_spec.py` for what a failure answers (its kind's causes and its fix command); `harness/files_app/app/files/failure-fixes.spec.ts` for what only the page shows; `send-failure-to-be-fixed.story.ui_e2e_spec.py` beside this file for the page on its real server. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../../.context/story-map.md#e-show-and-fix-errors). Acceptance tests: `tools/error_display/failure_spec.py` for what a failure answers (its kind's causes and its fix command); `harness/files_app/app/files/failure-fixes.spec.ts` for what only the page shows; `send-failure-to-be-fixed.story.ui_e2e_spec.py` beside this file for the page on its real server. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 

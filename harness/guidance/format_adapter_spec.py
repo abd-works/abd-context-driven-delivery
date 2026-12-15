@@ -1,8 +1,9 @@
 """The one contract every format's adapter meets, and what a render answers."""
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import be, be_false, be_none, be_true, equal, expect, raise_error
+from expects import be, be_below, be_false, be_none, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.guidance.declared_outputs import DeclaredOutputs
@@ -361,6 +362,33 @@ with description("the formats of a practice whose adapter of a format each fidel
         with it("should be its own formats at every fidelity"):
             formats = PracticeFormats(None, {"lines": _Lines})
             expect(formats.at("ia")).to(be(formats))
+
+
+class _Wide(_Lines):
+    suffixes = (".lines", ".txt")
+
+
+class _Kept(_Lines):
+    document_suffixes = (".json",)
+
+
+with description("the format a file's ending says it is in") as self:
+    with before.each:
+        self.formats = PracticeFormats(SimpleNamespace(fidelities=[]), {"lines": _Wide, "kept": _Kept, **{f"other{number}": _Lines for number in range(8)}})
+        self.files = [Path("notes/cart.lines"), Path("notes/CART.TXT"), Path("notes/map.json"), Path("notes/cart.py")]
+
+    with it("should be the one that reads that ending, else the one whose documents end so, else none"):
+        expect([self.formats.written_with(file) for file in self.files]).to(equal([Format("lines"), Format("lines"), Format("kept"), None]))
+
+    with it("should read no file that only its documents' endings name"):
+        expect([self.formats.reading(file) for file in self.files]).to(equal([Format("lines"), Format("lines"), None, None]))
+
+    with it("should be told for 10,000 files within 30 ms"):
+        started = time.perf_counter()
+        for _ in range(2500):
+            for file in self.files:
+                self.formats.written_with(file)
+        expect(time.perf_counter() - started).to(be_below(0.03))
 
 
 with description("a drawing rendered from a document") as self:

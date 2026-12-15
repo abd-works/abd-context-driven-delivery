@@ -189,3 +189,45 @@ with description("a folder of code a person opened on the Graph app's page") as 
         with it("should show the classes they declare now, a class no longer only carded at its code, having read none"):
             expect(self.classes).to(equal({"Cart": CART, "Ledger": LEDGER, "Receipt": "shop/receipt.py", "Rack": "store/shelf.py"}))
             expect(self.page.read).to(be_empty)
+
+
+def _unread_links(entry: dict[str, Any]) -> list[tuple[str, bool]]:
+    """The name of each entry below entry, with whether a file not read yet may hold the other end of one of its links."""
+    return [(child["node"]["name"], child["has_unread_links"]) for child in entry["children"]]
+
+
+with description("whether a file nobody opened may hold the other end of a node's links (ExplorerEntry.has_unread_links)") as self:
+    with before.all:
+        self.page = _Page()
+        self.shop = self.page.branch("Module", "shop")
+
+    with after.all:
+        projects_closed()
+
+    with it("should be so of each class of a folder, and of the folder, in the trees too"):
+        expect(_unread_links(self.shop)).to(equal([("Cart", True), ("Ledger", True), ("Receipt", True)]))
+        expect(("shop", True) in _unread_links(self.page.trees["clean_engineering"])).to(equal(True))
+
+    with it("should never be so of a story, a scenario or a step"):
+        story = self.page.branch("Story", _STORY)
+        steps = self.page.branch("Scenario", f"{_STORY}/add-one-book")
+        expect([story["has_unread_links"], *(unread for _name, unread in [*_unread_links(story), *_unread_links(steps)])]).to(equal([False] * 5))
+
+    with context("once every file that could hold one is read"):
+        with before.all:
+            self.page.branch("Story", _STORY)
+            self.page.branch("Package", "store")
+            for path in ("shop/cart", "shop/ledger", "store/shelf"):
+                self.cart = self.page.branch("OoadClass", path)
+
+        with it("should be so no longer"):
+            expect(self.cart["has_unread_links"]).to(equal(False))
+
+    with context("on a graph read whole"):
+        with before.all:
+            read = EditedProject(FILES)
+            cart = next(node for node in read.graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+            self.whole = read.call("graph.explorer_branch", node_id=cart.node_id, filter={})
+
+        with it("should never be so"):
+            expect(self.whole["has_unread_links"]).to(equal(False))

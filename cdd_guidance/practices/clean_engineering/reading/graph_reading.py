@@ -80,6 +80,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     as a whole. Every practice that links to the code asks its code index; a realization asks its model documents."""
 
     class_types = ("OoadClass",)
+    # Code in any other file, a spec and a step of a story may use a class or a member.
+    linked_with = ("clean_engineering", "bdd", "stories")
     # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.
     facts_of_the_reading = frozenset({PUBLIC_SOURCES_READ})
     member_types = ("Operation", "Property")
@@ -805,6 +807,10 @@ class CodeIndex:
         """The operations and properties called name, the code's before those a model document describes, each class's
         operation before its property."""
         return self._members.named(self._reading.in_graph, name)
+
+    def is_operation_of_a_class(self, name: str) -> bool:
+        """Whether some class of the code declares an operation called name; a module's function is none."""
+        return any(member.type == "Operation" and member.get_fact("owner") not in (None, "", MODULE_FUNCTION_HOLDER) for member in self.members_named(name))
 
     def functions_named(self, name: str) -> list[Node]:
         """The module functions called name, in the order ``members_named`` answers them."""

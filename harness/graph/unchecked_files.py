@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 from harness.graph.graph_sources import GraphSources
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.graph_manifest import GraphManifest
     from harness.graph.node_filter import Filter
     from harness.guidance.guidance import PracticeGuidance
 
@@ -35,10 +36,28 @@ class FilesNotRead:
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
         self._reads_it: dict[tuple[str, Path], bool] = {}
+        # Whether a practice has a file not read yet, by its key, while the graph reads no file.
+        self._is_any: dict[str, bool] = {}
+        self._told_at: GraphManifest | None = None
 
     def of(self, practice: PracticeGuidance) -> list[Path]:
+        return list(self._unread(practice))
+
+    def is_any_of(self, practice: PracticeGuidance) -> bool:
+        """Whether practice has a file the graph has not read yet, told once for each read of the graph, since a tree asks
+        it of every node it shows."""
+        manifest = self._graph.manifest
+        if manifest is None:
+            return False
+        if self._told_at is not manifest:
+            self._told_at, self._is_any = manifest, {}
+        if practice.key not in self._is_any:
+            self._is_any[practice.key] = any(True for _file in self._unread(practice))
+        return self._is_any[practice.key]
+
+    def _unread(self, practice: PracticeGuidance) -> Iterator[Path]:
         reads = self._graph.reads
-        return [file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self._is_read_by(practice, file)]
+        return (file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self._is_read_by(practice, file))
 
     def _is_read_by(self, practice: PracticeGuidance, file: Path) -> bool:
         key = (practice.key, file)

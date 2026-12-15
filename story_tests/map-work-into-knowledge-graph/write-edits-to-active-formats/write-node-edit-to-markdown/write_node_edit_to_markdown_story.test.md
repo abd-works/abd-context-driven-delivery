@@ -4,7 +4,7 @@
 
 - ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
 - ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
-- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ — a change a node could not write in one format: the change, the format, the file and the error
+- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ — a change a node could not write in one format: the change, the format, the file and the error
 
 ### Evidence
 
@@ -338,7 +338,7 @@ node.persist(change)
 
 *Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md`, which holds the card of the repository *OrderRepository*, is marked read-only  
 *When* the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ saying that `.context/domain-model.md`, the model document markdown writes, waits to be written with the rename, and why  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ saying that `.context/domain-model.md`, the model document markdown writes, waits to be written with the rename, and why  
   *And* `.context/domain-model.md` is as it was  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the text that file waits for, while python has passed the rename
 

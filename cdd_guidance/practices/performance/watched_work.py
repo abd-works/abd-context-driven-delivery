@@ -27,7 +27,7 @@ SCENARIOS_FILES = (
 )
 SERVER_WATCH_FILE = "harness/mcp/server_watch.py"
 
-_ONE_EDIT = (f"{_EDIT}/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3", "cdd-stories-every-practice")
+_ONE_EDIT = (f"{_EDIT}/a-single-node-edit-answers-the-person-before-its-drawings-are-drawn/step-3", "cdd-stories-every-practice")
 # The most edits of a batch each scenario holds.
 _BATCHES = {edits: (f"{_EDIT}/a-batch-of-{edits}-node-edits-is-answered-with-its-files-written/step-3", "cdd-stories-250-node-scenarios-file") for edits in (5, 20, 50)}
 # The most written files each scenario of a refresh or a check holds, {done} being "refreshed" or "checked".
@@ -74,7 +74,7 @@ class MapHeadings:
 class CallsWork:
     """The work of a call that edits, refreshes or checks nodes, by its size: the step that writes the target of that
     size, and the dataset. A refresh or a check that names files no scenario holds, such as more of them than the
-    largest shows, is held to the 30 seconds of any call (*ServerWatch* ``answered``), though its tool may take minutes
+    largest shows, is held to the 10 seconds of any call (*ServerWatch* ``answered``), though its tool may take minutes
     over a whole repository (the person, 2026-12-15); any other call larger than the largest size has no target, so none
     is named."""
 

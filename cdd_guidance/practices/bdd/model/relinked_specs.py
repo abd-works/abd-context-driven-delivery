@@ -13,12 +13,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import LOOKED_UP_UNREACHED_FACT, RelinkedFiles, names_any
+from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES, MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import LOOKED_UP_UNREACHED_FACT, ClassLineage, RelinkedFiles, names_in
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
-
 
 
 class RelinkedSpecs:
@@ -35,10 +35,43 @@ class RelinkedSpecs:
         read = {node.source.file for node in read_now if node.source.file}
         support = self._support_reached(bdd, clean)
         declared = relinked.declarations
-        names = (declared.names_found_by_word if declared is not None else set()) | {node.name for node in support if node.source.file not in specs}
+        apart = [node for node in support if node.source.file not in specs]
         text_of = clean.code_index.answers.text_of
-        named = {file for file in specs - read if names_any(text_of(file), names)}
-        self._files = read | (in_graph.loading.unlinked_files & specs) | ({node.source.file for node in support} & specs) | named | self._reaching_other_code(bdd, relinked)
+        named = {file for file in specs - read if declared is not None and declared.are_named_in(file, text_of(file))}
+        self._files = (
+            read | (in_graph.loading.unlinked_files & specs) | ({node.source.file for node in support} & specs) | named
+            | self._reaching_other_code(bdd, relinked) | self._naming(clean, apart, specs - read) | self._looking_up(bdd, clean, apart)
+        )
+
+    def _naming(self, clean: "PracticeReading", support: list[Node], specs: set[str]) -> set[str]:
+        """Those of specs that write the name of a function of support, members of test code apart from the specs, or of
+        a class whose constructor is one, where their imports or folder lead to the file declaring it."""
+        declaring: dict[str, set[str]] = {}
+        for member in support:
+            owner = member.get_fact("owner")
+            name = member.name if owner in (None, "", MODULE_FUNCTION_HOLDER) else owner if member.name in CONSTRUCTOR_NAMES else None
+            if name:
+                declaring.setdefault(str(name), set()).add(member.source.file)
+        if not declaring:
+            return set()
+        index, names = clean.code_index, set(declaring)
+        return {file for file in specs if any(index.file(file).may_mean_one_of(name, declaring[name]) for name in names_in(index.answers.text_of(file), names))}
+
+    def _looking_up(self, bdd: "PracticeReading", clean: "PracticeReading", support: list[Node]) -> set[str]:
+        """The specs one of whose observations looked up a member of support, members of test code apart from the specs,
+        on its class or on one related to it: an observation keeps what it looks up on test support, which is no code
+        it drives (``_SpecLinks``). The word alone says nothing: `write` and `read` are in most specs, and opening a
+        folder with one mock linked 68 specs of other folders again (card 300fb6bcbc31)."""
+        owners: dict[str, set[str]] = {}
+        for member in support:
+            owner = member.get_fact("owner")
+            if owner not in (None, "", MODULE_FUNCTION_HOLDER):
+                owners.setdefault(str(owner), set()).add(member.name)
+        if not owners:
+            return set()
+        lineage = ClassLineage(clean)
+        looked_up = {f"{holder}.{name}" for owner, names in owners.items() for holder in lineage.related_to({owner}) for name in names}
+        return {node.source.file for node in bdd.in_graph.nodes("Observation") if node.source.file and not looked_up.isdisjoint(node.data.get(LOOKED_UP_UNREACHED_FACT) or ())}
 
     def _reaching_other_code(self, bdd: "PracticeReading", relinked: RelinkedFiles) -> set[str]:
         """The specs one of whose observations drove, or looked up and missed, a member of a name Clean Engineering's

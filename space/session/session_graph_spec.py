@@ -397,9 +397,12 @@ with description("a session's graph"):
         with before.all:
             self.current_home = ExampleHome()
             session = _session_with_code()
-            self.rebuilt = session.session_graph.current()
-            self.logged = session.log.path.read_text(encoding="utf-8")
-            self.again = session.session_graph.current()
+            with patch("space.session.session_graph.FIRST_READS") as first_reads:
+                self.rebuilt = session.session_graph.current()
+                self.first_reads = [first_reads.reading.call_count]
+                self.logged = session.log.path.read_text(encoding="utf-8")
+                self.again = session.session_graph.current()
+                self.first_reads.append(first_reads.reading.call_count)
             self.logged_again = session.log.path.read_text(encoding="utf-8")
 
         with after.all:
@@ -410,6 +413,9 @@ with description("a session's graph"):
 
         with it("should write no line of a whole graph read in the session log"):
             expect(self.logged).not_to(contain("graph rebuilt the whole graph"))
+
+        with it("should be one first read, whose seconds the server watch leaves out, and the next read none"):
+            expect(self.first_reads).to(equal([1, 1]))
 
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):

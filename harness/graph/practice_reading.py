@@ -343,6 +343,18 @@ class PracticeReading:
         file = Path(self.in_graph.source_root, node.source.file)
         return not manifest.file_key.keeps(file) and file.is_file()
 
+    # The practices whose files hold the other end of links of this practice's nodes, so a file of theirs not read yet
+    # may; none where every link is known once the node itself is.
+    linked_with: tuple[str, ...] = ()
+
+    def has_unread_links(self, node: Node) -> bool:
+        """Whether a file the graph has not read yet may hold the other end of a link of node, so what a view shows of
+        its links may not be all of them; never on a graph read whole."""
+        if self.graph.manifest is None or node.is_group:
+            return False
+        reads = self.graph.reads
+        return any(reads.files_not_read.is_any_of(practice) for practice in self.graph.practices.opened.values() if practice.key in self.linked_with)
+
     def files_drawn_with(self, file: Path) -> list[Path]:
         """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from
         the same model, as a story map's thin slice."""
