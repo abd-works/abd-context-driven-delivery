@@ -1,6 +1,6 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="CleanEngineering Model" id="CleanEngineering-model">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="9160" pageHeight="5680" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="9160" pageHeight="5834" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -59,9 +59,9 @@
             <mxGeometry x="320" y="4400" width="200" height="80" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClassReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ code_formats: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): list[str]&lt;br/&gt;+ callers_of(member: Node, name: str = &amp;quot;&amp;quot;): MemberCallers | None&lt;br/&gt;+ callers_renamed(callers: MemberCallers | None, old: str, new: str): list[str]&lt;br/&gt;+ lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]&lt;br/&gt;+ importing_files(): set[Path]&lt;br/&gt;+ names_in(file: Path): CodeNames&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#classreferences" id="practices-clean-engineering-model--classreferences">
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClassReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ code_formats: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): list[str]&lt;br/&gt;+ callers_of(member: Node, name: str = &amp;quot;&amp;quot;): MemberCallers | None&lt;br/&gt;+ callers_renamed(callers: MemberCallers | None, old: str, new: str): list[str]&lt;br/&gt;+ lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]&lt;br/&gt;+ importing_files(): set[Path]&lt;br/&gt;+ names_in(file: Path): CodeNames&lt;br/&gt;+ files_declaring(name: str): list[str]&lt;br/&gt;+ imports_called(old: str): dict[str, list[ClassReference]]&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#classreferences" id="practices-clean-engineering-model--classreferences">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
-            <mxGeometry x="60" y="4092" width="580" height="158" as="geometry" />
+            <mxGeometry x="60" y="4092" width="580" height="190" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CardReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#cardreferences" id="practices-clean-engineering-model--cardreferences">
@@ -122,6 +122,11 @@
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;TypeImports&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ read_by(block: list[str], target: TypeImports): ReadImports&lt;br/&gt;+ told(before: list[str], after: list[str], logged: bool, given: ReadImports): tuple[list[str], ReadImports]&lt;br/&gt;+ put_in(needed: ReadImports): bool&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#typeimports" id="practices-clean-engineering-model--typeimports">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
             <mxGeometry x="580" y="4620" width="620" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ScriptTypeImports&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ needed_by(before: list[str], after: list[str]): list[str]&lt;br/&gt;+ lines_unimported(names: list[str], place: Location): list[str]&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#scripttypeimports" id="practices-clean-engineering-model--scripttypeimports">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
+            <mxGeometry x="60" y="5540" width="380" height="80" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PythonTypes&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ names_to_import: list[str]&lt;br/&gt;+ names_run: set[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ PythonTypes(before: list[str], after: list[str], file_lines: list[str], file: str)&lt;br/&gt;+ bound_by(line: str): str&lt;br/&gt;+ told(imported: set[str]): list[str]&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#pythontypes" id="practices-clean-engineering-model--pythontypes">
@@ -467,6 +472,11 @@
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;TypeScriptCleanEngineeringModel&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ language: CodeLanguage&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#typescriptcleanengineeringmodel--bracecleanengineeringmodel" id="practices-clean-engineering-model--typescriptcleanengineeringmodel">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
             <mxGeometry x="4070" y="2510" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;TypeScriptImports&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ gives(name: str): bool&lt;br/&gt;+ exports(name: str): str&lt;br/&gt;+ with_statements(statements: list[str]): list[str]&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#typescriptimports" id="practices-clean-engineering-model--typescriptimports">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
+            <mxGeometry x="500" y="5540" width="300" height="94" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;JavaScriptCleanEngineeringModel&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ language: CodeLanguage&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#javascriptcleanengineeringmodel--bracecleanengineeringmodel" id="practices-clean-engineering-model--javascriptcleanengineeringmodel">
@@ -1100,7 +1110,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        </root>
+      </root>
     </mxGraphModel>
   </diagram>
 </mxfile>

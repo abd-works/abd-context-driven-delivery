@@ -15,6 +15,7 @@ from cdd_guidance.practices.source_code import split_top_level
 from harness.annotations.name import Name
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model import Operation
     from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeClass
     from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
 
@@ -41,6 +42,8 @@ class PayloadFields:
         self._set_nowhere: list[str] = []
         self._taken_off: list[str] = []
         self._on_no_card: list[str] = []
+        # Those it answers by an operation of its own, such as a getter of a private field, whose type is another now.
+        self._answered_otherwise: list[str] = []
 
     @property
     def _given(self) -> list[str]:
@@ -73,7 +76,7 @@ class PayloadFields:
         declares these; one a person wrote more in keeps what it does, but takes and sets these beside each other
         (*PayloadConstructor*), where that can be done (``left_alone_in``)."""
         constructor = self._members.read.constructor()
-        stores_each = constructor is not None and _as_text(self._members.block(constructor.name)) == _as_text(self._storing(self._members.read.properties))
+        stores_each = constructor is not None and not self._set_by_constructor and _as_text(self._members.block(constructor.name)) == _as_text(self._storing(self._members.read.properties))
         if stores_each:
             self._members = self._read(self._members.taken_out(constructor.name))
         self._declare({Name(each.name).kebab: each for each in card.properties})
@@ -88,14 +91,18 @@ class PayloadFields:
         patterns = [rf"(?<![\w$]){re.escape(each)}(?![\w$])" for each in self._taken_off]
         if self._set_nowhere:
             patterns.append(rf"^[^#/*]*\b{re.escape(constructor.name)}\s*\(")
+        patterns.extend(rf"^[^#/*]*\b{re.escape(each)}\s*\(\s*(?:self)?\s*\)" for each in self._answered_otherwise)
         named = (at for at, line in enumerate(lines) if any(re.search(pattern, line) for pattern in patterns))
         return sorted({*named, *(at for each in self._on_no_card for at in _declared_on(lines, each))})
 
     def _declare(self, carried: dict[str, Property]) -> None:
         """Declare each property of carried, by its name in kebab case, and take off each other the event carried until
-        now."""
-        held = self._held_openly
+        now. One an operation of the class answers, such as a getter of a private field, is a person's to change."""
+        held, answering = self._held_openly, self._answering
         known = {*carried, *self._carried}
+        self._answered_otherwise = [each.name for name, each in answering.items() if name in carried and not _is_one_type(each.return_type, carried[name].type_hint)]
+        self._taken_off.extend(each.name for name, each in answering.items() if name in known and name not in carried)
+        carried = {name: each for name, each in carried.items() if name not in answering}
         self._on_no_card = [field.name for name, field in held.items() if name not in known and not self._is_own(field)]
         for name in [each for each in carried if each not in held]:
             self._members = self._read(self._with(carried[name]))
@@ -104,8 +111,20 @@ class PayloadFields:
 
     @property
     def _held_openly(self) -> dict[str, Property]:
-        """The class's fields whose names mark them for others to read, by the name of each in kebab case."""
-        return {Name(each.name).kebab: each for each in self._members.read.properties if not each.name.startswith(("_", "#"))}
+        """The class's fields whose names mark them for others to read, by the name of each in kebab case: those it
+        declares, and those its constructor alone sets."""
+        fields = [*self._members.read.properties, *self._set_by_constructor]
+        return {Name(each.name).kebab: each for each in fields if not each.name.startswith(("_", "#")) and Name(each.name).kebab not in self._answering}
+
+    @property
+    def _set_by_constructor(self) -> list[Property]:
+        """The fields the class's constructor sets that it declares on no line, as Python and JavaScript let it."""
+        return self._members.read.source_facts.constructor_fields()
+
+    @property
+    def _answering(self) -> dict[str, Operation]:
+        """The getters of the class, each by its name in kebab case."""
+        return {Name(each.name).kebab: each for each in self._members.read.operations if each.is_property and not each.name.startswith(("_", "#"))}
 
     def _with(self, field: Property) -> list[str]:
         """The class's lines with field, a new one, declared as the class declares the others: by its constructor, such
@@ -123,8 +142,9 @@ class PayloadFields:
             self._set_nowhere.append(field.name)
             return declared
         taken, taken_and_declared = ("\n".join(lines).replace(written.text, taking, 1).split("\n") for lines in (self._members.lines, declared))
-        # Its constructor's parameter declares it, where the constructor declares the others so.
-        return taken if self._read(taken).holds(name) else taken_and_declared
+        # Its constructor's parameter declares it, or its constructor alone sets it, where the others are so.
+        is_set_alone = bool(self._set_by_constructor) and all(self._is_own(each) for each in self._members.read.properties)
+        return taken if is_set_alone or self._read(taken).holds(name) else taken_and_declared
 
     def _before_those_given(self, lines: list[str], name: str) -> list[str]:
         """lines, the class's with the field called name added, with it before the first a Python class gives a value,
@@ -142,12 +162,22 @@ class PayloadFields:
     def _redeclared(self, field: str, carried: Property | None) -> list[str]:
         """The class's lines with the field called field of the type carried gives it, or without it when carried is
         none."""
+        members = self._members if self._members.holds(field) else self._with_field_set(field)
         if carried is None:
             self._taken_off.append(field)
-            return self._members.removed(field)
-        if carried.type_hint in ("", self._members.member(field).type_hint):
-            return self._members.lines
-        return self._members.redeclared(field, MemberDeclaration(field, False, carried.type_hint))
+            # One set to what its constructor takes by no parameter of its name is a person's to take out.
+            is_taken = members is self._members or any(each.name == field for each in self._members.read.constructor().parameters)
+            return members.removed(field) if is_taken else members.lines
+        if carried.type_hint in ("", members.member(field).type_hint):
+            return members.lines
+        return members.redeclared(field, MemberDeclaration(field, False, carried.type_hint))
+
+    def _with_field_set(self, field: str) -> MemberLines:
+        """The class's lines with the field its constructor alone sets, called field, read among its fields, at the line
+        that sets it."""
+        members = self._read(self._members.lines)
+        members.read.properties = [*members.read.properties, next(each for each in self._set_by_constructor if each.name == field)]
+        return members
 
     def _read(self, lines: list[str]) -> MemberLines:
         return MemberLines(self._written.span_read(lines, self._adapter), lines)
@@ -161,6 +191,11 @@ class PayloadFields:
         written = self._read(model.render_class(declared, [], model))
         constructor = written.read.constructor()
         return written.block(constructor.name) if constructor is not None else []
+
+
+def _is_one_type(written: str | None, other: str | None) -> bool:
+    """Whether two types say the same; one left unsaid says whatever the other does."""
+    return not written or not other or _as_text([written]) == _as_text([other])
 
 
 def _as_text(lines: list[str]) -> str:

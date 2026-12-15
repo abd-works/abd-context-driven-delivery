@@ -59,6 +59,7 @@ with description("a domain model a person wrote by hand"):
                 ("catalogue/book", "move_under", "ordering"),
             ]
             self.moved = _moved_before("catalogue/book/rating", "catalogue/book/book", _WITH_RATING)
+            self.renamed = _edited("catalogue/book/book", "rename", "Volume")
             self.written = [
                 _edited(_REPOSITORY, "new_member", "+ find(title: Title): Book").text,
                 _edited(_REPOSITORY, "rename_member", f"{_REPOSITORY}/load", "open").text,
@@ -81,8 +82,7 @@ with description("a domain model a person wrote by hand"):
             expect(_edited(_REPOSITORY, "remove").text).to(equal(BOOKSHOP.replace(f"{_IN_ROOT}\n", "")))
 
         with it("should be called after its root once the root is renamed"):
-            text = _edited("catalogue/book/book", "rename", "Volume").text
-            expect(("#### Volume <<Aggregate Root>> <<Entity>>\n" in text, _IN_ROOT.replace("Book>", "Volume>").replace("BookRepository", "VolumeRepository").replace("): Book", "): Volume") in text)).to(equal((True, True)))
+            expect(("#### Volume <<Aggregate Root>> <<Entity>>\n" in self.renamed.text, _IN_ROOT.replace("Book>", "Volume>").replace("BookRepository", "VolumeRepository").replace("): Book", "): Volume") in self.renamed.text)).to(equal((True, True)))
 
         with it("should keep the description it is given under its own line"):
             text = _edited(_REPOSITORY, "edit_description", "Where every book is kept.").text

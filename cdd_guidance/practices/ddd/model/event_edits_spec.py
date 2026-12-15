@@ -360,7 +360,7 @@ with description("the domain events of an aggregate"):
             self.in_typescript = _in_typescript(_ORDER_TS_WRITTEN_MORE, _BASKET_TS_CODE)
             self.in_typescript.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"])
             self.worked_out = DomainOnGraph(code=_ORDER_PY_WITH_EVENT.replace("        self.orderId = orderId\n", _WORKED_OUT), formats=BOTH_FILES)
-            self.left = self.worked_out.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).told_with_answer
+            self.left = self.worked_out.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).code_left_alone
             self.still_naming = DomainOnGraph(code=_ORDER_PY_WITH_EVENT + "        self.first = orderId\n", formats=BOTH_FILES)
             self.naming_left = self.still_naming.edited(_EVENT, "set_payload", []).told_with_answer
             self.under_condition = DomainOnGraph(code=_ORDER_PY_WITH_EVENT.replace("        self.orderId = orderId\n", "        if True:\n            self.orderId = orderId\n") + _WRITTEN_MORE, formats=BOTH_FILES)
@@ -376,7 +376,7 @@ with description("the domain events of an aggregate"):
             expect(self.added.code).to(equal(_ORDER_PY_WITH_EVENT.replace(_PLACED_PY, _PLACED_PY[: _PLACED_PY.index("    orderId")] + setting) + _WRITTEN_MORE))
 
         with it("should leave nothing for a person to look at there"):
-            expect(self.added_answer.told_with_answer).to(be_empty)
+            expect(self.added_answer.code_left_alone).to(be_empty)
 
         with it("should have it declare a property added where it declares the others, in TypeScript"):
             expect(self.in_typescript.texts()[_ORDER_TS]).to(contain("  constructor(readonly orderId: OrderId, readonly total: Money) {\n    this.seen = new Set();\n  }\n"))
@@ -385,7 +385,7 @@ with description("the domain events of an aggregate"):
             expect(self.worked_out.code).to(contain("    total: Money\n\n    def __init__(self, orderId: OrderId) -> None:\n" + _WORKED_OUT))
 
         with it("should answer the file and the line of one that sets a property added nowhere"):
-            expect(self.left).to(equal({"code_left_alone": [_numbered(self.worked_out, "def __init__(self, orderId: OrderId) -> None:")]}))
+            expect(self.left).to(equal([_numbered(self.worked_out, "def __init__(self, orderId: OrderId) -> None:")]))
 
         with it("should answer the file and the line that still names a property taken off"):
             expect(self.naming_left).to(equal({"code_left_alone": [_numbered(self.still_naming, "self.first = orderId")]}))
@@ -552,7 +552,7 @@ with description("the domain events of an aggregate"):
     with context("with an event whose class holds more than its payload"):
         with before.all:
             self.shops = [DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_OWN}), DomainOnGraph(code=_ORDER_PY_OWN, formats=BOTH_FILES)]
-            self.told = [shop.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).told_with_answer for shop in self.shops]
+            self.told = [shop.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).code_left_alone for shop in self.shops]
             self.is_as_read = [_is_as_read(shop) for shop in self.shops]
 
         with after.all:
@@ -564,7 +564,7 @@ with description("the domain events of an aggregate"):
             expect(held).to(equal([True, True]))
 
         with it("should keep a field its card never named, answering its file and its line"):
-            expect(self.told[1]).to(equal({"code_left_alone": [_numbered(self.shops[1], "late: bool")]}))
+            expect(self.told[1]).to(equal([_numbered(self.shops[1], "late: bool")]))
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.is_as_read).to(equal([True, True]))
@@ -600,13 +600,13 @@ with description("the domain events of an aggregate"):
     with context("with an event that other code makes"):
         with before.all:
             self.shop = DomainOpenedByNames(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, other_code={_VAN: _VAN_PY})
-            self.retyped, self.added = (self.shop.edited(_EVENT, "set_payload", payload).told_with_answer for payload in (["orderId: OrderNumber"], ["orderId: OrderNumber", "total: Money"]))
+            self.retyped, self.added = (self.shop.edited(_EVENT, "set_payload", payload).code_left_alone for payload in (["orderId: OrderNumber"], ["orderId: OrderNumber", "total: Money"]))
 
         with after.all:
             self.shop.removed()
 
         with it("should answer the file and the line of each place that makes it once it takes something else"):
-            expect(self.added).to(equal({"code_left_alone": [f"{_VAN} line 6: return OrderPlaced(1)  # OrderPlaced(2) was the old one"]}))
+            expect(self.added).to(equal([f"{_VAN} line 6: return OrderPlaced(1)  # OrderPlaced(2) was the old one"]))
 
         with it("should answer none of them while it takes what it took"):
             expect(self.retyped).to(be_empty)

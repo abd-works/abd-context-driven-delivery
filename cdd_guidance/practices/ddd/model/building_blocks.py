@@ -43,7 +43,7 @@ from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode, ClassLinkedInCode, ClassRemovedInCode, ClassRenamedInCode
 from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
-from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
+from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent, refused_when_twice
 from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, EventPayloadInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.one_name import is_one_name
@@ -1333,6 +1333,7 @@ class DomainEvent(DomainNode, Property):
         declared = [member_declared(each) for each in payload]
         if any(not isinstance(each, Property) for each in declared):
             raise AggregateRuleBroken("set_payload", f"{payload} declares an operation, and an event carries properties only, such as `orderId: OrderId`")
+        refused_when_twice("set_payload", declared)
 
         carried = DomainClass.from_stereotypes(self.name, ["Domain Event"])
         carried.properties = declared
