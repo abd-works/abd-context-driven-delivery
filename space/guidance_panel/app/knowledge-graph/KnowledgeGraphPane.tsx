@@ -83,16 +83,18 @@ function ExplorerSplit({ status, filter, pane, following, editing }: { status: L
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
         editing={editing}
       />
-      <NodeEditorView node={filter.trees.nodeOf(pane.selectedId)} editing={editing} />
-      <SourceView
-        source={pane.source}
-        note={pane.note}
-        violation={pane.violation}
-        rules={pane.rulesIn(filter.trees)}
-        activeRule={pane.activeRule}
-        onSelectRule={(name) => pane.chooseRule(filter.trees, name)}
-        fixes={{ one: failures.fixOne }}
-      />
+      <div className="chosen-node">
+        <NodeEditorView node={filter.trees.nodeOf(pane.selectedId)} editing={editing} />
+        <SourceView
+          source={pane.source}
+          note={pane.note}
+          violation={pane.violation}
+          rules={pane.rulesIn(filter.trees)}
+          activeRule={pane.activeRule}
+          onSelectRule={(name) => pane.chooseRule(filter.trees, name)}
+          fixes={{ one: failures.fixOne }}
+        />
+      </div>
     </div>
   );
 }

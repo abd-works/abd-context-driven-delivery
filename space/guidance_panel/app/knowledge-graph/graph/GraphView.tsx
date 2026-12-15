@@ -92,8 +92,8 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
               <TreeNode key={below.entry.node.node_id || below.entry.node.name} node={below.entry} {...row} />
             ),
           )}
-          {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : null}
-          {entry.warnings.length > 0 ? <WarningsNode warnings={entry.warnings} /> : null}
+          {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : entry.is_unread ? <NotKnownNode of="metrics" /> : null}
+          {entry.warnings.length > 0 ? <WarningsNode warnings={entry.warnings} /> : entry.is_unread ? <NotKnownNode of="warnings" /> : null}
           {entry.rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={entry.rules} {...row} /> : null}
         </ul>
       ) : null}
@@ -108,6 +108,19 @@ function OpeningNode({ label }: { label: string }) {
       <div className="tree-row">
         <span className="tree-twist-spacer" />
         Opening {label}…
+      </div>
+    </li>
+  );
+}
+
+// The metrics or the warnings of a node whose files the graph has not all read: what they are is not known, which is not
+// the same as having none.
+function NotKnownNode({ of }: { of: 'metrics' | 'warnings' }) {
+  return (
+    <li className="tree-unread" data-kind={of} title={`The ${of} of this node show once the graph has read every file that holds it`}>
+      <div className="tree-row">
+        <span className="tree-twist-spacer" />
+        {of}: not known yet
       </div>
     </li>
   );
