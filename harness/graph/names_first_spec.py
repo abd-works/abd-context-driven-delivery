@@ -34,15 +34,22 @@ FILES = {
     ".context/ux/ux.json": json.dumps({"name": "Bookshop", "screens": [{"name": "Cart Page"}]}),
 }
 BOOK_STORY = "story_tests/sell-books/fill-cart/add_book_to_cart_story.test.md"
+SHOP_MODEL = "shop/.context/shop-model.md"
+# The shop with a model document carding its Cart, and code of the module besides that declares another class.
+MODELLED_SHOP = {
+    SHOP_MODEL: "# Shop\n\n## Cart\n\nWhat a shopper buys.\n\n------\n----\n+ add(title: str): None\n",
+    "shop/ledger.py": "class Ledger:\n    def record(self, title: str) -> None:\n        self.title = title\n",
+}
 
 
 class OpenedBookshop:
-    """A bookshop of one file of each kind in a folder of its own, and a graph of every practice opened on it by names."""
+    """A bookshop of one file of each kind, and more files when given, in a folder of its own, and a graph of every
+    practice opened on it by names."""
 
-    def __init__(self) -> None:
+    def __init__(self, more: dict[str, str] | None = None) -> None:
         self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
-        for path, text in FILES.items():
+        for path, text in {**FILES, **(more or {})}.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(text, encoding="utf-8")
         self.graph = Graph(PRACTICE_CATALOGUE.create_all())
@@ -145,6 +152,28 @@ with description("a node opened on a graph opened by names") as self:
 
         with it("should hold what its specs observe"):
             expect(self.shop.names("bdd", "Observation")).to(equal(["holds one book"]))
+
+    # An edit of a class card names the model document and the class's path, which its code gives it, so it reads the
+    # code that declares the class and joins the card to it, and never every file of the module above it: that read
+    # every file of harness/graph, 256 files, 25 to 78 s, for each edit of graph-populate-model.md (card 9eb5fa46b8a1).
+    with context("that an edit of its module's model document names by the path of a class") as self:
+        with before.all:
+            self.modelled = OpenedBookshop(MODELLED_SHOP)
+            self.modelled.graph.reads.open_files([self.modelled.root / SHOP_MODEL])
+            self.modelled.graph.reads.open_path("clean_engineering", "shop/cart")
+
+        with after.all:
+            self.modelled.removed()
+
+        with it("should read the code that declares the class"):
+            expect(self.modelled.graph.reads.has_read("shop/cart.py")).to(be_true)
+
+        with it("should hold the class its card describes once, at the path its code gives it"):
+            nodes = self.modelled.graph.practices.named("clean_engineering").reading.in_graph.nodes_at_path("shop/cart")
+            expect([node.source.file for node in nodes if node.type == "OoadClass"]).to(equal(["shop/cart.py"]))
+
+        with it("should leave the module's other code not read yet"):
+            expect(self.modelled.graph.reads.has_read("shop/ledger.py")).to(be_false)
 
 
 # The card asks for one graph, in the cdd server, with no helper process: a session's warm opens its graph by names

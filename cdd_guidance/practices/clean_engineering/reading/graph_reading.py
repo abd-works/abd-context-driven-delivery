@@ -49,6 +49,7 @@ from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFi
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
+from cdd_guidance.practices.clean_engineering.reading.folder_files import FolderFiles
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
@@ -385,12 +386,25 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         was read from."""
         if node.type not in FOLDER_TYPES:
             return super().files_behind(node)
-        folder = (Path(self.in_graph.source_root) / node.source.file).resolve()
-        suffixes = self.practice.formats.suffixes
-        own = [path for path in folder.iterdir() if path.is_file() and path.suffix.lower() in suffixes] if folder.is_dir() else []
-        kept = folder / ".context"
-        described = [path for path in kept.iterdir() if path.name.endswith(MODEL_DOCUMENT_ENDING)] if kept.is_dir() else []
-        return sorted([*own, *described])
+        files = self._folder_files(node)
+        return sorted([*files.own(), *files.described()])
+
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """Of a folder, the model documents that card its classes, and of its own files only those declaring a class at
+        the first part of below, or none when that part is a folder of its own; any other node's are its files behind.
+        An edit of a class card names the class by the path its code gives it, so the read joins the card to that code
+        without reading the module: reading every file of harness/graph made each edit of graph-populate-model.md take
+        25 to 78 s (card 9eb5fa46b8a1)."""
+        if node.type not in FOLDER_TYPES or not below:
+            return self.files_behind(node)
+        files = self._folder_files(node)
+        part = below.split("/")[0]
+        if any(each.type in FOLDER_TYPES for each in self.in_graph.nodes_at_path(f"{node.path}/{part}")):
+            return sorted(files.described())
+        return sorted([*files.declaring(part), *files.described()])
+
+    def _folder_files(self, folder: Node) -> FolderFiles:
+        return FolderFiles((Path(self.in_graph.source_root) / folder.source.file).resolve(), self.practice.formats.suffixes)
 
     def read_names(self) -> None:
         """Add each folder of code as its module or package, under the folder around it, with its card; no source file is

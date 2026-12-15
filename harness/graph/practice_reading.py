@@ -268,6 +268,12 @@ class PracticeReading:
         read_from = Path(self.in_graph.source_root) / file
         return [read_from.resolve()] if file and read_from.is_file() else []
 
+    def files_toward(self, node: Node, below: str) -> list[Path]:
+        """The files, each absolute, that hold what lies at below, a path under node: read when an edit names a node at
+        that path (``GraphReads.open_path``). What node holds (``files_behind``), unless the practice can name fewer, as
+        a folder of code names only the files declaring the class an edit names under it."""
+        return self.files_behind(node)
+
     def files_read_with(self, path: Path) -> list[Path]:
         """The files, each absolute, a read of the file at path needs read with it, on a graph opened by names: none,
         unless the practice says one file is read as one with another, as a BDD realization is with the code spec its

@@ -336,14 +336,15 @@ class GraphReads:
         self.open_files(self._graph.practices.named(practice_key).reading.files_behind(node))
 
     def open_path(self, practice_key: str, read_path: str) -> None:
-        """Read what the node at read_path holds, and what each node above it holds (``open_node``), as an edit of that
-        node asks before it writes: an edit of a story's notes on the story map writes its scenarios file too, and a
-        step under a story is held only once the story's scenarios file is read."""
+        """Read what the node at read_path holds, and of each node above it what holds the path below it
+        (``PracticeReading.files_toward``), as an edit of that node asks before it writes: an edit of a story's notes on
+        the story map writes its scenarios file too, a step under a story is held only once the story's scenarios file
+        is read, and a class card is joined to its class only once the code declaring it is read."""
         if not self.opened_by_names:
             return
         reading = self._graph.practices.named(practice_key).reading
         parts = read_path.split("/")
-        files = [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_behind(node)]
+        files = [path for end in range(1, len(parts) + 1) for node in reading.in_graph.nodes_at_path("/".join(parts[:end])) for path in reading.files_toward(node, "/".join(parts[end:]))]
         self.open_files(files)
 
     def open_files(self, files: list[Path]) -> None:
