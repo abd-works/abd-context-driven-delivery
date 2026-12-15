@@ -6,16 +6,33 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
+from harness.graph.persistent_node import OwnLinesNotWritten
+
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_writing import StoryWriting
 
 # A given a story test writes as a comment, as Python writes those of a scenario's own background.
 GIVEN_COMMENT = re.compile(r"^(?P<lead>\s*(?:#|//)\s*background-step:\s*(?P<verb>Given|And|But)\s*\|\s*)(?P<text>.*)$")
-# A given of a background's block: its call up to its words, which may stand on a line below, and its words in their
-# quotes; no words for one that names them, such as ``given(STOCKED, ...)``.
-_GIVEN_CALL = re.compile(r"(?P<lead>[^\S\n]*(?:with\s+)?(?:(?P<verb>given|and_|but_)|(?:\}?\)?)(?P<chained>\.)(?:and|but))\(\s*)(?P<words>(?P<quote>['\"`])(?:\\.|(?!(?P=quote)).)*(?P=quote))?")
-# How many lines a call takes at most up to the one its words stand on.
-_LINES_TO_WORDS = 3
+# A given of a background's block: its call up to its words, which may stand any number of lines below, comments between,
+# and its words in their quotes; no words for one that names them, such as ``given(STOCKED, ...)``, or writes them in
+# pieces, such as ``given("a " + "Clerk", ...)``.
+_GIVEN_CALL = re.compile(r"(?P<lead>[^\S\n]*(?:with\s+)?(?:(?P<verb>given|and_|but_)|(?:\}?\)?)(?P<chained>\.)(?:and|but))\((?:\s|(?:#|//)[^\n]*\n)*)(?:(?P<words>(?P<quote>['\"`])(?:\\.|(?!(?P=quote)).)*(?P=quote))(?=\s*[,)]))?")
+
+
+class GivenWordsNotWritten(OwnLinesNotWritten):
+    """A given was reworded whose call in a story test names its words or writes them in pieces, so they stand nowhere
+    the new ones could be written; nothing is written there. It carries the call's line, counted from 1, the code on it
+    and the words it was to say."""
+
+    def __init__(self, line: int, call: str, text: str) -> None:
+        Exception.__init__(self, f"line {line}, `{call}`, names the words of the given or writes them in pieces: write '{text}' there in one piece, then call graph.synch")
+        self.line = line
+        self.call = call
+        self.text = text
+
+    def counted_from(self, first: int) -> "GivenWordsNotWritten":
+        """The same, its line counted in a file whose line first is the first of the lines it was counted in."""
+        return GivenWordsNotWritten(first + self.line - 1, self.call, self.text)
 
 
 class GivensInCode:
@@ -31,27 +48,26 @@ class GivensInCode:
         # The line a brace language closes the background's block on holds no given.
         self._end = last if lines[first].lstrip().startswith("background(") else last + 1
 
-    def said(self, at: int, text: str) -> bool:
-        """Write text as the words of the at-th given, counted from 0 as they are written; none when it writes no such
-        given. False when that one writes no words but names them."""
+    def said(self, at: int, text: str) -> None:
+        """Write text as the words of the at-th given, counted from 0 as they are written; nothing when it writes no
+        such given. Refused for one that writes no words of its own (*GivenWordsNotWritten*)."""
         found = self._openings
         if at >= len(found):
-            return True
+            return
         opening = found[at]
         comment, call = GIVEN_COMMENT.match(self._lines[opening]), self._call_at(opening)
         if comment is not None:
             self._lines[opening] = f"{comment.group('lead')}{text}"
-            return True
-        if call is None or call.group("words") is None:
-            return False
+            return
+        if call.group("words") is None:
+            raise GivenWordsNotWritten(opening + 1, self._lines[opening].strip(), text)
         on = opening + call.group("lead").count("\n")
         before = call.group("lead").rpartition("\n")[2]
         self._lines[on] = f"{before}{self._writing.quoted(text)}{self._lines[on][len(before) + len(call.group('words')):]}"
-        return True
 
     def _call_at(self, at: int) -> "Optional[re.Match]":
-        """The call that opens on the line at at, as the lines up to its words write it."""
-        return _GIVEN_CALL.match("\n".join(self._lines[at:at + _LINES_TO_WORDS]))
+        """The call that opens on the line at at, read on the lines below it too, up to its words."""
+        return _GIVEN_CALL.match("\n".join(self._lines[at:self._end]))
 
     def put(self, written: Sequence[str], chained_onto: int) -> bool:
         """Put in the last given of written, the lines a background of one given, or of one and a line chained onto it,
@@ -80,7 +96,8 @@ class GivensInCode:
         if given > len(chains) or chained >= len(chains[given - 1]):
             return
         at = chains[given - 1][chained]
-        if self._words_at(at) in kept:
+        is_unsaid = not self._words_at(at)
+        if self._words_at(at) in kept or (is_unsaid and len(self._openings) <= len(kept)):
             return
         if chained:
             self._chained_taken(at)
@@ -118,11 +135,18 @@ class GivensInCode:
         return chains
 
     def _end_after(self, opening: int) -> int:
-        """The line just after the last one of the given that opens at opening, the blank lines after it left out."""
+        """The line just after the last one of the given that opens at opening, the blank lines after it left out, and
+        what a person wrote between it and the next one, such as the comment above that one."""
         end = next((at for at in self._openings if at > opening), self._end)
-        while end > opening + 1 and not self._lines[end - 1].strip():
+        while end > opening + 1 and (not self._lines[end - 1].strip() or self._is_beside(opening, self._lines[end - 1])):
             end -= 1
         return end
+
+    def _is_beside(self, opening: int, line: str) -> bool:
+        """Whether line stands beside the given that opens at opening, not in it: as far in as it, or as the given it is
+        chained onto, and neither a line that closes it nor the end of a text over several lines."""
+        given = next(chain[0] for chain in self._chains if opening in chain)
+        return _indent(line) in (_indent(self._lines[opening]), _indent(self._lines[given])) and line.lstrip()[0] not in "})]'\"`"
 
     def _words_at(self, opening: int) -> str:
         comment: Optional[re.Match] = GIVEN_COMMENT.match(self._lines[opening])

@@ -89,9 +89,11 @@ class SectionInCode:
 
     def _given_said(self, name: str, at: int, text: str) -> Optional[List[str]]:
         """The words of the at-th given of the background called name written as text; a block that writes no such given
-        is left, and one whose given names its words has no place for them."""
+        is left, and one whose given writes no words of its own refuses them (*GivenWordsNotWritten*)."""
         givens = self._givens(name)
-        return self._lines if givens is None or givens.said(at, text) else None
+        if givens is not None:
+            givens.said(at, text)
+        return self._lines
 
     def _given_put(self, name: str, background: "Background", chained_onto: int) -> Optional[List[str]]:
         """The last given of background put in the background called name (*GivensInCode* ``put``); a block that writes
