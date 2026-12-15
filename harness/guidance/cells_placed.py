@@ -13,6 +13,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, NamedTuple
 
+from harness.whiteboard import Box
+
 _GATHERED: ContextVar[list[CellsPlaced] | None] = ContextVar("cells_placed", default=None)
 
 
@@ -28,20 +30,22 @@ class PlacedCell(NamedTuple):
 
 
 class CellsPlaced(NamedTuple):
-    """The cells a render placed, and whether the drawing it was drawn over stood as a layout alone draws it, so that no
-    place on it is a person's; an adapter that did not look says it did not."""
+    """The cells a render placed, and where a layout alone puts each cell the drawing it was drawn over held, by its id,
+    so a place elsewhere may be one a person gave; none from an adapter that did not look, as when it moved nothing."""
 
     cells: tuple[PlacedCell, ...] = ()
-    as_laid_out: bool = False
+    laid_out: dict[str, Box] | None = None
 
     @property
     def data(self) -> dict[str, Any]:
         """These as a render's worker process writes them."""
-        return {"cells": [list(cell) for cell in self.cells], "as_laid_out": self.as_laid_out}
+        laid_out = None if self.laid_out is None else {name: [box.x, box.y, box.w, box.h] for name, box in self.laid_out.items()}
+        return {"cells": [list(cell) for cell in self.cells], "laid_out": laid_out}
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> CellsPlaced:
-        return cls(tuple(PlacedCell(*cell) for cell in data["cells"]), bool(data["as_laid_out"]))
+        laid_out = data["laid_out"]
+        return cls(tuple(PlacedCell(*cell) for cell in data["cells"]), None if laid_out is None else {name: Box(*box) for name, box in laid_out.items()})
 
 
 class PlacesGathered:

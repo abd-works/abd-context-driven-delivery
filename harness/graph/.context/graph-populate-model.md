@@ -394,18 +394,11 @@ drawn once, when its text is next asked for or the batch ends, however many of t
 	// the file's lines as they stood before a drawing that waits, which it does not ask for
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
++ forget(path: Path): None
 
-## FilesWrittenTogether
+## EditPartlyTakenBack
 
-The files one edit writes (`files_written_together.py`), whichever practice's node it is made on: all of them hold the edit, or each is as it was and the knowledge graph reads it again. Each file is noted as it is written through *FileTexts*, and put back only while it holds exactly what the edit wrote, so nobody else's words are written over. The changes the edit logged are withdrawn with it, and no other chat's. An edit that waits in the change log puts nothing back (card e8ba6f4fecb3).
-
-------
-----
-+ or_put_back(but_for: tuple[type[Exception], ...], is_read_again: bool): Iterator[None]
-
-## EditPartlyPutBack
-
-An edit failed partway and some of the files it wrote could not be put back (`files_written_together.py`): changed by another hand since, or refused by the system. It names each with what it holds now, so a person checks it, and never says that nothing changed.
+An edit failed partway and some of the files it wrote could not be put back (`files_of_edit.py`): changed by another hand since, or refused by the system. It names each with what it holds now, so a person checks it, and never says that nothing changed.
 
 ------
 + failure: Exception
@@ -989,7 +982,7 @@ The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is
 
 ## DrawnPlaces
 
-Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` beside the render stamps, out of git (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. A drawing with no record says once that places may have been put back, and a record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
+Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` of the checkout's main session, out of git, which every session of the checkout shares (`opened_on`); a new worktree starts from the main clone's record while its drawing is the main clone's (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. For a drawing with no record, as in a new clone, the render says where a layout alone puts each cell (`CellsPlaced.laid_out`): each that stands elsewhere may be a person's, and one the new drawing does not keep is told once as places that may have been put back, for a whole sub-epic dragged together and a bar made wider too; nothing is said when nothing was put back. A record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
 
 ## SavedStamps
 

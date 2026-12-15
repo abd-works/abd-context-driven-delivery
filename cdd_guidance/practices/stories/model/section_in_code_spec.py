@@ -61,6 +61,18 @@ story("Buy", () => {
   });
 });
 """
+EACH = """
+story("Buy", () => {
+  background("each", ({ given }) => {
+    given("a Shop", () => {
+      shop();
+    });
+  });
+
+  // The plainest case.
+  scenario("One", () => {});
+});
+"""
 
 with description("a story's Background in a story test") as self:
     with context("which a scenario of the story has and the story has not"):
@@ -95,6 +107,10 @@ with description("a story's Background in a story test") as self:
 
         with it("should keep a chained one the scenarios file never said, and tell it"):
             expect(_left(TypeScriptStoryMap, ONE_LINE, "given_taken", given=SHOP, chained=[], kept=["a Clerk"])).to(contain("is chained onto 'a Shop'"))
+
+    with context("that says when it runs, a comment a person wrote above the scenario after it"):
+        with it("should be taken out, the comment kept"):
+            expect(_edited(TypeScriptStoryMap, EACH, "background_taken", givens=[SHOP])).to(equal('story("Buy", () => {\n  // The plainest case.\n  scenario("One", () => {});\n});'))
 
     with context("in a story test that does not read as code"):
         with it("should be left and told"):

@@ -220,6 +220,8 @@ class SessionGraph(WriteFailuresTold):
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
         anywhere else is not the session's."""
+        from space.session.session import MAIN_SESSION_NAME
+
         session = self._session
         graph = Graph(output.guidance for output in self._practices.every.values())
         graph.practices.switched_on_by = self._practices
@@ -230,6 +232,7 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.open_names(session.work_root)
         self._start_whole_check_of(graph)
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
+        graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         if session.overlays:
             graph.overlays = session.overlays
         return graph

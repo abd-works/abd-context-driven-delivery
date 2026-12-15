@@ -350,7 +350,7 @@ A fact one aggregate publishes and others react to, named in the past tense (*Ev
 
 ## ClassInCode
 
-A building block or a domain event as the code of its aggregate declares it, before an edit of it (`class_in_code.py`): the class it is by, or none. Each edit is of its own kind, *ClassRenamedInCode*, *ClassRemovedInCode*, *ClassLinkedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainNode.edited_with_code` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesWrittenTogether*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the block's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
+A building block or a domain event as the code of its aggregate declares it, before an edit of it (`class_in_code.py`): the class it is by, or none. Each edit is of its own kind, *ClassRenamedInCode*, *ClassRemovedInCode*, *ClassLinkedInCode*, *EventUnlinkedInCode*, *EventPayloadInCode* or *EventMovedInCode*, checked as it is asked for, so one refused writes no line. `DomainNode.edited_with_code` makes it with the document's own edit, and every file is put back when one cannot be written (*FilesOfEdit*), so the domain model, the code and the knowledge graph say the same. What it leaves as a person wrote it, for that person to look at, the block's answer names (`left_alone`). This one, for an edit that changes no code, writes nothing.
 
 ------
 + files: list[str]
@@ -485,7 +485,7 @@ A node of the DDD model (`building_blocks.py`): what every context, aggregate an
 ------
 + imports_missing: list[str]
 ----
-+ files_together(others: list[str]): FilesWrittenTogether
++ files_together(others: list[str]): FilesOfEdit
 + parent_at(path: str): PersistentNode
 + edited_with_code(operation: str, edit: Callable[[DescribedSections, int], None], in_code: ClassInCode, taken: Callable[[], None] | None = None): None
 

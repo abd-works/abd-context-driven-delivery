@@ -84,6 +84,8 @@ SHARED_BACKGROUND = "background"
 _STEP_NAME_LENGTH = 80
 # The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
 _RUN = "run"
+# What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
+_TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left")
 # The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
 _TEST_LINE = "Test:"
 _TEST_FILE = re.compile(r"[\w./\\-]+\.\w+")
@@ -369,9 +371,10 @@ class StoryNode(PersistentNode, ABC):
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
         """What the edit left out, or took out, for the person to act on, which its map says (``StoryMap`` ``text_left``,
-        ``scenarios_left``, ``code_taken``): told for each edit of a batch, which answers the last edit's node alone."""
+        ``scenarios_left``, ``code_taken``, ``code_left``): told for each edit of a batch, which answers the last edit's
+        node alone."""
         opened = self.story_map.opened
-        return {name: [left] for name, left in (("text_left", opened.text_left), ("scenarios_left", opened.scenarios_left), ("code_taken", opened.code_taken)) if left}
+        return {name: [left] for name in _TOLD_WITH_ANSWER if (left := getattr(opened, name))}
 
     @property
     def story_map(self) -> "StoryMap":
@@ -673,6 +676,10 @@ class StoryNode(PersistentNode, ABC):
     def _not_written(self) -> Dict[str, str]:
         """The first story test of each format that the edit being written could not be written in."""
         return self.__dict__.setdefault("_left_unwritten", {})
+
+    def left_unwritten_in(self, format: str, file: str) -> None:
+        """Keep file, a story test of format, as the one the edit being written could not be written in (``file_in``)."""
+        self._not_written[format] = file
 
     def put_in_code(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
         """Write operation's edit, which puts added in among the parts of holder's block written at at in a story test,
@@ -1134,8 +1141,9 @@ class Example(StoryNode):
             return self.rename(text)
         if not isinstance(self.value, dict):
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} keeps its fields in a {type(self.value).__name__}, not a table row")
+        code = self._code_left_saying(field)
         self.value[field] = text
-        return self.story_map.opened.save_example_written(self, field)
+        return self._saved_with_code_left(field, code)
 
     @mcp
     @agent_tool
@@ -1145,12 +1153,27 @@ class Example(StoryNode):
         names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
         StoryMapEditRefused."""
         column = self._column_naming_it() if isinstance(self.value, dict) else self.naming_columns[0]
+        code = self._code_left_saying(column)
         if isinstance(self.value, str):
             self.value = name
         if isinstance(self.value, dict):
             self.value[column] = name
         self.scope.examples.rename(self, name)
-        return self.story_map.opened.save_example_written(self, column)
+        return self._saved_with_code_left(column, code)
+
+    def _saved_with_code_left(self, column: str, code: List[str]) -> "StoryMap":
+        """The map its cell under column is saved on, saying code, the lines of people the edit leaves as they were."""
+        saved = self.story_map.opened.save_example_written(self, column)
+        return saved.opened.code_left_told(code) if code else saved
+
+    def _code_left_saying(self, column: str) -> List[str]:
+        """The code people wrote in each step that says its cell under column, in each story test that writes this row of
+        an outline as a scenario of its own (*OutlineRuns*), under the story test (``code_told``)."""
+        if not self.outline_row or not self.scope.is_outline:
+            return []
+        formats = [format for format in self.formats_active if Format(format).is_code]
+        steps = {format: self.scope.runs_in(format).steps_saying(self, column) for format in formats}
+        return _code_written_in([block for format, saying in steps.items() for step in saying for block in self.story_map.opened.story_test_blocks(step.read_path, format)])
 
     def edit_description(self, description: str) -> "StoryMap":
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers
@@ -1210,7 +1233,8 @@ class Example(StoryNode):
         """Write the examples of the scenario that holds this example over the comment lines its block carries them on
         in each story test of format, the scenario rendered through the format's adapter (``rendered_in_code``);
         whether every block carries them so; and, where a story test writes each row of an outline as a scenario of its
-        own, call this row's by its cells now, or take it out (*OutlineRuns*). A scenario no story test writes has
+        own, call this row's by its cells now, its steps saying them too (``cell_written``), or take it out
+        (*OutlineRuns*). A scenario no story test writes has
         nothing to write; an example a story or an epic shares is not written yet, and fails loudly."""
         scope = self.scope
         if not isinstance(scope, Scenario):
@@ -1220,7 +1244,8 @@ class Example(StoryNode):
         if run and change.operation == "remove":
             return scope.runs_in(format).taken_out(run, change, scope) and written
         if run and change.operation in ("edit_field", "rename"):
-            scope.runs_in(format).renamed(run, OutlineRuns.called(self), scope)
+            column = change.arguments["field"] if change.operation == "edit_field" else self._column_naming_it()
+            return scope.runs_in(format).cell_written(run, self, column) and written
         return written
 
     @classmethod
@@ -1599,10 +1624,7 @@ class Step(CodeHeld):
     def _code_taken_with_it(self) -> List[str]:
         """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
         story test (``code_told``): what a removal takes with it."""
-        losing: Dict[str, Dict[int, str]] = {}
-        for block in (block for parts in self._code_blocks_of([self]).values() for held in parts for block in held):
-            losing.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
-        return code_told([(file, sorted(lines.items())) for file, lines in losing.items()])
+        return _code_written_in([block for parts in self._code_blocks_of([self]).values() for held in parts for block in held])
 
     @mcp
     @agent_tool
@@ -2055,6 +2077,14 @@ def _given_place(path: str) -> Tuple[int, int]:
 def _background_said(change: NodeChange) -> Dict[str, Any]:
     """The background change took out, as a story test is told it: its name and its givens."""
     return {"name": change.node_name, "givens": [SaidGiven(words) for words in givens_said(change)]}
+
+
+def _code_written_in(blocks: List["StoryTestBlock"]) -> List[str]:
+    """The code people wrote in blocks, each a step in a story test, under the story test (``code_told``)."""
+    written: Dict[str, Dict[int, str]] = {}
+    for block in blocks:
+        written.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
+    return code_told([(file, sorted(lines.items())) for file, lines in written.items()])
 
 
 def code_told(losing: List[Tuple[str, List[Tuple[int, str]]]]) -> List[str]:
@@ -3784,11 +3814,20 @@ class StoryMap(StoryNode, FormatAdapter):
         with it, under its story test and its line there; empty on every other answer."""
         return self.opened.code_taken
 
+    @property
+    @data_field
+    def code_left(self) -> str:
+        """Each line of code a person wrote in a step whose words a cell of an example changed (``Example.edit_field``),
+        under its story test and its line there, since no tool changes it and it may still use the value the cell held;
+        empty on every other answer."""
+        return self.opened.code_left
+
     def for_chat(self, call: ToolCall) -> object:
-        """The node the call edited, as every edit sends a chat, with what the edit left out, or took out, for the
-        person to act on (``text_left``, ``scenarios_left``, ``code_taken``), which only the map says: a chat sent the story alone was never told of it."""
+        """The node the call edited, as every edit sends a chat, with what the edit left out, left as it was, or took out,
+        for the person to act on (``text_left``, ``scenarios_left``, ``code_taken``, ``code_left``), which only the map
+        says: a chat sent the story alone was never told of it."""
         edited = super().for_chat(call)
-        left = {name: text for name, text in (("text_left", self.text_left), ("scenarios_left", self.scenarios_left), ("code_taken", self.code_taken)) if text}
+        left = {name: text for name in _TOLD_WITH_ANSWER if (text := getattr(self, name))}
         return {**data_of(edited), **left} if left and edited is not self else edited
 
     @mcp

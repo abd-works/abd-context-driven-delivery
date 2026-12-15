@@ -196,6 +196,15 @@ with description("a story map or thin slice rendered over a drawing a person cha
             again = [drawn.changed("Change Quantity", right=right, down=20).drawn_again().put_back for drawn, right in zip(first, (280, 1056, 280, 500))]
             expect(([drawn.put_back for drawn in first], again)).to(equal(([[MAY_HAVE_BEEN_PUT_BACK]] * 4, [["Change Quantity"]] * 4)))
 
+        with it("should say so when a whole sub-epic dragged together, or a bar made wider, is put back"):
+            whole = [functools.reduce(lambda held, words: held.changed(words, right=right), ("Check Out", "Pay For Cart", "Print Receipt"), drawn) for drawn, right in zip(self.maps, (400, 1200))]
+            wider = [drawn.changed("Check Out", wider=wider) for drawn, wider in zip(self.maps, (60, 180))]
+            expect([drawn.with_no_record().drawn_again(_CHECK_OUT_FIRST).put_back for drawn in [*whole, *wider]]).to(equal([[MAY_HAVE_BEEN_PUT_BACK]] * 4))
+            expect([drawn.with_no_record().drawn_again(_NEW_SUB_EPIC).put_back for drawn in whole]).to(equal([[MAY_HAVE_BEEN_PUT_BACK]] * 2))
+
+        with it("should say nothing when a bar made wider stays as wide"):
+            expect([drawn.changed("Check Out", wider=wider).with_no_record().drawn_again(_NEW_SUB_EPIC).put_back for drawn, wider in zip(self.maps, (60, 180))]).to(equal([[]] * 2))
+
         with it("should say nothing of one that stood as a render lays it out"):
             expect([drawn.with_no_record().drawn_again(markdown).put_back for drawn in [*self.maps, *self.slices] for markdown in (_NEW_SUB_EPIC, _CHECK_OUT_FIRST)]).to(equal([[]] * 8))
 

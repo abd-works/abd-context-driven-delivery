@@ -140,6 +140,24 @@ class OutlineRuns:
         if held:
             MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed({held[0].path: now})
 
+    def steps_saying(self, example: Example, column: str) -> list[Step]:
+        """Each step of the scenario that runs example whose words name column, saying the cells as they are now."""
+        run = self.scenario_of(example)
+        templates = [each for step in example.scope.steps for each in (step, *step.ands)]
+        said = [each for step in run.steps for each in (step, *step.ands)]
+        return [step for template, step in zip(templates, said) if column in _columns_named(template.text)]
+
+    def cell_written(self, run: str, example: Example, column: str) -> bool:
+        """Write the cell of example under column in the scenario run, which ran example before the edit: its name
+        (``renamed``) and each step that says the cell, the code in each left as it was; whether each was written."""
+        self.renamed(run, self.called(example), example.scope)
+        steps, opened = self.steps_saying(example, column), example.story_map.opened
+        files = {place.file for step in steps for _, place in opened.code_places_of(step.read_path, self._format)}
+        written = all([step.rendered_in_code(step.read_path, self._format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in steps])
+        if files:
+            opened.story_tests_read_again(files)
+        return written
+
     def taken_out(self, run: str, change: NodeChange, outline: Scenario | None = None) -> bool:
         """Take the scenario run out of each story test that writes it, for change, the removal of its row, as a
         scenario's own removal is written there (``Scenario.removed_from_code``); whether each still held it, which is
@@ -201,6 +219,11 @@ class OutlineRuns:
     @property
     def _in_graph(self) -> Any:
         return self._graph.practices.named(self._practice).reading.in_graph
+
+
+def _columns_named(text: str) -> set[str]:
+    """Each column of its examples text, the words of an outline's step, names."""
+    return {(named.group(1) or named.group(2) or "").strip() for named in _COLUMN_NAMED.finditer(text)}
 
 
 def _step_place(path: str) -> str:
