@@ -21,7 +21,8 @@ _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)
 class DeclaredTools:
     """*DeclaredTools* are the tools a kind of node, a class of persistent node, declares: ``edit_field`` for its
     ``editable_fields``, ``link``, ``unlink`` and ``relink`` for its ``editable_links``, ``move_under`` for
-    ``movable_under``, and ``new_<type>`` for each type of its ``child_kinds``. Each declaration makes its tools on the
+    ``movable_under``, ``move_before`` and ``remove`` for ``ordered_under``, and ``new_<type>`` for each type of its
+    ``child_kinds``. Each declaration makes its tools on the
     class that writes it, which a subclass inherits. A tool is described from what the kind declares, with what the
     kind says of that tool besides (``tool_details``), and answers the node it was called on, as answers, the base
     class, types it."""
@@ -40,6 +41,8 @@ class DeclaredTools:
             yield from self._link_tools()
         if declared.get("movable_under"):
             yield self._move_under()
+        if declared.get("ordered_under"):
+            yield from self._order_tools()
         for child, fields in declared.get("child_kinds", {}).items():
             yield self._new_child(child, fields)
 
@@ -95,6 +98,24 @@ class DeclaredTools:
                           "already holds another node of its name, or cannot hold it, is refused before any line is written "
                           "(*NodeNotMovable*).")
 
+    def _order_tools(self) -> Iterator[Callable[..., Any]]:
+        holders = " or ".join(_words(holder) for holder in self._kind.ordered_under)
+
+        def move_before(self: PersistentNode, other: PersistentNode) -> PersistentNode:
+            return self.moved_before(other)
+
+        def remove(self: PersistentNode) -> PersistentNode:
+            return self.removed()
+
+        yield self._tool(move_before, {"other": self._kind},
+                         f"Move this {self._called} to just before other, {_with_article(self._called)} of the same {holders}, in each format that "
+                         f"writes it and on the knowledge graph; answer the {self._called} (``PersistentNode.moved_before``). other is "
+                         f"named by its path. Other under another {holders}, or in another file, is refused before any line is written "
+                         "(*OwnLinesNotWritten*).")
+        yield self._tool(remove, {},
+                         f"Take this {self._called}, with every node under it, out of its {holders} in each format that writes it and "
+                         f"off the knowledge graph; answer the {self._called} taken out (``PersistentNode.removed``).")
+
     def _new_child(self, child: str, fields: Mapping[str, type]) -> Callable[..., Any]:
         called = _words(child)
 
@@ -108,7 +129,7 @@ class DeclaredTools:
         taken = {field: held if held is str else held | None for field, held in fields.items()}
         with_fields = f", with its {_listed(fields, 'and')} when given" if fields else ""
         return self._tool(new_child, {"name": str, **taken, "before": str},
-                          f"Add {'an' if called[0] in 'aeiou' else 'a'} {called} called name to this {self._called}{with_fields}: just before the node this {self._called} holds at "
+                          f"Add {_with_article(called)} called name to this {self._called}{with_fields}: just before the node this {self._called} holds at "
                           "the path before, or last when before is empty, in each format that writes it and on the knowledge graph; answer "
                           f"the {self._called} (``PersistentNode.added``). A name it already holds, or a before it does not hold, is refused "
                           "before any line is written (*NodeNotAddable*).",
@@ -133,6 +154,11 @@ class DeclaredTools:
 def _words(kind: str) -> str:
     """The type kind as a sentence says it, such as ``bounded context``."""
     return Name(kind).kebab.replace("-", " ")
+
+
+def _with_article(words: str) -> str:
+    """words after the article a sentence gives them, such as ``an interaction``."""
+    return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
 
 
 def _listed(names: Mapping[str, Any], joined: str = "or") -> str:

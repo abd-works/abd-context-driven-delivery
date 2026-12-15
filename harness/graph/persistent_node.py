@@ -225,6 +225,10 @@ class PersistentNode(ModelNode):
     child_kinds: Mapping[str, Mapping[str, type]] = {}
     # The types of node its kind's move_under tool moves it under (``moved_under``); none for a kind with no such tool.
     movable_under: tuple[str, ...] = ()
+    # The types of node that hold its kind in an order, such as ``("Screen",)`` for a region, which its kind's
+    # move_before tool moves it among and its remove tool takes it out of (``moved_before``, ``removed``); none for a
+    # kind with no such tools.
+    ordered_under: tuple[str, ...] = ()
     # What the description of each tool made from the declarations above (*DeclaredTools*) says besides what they tell,
     # by the tool's name, such as how a screen's state is written; none for a tool they tell whole.
     tool_details: Mapping[str, str] = {}
@@ -467,8 +471,9 @@ class PersistentNode(ModelNode):
     def moved_before(self, other: PersistentNode) -> PersistentNode:
         """Move this node to just before other, a node under the same parent in its file: its heading, the lines under
         it and every node headed under it go before other's heading (*HeadingNodeLines*), and the knowledge graph puts it
-        before other among its parent's children (*MovedInGraph*); answer the node. A practice's node class declares the
-        tool, naming the kind other is, which a call loads it as. A node its tools named by a code file writes no line,
+        before other among its parent's children (*MovedInGraph*); answer the node. A practice's node class gets the tool,
+        ``move_before``, by declaring the kinds that hold it in order (``ordered_under``), and a call loads other as a
+        node of that class. A node its tools named by a code file writes no line,
         since code keeps no order of a model's nodes. Other in another file or under another parent is refused
         (*OwnLinesNotWritten*)."""
         node, before = self._graph_node, other._graph_node
@@ -517,7 +522,7 @@ class PersistentNode(ModelNode):
         graph (*MovedInGraph*); answer the node taken out. What each drawing draws it and the nodes under it by, and the
         code that declares it, is kept with the change before (``_with_places_kept``), while they are still on the graph. A node its tools named by a code file writes
         no line there: the code is written as a format of its own, which fails while code cannot take a class out
-        (``_made_in_own_format``). A practice's node class declares the tool."""
+        (``_made_in_own_format``). A practice's node class gets the tool, ``remove``, by declaring ``ordered_under``."""
         node = self._graph_node
         if self._writes_own_lines("remove"):
             self._own_heading_lines("remove").taken_out_with_under()

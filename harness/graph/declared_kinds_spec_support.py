@@ -25,6 +25,7 @@ class Shelf(PersistentNode):
     editable_links = {"shows": WrittenLinks("shows", "shown")}
     child_kinds = {"Drawer": {}, "PriceTag": {"currency": str, "amounts": dict}}
     movable_under = ("Bookcase",)
+    ordered_under = ("Bookcase",)
     tool_details = {"edit_field": "The label is what a customer reads."}
 
 
@@ -34,7 +35,7 @@ class _Asked:
     def added(self, *asked: Any) -> tuple:
         return asked
 
-    field_edited = linked = unlinked = relinked = moved_under = added
+    field_edited = linked = unlinked = relinked = moved_under = moved_before = removed = added
 
     def parent_at(self, path: str) -> str:
         return f"the node at {path}"

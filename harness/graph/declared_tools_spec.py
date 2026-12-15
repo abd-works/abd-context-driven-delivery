@@ -1,6 +1,8 @@
 """The edit tools a kind of persistent node gets by declaring what is edited: its fields, its links, the kinds it adds
 under it and the kinds it moves under, with no tool written by hand (card beaf0683a530)."""
 
+import inspect
+
 from expects import be, contain, equal, expect, have_keys
 from mamba import before, context, description, it
 
@@ -10,7 +12,7 @@ from harness.graph.declared_kinds_spec_support import Shelf, asked_by
 from harness.graph.persistent_node import PersistentNode
 from harness.mcp.mcp_annotations import mcp
 
-_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "new_drawer", "new_price_tag"}
+_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag"}
 
 
 class _PlainShelf(Shelf):
@@ -70,6 +72,15 @@ with description("a kind of persistent node that declares what is edited of it")
     with it("should link, unlink and relink by the relation and the paths given"):
         expect((asked_by(Shelf, "link", "shows", "a"), asked_by(Shelf, "unlink", "shows", "a"), asked_by(Shelf, "relink", "shows", "a", "b"))).to(equal((("shows", "a"), ("shows", "a"), ("shows", "a", "b"))))
 
+    with it("should move before another node of its kind under the same parent"):
+        expect(asked_by(Shelf, "move_before", "the shelf at bookcase/poetry/shelf-2")).to(equal(("the shelf at bookcase/poetry/shelf-2",)))
+
+    with it("should take the node it moves before as one of its own kind"):
+        expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))
+
+    with it("should remove the node it is called on"):
+        expect(asked_by(Shelf, "remove")).to(equal(()))
+
     with context("described from what it declares"):
         with it("should name its fields, and how one that holds no text is written"):
             expect(Shelf.edit_field.__doc__).to(contain("width or label", "width is written as a JSON number"))
@@ -80,6 +91,9 @@ with description("a kind of persistent node that declares what is edited of it")
         with it("should name the kind a new child is and the kind it goes under"):
             expect(Shelf.new_price_tag.__doc__).to(contain("Add a price tag called name to this shelf"))
             expect(Shelf.move_under.__doc__).to(contain("under the bookcase at the path parent"))
+
+        with it("should name the kind of node it moves among and the kind that holds them"):
+            expect(Shelf.move_before.__doc__).to(contain("just before other, a shelf of the same bookcase"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

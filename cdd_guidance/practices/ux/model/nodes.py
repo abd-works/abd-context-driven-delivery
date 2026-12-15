@@ -92,11 +92,13 @@ class Interaction(UxNode):
     editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
     editable_links = {"destination": ScreenLinks("destination", "destination")}
     movable_under = ("Control", "StoryDemoControl", "Screen")
+    ordered_under = ("Screen", "Control")
     tool_details = {
         "edit_field": "The state is where the screen is while its pair runs, such as {\"page\": \"plans\"}, and example_states each outline "
                       "example's own state, by the example's node id. Its pair is set on the screen or control that carries it out "
                       "(``screen.set_interaction_pair``, ``control.set_interaction_pair``).",
         "link": "The destination is the one screen of the map it goes to, so linking another takes the place of the one it had.",
+        "remove": "Its links to its When→Then pair go with it.",
     }
     fact_tools = {"step_pair": "control.set_interaction_pair", "whenStep": "control.set_interaction_pair", "thenSteps": "control.set_interaction_pair"}
     facts_not_edited = {"step_pair_broken": "a read works it out from the pair and the story's steps"}
@@ -161,22 +163,6 @@ class Interaction(UxNode):
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its interactions as, such as the JSON document's."""
         return adapter.interaction_type
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Interaction) -> Interaction:
-        """Move this interaction to just before other, an interaction of the same screen or control, in its record, and
-        answer it (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Interaction:
-        """Take this interaction, with its links to its When→Then pair, off the screen or control that carries it out
-        and off the knowledge graph, and answer it."""
-        return self.removed()
 
 
 class InteractionNotFound(ValueError):
@@ -619,6 +605,7 @@ class Control(ServesStories):
     editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str, "states": list, **dict.fromkeys(STORY_DEMO_FIELDS, str)}
     editable_links = SHOWN_LINKS
     movable_under = ("Region",)
+    ordered_under = ("Region",)
     tool_details = {
         **SHOWN_LINK_DETAILS,
         "edit_field": "The bound_property is a link to the heading of the class whose property it shows, the link's term the property's name. "
@@ -643,21 +630,6 @@ class Control(ServesStories):
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its controls as, such as the JSON document's."""
         return adapter.control_type
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Control) -> Control:
-        """Move this control to just before other, a control of the same region, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Control:
-        """Take this control, with its interactions, out of its region and off the knowledge graph, and answer it."""
-        return self.removed()
 
     @mcp
     @agent_tool
@@ -806,27 +778,13 @@ class Region(UxNode):
     editable_fields = {"area": str, "view": str}
     child_kinds = {"Control": {"control_type": str}}
     movable_under = ("Screen",)
+    ordered_under = ("Screen",)
     tool_details = {"edit_field": "The view is the path of the view component it draws, from the UX map's folder."}
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its regions as, such as the JSON document's."""
         return adapter.region_type
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Region) -> Region:
-        """Move this region to just before other, a region of the same screen, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Region:
-        """Take this region, with its controls, out of its screen and off the knowledge graph, and answer it."""
-        return self.removed()
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -876,6 +834,7 @@ class Screen(ServesStories):
                        "inactive_tabs": list, "domain_terms": list, "domain_concepts": list}
     editable_links = {**SHOWN_LINKS, "chromeOf": ScreenLinks("chromeOf", "chrome_of")}
     child_kinds = {"Region": {"area": str}}
+    ordered_under = ("UxMap",)
     tool_details = {
         **SHOWN_LINK_DETAILS,
         "link": f"{SHOWN_LINK_DETAILS['link']} ``chromeOf`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
@@ -883,6 +842,7 @@ class Screen(ServesStories):
         "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}. "
                       "Each of domain_terms is a link to a class's heading in the domain model, ``[Book](../.context/domain-model.md#book-entity)``, "
                       "which joins the screen to that class.",
+        "remove": "Refused while a transition, an interaction, a navigation component or a tab refers to it.",
     }
     fact_tools = {"domainTerms": "edit_field"}
     facts_not_edited = {"belongsTo": "a screen belongs to the one map its file holds"}
@@ -983,22 +943,6 @@ class Screen(ServesStories):
         on both screens' records and on the knowledge graph, each moved one then shown on other; answer this screen. A
         link this screen does not show is refused before any line is written (*LinkNotShown*)."""
         return self.shown_moved_to(other, shown)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Screen) -> Screen:
-        """Move this screen to just before other, a screen of the same map, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Screen:
-        """Take this screen, with its regions and controls, out of the map and off the knowledge graph, and answer it;
-        refused while a transition, an interaction, a navigation component or a tab refers to it."""
-        return self.removed()
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -1134,6 +1078,7 @@ class Transition(UxComponent):
     editable_links = {"from": ScreenLinks("from", "from_screen"), "to": ScreenLinks("to", "to_screen")}
     # The screens it joins are links, not fields: a field edit of one is refused naming the tools that set it.
     _SCREEN_TOOLS = "transition.link or transition.relink"
+    ordered_under = ("UxMap",)
     fact_tools = {"from": _SCREEN_TOOLS, "to": _SCREEN_TOOLS, "from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
     tool_details = {
         "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
@@ -1141,6 +1086,7 @@ class Transition(UxComponent):
                       "transition.relink puts another screen in the place of the one it has.",
         "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so linking another takes the "
                 "place of the one it had.",
+        "remove": "Its links to the screens it joins go with it.",
     }
 
     @classmethod
@@ -1200,22 +1146,6 @@ class Transition(UxComponent):
     def trigger(self, trigger: str) -> None:
         self._trigger = trigger
 
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Transition) -> Transition:
-        """Move this transition to just before other, a transition of the same map, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Transition:
-        """Take this transition out of its map and off the knowledge graph, with its links to the screens it joins, and
-        answer it."""
-        return self.removed()
-
 
 @agent_toolset
 class ContentType(UxComponent):
@@ -1225,6 +1155,7 @@ class ContentType(UxComponent):
     _semantic_type_name = "ContentType"
     graph_facts = ("hierarchy", "key_actions")
     editable_fields = {"hierarchy": str, "key_actions": list}
+    ordered_under = ("UxMap",)
     tool_details = {
         "edit_field": "hierarchy is where it stands among the map's content, such as ``Book > Review``; key_actions are what a user "
                       "does with it, such as ``[\"open\", \"buy\"]``.",
@@ -1240,21 +1171,6 @@ class ContentType(UxComponent):
         self.hierarchy = ""
         self.key_actions: List[str] = []
 
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: ContentType) -> ContentType:
-        """Move this content type to just before other, a content type of the same map, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> ContentType:
-        """Take this content type out of its map and off the knowledge graph, and answer it."""
-        return self.removed()
-
 
 @agent_toolset
 class NavComponent(UxComponent):
@@ -1265,9 +1181,11 @@ class NavComponent(UxComponent):
     graph_facts = ("ux_type",)
     editable_fields = {"ux_type": str}
     editable_links = {"destinations": ScreenLinks("destinations", "destinations", many=True)}
+    ordered_under = ("UxMap",)
     tool_details = {
         "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",
         "link": "``destinations`` leads to every screen of its map it takes the user to, in their order.",
+        "remove": "Its links to the screens it leads to go with it.",
     }
 
     @classmethod
@@ -1279,22 +1197,6 @@ class NavComponent(UxComponent):
         super().__init__(name, sequential_order, graph)
         self.ux_type = ""
         self.destinations: List[Screen] = []
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: NavComponent) -> NavComponent:
-        """Move this nav component to just before other, a nav component of the same map, in its record, and answer it
-        (``moved_before``)."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> NavComponent:
-        """Take this nav component out of its map and off the knowledge graph, with its links to the screens it leads
-        to, and answer it."""
-        return self.removed()
 
 
 # The edits of a map's context its context file, ux-context.md, writes: it holds the context's notes and invariants, and
