@@ -16,8 +16,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.stories.model.old_path_folders import story_tests_beside
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, STORY_TESTS_FOLDER
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, story_tests_of
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 if TYPE_CHECKING:
@@ -224,7 +223,7 @@ class StoryNamesInCode:
         found: dict[str, None] = {}
         scenario, story, adapter = self._adapter_scenario(""), self._adapter_story(""), self._practice.formats.adapter_class(self._format)
         for change in renames:
-            folder = _story_tests_folder(root / change.file)
+            folder = story_tests_of(root / change.file)
             if folder is None or self._files_left(change.node_path) or self._now(change.node_path) is None:
                 continue
             quoted = self._writing.quoted(change.node_name)
@@ -342,8 +341,3 @@ class StoryNamesInCode:
     @property
     def _root(self) -> Path:
         return Path(self._practice.reading.in_graph.source_root).resolve()
-
-
-def _story_tests_folder(source: Path) -> Path | None:
-    """The story_tests folder of source, a story map or a scenarios file in it; none when there is none."""
-    return next((folder for folder in source.parents if folder.name == STORY_TESTS_FOLDER), None) or story_tests_beside(source)

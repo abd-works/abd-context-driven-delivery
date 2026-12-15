@@ -245,8 +245,8 @@ class OpenedSections(OpenedModel["StoryMap"]):
         held = [self._session.paths.path_named(file) for file in getattr(story, "scenarios_file_paths", [])]
         return next((type(self)(path, self._session) for path in held if not is_story_map_file(path) and path.resolve() != self._path), None)
 
-    def _slice_written(self, change: Callable[[DeliveredLines], str | None], named: bool = False) -> tuple[Path, Callable[[], bool]] | None:
-        """The thin slice beside the file, and the write of the text change makes of it, through the lines the knowledge
+    def _slice_written(self, change: Callable[[DeliveredLines], str | None], named: bool = False, path: Path | None = None) -> tuple[Path, Callable[[], bool]] | None:
+        """The thin slice at path, the one beside the file when none is given, and the write of the text change makes of it, through the lines the knowledge
         graph keeps of the file (*NodeLines* ``rewrite_file`` on its File node), so the graph's nodes read from it below
         the change move with it, answering whether change made one; none when the file keeps no thin slice. What change
         takes out of a story's bullet is kept for the edit's answer (``text_taken``): each line that says more than the
@@ -254,7 +254,7 @@ class OpenedSections(OpenedModel["StoryMap"]):
         # The thin slice's markdown imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
 
-        path = self._slice_path
+        path = path or self._slice_path
         if path is None:
             return None
 

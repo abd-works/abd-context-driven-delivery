@@ -34,7 +34,6 @@ from cdd_guidance.practices.stories.model.said_otherwise import SaidOtherwise
 from cdd_guidance.practices.stories.model.scenario_moved_in_graph import ScenarioMovedInGraph
 from cdd_guidance.practices.stories.model.scenario_moved_in_code import ScenarioMovedInCode, ScenarioPlaces, story_test_kind
 from cdd_guidance.practices.stories.model.outline_runs import OutlineRuns
-from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
@@ -45,7 +44,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, story_tests_of
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -165,18 +164,11 @@ class OpenedStoryMap(OpenedSections):
         rendering the whole file. Says why when it is known."""
         raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet" + (f": {why}" if why else ""))
 
-    def folders_disagree(self, part: StoryNode, path: str) -> None:
-        """Warn on the knowledge graph's node of part, an epic, sub-epic or story renamed on this map from path, for
-        each fidelity whose story files still sit in the folder path names under story_tests (*OldPathFolders*). Every
-        read raises it again from the change log's rename, so the warning outlives a graph built again."""
-        node = self.held_on_map(part)
-        if node is not None:
-            OldPathFolders(self._story_files, Path(self._practice.reading.in_graph.source_root)).warned(node, self._path, path)
-
     @property
     def _story_tests_folder(self) -> Path | None:
-        """The folder this map's story files sit in, named for the map's epics; none when there is none."""
-        return story_tests_beside(self._path)
+        """The folder this map's story files sit in, named for the map's epics, a scenarios file's own among them; none
+        when there is none."""
+        return story_tests_of(self._path)
 
     def links_followed(self) -> LinksFollowed:
         """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
@@ -189,8 +181,8 @@ class OpenedStoryMap(OpenedSections):
         scenarios file writes it under (``StoriesReading.headings_of``) (*StoryNode* ``rendered_on``), every other line
         left as it was, and each bullet of the thin slice naming it when an increment
         delivers or retires it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
-        holds it. The folder of story files its old path names stays where it is, and its node warns of it once every
-        format wrote the rename (``folders_disagree``). A scenario no scenarios file writes is renamed in the story test
+        holds it. The folder of an epic or a story goes to the one its new path names
+        (``story_folder_moved``). A scenario no scenarios file writes is renamed in the story test
         it is named by (``_save_renamed_in_code``). Refused when the graph holds no node of its path."""
         nodes = self._nodes_on_own_lines(part)
         if not nodes and part.semantic_type() == "Scenario" and self._code_format.is_code:
@@ -198,10 +190,13 @@ class OpenedStoryMap(OpenedSections):
         if not nodes:
             self._refused_off_own_lines()
         old = nodes[0].name
-        on_slice = any(part in (*increment.stories, *increment.retires) for increment in self._model.increments)
+        slice_file = self._slice_naming(nodes)
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
-        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if on_slice else None, headings, EditKind.RENAME))
+        old_path = part.read_path
+        shown = self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(slice_file, old, part.name) if slice_file else None, headings, EditKind.RENAME))
+        moved = part.moves_its_folder and self.story_folder_moved(old_path, self.path_now(part), Format("markdown").extension)
+        return self._shown_as_held() if moved else shown
 
     @property
     def _code_format(self) -> Format:
@@ -244,11 +239,18 @@ class OpenedStoryMap(OpenedSections):
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(story, nodes, lambda lines, node: story.rendered_on(node, None, operation, arguments), lambda in_graph: in_graph.heading_given(story.read_path, story.actors, story.kind), kind=EditKind.HEADING))
 
-    def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
-        """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
-        (*DeliveredLines* ``renamed``), answering whether it held such a bullet; none when the file keeps no thin
-        slice."""
-        return self._slice_written(lambda lines: lines.renamed(old, new))
+    def _slice_renamed(self, path: Path, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
+        """The thin slice at path, and the write of it with each bullet naming the story called old naming new
+        (*DeliveredLines* ``renamed``), answering whether it held such a bullet."""
+        return self._slice_written(lambda lines: lines.renamed(old, new), path=path)
+
+    def _slice_naming(self, nodes: list[Node]) -> Path | None:
+        """The thin slice an increment that delivers or retires the story held at nodes was read from, whichever file
+        the story was opened from, its story map or a scenarios file; none when none does."""
+        in_graph = self._practice.reading.in_graph
+        named = {id(node) for node in nodes}
+        increments = (node for node in in_graph.nodes("Increment") if any(id(edge.child) in named for kind in ("stories", "retires") for edge in in_graph.edge_index.from_parent(kind, node)))
+        return next(((Path(in_graph.source_root) / node.source.file).resolve() for node in increments if node.source is not None), None)
 
     def save_described(self, part: StoryNode) -> StoryMap:
         """Save the description edit of part, made on the map last shown, by rendering it through the markdown adapter
@@ -586,6 +588,27 @@ class OpenedStoryMap(OpenedSections):
         folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
+    def folder_made_ready_to_move(self, part: StoryNode, called: str) -> None:
+        """Have the graph read each story file of part's own folder it has not read yet, so the rename writes the new
+        name at every heading there that names part, and moves each node read from them: a graph opened by names holds no
+        file under an epic until a story of it is opened. Refuse the rename of part, an epic, sub-epic or story, to a name whose folder is called called, before
+        anything is written (*StoryMapEditRefused*): when a folder of that name is there already beside its own, since
+        the files of the two would mix; and while a file of its own folder was changed outside this session since the
+        graph read it, or waits to be written, since the edit and that change are joined in the file only once the edit
+        is over, when it would be in another folder."""
+        story_tests, graph = self._story_tests_folder, self._session.graph
+        own = story_tests / part.read_path if story_tests is not None else None
+        if own is None or not long_path(own).is_dir():
+            return
+        there = own.with_name(called)
+        if long_path(there).exists():
+            raise StoryMapEditRefused(self._model, "rename", f"the folder {self._named_in_graph(there)} is there already, and the files of {part.name} would go into it: give {part.name} another name, or move that folder away first")
+        files = [own / file.relative_to(long_path(own)) for file in sorted(long_path(own).rglob("*")) if file.is_file()]
+        changed = [self._named_in_graph(file) for file in files if graph.files_waiting.is_waiting(file) or graph.manifest is not None and graph.manifest.file_key.changed_since_read(file)]
+        if changed:
+            raise StoryMapEditRefused(self._model, "rename", f"{', '.join(changed)} changed outside this session, and the rename moves the folder of {part.name}: call graph.refresh with them, and graph.synch when one waits to be written, then rename {part.name} again")
+        graph.reads.open_files([file for file in files if not graph.reads.has_read(file)])
+
     def story_folder_moved(self, old_path: str, new_path: str, suffix: str) -> bool:
         """Move each story file ending with suffix from the folder old_path names under the story_tests beside this map
         to the same place under the folder new_path names, as a move of an epic or story across epics moved the node
@@ -637,19 +660,31 @@ class OpenedStoryMap(OpenedSections):
         return bool(moved)
 
     def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
-        """Have each link this story map writes to a story file under old_folder that is now at the same place under
+        """Have each link the story map writes to a story file under old_folder that is now at the same place under
         new_folder lead there (``links_to_moved_files``), those a move made earlier left behind too, written through the
         lines the knowledge graph keeps of the map, and have the graph take the rewrite in place
-        (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7)."""
-        if old_folder == new_folder or not is_story_map_file(self._path) or self.own_format != Format("markdown"):
+        (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7). The map is this file, or, for a
+        scenarios file, the one the graph read the moved epic or story from."""
+        if old_folder == new_folder:
             return
         texts = self._session.graph.file_texts
-        text, rewritten = links_to_moved_files("".join(texts.of(self._path)), self._path.parent, old_folder.resolve(), new_folder.resolve())
-        if not rewritten:
-            return
-        self._file_rewritten(self._path, text)
-        in_graph = StoryLinksMovedInGraph(self._session.graph, self._path, rewritten)
-        self._session.session_graph.changed_in_place([self._path], in_graph.made, in_graph.practices)
+        for story_map in self._story_maps_holding(new_folder):
+            text, rewritten = links_to_moved_files("".join(texts.of(story_map)), story_map.parent, old_folder.resolve(), new_folder.resolve())
+            if not rewritten:
+                continue
+            self._file_rewritten(story_map, text)
+            in_graph = StoryLinksMovedInGraph(self._session.graph, story_map, rewritten)
+            self._session.session_graph.changed_in_place([story_map], in_graph.made, in_graph.practices)
+
+    def _story_maps_holding(self, folder: Path) -> list[Path]:
+        """Each story map in markdown that writes the epic or story whose path names folder, under story_tests: this
+        file when it is a story map, else those the graph read the node from."""
+        if is_story_map_file(self._path):
+            return [self._path] if self.own_format == Format("markdown") else []
+        in_graph = self._practice.reading.in_graph
+        path = folder.relative_to(self._story_tests_folder).as_posix()
+        read = dict.fromkeys(node.source.file for node in in_graph.nodes_at_path(path) if node.source is not None)
+        return [Path(in_graph.source_root) / file for file in read if is_story_map_file(file) and file.endswith(Format("markdown").extension)]
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
         """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its

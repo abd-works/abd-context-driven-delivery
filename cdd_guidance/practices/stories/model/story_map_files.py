@@ -56,6 +56,19 @@ def map_files_beside(story_map: Path) -> list[Path]:
     return [found] if found is not None else []
 
 
+def story_tests_beside(story_map: Path) -> Path | None:
+    """The folder a story map's story files sit in, named for the map's epics: the story_tests beside the map, or beside
+    the .context that keeps it; none when there is none."""
+    folder = story_map.parent
+    candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
+    return next((each for each in candidates if each.is_dir()), None)
+
+
+def story_tests_of(source: Path) -> Path | None:
+    """The story_tests folder of source, a story map or a story file in it; none when there is none."""
+    return next((folder for folder in source.parents if folder.name == STORY_TESTS_FOLDER), None) or story_tests_beside(source)
+
+
 def is_story_map_file(path: Path | str) -> bool:
     """A story map is a markdown or drawio file named story-map (or story_map), alone or after a prefix."""
     path = Path(path)

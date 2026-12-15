@@ -45,7 +45,6 @@ from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from cdd_guidance.practices.stories.model.name_facts import NameFacts  # noqa: E402
-from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noqa: E402
 from cdd_guidance.practices.stories.model.term_links import TermLinks  # noqa: E402
@@ -348,6 +347,8 @@ class StoryMapProject:
                 path.write_bytes(held)
                 written.append(path)
         self.map.write_text(map_text or _laid_out(HAND_WRITTEN_MAP), encoding="utf-8")
+        # The change log went with the files: the graph looks at it before the refresh, which else works by the old one.
+        ToolCall({}, self.root).session.graph.changes.after(0)
         self.refreshed([*written, self.map])
 
     def refreshed(self, paths: list[Path]) -> None:
@@ -565,14 +566,6 @@ def _subject(part: dict) -> dict:
     return {"file": part["file"], "read_path": part["read_path"]}
 
 
-def _warnings_on(project: StoryMapProject, path: str) -> list:
-    """Each fidelities-disagree warning the knowledge graph's node at path, read from the story map, keeps: the fidelity
-    and the folder it still keeps the node in."""
-    graph = ToolCall({}, project.root).session.graph
-    nodes = [node for node in graph.practices.named("stories").reading.in_graph.nodes_at_path(path) if node.source is not None and node.source.file == MAP_FILE]
-    return sorted((warning.fidelity, warning.kept_in) for node in nodes for warning in FidelitiesDisagree(node).warnings)
-
-
 def _built_again(project: StoryMapProject) -> None:
     """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
     change log is kept."""
@@ -590,12 +583,6 @@ def _headings_and_counts(project: StoryMapProject) -> dict[tuple[str, str], tupl
     counts, by its type and name."""
     stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
     return {(node.type, node.name): (node.data.get("headed_in"), node.data.get("child_count")) for kind in ("Epic", "SubEpic", "Story", "Scenario") for node in stories.nodes(kind)}
-
-
-def _saved(project: StoryMapProject) -> None:
-    """Have the session's knowledge graph saved, which cuts its change log back to what every format and the saved graph
-    hold."""
-    ToolCall({}, project.root).session.graph.save_json()
 
 
 def _part_named(story_map: dict, name: str) -> dict:
@@ -2269,8 +2256,9 @@ with description("a story map edited through its tools") as self:
             self.project, _, _, _ = _scenario_project()
             self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
 
-        with it("should rename the sub-epic's heading in its scenarios file, kept in the folder of its old path"):
-            expect(_lines_starting(self.project.text(SCENARIO_FILE), "# Sub-epic: Integrate Editor Apps In Chat Bar")).to(equal(1))
+        with it("should rename the sub-epic's heading in its scenarios file, moved to the folder of its new path"):
+            moved = SCENARIO_FILE.replace("/integrate-practice-content-editor-apps-in-chat-bar/", "/integrate-editor-apps-in-chat-bar/")
+            expect(_lines_starting(self.project.text(moved), "# Sub-epic: Integrate Editor Apps In Chat Bar")).to(equal(1))
 
     # Scout-7 (1a4fb9bcfb5d): a story removed from the map leaves the increment that delivered it.
     with context("whose story is removed while an increment delivers it"):
@@ -2609,8 +2597,7 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the story renamed"):
                 expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["read_path"].rsplit("/", 1)[-1]).to(equal("open-story-ui-beside-the-chat"))
 
-        # A rename changes the sub-epic on the story map only: its scenarios file keeps its folder, named for its old
-        # path, until the scenarios are generated again, and the sub-epic warns of it.
+        # A rename takes the sub-epic's folder with it, since the folder alone gives its scenarios file its path.
         with context("with a sub-epic renamed, its scenarios file beside it"):
             with before.all:
                 self.project = _snapshot_project()
@@ -2618,7 +2605,7 @@ with description("a story map edited through its tools") as self:
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps In Chat Bar")))
-                self.warnings = lambda: _warnings_on(self.project, "move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/open-editor-apps-in-chat-bar")
+                self.moved = SNAPSHOT_SCENARIO_FILE.replace("integrate-practice-content-editor-apps-in-chat-bar/", "open-editor-apps-in-chat-bar/")
 
             with it("should save the rename"):
                 _again(self.renaming)
@@ -2631,108 +2618,15 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect((removed, added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
 
-            with it("should leave the sub-epic's scenarios file in the folder of its old path"):
-                expect((self.project.root / SNAPSHOT_SCENARIO_FILE).exists()).to(equal(True))
+            with it("should move the sub-epic's scenarios file to the folder of its new path"):
+                expect(((self.project.root / SNAPSHOT_SCENARIO_FILE).exists(), (self.project.root / self.moved).exists())).to(equal((False, True)))
 
             with it("should change only the sub-epic's heading in its scenarios file"):
-                removed, added = _changed(self.scenarios, self.project.text(SNAPSHOT_SCENARIO_FILE))
+                removed, added = _changed(self.scenarios, self.project.text(self.moved))
                 expect((removed, added)).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
-
-            with it("should warn on the sub-epic that its scenarios are kept in the folder of its old path"):
-                expect(self.warnings()).to(equal([("scenarios", str(Path(SNAPSHOT_SCENARIO_FILE).parent.as_posix()))]))
 
             with it("should answer the map with the sub-epic renamed"):
                 expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["read_path"].rsplit("/", 1)[-1]).to(equal("open-editor-apps-in-chat-bar"))
-
-            with context("that generating its scenarios has since moved to the folder of its new path"):
-                with before.all:
-                    old = self.project.root / Path(SNAPSHOT_SCENARIO_FILE).parent
-                    old.rename(old.with_name("open-editor-apps-in-chat-bar"))
-
-                with it("should warn of the old folder no more"):
-                    expect(self.warnings()).to(equal([]))
-
-        # A story renamed keeps its scenarios and its story test in code in its old folder, and warns of each.
-        with context("with a story renamed, its scenarios file and its story test in code in its folder"):
-            with before.all:
-                self.project = StoryMapProject.fresh()
-                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
-                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
-                self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
-
-            with it("should leave its story files in the folder of its old path"):
-                expect(((self.project.root / FIRST_SCENARIOS_FILE).exists(), (self.project.root / STORY_TEST_FILE).exists())).to(equal((True, True)))
-
-            with it("should warn on the story that its scenarios and its acceptance tests are kept in that folder"):
-                folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
-                expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
-
-            # A graph built again from the files holds none of the warnings the edit raised; the reading raises them
-            # again from the rename the session's change log keeps, joined by its paths alone.
-            with context("that is built again from the files"):
-                with before.all:
-                    _built_again(self.project)
-
-                with it("should warn on the story again that its scenarios and its acceptance tests are kept in that folder"):
-                    folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
-                    expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
-
-                # Card a9d45fb6a011: the warning found each renamed node by working out the path of every Stories node,
-                # every step and example of every story file, about 0.1 s of the story map edited by hand on this
-                # repository; only the nodes read from a story map can be warned on.
-                with context("that has a description written on its story map by hand, read again"):
-                    with before.all:
-                        from harness.graph import nodes_by_path
-                        from harness.graph.nodes_by_path import NodesByPath
-
-                        self.project.map.write_text(self.project.map.read_text(encoding="utf-8") + "\nKept by hand.\n", encoding="utf-8")
-                        graph = ToolCall({}, self.project.root).session.graph
-                        graph.practices.named("stories").reading.in_graph.nodes_at_path("")
-                        gathered = []
-                        kept, few = NodesByPath._gathered, nodes_by_path._FEW_CHANGED
-                        NodesByPath._gathered = lambda by_path: (gathered.append(True), kept(by_path))[1]
-                        # This repository's map reads again more nodes than a path lookup takes one by one, as none here.
-                        nodes_by_path._FEW_CHANGED = 0
-                        try:
-                            graph.refresh([str(self.project.map)])
-                        finally:
-                            NodesByPath._gathered, nodes_by_path._FEW_CHANGED = kept, few
-                        self.gathered = len(gathered)
-
-                    with it("should work out the path of no node of every story file"):
-                        expect(self.gathered).to(equal(0))
-
-                    with it("should warn on the story again that its scenarios and its acceptance tests are kept in that folder"):
-                        folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
-                        expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
-
-                # Saving the graph cuts the change log back to what every format holds; a rename whose old folder still
-                # holds story files stays in it, since the warning is raised from it.
-                with context("that is saved and built again"):
-                    with before.all:
-                        _saved(self.project)
-                        _built_again(self.project)
-
-                    with it("should warn on the story again that its scenarios and its acceptance tests are kept in that folder"):
-                        folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
-                        expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
-
-                with context("once its story files have moved to the folder of its new path"):
-                    with before.all:
-                        old = self.project.root / Path(FIRST_SCENARIOS_FILE).parent
-                        old.rename(old.with_name("open-story-ui-beside-the-chat"))
-                        _built_again(self.project)
-
-                    with it("should warn of the old folder no more"):
-                        expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([]))
-
-                    with context("that is saved"):
-                        with before.all:
-                            _saved(self.project)
-
-                        with it("should keep the rename in the change log no more"):
-                            changes = ToolCall({}, self.project.root).session.graph.changes.after(0)
-                            expect([change.operation for change in changes]).not_to(contain("rename"))
 
         # A story test in code beside the story's scenarios file is joined to the story by the scenarios file, which
         # heads the story at the story test's call, so the story's edits are written at that call.

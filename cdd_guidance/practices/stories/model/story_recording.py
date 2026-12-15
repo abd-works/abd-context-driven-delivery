@@ -237,8 +237,10 @@ class RecordedPart(NamedTuple):
     facts: dict
 
 
-def _hold(holder: "StoryMap | Epic", parts: "ModelChildren", nodes: list[Node]) -> None:
-    """Have parts, a list of holder, hold nodes and no other, each under holder, leaving the graph's edges as they are."""
+def _hold(holder: Node, parts: "ModelChildren", nodes: list[Node]) -> None:
+    """Have parts hold nodes and no other, each under holder, the node the explorer tree places it under, leaving the
+    graph's edges as they are. The tree places again only what an edge touched, so a node kept just as it was and put
+    under another object, as a top epic under the map read again, would count nothing below it from then on."""
     parts.clear()
     parts += nodes
     for node in nodes:
@@ -334,7 +336,7 @@ class StoryRecording:
     def write(self) -> None:
         if self._kept:
             root = self._in_graph.root
-            _hold(self.story_map, self.story_map.epics, [self._write_beside_kept(epic, root, under_kept=True) for epic in self.story_map.epics])
+            _hold(root, self.story_map.epics, [self._write_beside_kept(epic, root, under_kept=True) for epic in self.story_map.epics])
         else:
             for epic in self.story_map.epics:
                 epic.record(self, self._in_graph.root)

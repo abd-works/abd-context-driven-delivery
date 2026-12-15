@@ -24,6 +24,7 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - The domain event tools answer with a short `read_path` (`order-taken`) the next call refuses; the refusal gives the right one. No real domain document here writes an event.
 - A step renamed in a browser test written with `test.step` is not written to the test, and nobody is told. No story test here is written that way.
 - Drawing a class whiteboard again behind an edit takes 33 to 41 seconds at worst, after the edit has answered. This repository keeps no class whiteboard.
+- Rules a whole class keeps, in a class card's **Invariants** list, have no tool that edits one alone: 22 rules on 6 cards. Goes with the words around the nodes, below.
 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
