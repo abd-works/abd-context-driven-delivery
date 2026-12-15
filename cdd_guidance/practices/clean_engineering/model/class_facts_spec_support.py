@@ -135,6 +135,8 @@ Where lines are handed over.
 ----
 + run(): None
 + stop(): None
+---<<asks>>--> Desk
+---<<tells>>--> Desk
 """,
     DESK: '''from dataclasses import dataclass
 

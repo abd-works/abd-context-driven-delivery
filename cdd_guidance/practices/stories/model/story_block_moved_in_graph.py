@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
 
+from cdd_guidance.practices.stories.model.said_otherwise import SaidOtherwise
+
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
 
@@ -54,6 +56,7 @@ class StoryBlockMovedInGraph:
                 within = {name: list(place) for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] == self._shared and self._within(place[1])}
                 if within:
                     self._places.append((node, within))
+                    SaidOtherwise(node).keep_moved(self._shared, self._own)
                 headings = node.data.get(_HEADED_IN_FACT) or []
                 if any(file == self._shared and self._within(line) for file, line in headings):
                     node.data[_HEADED_IN_FACT] = [[self._own, line + self._offset] if file == self._shared and self._within(line) else [file, line] for file, line in headings]

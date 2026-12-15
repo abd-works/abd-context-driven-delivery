@@ -80,8 +80,10 @@ PARTS = (
     Fact("a member moved to another concept", _DESK, "group_member", {"concept": "Takings", "member": f"{_DESK}/count"}, {DESK_CARD: "// Takings\n+ taken: int\n+ count(): int\n+ take("}),
     Fact("a concept taken off", _DESK, "remove_concept", {"concept": f"{_DESK}/takings"}, {DESK_CARD: "+ taken: int\n----\n+ count(): int\n"}, {DESK_CARD: "Takings", DESK: "concept:"}),
     Fact("a dependency added", _DESK, "link", {"relation": "dependsOn", "target": "[hands over through](#desk/runner)"}, {DESK_CARD: "---<<hands over through>>--> Runner\n"}),
+    Fact("a dependency said another way", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": "[hands lines to](#desk/runner)"}, {DESK_CARD: "---<<hands lines to>>--> Runner\n"}, {DESK_CARD: "---<<hands over"}),
+    Fact("a dependency of a class with two on another", "desk/runner", "link", {"relation": "dependsOn", "target": "desk/line"}, {DESK_CARD: "---<<asks>>--> Desk\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}),
     Fact("a dependency on another class", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": _SHELF}, {DESK_CARD: "---<<uses>>--> Shelf\n"}, {DESK_CARD: "---<<hands"}),
-    Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<"}),
+    Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<uses>>--> Shelf"}),
 )
 
 # Members added, each of a kind its declaration names in braces before its name or after its type.
