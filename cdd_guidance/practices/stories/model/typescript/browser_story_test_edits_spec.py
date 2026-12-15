@@ -43,6 +43,10 @@ PRESSED, OPENED_STEP, STAYS = (
 )
 ONE_CALL = OPENING + "  test('Open a board', async ({ page }) => {\n" + PRESSED + OPENED_STEP + STAYS + "  });\n});\n"
 ONE_CALL_WRITTEN = f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the Person's board opens\n*And* it stays\n"
+# A test in its story's own folder that holds another story beside it, as a person adds one.
+BESIDE = 'test.describe("Open Any Chart", () => {\n  test("Open a chart", async ({ page }) => {\n' + step('"When the Person asks for it"', "page.ask()") + "  });\n});\n"
+# A test a formatter left its first line deeper than the next in, which names no steps.
+DEEPER = 'test.describe("Open Any Board", () => {\n  test("Open a board", async ({ page }) => {\n      await page.click();\n    await expect(page).toBeOpen();\n  });\n});\n'
 NAMED = OPENING + PLAIN + opened_by("drawing") + "\n" + opened_by("table") + "});\n"
 LOOPED = (
     OPENING
@@ -92,11 +96,12 @@ class BrowserTestEdit:
         self._read, self._project = test, boards_project(test, written)
         self._project.call_from_chat(tool, file=SCENARIOS, read_path=f"{STORY}/{path}".rstrip("/"), **arguments)
         self.told, self.waits = self._project.sent.get("givens_not_run", ""), self._project.failure_of("typescript")
-        self.lines, self.texts = [], []
+        self.lines, self.texts, self.waits_at_synch = [], [], []
         for synch in (lambda: None, self._project.synch, self._project.synch):
             synch()
             self.lines.append(self._changed())
             self.texts.append(self._project.text_of(TEST))
+            self.waits_at_synch.append(self._project.failure_of("typescript"))
 
     def _changed(self) -> list[str]:
         """Each line of the test the edit wrote anew."""
@@ -117,6 +122,32 @@ with description("a browser story test of a story") as self:
 
         with it("should call its describe by the new name, also after each synch"):
             expect(self.edit.lines).to(equal(three_times('test.describe("Open One Board", () => {')))
+
+    # Judged on 2026-12-15: the describe was written and the chat told at each synch that it was not, and the edits after it
+    # were not written at all, with nobody told.
+    with context("in a test that holds another story beside it"):
+        with before.all:
+            edits = [("story.rename", "", {"name": "Open One Board"}), ("scenario.rename", "open-a-board", {"name": "Open one"}), ("step.rename", "open-a-board/step-1", {"name": "the Person clicks"})]
+            self.edits = [BrowserTestEdit(NAMED + BESIDE, tool, path, **asked) for tool, path, asked in edits]
+            self.given = BrowserTestEdit(NAMED + BESIDE, "background.new_given", "background", given="a board is new")
+
+        with it("should call its describe, its test and its step by the new words"):
+            expect([edit.lines for edit in self.edits]).to(
+                equal([three_times('test.describe("Open One Board", () => {'), three_times("test('Open one', async ({ page }) => {"), three_times('await step(page, "When the Person clicks", async () => {')])
+            )
+
+        with it("should leave no change waiting"):
+            expect([edit.waits for edit in (*self.edits, self.given)]).to(equal([""] * 4))
+
+        with it("should tell where the person changes a Background, as in a test of one story"):
+            expect(self.given.told).to(contain(TEST))
+
+    with context("whose first line is deeper than the next and which names no steps"):
+        with before.all:
+            self.edit = BrowserTestEdit(DEEPER, "scenario.rename", "open-a-board", name="Open it")
+
+        with it("should call its test by the new name"):
+            expect(self.edit.lines).to(equal(three_times('test("Open it", async ({ page }) => {')))
 
     with context("whose scenario is renamed"):
         with before.all:
@@ -209,6 +240,9 @@ with description("a browser story test of a story") as self:
         with it("should keep the test as it is and tell that the change waits"):
             expect(self.edit.lines[0]).to(equal([]))
             expect(self.edit.waits).to(contain("cannot write one Scenario's own lines yet"))
+
+        with it("should name the test each time it tells so, never the scenarios file"):
+            expect([TEST in waits and SCENARIOS not in waits and "markdown" not in waits for waits in self.edit.waits_at_synch]).to(equal([True] * 3))
 
     with context("whose Background is edited, which sets its tests up as the person wrote it"):
         with before.all:

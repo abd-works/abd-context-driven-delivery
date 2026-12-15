@@ -3125,7 +3125,9 @@ class Scenario(Grounded):
                 held = opened.lines_holding(part, format, at.file)
                 if not held:
                     after = None if before is None else before - at.line
-                    written = self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part) and written
+                    if not self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part):
+                        written = False
+                        self.left_unwritten_in(format, at.file)
                     held = opened.lines_holding(part, format, at.file)
                 before = max(held) if held else before
         return written
