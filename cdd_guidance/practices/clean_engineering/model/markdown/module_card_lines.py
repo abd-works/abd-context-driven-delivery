@@ -14,15 +14,27 @@ _CONSTRAINT_HEADING = re.compile(r"^##\s+Constraint\s*$", re.IGNORECASE)
 
 class ModuleFactNotWritable(ValueError):
     """A module's card cannot say the text an edit gives one of its facts: read again, it would say something else, such
-    as a constraint whose text opens a section of its own, which the card would read as a class."""
+    as a constraint whose text opens a section of its own, which the card would read as a class. It names the fact
+    edited and says what to do; misread is the fact that would read otherwise, which may be another."""
 
-    def __init__(self, module: str, fact: str, given: object, read: object) -> None:
+    def __init__(self, module: str, fact: str, misread: str, given: object, read: object, has_purpose: bool) -> None:
+        written = "" if misread == fact else f" {misread}"
         super().__init__(
-            f"the card of module {module!r} cannot say its {fact} as the edit leaves it: it would read {read!r}, not {given!r}. "
-            "The language is the lines between the card's heading and its **Purpose:** bullet, the purpose and the seam are one "
-            "line each, a seam term holds no comma, and no text opens a section or a bullet of the card"
+            f"the {fact} of module {module!r} was not written: its card would then read{written} {read!r}, not {given!r}. {self._advice(fact, has_purpose)}"
         )
         self.fact = fact
+
+    @staticmethod
+    def _advice(fact: str, has_purpose: bool) -> str:
+        """What to do, so the edit of fact can be made."""
+        if fact == "language" and not has_purpose:
+            return "The lines that open a card are its description until it has a **Purpose:** bullet. Write the description first with module.edit_description, which adds that bullet, then make this edit again"
+        return {
+            "language": "Give it text with no line that opens a section (`## `) or is a bullet of the card, such as `- **Purpose:**`",
+            "constraint": "Give it text with no line that opens a section (`## `)",
+            "seam_terms": "Give each term with no comma in it, since a comma parts one term from the next, and on one line",
+            "name": "Give it a name on one line",
+        }.get(fact, f"Give its {fact} on one line")
 
 
 class ModuleCardLines:
@@ -42,6 +54,11 @@ class ModuleCardLines:
     def _opening_end(self) -> int:
         """The line the card's first bullet or section is on, else the end of the card."""
         return next((at for at, line in enumerate(self.lines) if at and (_SECTION.match(line) or ModuleMeta.writes_fact(line))), len(self.lines))
+
+    @property
+    def has_purpose(self) -> bool:
+        """Whether the card writes a `**Purpose:**` bullet of its own."""
+        return self._bullet_at(ModuleMeta.PURPOSE) is not None
 
     def rename(self, name: str, to: str) -> None:
         """Write to for name, the module's name, in the card's heading."""
@@ -73,7 +90,7 @@ class ModuleCardLines:
             self._write_bullet(ModuleMeta.CONSTRAINT, f"- **Constraint:** {text}" if text else "")
             return
         if heading is None:
-            at = next((at for at, line in enumerate(self.lines) if _SECTION.match(line)), len(self.lines))
+            at = self._own_end
             self._written_between(at, at, f"## Constraint\n\n{text}" if text else "")
             return
         end = next((at for at, line in enumerate(self.lines) if at > heading and _SECTION.match(line)), len(self.lines))
@@ -88,7 +105,14 @@ class ModuleCardLines:
         self.lines = parts[0] + [line for part in parts[1:] for line in ["", *part]]
 
     def _bullet_at(self, bullet: "re.Pattern[str]") -> int | None:
-        return next((at for at, line in enumerate(self.lines) if bullet.match(line.strip())), None)
+        """The line bullet matches among those the module itself writes, above the card's first section: the bullets below
+        it are those of a part of the module."""
+        return next((at for at, line in enumerate(self.lines[: self._own_end]) if bullet.match(line.strip())), None)
+
+    @property
+    def _own_end(self) -> int:
+        """The line the card's first section is on, else the end of the card."""
+        return next((at for at, line in enumerate(self.lines) if _SECTION.match(line)), len(self.lines))
 
     def _write_bullet(self, bullet: "re.Pattern[str]", written: str) -> None:
         """Write written over the line bullet matches, or take that line out when written is empty; a bullet the card
@@ -99,7 +123,7 @@ class ModuleCardLines:
             return
         if not written:
             return
-        bullets = [at for at, line in enumerate(self.lines) if line.strip().startswith("- **")]
+        bullets = [at for at, line in enumerate(self.lines[: self._own_end]) if line.strip().startswith("- **")]
         if bullets:
             self.lines.insert(bullets[-1] + 1, written)
             return

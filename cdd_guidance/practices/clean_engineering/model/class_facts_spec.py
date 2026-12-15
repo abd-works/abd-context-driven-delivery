@@ -341,6 +341,14 @@ with description("an edit of a module's card it cannot take"):
     with it("should name the tool that writes the module's purpose"):
         expect(str(self.refused[0][0])).to(contain("edit_description"))
 
+    with it("should name the field edited and what to write in it instead"):
+        told = ((str(refused).split(" of module")[0], str(refused).split(". ")[-1].split(",")[0].split(" (")[0]) for refused, _ in self.refused[2:])
+        expect(list(told)).to(equal([
+            ("the seam_terms", "Give each term with no comma in it"),
+            ("the constraint", "Give it text with no line that opens a section"),
+            ("the language", "Give it text with no line that opens a section"),
+        ]))
+
 
 _RULE, _RULE_FILE, _RULE_CARD = "till/rule", "till/rule.py", "till/.context/till-model.md"
 # A class whose operation takes a number, beside two that hold one and one operation each.

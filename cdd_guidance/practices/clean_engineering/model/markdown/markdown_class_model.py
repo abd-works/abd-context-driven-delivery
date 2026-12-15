@@ -396,6 +396,8 @@ class MarkdownModule(Module):
         (*ModuleCardLines*). A fact the card would then read otherwise is refused (*ModuleFactNotWritable*)."""
         card = ModuleCardLines((self._read_text or "").rstrip("\n").split("\n"))
         was = self._card_read
+        # The fact the edit changed, which a refusal names: the edit may change others of the card with it.
+        edited = next((fact for fact, held in self._card_facts().items() if held != was[fact]), "name")
         if self.name != was["name"]:
             card.rename(was["name"], self.name)
         if self.language != was["language"]:
@@ -414,7 +416,7 @@ class MarkdownModule(Module):
             card.write_dependencies(self.dependencies)
         if self.constraint != was["constraint"]:
             card.write_constraint(self.constraint)
-        self._refused_if_read_otherwise(card.lines)
+        self._refused_if_read_otherwise(card, edited)
         return card.lines
 
     def _card_facts(self) -> dict:
@@ -429,14 +431,15 @@ class MarkdownModule(Module):
             "constraint": self.constraint,
         }
 
-    def _refused_if_read_otherwise(self, lines: List[str]) -> None:
-        """Refuse the card, lines, when a read of it does not give a fact as the module holds it. A dependency may say
-        more than the module it names, commas among it, so the dependencies are compared as a card lists them."""
-        held, read = self._card_facts(), self.span_read(lines, type(self))._card_facts()
+    def _refused_if_read_otherwise(self, card: ModuleCardLines, edited: str) -> None:
+        """Refuse card, naming the fact edited, when a read of it does not give a fact as the module holds it. A
+        dependency may say more than the module it names, commas among it, so the dependencies are compared as a card
+        lists them."""
+        held, read = self._card_facts(), self.span_read(card.lines, type(self))._card_facts()
         held["dependencies"] = listed_terms(", ".join(self.dependencies))
         for fact in held:
             if held[fact] != read[fact]:
-                raise ModuleFactNotWritable(self.name, fact, held[fact], read[fact])
+                raise ModuleFactNotWritable(self.name, edited, fact, held[fact], read[fact], card.has_purpose)
 
     def take_preamble(self, text: str) -> None:
         """The module's description, seam terms, and dependencies, from the prose and bullets under its heading."""

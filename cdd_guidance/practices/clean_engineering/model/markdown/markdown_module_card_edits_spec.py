@@ -5,7 +5,7 @@ after it, every line the module does not hold kept as written (card a837428e44a2
 import shutil
 from pathlib import Path
 
-from expects import be_empty, equal, expect
+from expects import be_empty, contain, equal, expect
 from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownModule
@@ -89,19 +89,29 @@ with description("a module card rendered again for one edit of its module"):
             expect(after).to(equal([*CARD[:6], "- **Constraint:** Fill one Cart."]))
 
     with description("whose card keeps the bullets of its parts, and none of its own"):
-        with it("should refuse each edit that would write over a part's bullet"):
-            card = ["# src/shop", "*Shop* sells.", "", "## Till", "", "- **Purpose:** Take money.", "- **Seam (terms):** Till", "- **Dependencies (one-way):** bank"]
-            refused = []
-            for operation, arguments in (
-                ("edit_description", {"description": "Sell books."}),
-                ("edit_field", {"field": "seam_terms", "text": '["Cart"]'}),
-                ("set_dependencies", {"dependencies": ["catalogue"]}),
-            ):
-                try:
-                    _edited(operation, card=card, **arguments)
-                except ModuleFactNotWritable as each:
-                    refused.append(each.fact)
-            expect(refused).to(equal(["description", "seam", "dependencies"]))
+        with it("should write each as a bullet of its own above its parts, their bullets as they were"):
+            parts = ["## Till", "", "- **Purpose:** Take money.", "- **Seam (terms):** Till", "- **Dependencies (one-way):** bank"]
+            written = [
+                _edited(operation, card=["# src/shop", "*Shop* sells.", "", *parts], **arguments)[1]
+                for operation, arguments in (
+                    ("edit_description", {"description": "Sell books."}),
+                    ("edit_field", {"field": "seam_terms", "text": '["Cart"]'}),
+                    ("set_dependencies", {"dependencies": ["catalogue"]}),
+                )
+            ]
+            bullets = ("- **Purpose:** Sell books.", "- **Seam (terms):** Cart", "- **Dependencies (one-way):** catalogue")
+            expect(written).to(equal([["# src/shop", "*Shop* sells.", "", bullet, "", *parts] for bullet in bullets]))
+
+    # Card c482c64b2805: a language edit of cdd_guidance/actions, whose card opens with prose and writes no Purpose bullet,
+    # was refused as one of its description, and said nothing to do.
+    with description("that writes its language on a card with no purpose bullet"):
+        with it("should be refused naming the language, and the edit that makes room for it"):
+            try:
+                _edited("edit_field", card=PLAIN_CARD, field="language", text="*Cart* is the basket.")
+                refusal = ""
+            except ModuleFactNotWritable as refused:
+                refusal = f"{refused.fact}: {refused}"
+            expect(refusal).to(contain("language: the language of module 'shop' was not written", "Write the description first with module.edit_description"))
 
 
 with description("a module whose card names it otherwise than its folder"):
