@@ -488,6 +488,14 @@ _BILLING = """# billing
 _BASE_CARD = '<mxCell id="records--document" value="&lt;b&gt;Document&lt;/b&gt;" vertex="1" parent="1"><mxGeometry x="900" y="40" width="200" height="80" as="geometry" /></mxCell>'
 _TO_BASE = '<mxCell id="{number}" value="" style="endArrow=block;endFill=0;" edge="1" source="billing--invoice" target="records--document" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>'
 
+_TO_RECEIPT = '<mxCell id="{number}" value="send" style="dashed=1;endArrow=open;exitX=0.5;exitY=1.0;" edge="1" source="billing--invoice" target="billing--receipt" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="70" y="300" /></Array></mxGeometry></mxCell>'
+
+
+def _cell(drawing: str, words: str) -> tuple:
+    """The arrow of drawing that says words: the cards it joins, its style and its route."""
+    edge = next(cell for cell in ET.fromstring(drawing).iter("mxCell") if cell.get("edge") == "1" and cell.get("value") == words)
+    return edge.get("source"), edge.get("target"), edge.get("style"), [tuple(point.attrib.values()) for point in edge.iter("mxPoint")]
+
 
 def _drawn_over(card: str, drawing: str = "") -> str:
     """The class diagram of card saved onto drawing."""
@@ -536,4 +544,19 @@ with description("a class diagram drawn over the drawing an earlier render left"
             expect((_joined(now), len(set(_arrow_ids(now))))).to(equal(([("invoice", "document"), ("payment", "invoice"), ("receipt", "payment")], 3)))
 
         with it("should take it off once the class extends the base no more"):
+            expect(_joined(_drawn_over(_BILLING, self.earlier))).to(equal([("payment", "invoice")]))
+
+    # Sessions to SessionsRead on session-model.drawio, drawn for `+ read_apart(): SessionsRead` when a render still drew
+    # an arrow for a class's first use in an operation, went with the next edit of the model.
+    with context("that holds an arrow for the operation that gives the other class"):
+        with before.all:
+            self.card = _BILLING.replace("+ send(): None", "+ send(): Receipt")
+            drawn = _drawn_over(self.card)
+            number = max(int(arrow) for arrow in _arrow_ids(drawn)) + 1
+            self.earlier = drawn.replace("</root>", f'{_TO_RECEIPT.format(number=number)}</root>')
+
+        with it("should keep the arrow, its words and its route, while the operation gives it"):
+            expect(_cell(_drawn_over(self.card, self.earlier), "send")).to(equal(_cell(self.earlier, "send")))
+
+        with it("should take it off once the operation gives it no more"):
             expect(_joined(_drawn_over(_BILLING, self.earlier))).to(equal([("payment", "invoice")]))

@@ -541,7 +541,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         to), then draw arrows, keeping the routes already drawn."""
         root_el = _add_graph_root(graph)
         cards, arrows = self.laid_out(held.positions)
-        arrows = [*arrows, *self._arrows_held_only(arrows, held)]
+        arrows = [*arrows, *self._arrows_held_only(cards, arrows, held)]
         previous_edges = held.edges
         if self._writer.kept and self._writer.channel.close_gaps and CardSpacing(list(cards.values()), arrows).close_gaps():
             # A card moved, so an arrow kept from the last drawing no longer meets it: every arrow is drawn again.
@@ -563,12 +563,22 @@ class ClassDiagramPageWriter(ClassViewPage):
         graph.set('pageWidth', str(int(max((card.geometry.x + card.geometry.w for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
         graph.set('pageHeight', str(int(max((card.geometry.y + card.geometry.h for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
 
-    def _arrows_held_only(self, arrows: List[DiagramArrow], held: HeldPage) -> List[DiagramArrow]:
-        """Each arrow an earlier render drew on held that a class still says though a render draws it no more, since
-        another arrow tells a reader as much, such as a dependency beside a solid arrow the other way: taken off, the
-        drawing would lose a relationship its class still names."""
+    def _arrows_held_only(self, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], held: HeldPage) -> List[DiagramArrow]:
+        """Each arrow an earlier render drew on held that its class still says though a render draws it no more: taken
+        off, the drawing would lose what the class still names. Another arrow tells a reader as much as it does, such as
+        a solid arrow the other way beside a dependency; or it names the operation that uses the other class, which a
+        render drew until 2026-12-06."""
         drawn, said = {(arrow.source, arrow.target) for arrow in arrows}, self._arrows_said()
-        return [said[pair] for pair, edge in held.edges.items() if pair in said and pair not in drawn and not is_drawn_by_a_person(edge.get('id', ''))]
+        kept: List[DiagramArrow] = []
+        for pair, edge in held.edges.items():
+            if pair in drawn or is_drawn_by_a_person(edge.get('id', '')) or not all(end in cards for end in pair):
+                continue
+            words = edge.get('value', '')
+            if pair in said:
+                kept.append(said[pair])
+            elif _uses_in_operation(cards[pair[0]], words, held.names.get(pair[1], '')):
+                kept.append(DiagramArrow(*pair, edge_kind(edge.get('style', '')), words))
+        return kept
 
     def enclose(self, root_el: ET.Element, cards: Dict[str, DrawIOClass]) -> None:
         """Draw a cell round each group of the placed cards, such as a container round each module's cards; a page
@@ -672,8 +682,18 @@ def _drawn_between(edge_id: str, source: object, target: object, kind: str) -> N
 
 def _names_class(oclass: OoadClass, name: str) -> bool:
     """Whether oclass says it extends, holds or acts on the class called name."""
-    said = [*oclass.bases, *(each.target for each in oclass.dependencies), *(prop.type_hint or '' for prop in oclass.properties)]
-    return re.search(rf'(?<!\w){re.escape(_plain_class_name(name))}(?!\w)', ' '.join(said)) is not None
+    return _is_named(name, *oclass.bases, *(each.target for each in oclass.dependencies), *(prop.type_hint or '' for prop in oclass.properties))
+
+
+def _uses_in_operation(oclass: OoadClass, operation: str, name: str) -> bool:
+    """Whether the operation of oclass called operation takes, gives or calls the class called name."""
+    return any(_is_named(name, each.card_line, *each.callees) for each in oclass.operations if each.name == operation)
+
+
+def _is_named(name: str, *texts: str) -> bool:
+    """Whether one of texts holds the class name name as a word of its own."""
+    word = re.compile(rf'(?<!\w){re.escape(_plain_class_name(name))}(?!\w)')
+    return bool(name) and any(word.search(text) for text in texts)
 
 
 def _without_keys(style: str, keys: Tuple[str, ...]) -> str:

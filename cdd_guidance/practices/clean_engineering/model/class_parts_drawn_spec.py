@@ -177,3 +177,28 @@ with description("the rules drawn of a class whose members' invariants are edite
 
     with it("should leave the class diagram, which draws no rules, with its arrows as they were"):
         expect((_arrows(self.edited.drawing), "in pence" in self.edited.drawing)).to(equal((_arrows(_FILES[_DRAWING]), False)))
+
+
+def _with_till(drawing: str) -> str:
+    """drawing with the dashed card of a class of another module and the arrow to it, as an earlier render drew them."""
+    number = max(int(cell.get("id")) for cell in ET.fromstring(drawing).iter("mxCell") if cell.get("id").isdigit()) + 1
+    card = '<mxCell id="shop--till" value="&lt;b&gt;Till&lt;/b&gt;" style="dashed=1;" vertex="1" parent="1"><mxGeometry x="1500" y="40" width="200" height="80" as="geometry" /></mxCell>'
+    arrow = f'<mxCell id="{number}" value="«rings»" style="dashed=1;endArrow=open;" edge="1" source="desk--line" target="shop--till" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>'
+    return drawing.replace("</root>", f"{card}{arrow}</root>")
+
+
+# Card 1d425694db9c: new_class_after and new_member on session-model.md's GraphNodePaths drew the new arrow under the
+# number of HookLog's arrow to a class of another module, which went without a word (317c3bcd5).
+with description("the arrows drawn of a class given a property of a class made beside it, on a drawing that holds an arrow to another module's class") as self:
+    with before.all:
+        project = EditedProject({**_FILES, _CARD: _MODEL.replace("\n## Buyer", "---<<rings>>--> Till\n\n## Buyer"), _DRAWING: _with_till(_FILES[_DRAWING])}, formats=("markdown", "drawio"))
+        project.call("ooad-class.new_class_after", file=_CARD, read_path=_ORDER, name="Receipt")
+        project.call("ooad-class.new_member", file=_CARD, read_path=_ORDER, declaration="receipt: Receipt")
+        project.call("graph.synch")
+        self.drawing = project.texts[_DRAWING]
+
+    with after.all:
+        projects_closed()
+
+    with it("should hold the new arrow and every one the drawing held"):
+        expect(sorted(_arrows(self.drawing))).to(equal(sorted([*_arrows(_with_till(_FILES[_DRAWING])), ("order", "receipt")])))
