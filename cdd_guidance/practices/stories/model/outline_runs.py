@@ -140,6 +140,32 @@ class OutlineRuns:
         if held:
             MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed({held[0].path: now})
 
+    @staticmethod
+    def called_by_row(outline: Scenario) -> dict[str, str]:
+        """What a story test calls the scenario that runs each row of outline, by the row's name."""
+        return {example.name: OutlineRuns.called(example) for example in outline.examples.values() if example.outline_row}
+
+    def columns_written(self, before: dict[str, str], outline: Scenario) -> bool:
+        """Call the scenario of each row of outline by its cells as they now stand, before saying what each was called,
+        by the row's name, before an edit of the columns of its table. Refused (*RunOfNoExample*), with none of them
+        renamed, when a story test writes one no row gives its name, before the edit or after it."""
+        now = self.called_by_row(outline)
+        known = {self._path(called) for called in (*before.values(), *now.values())}
+        stray = next((node for node in self.of(outline.name) if node.path not in known), None)
+        if stray is not None:
+            raise RunOfNoExample(stray.name, stray.places[self._format].file)
+        left = {before[row]: called for row, called in now.items() if before.get(row, called) != called}
+        while left:
+            # One called as another is to be called waits for that one; where each waits, one steps aside.
+            run = next((run for run, called in left.items() if called not in left), None)
+            if run is None:
+                run, called = left.popitem()
+                self.renamed(run, aside := f"{called}{_PARTED}moved aside")
+                left[aside] = called
+                continue
+            self.renamed(run, left.pop(run))
+        return True
+
     def steps_saying(self, example: Example, column: str) -> list[Step]:
         """Each step of the scenario that runs example whose words name column, saying the cells as they are now."""
         run = self.scenario_of(example)
@@ -224,6 +250,11 @@ class OutlineRuns:
 def columns_named(text: str) -> set[str]:
     """Each column of its examples text, the words of an outline's step, names."""
     return {(named.group(1) or named.group(2) or "").strip() for named in _COLUMN_NAMED.finditer(text)}
+
+
+def column_renamed_in(text: str, column: str, name: str) -> str:
+    """text, a step of an outline, with each place it names column naming name instead, in the marks it is written in."""
+    return _COLUMN_NAMED.sub(lambda named: named.group(0).replace(column, name, 1) if (named.group(1) or named.group(2) or "").strip() == column else named.group(0), text)
 
 
 def _step_place(path: str) -> str:

@@ -12,7 +12,8 @@ from harness.annotations.name import Name
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
-from cdd_guidance.practices.stories.model.outline_runs import columns_named
+from cdd_guidance.practices.stories.model.markdown.scenario_parts import ExamplesTable
+from cdd_guidance.practices.stories.model.outline_runs import column_renamed_in, columns_named
 from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
 
 _LINE_BREAK = "  "
@@ -421,20 +422,21 @@ class SectionLines:
     ## the columns of its examples tables
 
     def tables(self) -> List[TablePlace]:
-        """Where each examples table of the section is written, in order."""
+        """Where each table under an Examples heading of the section is written, in order, as a scenarios file is read
+        (*ExamplesTable*): a table of data under a step or in a note is none of them, nor is a line of a fenced block."""
         found: List[TablePlace] = []
-        group, opened = "", None
-        for at in range(self.heading + 1, self.end + 1):
-            line = self.lines[at] if at < self.end else ""
-            if TABLE_LINE.match(line):
-                opened = at if opened is None else opened
-                continue
-            if opened is not None:
-                found.append(TablePlace(group, opened, at - 1))
-                opened = None
-            kind, _ = heading_of(line)
-            if kind:
-                group = strip_markup(HEADING_PATTERN.match(line).group(2)) if kind == "heading" else ""
+        reading, at = ExamplesTable(), self.heading + 1
+        while at < self.end:
+            line = self.lines[at]
+            if (fence := _fence_at(self.lines, at)) is not None:
+                at = fence
+            elif kind := heading_of(line)[0]:
+                reading.heading(kind, _level(line), HEADING_PATTERN.match(line).group(2))
+            elif reading.open and TABLE_LINE.match(line):
+                last = next((each for each in range(at, self.end) if not TABLE_LINE.match(self.lines[each])), self.end) - 1
+                found.append(TablePlace(reading.group, at, last))
+                at = last
+            at += 1
         return found
 
     def table(self, group: str) -> TablePlace:
@@ -450,48 +452,77 @@ class SectionLines:
     def headers(self, table: TablePlace) -> List[str]:
         return [strip_markup(cell) for cell in table_cells(self.lines[table.header]) or []]
 
-    def column_put(self, group: str, name: str, before: str) -> None:
-        """Put a column called name in the table of group, before the column before, else last, every cell of it empty."""
-        table = self.table(group)
-        headers = self.headers(table)
-        if name in headers:
-            raise SectionLinesRefused(f"its table has a column {name} already")
+    def column_put(self, group: str, name: str, before: str, said: Dict[str, str]) -> None:
+        """Put a column called name in the table of group, before the column before, else last, saying for each example
+        what said gives its name, else nothing. Refused when said names an example the table does not hold."""
+        table, headers = self._table_for_column(group, name)
         at = self._column(headers, before) if before else len(headers)
-        self._cells_rewritten(table, lambda line, cells: [*cells[:at], name if line == table.header else "---" if line == table.header + 1 else "", *cells[at:]])
+        called = self._called(table)
+        if unknown := [example for example in said if example not in called]:
+            raise SectionLinesRefused(f"its table holds no example {', '.join(unknown)}; it holds {', '.join(called) or 'none'}")
+        column = [name, "---", *(said.get(example, "") for example in called)]
+        self._cells_rewritten(table, lambda line, cells: [*cells[:at], column[line - table.header], *cells[at:]])
 
     def column_renamed(self, group: str, name: str, new: str) -> None:
-        """Call the column name of the table of group new, the link its header writes kept, and write each ``<name>`` a
-        step of the section says as ``<new>``, since an outline's step takes its value from the column it names."""
-        table = self.table(group)
-        headers = self.headers(table)
-        if new in headers:
-            raise SectionLinesRefused(f"its table has a column {new} already")
+        """Call the column name of the table of group new, the link its header writes kept, and have each step of a
+        scenario that names it name new, since an outline's step takes its value from the column it names."""
+        table, headers = self._table_for_column(group, new)
         at = self._column(headers, name)
         self._cells_rewritten(table, lambda line, cells: [cell.replace(name, new, 1) if line == table.header and place == at else cell for place, cell in enumerate(cells)])
         for line in self._own_steps if self.is_scenario else []:
-            self.lines[line] = self.lines[line].replace(f"<{name}>", f"<{new}>")
+            self.lines[line] = column_renamed_in(self.lines[line], name, new)
 
     def column_moved(self, group: str, name: str, before: str) -> None:
         """Move the column name of the table of group just before the column before, else last."""
         table = self.table(group)
         headers = self.headers(table)
         at = self._column(headers, name)
+        if before == name:
+            raise SectionLinesRefused(f"{name} cannot be moved before itself")
         rest = [each for each in range(len(headers)) if each != at]
         to = rest.index(self._column(headers, before)) if before else len(rest)
         order = [*rest[:to], at, *rest[to:]]
-        self._cells_rewritten(table, lambda line, cells: [cells[each] for each in order if each < len(cells)])
+        self._cells_rewritten(table, lambda line, cells: [*(cells[each] for each in order), *cells[len(headers):]])
 
     def column_taken(self, group: str, name: str) -> None:
-        """Take the column name out of the table of group; refused when a step of the section says ``<name>``, or when it
-        is the only column."""
+        """Take the column name out of the table of group; refused when a step of a scenario takes its value from it, or
+        when it is the only column."""
         table = self.table(group)
         headers = self.headers(table)
         at = self._column(headers, name)
         if len(headers) == 1:
             raise SectionLinesRefused(f"{name} is the only column of its table: remove its examples instead")
-        if self.is_scenario and any(f"<{name}>" in self.lines[line] for line in self._own_steps):
+        if self.is_scenario and any(name in columns_named(self.lines[line]) for line in self._own_steps):
             raise SectionLinesRefused(f"a step takes its value from the column {name}: change what the step says first")
         self._cells_rewritten(table, lambda line, cells: [cell for place, cell in enumerate(cells) if place != at])
+
+    def naming(self, column: str) -> List[ColumnsNamed]:
+        """Each line that names column, ``<copies>`` or ``{copies}``, outside its tables: of a scenario's section; for a
+        story, of its scenarios too, but for each whose own Examples table has a column of that name."""
+        if self.is_scenario:
+            return self._naming(column, self.heading + 1, self.end)
+        ends = next((at for at in range(self.heading + 1, len(self.lines)) if heading_of(self.lines[at])[0] == "story"), len(self.lines))
+        found = self._naming(column, self.heading + 1, self.end)
+        for at in range(self.end, ends):
+            if heading_of(self.lines[at])[0] == "scenario":
+                scenario = SectionLines(self.text, at + 1)
+                if not any(column in scenario.headers(table) for table in scenario.tables()):
+                    found += scenario.naming(column)
+        return found
+
+    def _naming(self, column: str, first: int, last: int) -> List[ColumnsNamed]:
+        return [ColumnsNamed(at + 1, self.lines[at].strip(), [column]) for at in range(first, last) if not TABLE_LINE.match(self.lines[at]) and column in columns_named(self.lines[at])]
+
+    def _table_for_column(self, group: str, name: str) -> Tuple[TablePlace, List[str]]:
+        """The table of group, and its columns, to be given one called name; refused when name says nothing or one of
+        them is called so."""
+        table = self.table(group)
+        headers = self.headers(table)
+        if not name:
+            raise SectionLinesRefused("a column is called by a name")
+        if name in headers:
+            raise SectionLinesRefused(f"its table has a column {name} already")
+        return table, headers
 
     def first_header_linked(self, line: int, target: str) -> None:
         """Link the header of the first column of the table whose row is line, counted from 1, to target; take its link
@@ -519,8 +550,24 @@ class SectionLines:
         return headers.index(name)
 
     def _cells_rewritten(self, table: TablePlace, written: Callable[[int, List[str]], List[str]]) -> None:
+        """Write each line of table as written answers it for its number and its cells, one for each column at least.
+        Refused when an example would then be called by another name than its row gives it now, since its path, and every
+        link to it, goes by that name."""
+        called, width = self._called(table), len(self.headers(table))
         for at in range(table.header, table.last + 1):
-            self.lines[at] = _row(written(at, table_cells(self.lines[at]) or []), self.lines[at])
+            cells = table_cells(self.lines[at]) or []
+            self.lines[at] = _row(written(at, [*cells, *[""] * (width - len(cells))]), self.lines[at])
+        changed = next(((was, now) for was, now in zip(called, self._called(table)) if was != now), None)
+        if changed:
+            raise SectionLinesRefused(f"the example {changed[0]} would be called {changed[1]}, and each link to it goes by its name: rename the example, or keep the column that names it as it is")
+
+    def _called(self, table: TablePlace) -> List[str]:
+        """What a read of the file calls the example of each line of table after its header (*ExamplesTable*)."""
+        reading = ExamplesTable()
+        reading.open, reading.group = True, table.group
+        before = sum(each.last - each.header - 1 for each in self.tables() if each.header < table.header)
+        rows = [reading.row(self.lines[at]) for at in range(table.header, table.last + 1)][2:]
+        return [reading.label(fields or {}, place, not self.is_scenario) for place, fields in enumerate(rows, start=before + 1)]
 
     ## its lines moved into another section
 
