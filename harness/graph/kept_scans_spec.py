@@ -4,11 +4,13 @@ the scan holds as they are takes the kept files, and one that names a file made 
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
+from harness.graph import kept_scans
 from harness.graph.kept_scans import KeptScans
 from harness.graph.load_scope import LoadScope
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -41,6 +43,12 @@ class _Scanned:
     def refreshing(self, *paths: Path) -> LoadScope:
         return LoadScope(self.root, list(paths))
 
+    def walks_for(self, scope: LoadScope) -> int:
+        """How many times the working copy's folders are walked while the files of scope are taken."""
+        with patch.object(kept_scans, "scanned_files", wraps=kept_scans.scanned_files) as walking:
+            self.files(scope)
+        return walking.call_count
+
     def leave(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
@@ -69,10 +77,25 @@ with description("the files a scan of a graph's working copy found") as self:
             made = _made(self.scanned.root, "shop/order.py")
             expect(self.scanned.files(self.scanned.refreshing(made))).to(equal((self.scanned.cart, made, self.scanned.root / "shop/till.py")))
 
+        # Card 9605c9412c55: each walk of a working copy of a thousand folders is a thousand file system calls, each
+        # waiting for the interpreter lock behind every busy call, so the first edit of a file just made took over 1 s.
+        with it("should list it without walking the working copy's folders again"):
+            made = _made(self.scanned.root, "shop/order.py")
+            expect(self.scanned.walks_for(self.scanned.refreshing(made))).to(equal(0))
+
     with context("with a refresh naming a file deleted since"):
         with it("should leave it out"):
             self.scanned.cart.unlink()
             expect(self.scanned.files(self.scanned.refreshing(self.scanned.cart))).to(equal((self.scanned.root / "shop/till.py",)))
+
+        with it("should leave it out without walking the working copy's folders again"):
+            self.scanned.cart.unlink()
+            expect(self.scanned.walks_for(self.scanned.refreshing(self.scanned.cart))).to(equal(0))
+
+    with context("with a refresh naming a file made since in a folder a scan skips"):
+        with it("should take the files kept"):
+            made = _made(self.scanned.root, "shop/fixtures/order.py")
+            expect(self.scanned.files(self.scanned.refreshing(made))).to(be(self.scanned.first))
 
     with context("with a refresh naming a folder"):
         with it("should scan again"):

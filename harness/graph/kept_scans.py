@@ -1,5 +1,5 @@
-"""KeptScans. The files a scan of a graph's working copy found, kept from one refresh to the next while each refresh names
-only files the scan already holds or never held."""
+"""KeptScans. The files a scan of a graph's working copy found, kept from one refresh to the next, each file a refresh
+names put in or taken out as it is made or gone, until a refresh names a folder."""
 
 from __future__ import annotations
 
@@ -27,34 +27,58 @@ class _Scan:
         self._held = {os.path.normcase(str(file)[start:].lstrip("\\/")) for file in files}
         self._top = root.resolve()
 
-    def holds_as_named(self, scope: LoadScope) -> bool:
-        """Whether each path scope names that a scan of this folder would list is listed here when it is a file and not
-        listed when it is gone, and scope names no folder under this one: then a scan again lists what this one did,
-        as far as the refresh knows of the working copy. Never for a whole read, which names no path."""
+    def named_again(self, scope: LoadScope) -> _Scan | None:
+        """This scan with each file scope names under this folder that a scan would list put in when it is a file and
+        taken out when it is gone, as a scan made again would list them: this scan itself when each is listed as it is.
+        None when scope names a folder under this one, or names no path, as a whole read does: only a scan made again
+        knows what such a folder holds. A file made in a folder no refresh names is not seen, as before; a file named
+        is put in without walking the working copy's folders, a thousand file system calls on this repository, each
+        waiting for the interpreter lock behind every busy call, so the first edit of a file just made took over the
+        1 s an edit may take (card 9605c9412c55)."""
         if scope.named is None:
-            return False
+            return None
+        made: list[Path] = []
+        gone: set[str] = set()
         for path in scope.named:
             if self._top != path and self._top not in path.parents:
                 continue
-            relative = path.relative_to(self._top)
             if path.is_dir():
-                return False
-            if any(skips_folder(part) for part in relative.parts[:-1]):
+                return None
+            relative = path.relative_to(self._top)
+            if not self._lists(relative):
                 continue
-            if self.suffixes is not None and path.suffix.lower() not in self.suffixes:
-                continue
-            if path.is_file() != (os.path.normcase(str(relative)) in self._held):
-                return False
-        return True
+            held = os.path.normcase(str(relative))
+            if path.is_file() and held not in self._held:
+                made.append(self.root / relative)
+            elif not path.is_file() and held in self._held:
+                gone.add(held)
+        if not made and not gone:
+            return self
+        return self._changed(made, gone)
+
+    def _lists(self, relative: Path) -> bool:
+        """Whether a scan of this folder would list a file at relative from it: in no folder a scan skips, with a suffix
+        the scan keeps."""
+        if any(skips_folder(part) for part in relative.parts[:-1]):
+            return False
+        return self.suffixes is None or relative.suffix.lower() in self.suffixes
+
+    def _changed(self, made: list[Path], gone: set[str]) -> _Scan:
+        """This scan with the files made put in and those gone, by their paths from this folder, taken out, sorted as a
+        scan sorts them."""
+        start = len(str(self.root))
+        kept = [file for file in self.files if os.path.normcase(str(file)[start:].lstrip("\\/")) not in gone]
+        return _Scan(self.root, self.suffixes, tuple(sorted(kept + made)))
 
 
 class KeptScans:
     """The files each scan of a graph's working copy found, by its folder and the suffixes it keeps, as scanned_files
-    lists them. A refresh names the files it changed, so the files a scan lists stay as they were while each refresh names
-    only files the scan already lists that are still there, files it does not list that are still not there, and no
-    folder: the TDD overlay and the project's ways of reaching code each walked the repository's folders again on every
-    refresh, about a tenth of a second of a one-file refresh (card 2f5349326f11). A file made or deleted that no refresh
-    names is not seen until a refresh names it or the graph is read whole, as no practice reads it either."""
+    lists them. A refresh names the files it changed, so the files a scan lists stay as they were but for the files each
+    refresh names, put in when made and taken out when gone, until a refresh names a folder or the graph is read whole:
+    the TDD overlay and the project's ways of reaching code each walked the repository's folders again on every refresh,
+    about a tenth of a second of a one-file refresh (card 2f5349326f11), and again for each file just made, over a second
+    on a busy server (card 9605c9412c55). A file made or deleted that no refresh names is not seen until a refresh names
+    it or the graph is read whole, as no practice reads it either."""
 
     _BY_GRAPH: WeakKeyDictionary[Graph, KeptScans] = WeakKeyDictionary()
 
@@ -70,12 +94,13 @@ class KeptScans:
 
     def files(self, scope: LoadScope, root: Path, suffixes: set[str] | None = None) -> tuple[Path, ...]:
         """Every file under root outside skipped folders, sorted, only suffixes when given, as scanned_files lists them:
-        the files the last scan of root listed when scope, the read under way, names only files that scan holds as they
-        are (``_Scan.holds_as_named``); else a scan made again. The same tuple while the files stay as they were, so a
+        the files the last scan of root listed, with each file scope, the read under way, names put in when made and
+        taken out when gone (``_Scan.named_again``); a scan made again when scope names a folder or no path. The same tuple while the files stay as they were, so a
         caller may keep what it works out from it."""
         key = (os.path.normcase(str(root)), None if suffixes is None else frozenset(suffix.lower() for suffix in suffixes))
         kept = self._scans.get(key)
-        if kept is not None and kept.holds_as_named(scope):
-            return kept.files
-        scan = self._scans[key] = _Scan(root, key[1], tuple(scanned_files(root, suffixes)))
-        return scan.files
+        named_again = kept.named_again(scope) if kept is not None else None
+        if named_again is None:
+            named_again = _Scan(root, key[1], tuple(scanned_files(root, suffixes)))
+        self._scans[key] = named_again
+        return named_again.files
