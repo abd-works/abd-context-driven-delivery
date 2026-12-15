@@ -6,8 +6,9 @@ names (*StoryFilesNotRead*)."""
 
 from __future__ import annotations
 
+import weakref
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence, Tuple
 
 from harness.design_canvas.versions import ported_project
 from harness.guidance.link_target import LinkTarget
@@ -34,6 +35,8 @@ class GraphStoryLinks:
 
     def __init__(self, tree: StoryTree) -> None:
         self._tree = tree
+        # The links a map made before looks for are worked out from the tree as it is now (``_looked_for``).
+        tree.story_links = self
         self._root = Path(tree.stories.root).resolve()
         self._not_read = StoryFilesNotRead(tree.stories)
         # The anchor of each heading of each markdown file a link names, by its line, from the file's node.
@@ -53,8 +56,22 @@ class GraphStoryLinks:
         if node.type != "Story":
             return NodeLinks(entry)
         if not tests and not self._tree.stories.headings_of(node):
-            return NodeLinks(entry, lambda: self._story_file(node, self._tree.tests_and_scenarios_files(node)[0]), self._screens(node))
+            return NodeLinks(entry, self._looked_for(node), self._screens(node))
         return NodeLinks(entry, self._story_file(node, tests), self._screens(node))
+
+    def _looked_for(self, story: Node) -> Callable[[], Optional[LinkTarget]]:
+        """What looks for story's file once its link is read. It holds neither the tree nor story, only where they are:
+        a map kept after an edit holds its links, and one that held the graph through them kept a graph its session let
+        go of in memory for ever. Once the graph is gone it finds no file."""
+        tree, node = weakref.ref(self._tree), weakref.ref(story)
+
+        def looked_for() -> Optional[LinkTarget]:
+            held, asked = tree(), node()
+            if held is None or asked is None:
+                return None
+            return held.story_links._story_file(asked, held.tests_and_scenarios_files(asked)[0])
+
+        return looked_for
 
     def entry_now(self, links: NodeLinks, node: Node) -> NodeLinks:
         """links, those node gave before, its entry at the line node is on now: an edit above it on the story map moved
