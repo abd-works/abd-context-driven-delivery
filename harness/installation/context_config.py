@@ -56,6 +56,13 @@ class ContextConfig:
         ``config.json`` is unreadable, so ``update`` never saves a partial configuration over the project's file."""
         return self._held.read()
 
+    @property
+    def reading(self) -> object | None:
+        """The read of ``config.json`` the configuration is held from: the same object until the file is read again
+        after a change, none when the project has none (*HeldJsonFile.reading*). What is worked out from the
+        configuration is kept for as long as this is the same object."""
+        return self._held.reading
+
     def save(self, configuration: Mapping[str, Any]) -> Path:
         return self._held.write(configuration)
 

@@ -594,6 +594,29 @@ with description("a backlog item") as self:
         with it("should refuse it, since that folder keeps the ticket's work"):
             expect(lambda: self.board.reads.backlog_item_called("Returns").nest_under(self.board.reads.backlog_item_called("Gift cards"))).to(raise_error(BacklogNestingError))
 
+    # A board read asks every idea where it may be dropped, and each asks every other: looking on disk for each pair
+    # made 49 ideas look about 4,000 times.
+    with context("among several ideas that each offer where they may be dropped"):
+        with before.each:
+            self.sessions = SessionsFolder()
+            for title in ("Checkout", "Gift cards", "Returns", "Wish lists", "Loyalty points"):
+                self.sessions.backlog_item(f"{title.lower().replace(' ', '-')}.md", title)
+            self.board = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+            self.backlog = str(self.sessions.root / "_backlog")
+            # Each idea's own file is read for its title; the looks counted are those into the folders beside it.
+            self.looks = []
+            stat, listdir = os.stat, os.listdir
+            def looked(call):
+                return lambda path, *rest, **named: self.looks.append(str(path)) or call(path, *rest, **named)
+            items = self.board.backlog_items
+            with patch("os.stat", looked(stat)), patch("os.listdir", looked(listdir)):
+                for item in items:
+                    item.parent_choices
+
+        with it("should look into each idea's folder at most twice"):
+            into_folders = [path for path in self.looks if path.startswith(self.backlog) and not path.endswith(".md")]
+            expect(len(into_folders)).to(be_below(2 * 5 + 1))
+
 # Lines of other work a long session's log holds before a ticket's own, and the share of the time reading the log once
 # for each fidelity a stage requires that reading the ticket's progress from them may take: the log's lines are each read
 # once, never once for each fidelity (#159). Measured against a read of the same lines on the same machine, not seconds,

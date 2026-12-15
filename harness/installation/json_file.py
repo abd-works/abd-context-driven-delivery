@@ -232,15 +232,24 @@ class HeldJsonFile:
 
     def read(self) -> dict[str, Any]:
         """A copy of the object the file holds, so a caller changing it changes nothing held; empty when there is no file."""
+        held = self.reading
+        return dict(held[1]) if held is not None else {}
+
+    @property
+    def reading(self) -> tuple[tuple[int, int], dict[str, Any]] | None:
+        """The read the file's content is held from: the same object for as long as that content still answers, a new
+        one each time the file is read again, and none when there is no file. A reader that works something out from the
+        content keeps it for as long as the reading is the same object, as a board read keeps the formats each fidelity
+        switches on; it never changes the content it holds."""
         version = self._version()
         held = self._held
         if version is None:
-            return {}
+            return None
         if held is None or held[0] != version or not self._is_trusted(version):
             held = (version, self._file.read())
             self._held = held
             self._read_in = self._answer
-        return dict(held[1])
+        return held
 
     def _is_trusted(self, version: tuple[int, int]) -> bool:
         """Whether what was read at version still answers: the file was written long enough ago, or it was read in the

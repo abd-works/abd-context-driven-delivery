@@ -86,6 +86,9 @@ class FormatSettings:
         self._config = config
         self._root = root
         self._held: tuple[Format, ...] | None = None
+        # The formats each fidelity switches on, by its practice and name, with the read of config.json they were worked
+        # out from: one board read asks them about a thousand times, and they change only when the file does.
+        self._switched_on: dict[tuple[str, str], tuple[object | None, tuple[Format, ...] | None]] = {}
 
     def current_of(self, fidelity: FidelityGuidance) -> CurrentFormat:
         """The fidelity's current format: the group the nearest layer names, with the formats that layer gives the
@@ -115,7 +118,16 @@ class FormatSettings:
     def switched_on_of(self, fidelity: FidelityGuidance) -> list[Format] | None:
         """The formats the project switches on for fidelity until its session chooses: each group its nearest layer's
         ``switched_on`` names, ``current`` standing for the fidelity's current group, written in the formats of it;
-        none when no layer names any."""
+        none when no layer names any. Kept for as long as the read of ``config.json`` they come from is the same."""
+        reading = self._config.reading
+        key = (_practice_name(fidelity), fidelity.name)
+        kept = self._switched_on.get(key)
+        if kept is None or kept[0] is not reading:
+            worked_out = self._switched_on_worked_out(fidelity)
+            kept = self._switched_on[key] = (reading, tuple(worked_out) if worked_out is not None else None)
+        return list(kept[1]) if kept[1] is not None else None
+
+    def _switched_on_worked_out(self, fidelity: FidelityGuidance) -> list[Format] | None:
         named = self._config.formats_of(_practice_name(fidelity), fidelity.name).get("switched_on")
         if not isinstance(named, list):
             return None
