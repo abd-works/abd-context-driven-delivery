@@ -127,6 +127,9 @@ class OpenedStoryMap(OpenedSections):
         # The code people wrote in a given of a background its removal took out of its story tests, as its answer says it
         # (``code_taken_told``).
         self.code_taken = ""
+        # The code people wrote in the steps whose words an example's cell changed, which no tool changes, as the cell's
+        # edit says it (``code_left_told``).
+        self.code_left = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -636,7 +639,16 @@ class OpenedStoryMap(OpenedSections):
         """The map an edit just saved, ``code_taken`` saying each of taken, a story test with the lines of code the edit
         takes out of it."""
         self.code_taken = "\n".join(taken)
-        # What was taken is said by the answer of this edit alone, so the map the save kept is not the next call's.
+        return self._told_by_this_answer_alone()
+
+    def code_left_told(self, left: list[str]) -> StoryMap:
+        """The map an edit of an example just saved, ``code_left`` saying each of left, a story test with the lines of
+        code in the steps that say the cell changed."""
+        self.code_left = "\n".join(left)
+        return self._told_by_this_answer_alone()
+
+    def _told_by_this_answer_alone(self) -> StoryMap:
+        """The map an edit just saved, not kept for the next call, which would say again what this edit's answer says."""
         MAPS_KEPT_AFTER_EDITS.taken(self._path, self._session)
         self._kept_after_save = False
         return self._model
@@ -1799,6 +1811,7 @@ class UnopenedStoryMap:
     text_left = ""
     scenarios_left = ""
     code_taken = ""
+    code_left = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:
