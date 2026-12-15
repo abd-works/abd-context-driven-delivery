@@ -966,8 +966,8 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
             #   -> MarkdownOoadClass.heading_with -> NodeLines.heading_written -> MovedInGraph.fact_given -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="change-log", stereotypes=["Repository"])
-        with then("harness/graph/.context/change-log-persistence-model.md writes ## ChangeLog <<Repository>> as the class's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeLog <<Repository>>")]))
+        with then("`harness/graph/.context/change-log-persistence-model.md` writes ## ChangeLog <<Repository>> as the class ChangeLog's heading, every other line as it was but for each link to that heading, which still leads to it"):
+            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeLog <<Repository>>"), ("The session's record of every edit, see [ChangeLog](#changelog).", "The session's record of every edit, see [ChangeLog](#changelog-repository).")]))
         with and_("the knowledge graph holds the class's stereotypes as a read of the file does now"):
             held = (self.project.fact_held("change-log", "stereotypes"), self.project.nodes_held())
             expect(held).to(equal((self.project.fact_read_again("change-log", "stereotypes"), self.project.nodes_held())))
@@ -981,7 +981,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.set_bases -> PersistentNode.persist(change) -> PersistentNode.headed
             #   -> MarkdownOoadClass.heading_with -> NodeLines.heading_written -> MovedInGraph.fact_given -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.set_bases", file=CLASS_MODEL, read_path="node-change", bases=["ChangeLog"])
-        with then("harness/graph/.context/change-log-persistence-model.md writes ## NodeChange <<Value Object>> : ChangeLog as the class's heading, every other line as it was"):
+        with then("`harness/graph/.context/change-log-persistence-model.md` writes ## NodeChange <<Value Object>> : ChangeLog as the class NodeChange's heading, every other line as it was but for each link to that heading, which still leads to it"):
             expect(self.project.lines_changed()).to(equal([("## NodeChange <<Value Object>>", "## NodeChange <<Value Object>> : ChangeLog")]))
         with and_("the knowledge graph holds the class's base classes as a read of the file does now"):
             held = self.project.fact_held("node-change", "bases")
@@ -997,7 +997,7 @@ with story("Write Node Edit To Markdown"):
             #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
             #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
             self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", stereotypes=["Domain Service"])
-        with then(".context/domain-model.md writes #### OrderRepository <<Domain Service>> as the repository OrderRepository's heading, every other line as it was"):
+        with then("`.context/domain-model.md` writes #### OrderRepository <<Domain Service>> as the repository OrderRepository's heading, every other line as it was but for each link to that heading, which still leads to it"):
             expect(self.project.lines_changed()).to(equal([("#### OrderRepository <<Repository>>", "#### OrderRepository <<Domain Service>>")]))
         with and_("the knowledge graph holds the fact as a read of the file does now"):
             held = self.project.nodes_held()
