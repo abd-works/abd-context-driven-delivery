@@ -355,6 +355,7 @@ class SessionGraph(WriteFailuresTold):
         watch names it (#207). The open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one
         session's saved graph is restored at a time, never every one at once as the server starts (#211). Once the graph
         is current, the graph's kept worker is warmed (``_worker_warmed``) on a thread of its own, while the warm read
+        holds the names the files of code give (``GraphReads.list_every_name``), which the first search waited for, and
         places the practices' explorer trees (``GraphPractices.place_each_tree``) within its turn, giving way as it
         goes, and the warm read ends once both are done. The first call that read a tree, such as graph.return_nodes,
         placed every tree on its own thread, about 8 s of Python on this repository that every other call waited behind
@@ -367,6 +368,7 @@ class SessionGraph(WriteFailuresTold):
                 self._warmed_here(call)
                 worker = threading.Thread(target=self._worker_warmed, args=(call,), name=f"warm-worker-{self._session.name}", daemon=True)
                 worker.start()
+                self.graph.reads.list_every_name()
                 self.graph.practices.place_each_tree()
             with THREAD_WAITS.waiting():
                 worker.join()
