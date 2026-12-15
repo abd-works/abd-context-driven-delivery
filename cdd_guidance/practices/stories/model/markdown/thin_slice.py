@@ -66,8 +66,9 @@ def _said_under(raw: str, bullet: str) -> bool:
 
 class IncrementLines:
     """The lines one increment was read with: its heading, the name and number it said, the lines that describe it (its outcome and slicing notes),
-    the label above its stories, each story bullet as written with the story it named (none for a name the story map
-    does not hold) and that story's name then, and the lines after them."""
+    the label above its stories, each line of their list as written, a bullet with the story it named (none for a name the
+    story map does not hold) and that story's name then, and any other line, said under a bullet or parting two, with no
+    name at all; and the lines after them."""
 
     def __init__(self, heading: str, name: str, number: int) -> None:
         self.heading = heading
@@ -133,7 +134,13 @@ class MarkdownIncrement(Increment):
         """Each bullet as read, its story renamed where the map renamed it, a bullet naming no story of the map kept as
         written; a story added since follows them."""
         delivered = {id(story) for story in self.stories}
-        written = [self._bullet_as_read(*bullet) for bullet in self.lines.bullets if bullet[1] is None or id(bullet[1]) in delivered]
+        written: List[str] = []
+        is_left_out = False
+        for raw, story, name in self.lines.bullets:
+            # What is said under a bullet, and the blank line after it, go with it.
+            is_left_out = is_left_out if name is None else story is not None and id(story) not in delivered
+            if not is_left_out:
+                written.append(self._bullet_as_read(raw, story, name))
         shown = {id(story) for _, story, _ in self.lines.bullets}
         return written + [self._bullet(story) for story in self.stories if id(story) not in shown]
 
@@ -199,25 +206,67 @@ def headings_at(lines: Sequence[str]) -> List[int]:
     return [at for at, heading in enumerate(under) if heading is not None and (at == 0 or under[at - 1] is not heading)]
 
 
-class _IncrementPlace:
-    """Where one increment is written in a thin slice's lines: the name its heading says, the line of the label above
-    its stories (none when it has none), and the line of each story bullet with the story it names; and the same of the
-    stories it retires."""
+class IncrementLists:
+    """*IncrementLists* are the lists of stories one increment of a thin slice writes: the one it delivers, under its
+    ``**Stories in this increment:**`` label, and the one it retires. It says which lines are a story's, for a read and
+    an edit alike: the line of each bullet with the story it names, and the lines said under it (``said_at``). A list
+    goes on over blank lines, as one with a blank line between its stories does, up to the first line that is neither a
+    bullet nor said under one."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, lines: Sequence[str], written_on: Sequence[int]) -> None:
+        """The lists of the increment its heading calls name, among lines, a thin slice's; written_on are the places of
+        the lines under its heading."""
         self.name = name
+        # The line of the label above each list, none when it has none, and each bullet's line with the story it names.
         self.label: Optional[int] = None
         self.bullets: List[tuple] = []
-        # The line of the label above the stories it retires, none when it has none, and each of their bullets.
         self.retires: Optional[int] = None
         self.retired: List[tuple] = []
-        # The bullets of the list being read, one of the two above; none outside both.
-        self.listing: Optional[List[tuple]] = None
+        self._lines = lines
+        self._said: Dict[int, List[int]] = {}
+        self._listing: Optional[List[tuple]] = None
+        for at in written_on:
+            self._read_line(lines[at], at)
 
     def is_written_for(self, increment: Increment) -> bool:
         """Whether the heading is increment's: it says increment's name, which is unique among the increments, as
         its path is."""
         return increment.name == self.name
+
+    def said_at(self, at: int) -> List[int]:
+        """The lines of the story bullet at line at: its own, and those said under it, with the blank lines among them."""
+        return self._said[at]
+
+    def parted_at(self, at: int) -> List[int]:
+        """The blank lines that part the story bullet at line at from the next of its list, or, for the last, from the one
+        before it."""
+        listed = self.bullets if any(each == at for each, _ in self.bullets) else self.retired
+        places = [each for each, _ in listed]
+        index = places.index(at)
+        if index + 1 < len(places):
+            return list(range(self._said[at][-1] + 1, places[index + 1]))
+        return list(range(self._said[places[index - 1]][-1] + 1, at)) if index else []
+
+    def _read_line(self, raw: str, at: int) -> None:
+        """Note a bullet of the list being read on line at, or a label that opens one: the label above the stories it
+        delivers, or the one above those it retires."""
+        listed = self._listing
+        if listed is not None:
+            if listed and _said_under(raw, self._lines[listed[0][0]]):
+                last = listed[-1][0]
+                self._said[last] = list(range(last, at + 1))
+                return
+            if bullet := _BULLET.match(raw):
+                listed.append((at, _story_name(bullet.group(1))))
+                self._said[at] = [at]
+                return
+            if not raw.strip():
+                return
+            self._listing = None
+        if self.label is None and _KV_STORIES.match(raw.strip()):
+            self.label, self._listing = at, self.bullets
+        elif _KV_RETIRES.match(raw.strip()):
+            self.retires, self._listing = at, self.retired
 
 
 class NumberedIncrements:
@@ -249,7 +298,7 @@ class DeliveredLines:
     bullet of the increment it is given to, or under the label above its stories when it delivers none yet. Every
     other line stays as it was, so an increment edit writes what changed instead of writing the whole thin slice and
     story map again, and it is made on the thin slice as it is now, whatever map the edit was shown. An increment is
-    found by its name; a bullet by the story it names, with the lines said under it (``_said_under``). What the edit
+    found by its name; a bullet by the story it names, with the lines said under it (*IncrementLists*). What the edit
     took out of the thin slice is kept (``taken``), for its answer to say."""
 
     def __init__(self, text: str) -> None:
@@ -267,13 +316,18 @@ class DeliveredLines:
         place = self._place_of(increment)
         if place is None or place.label is None:
             return None
-        elsewhere = [at for other in self._places if other is not place for at, named in other.bullets if named == story]
-        gone = {each for at in elsewhere for each in self._said_at(at)}
+        elsewhere = self._written_elsewhere(story, place)
+        gone = {each for at in elsewhere for each in self._taken_with(at)}
         if story in [named for _, named in place.bullets]:
             self._note_taken([(at, story) for at in elsewhere])
             return self._written(gone, {})
+        self._note_taken([(at, story) for at in elsewhere[1:]])
         bullet = self._bullet_lines(elsewhere[0]) if elsewhere else [f"- *{story}*\n"]
         return self._written(gone, dict([self._added_at(place.bullets, place.label, bullet)]))
+
+    def _written_elsewhere(self, story: str, place: IncrementLists) -> List[int]:
+        """The line of each bullet of story among the stories an increment other than the one at place delivers."""
+        return [at for other in self._places if other is not place for at, named in other.bullets if named == story]
 
     def undelivered(self, story: str, increment: Increment) -> Optional[str]:
         """The text with the story called story no longer delivered by increment; none when the thin slice does not
@@ -308,7 +362,7 @@ class DeliveredLines:
             return None
         return self._retired_at(place, taken, put)
 
-    def _retired_at(self, place: _IncrementPlace, taken: str, put: str) -> str:
+    def _retired_at(self, place: IncrementLists, taken: str, put: str) -> str:
         """The text as ``retired`` writes it at place, each other bullet there as it was."""
         names = [name for _, name in place.retired]
         if put in names or not put:
@@ -317,38 +371,42 @@ class DeliveredLines:
         if taken in names:
             at = next(at for at, name in place.retired if name == taken)
             self._note_taken([(at, taken)])
-            return self._written(set(self._said_at(at)), {at: bullet})
+            return self._written(set(place.said_at(at)), {at: bullet})
         if place.retires is not None:
             return self._written(set(), dict([self._added_at(place.retired, place.retires, bullet)]))
-        at = max(self._said_at(place.bullets[-1][0])) + 1 if place.bullets else place.label + 1
+        at = place.said_at(place.bullets[-1][0])[-1] + 1 if place.bullets else place.label + 1
         return self._written(set(), {at: ["\n", f"{_RETIRES_LABEL}\n", "\n", *bullet]})
 
-    def ordered(self, increment: Increment, stories: List[str], known: Set[str]) -> Optional[str]:
-        """The text with increment delivering stories, in that order, and no other increment delivering one of them: each
-        bullet kept as it is written, in its new place, one another increment writes among them, and a bullet that names
-        none of known, the stories of the map, where it stands; none when the thin slice does not write increment once
-        with a label above its stories."""
+    def ordered(self, increment: Increment, stories: List[str], known: Set[str], given: str = "") -> Optional[str]:
+        """The text with increment delivering stories, in that order: each bullet kept as it is written, in the place of
+        the one that stood there, and a bullet that names none of known, the stories of the map, where it stands. given is
+        the one of stories the edit gives it, whose bullet comes from the increment that delivered it before, and from
+        every other that did; any other story listed in several increments stays listed there. None when the thin slice
+        does not write increment once with a label above its stories."""
         place = self._place_of(increment)
         if place is None or place.label is None:
             return None
-        elsewhere = [(at, name) for other in self._places if other is not place for at, name in other.bullets if name in stories]
-        held = {name: self._bullet_lines(at) for at, name in [*elsewhere, *place.bullets]}
-        written = [held.get(name, [f"- *{name}*\n"]) for name in stories]
-        self._note_taken([(at, name) for at, name in place.bullets if name in known and name not in stories])
-        kept: List[str] = []
-        for at, name in place.bullets:
-            kept.extend(held[name] if name not in known else written.pop(0) if written else [])
-        kept.extend(line for bullet in written for line in bullet)
-        gone = {each for at, _ in [*elsewhere, *place.bullets] for each in self._said_at(at)}
-        first = {place.bullets[0][0]: kept} if place.bullets else dict([self._added_at([], place.label, kept)])
-        return self._written(gone, first if stories or place.bullets else {})
+        listed = [(at, name) for at, name in place.bullets if name in known]
+        held: Dict[str, int] = {}
+        for at, name in listed:
+            held.setdefault(name, at)
+        elsewhere = self._written_elsewhere(given, place) if given and given not in held else []
+        held.update({given: elsewhere[0]} if elsewhere else {})
+        self._note_taken([(at, name) for at, name in listed if name not in stories or held[name] != at] + [(at, given) for at in elsewhere[1:]])
+        written = [self._bullet_lines(held[name]) if name in held else [f"- *{name}*\n"] for name in stories]
+        put = {at: lines for (at, _), lines in zip(listed, written)}
+        gone = {each for at in put for each in place.said_at(at)} | {each for at in (*elsewhere, *(at for at, _ in listed[len(written):])) for each in self._taken_with(at)}
+        for lines in written[len(listed):]:
+            at, added = self._added_at(place.bullets, place.label, lines)
+            put[at] = [*put.get(at, []), *added]
+        return self._written(gone, put)
 
     def _gone_with(self, bullets: List[tuple], stories: Set[str], label: Optional[int] = None) -> Set[int]:
         """The lines that go when the bullets of bullets that name one of stories do: each with what is said under it;
         and label, the line above them when given, with the blank lines around it, once no bullet is left under it."""
         out = [at for at, name in bullets if name in stories]
         self._note_taken([(at, name) for at, name in bullets if name in stories])
-        gone = {each for at in out for each in self._said_at(at)}
+        gone = {each for at in out for each in self._taken_with(at)}
         if label is not None and out and len(out) == len(bullets):
             start = label
             while start > 0 and not self._lines[start - 1].strip():
@@ -357,11 +415,15 @@ class DeliveredLines:
         return gone
 
     def _said_at(self, at: int) -> List[int]:
-        """The lines of the story bullet at line at: its own, and those said under it."""
-        end = at + 1
-        while end < len(self._lines) and _said_under(self._lines[end], self._lines[at]):
-            end += 1
-        return list(range(at, end))
+        """The lines of the story bullet at line at (*IncrementLists* ``said_at``)."""
+        return self._list_at(at).said_at(at)
+
+    def _taken_with(self, at: int) -> List[int]:
+        """The lines that go with the story bullet at line at: its own, and the blank lines that part it from the next."""
+        return [*self._said_at(at), *self._list_at(at).parted_at(at)]
+
+    def _list_at(self, at: int) -> IncrementLists:
+        return next(place for place in self._places if any(each == at for each, _ in (*place.bullets, *place.retired)))
 
     def _bullet_lines(self, at: int) -> List[str]:
         """The story bullet at line at as it is written, with what is said under it."""
@@ -377,16 +439,18 @@ class DeliveredLines:
                 if each != at or strip_markup(_BULLET.match(line[1]).group(1)) != name:
                     self.words_taken.append(line)
 
-    def _place_of(self, increment: Increment) -> Optional[_IncrementPlace]:
+    def _place_of(self, increment: Increment) -> Optional[IncrementLists]:
         found = [place for place in self._places if place.is_written_for(increment)]
         return found[0] if len(found) == 1 else None
 
     def _added_at(self, bullets: List[tuple], label: int, written: List[str]) -> tuple:
         """Where written, the lines of a bullet, go in a list, bullets under label, and the lines they are written as:
-        after the last bullet, else after the blank line below the label, or apart from the label when none follows it,
+        after the last bullet, apart from it as that one is from the one before it, else after the blank line below the label, or apart from the label when none follows it,
         and apart from a line that stands right below."""
         if bullets:
-            return max(self._said_at(bullets[-1][0])) + 1, written
+            last = bullets[-1][0]
+            apart = ["\n"] if len(bullets) > 1 and self._list_at(last).parted_at(last) else []
+            return self._said_at(last)[-1] + 1, [*apart, *written]
         after = label + 1
         if after < len(self._lines) and not self._lines[after].strip():
             apart = after + 1 < len(self._lines) and self._lines[after + 1].strip()
@@ -405,33 +469,21 @@ class DeliveredLines:
             kept.extend([] if at in gone else [line])
         return "".join(kept)
 
-    def _read(self) -> List[_IncrementPlace]:
-        places: List[_IncrementPlace] = []
-        headed, under = headings_at(self._lines), increment_headings(self._lines)
-        for at, raw in enumerate(self._lines):
-            if at in headed:
-                places.append(_IncrementPlace(strip_markup(under[at].group(2))))
-            elif under[at] is not None:
-                self._read_line(raw, at, places[-1])
-        return places
+    def _read(self) -> List[IncrementLists]:
+        return lists_of(self._lines)
 
-    def _read_line(self, raw: str, at: int, place: _IncrementPlace) -> None:
-        """Note a bullet of the list being read at place on line at, or a label that opens one: the label above the
-        stories it delivers, or the one above those it retires. A list ends at the first line that is none of it."""
-        listed = place.listing
-        if listed is not None:
-            if listed and _said_under(raw, self._lines[listed[0][0]]):
-                return
-            if bullet := _BULLET.match(raw):
-                listed.append((at, _story_name(bullet.group(1))))
-                return
-            if not raw.strip() and (not listed or listed is place.retired):
-                return
-            place.listing = None
-        if place.label is None and _KV_STORIES.match(raw.strip()):
-            place.label, place.listing = at, place.bullets
-        elif _KV_RETIRES.match(raw.strip()):
-            place.retires, place.listing = at, place.retired
+
+def lists_of(lines: Sequence[str]) -> List[IncrementLists]:
+    """The lists of stories each increment of lines, a thin slice's, writes, in the order the increments are written."""
+    under = increment_headings(lines)
+    written: List[List[int]] = []
+    headed = headings_at(lines)
+    for at, heading in enumerate(under):
+        if at in headed:
+            written.append([])
+        elif heading is not None:
+            written[-1].append(at)
+    return [IncrementLists(strip_markup(under[at].group(2)), lines, places) for at, places in zip(headed, written)]
 
 
 def _story_name(named: str) -> str:
@@ -442,7 +494,7 @@ def _story_name(named: str) -> str:
 
 class _ThinSliceReading:
     """One read of a thin slice's lines onto a story map: the lines above its first increment, the increments read, and
-    whether the stories of the last one are being read."""
+    the sections a person wrote after each."""
 
     def __init__(self, story_map: "StoryMap", file: str) -> None:
         self.story_map = story_map
@@ -452,30 +504,28 @@ class _ThinSliceReading:
         self.after: List[List[str]] = []
         self.first_number = 1
         self.increments: List[MarkdownIncrement] = []
-        self.in_stories = False
-        self.in_retires = False
-        # The first bullet of the list of stories being read, which tells a line said under one of them from another.
-        self._first_bullet = ""
         # The map's stories by name, taken once: reading a thin slice adds increments, never stories.
         self._stories_by_name: Optional[Dict[str, "Story"]] = None
 
     def read(self, lines: List[str]) -> List[MarkdownIncrement]:
-        headed, under = headings_at(lines), increment_headings(lines)
+        headed, under, lists = headings_at(lines), increment_headings(lines), lists_of(lines)
+        written: List[List[int]] = []
         for at, raw in enumerate(lines):
             if at in headed:
                 self._open(raw, under[at], at + 1)
+                written.append([])
             elif under[at] is not None:
-                self._read_line(raw, self.increments[-1])
+                written[-1].append(at)
             elif self.increments:
                 self.after[-1].append(raw)
             else:
                 self.above.append(raw)
-        self._close()
+        for increment, places, held in zip(self.increments, written, lists):
+            self._read_under(increment, lines, places, held)
         return self.increments
 
     def _open(self, raw: str, heading: "re.Match", number: int) -> None:
-        """An increment, headed on this line; the one before it is read to its end."""
-        self._close()
+        """An increment, headed on this line."""
         if not self.increments:
             self.first_number = int(heading.group(1))
         name = strip_markup(heading.group(2))
@@ -484,70 +534,45 @@ class _ThinSliceReading:
         increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments))
         self.increments.append(increment)
         self.after.append([])
-        self.in_stories = False
-        self.in_retires = False
 
-    def _close(self) -> None:
-        """Give the increment read last the description its lines hold."""
-        if self.increments:
-            self.increments[-1].description_text = self.increments[-1].lines.description
-
-    def _read_line(self, raw: str, increment: MarkdownIncrement) -> None:
-        lines = increment.lines
-        bullet = _BULLET.match(raw) if self.in_stories and not (lines.bullets and _said_under(raw, self._first_bullet)) else None
-        if bullet is not None:
-            self._first_bullet = self._first_bullet if lines.bullets else raw
-            self._read_bullet(raw, bullet.group(1), increment)
-        elif self.in_stories and lines.bullets and _said_under(raw, self._first_bullet):
-            lines.bullets.append((raw, None, ""))
-        elif lines.bullets:
-            self.in_stories = False
-            lines.below.append(raw)
-            self._read_retired(raw, increment)
-        elif self.in_stories and not raw.strip():
-            lines.above.append(raw)
-        else:
-            self.in_stories = self._read_field(raw.strip(), increment)
-            (lines.above if self.in_stories or lines.above else lines.described).append(raw)
-            self._read_retired(raw, increment)
+    def _read_under(self, increment: MarkdownIncrement, lines: List[str], places: List[int], held: IncrementLists) -> None:
+        """Give increment what the lines at places, those under its heading, write: what describes it, its fields, the
+        stories it delivers and those it retires, held, and keep each line as written."""
+        own, end = increment.lines, len(lines)
+        label = held.label if held.label is not None else end
+        first = held.bullets[0][0] if held.bullets else end
+        last = held.said_at(held.bullets[-1][0])[-1] if held.bullets else end
+        named = dict(held.bullets)
+        for at in places:
+            if at < first:
+                self._read_field(lines[at].strip(), increment)
+                (own.described if at < label else own.above).append(lines[at])
+            elif at > last:
+                own.below.append(lines[at])
+            elif at in named:
+                self._read_bullet(lines[at], named[at], increment)
+            else:
+                own.bullets.append((lines[at], None, None))
+        increment.retires.extend(story for _, name in held.retired if (story := self._story_named(name)) is not None)
+        increment.description_text = own.description
 
     def _read_bullet(self, raw: str, named: str, increment: MarkdownIncrement) -> None:
         """A story bullet: the increment delivers the map's story of that name; a name the map lacks is kept as written."""
         story = self._story_named(named)
-        found = [story] if story is not None else []
-        increment.lines.bullets.append((raw, found[0] if found else None, found[0].name if found else ""))
-        increment.stories.extend(found)
+        increment.lines.bullets.append((raw, story, story.name if story is not None else ""))
+        increment.stories.extend([story] if story is not None else [])
 
-    def _read_retired(self, raw: str, increment: MarkdownIncrement) -> None:
-        """A line after the stories it delivers: the label above the stories it retires, or one of their bullets, which
-        retires the map's story of that name. The line itself stays as written below its stories."""
-        if _KV_RETIRES.match(raw.strip()):
-            self.in_retires, self._first_bullet = True, ""
-            return
-        if not self.in_retires or not raw.strip() or (self._first_bullet and _said_under(raw, self._first_bullet)):
-            return
-        bullet = _BULLET.match(raw)
-        self.in_retires = bullet is not None
-        if bullet is None:
-            return
-        self._first_bullet = self._first_bullet or raw
-        story = self._story_named(bullet.group(1))
-        if story is not None:
-            increment.retires.append(story)
-
-    def _story_named(self, named: str) -> Optional["Story"]:
-        """The map's story a bullet names, if the map holds one."""
+    def _story_named(self, name: str) -> Optional["Story"]:
+        """The map's story called name, if the map holds one."""
         if self._stories_by_name is None:
             self._stories_by_name = self.story_map.descendants.stories_by_name()
-        return self._stories_by_name.get(_story_name(named))
+        return self._stories_by_name.get(name)
 
-    def _read_field(self, stripped: str, increment: MarkdownIncrement) -> bool:
-        """Keep the outcome, slicing notes or decision prompt the line gives increment; true when the line is the label
-        its stories follow."""
+    def _read_field(self, stripped: str, increment: MarkdownIncrement) -> None:
+        """Keep the outcome, slicing notes or decision prompt the line gives increment."""
         if match := _KV_OUTCOME.match(stripped):
             increment.outcome = strip_markup(match.group(1))
         elif match := _KV_SLICING.match(stripped):
             increment.slicing_notes = strip_markup(match.group(1))
         elif match := _KV_DECISION.match(stripped):
             increment.decision_prompt = strip_markup(match.group(1))
-        return bool(_KV_STORIES.match(stripped))

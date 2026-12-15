@@ -1493,7 +1493,9 @@ class Examples(dict):
 @agent_toolset
 class Increment(StoryNode):
     """A thin slice of the story map: the stories one release delivers. The increment refers to the map's own Story
-    objects, which stay under their epics; a story is delivered by one increment at most. An increment that changes
+    objects, which stay under their epics. A story is mostly delivered by one increment; a thin slice may list it in
+    several, a simple version first and a fuller one later, and an edit of one of them leaves the others as they are,
+    but for the story it gives, which comes off them. An increment that changes
     existing behaviour also names the stories it retires (``retires``): stories an earlier increment delivered, which
     stay on the map as its spine until this increment replaces them."""
 
@@ -1575,8 +1577,12 @@ class Increment(StoryNode):
         delivered it before; save the map and return it. Refused with StoryMapEditRefused when this increment does not
         deliver story."""
         found, put = self._delivered(story, "change_story"), self.story_map.part_with(other.read_path)
-        self._deliver_in_order([put if each is found else each for each in self.stories if each is not put])
-        return self.story_map.opened.save_stories_ordered(self)
+        given = put if not any(each is put for each in self.stories) else None
+        self.stories = [put if each is found else each for each in self.stories if each is not put]
+        for increment in self.story_map.increments if given is not None else []:
+            if increment is not self:
+                increment.stories = [each for each in increment.stories if each is not given]
+        return self.story_map.opened.save_stories_ordered(self, given)
 
     @mcp
     @agent_tool
@@ -1590,21 +1596,14 @@ class Increment(StoryNode):
         at = len(rest) if not before else next((place for place, each in enumerate(rest) if each.read_path == before), None)
         if at is None:
             raise StoryMapEditRefused(self, "move_story", f"it delivers no other story at {before}")
-        self._deliver_in_order([*rest[:at], found, *rest[at:]])
+        self.stories = [*rest[:at], found, *rest[at:]]
         return self.story_map.opened.save_stories_ordered(self)
 
     def _delivered(self, story: "Story", operation: str) -> "Story":
         found = next((each for each in self.stories if each.read_path == story.read_path), None)
         if found is None:
-            raise StoryMapEditRefused(self, operation, f"it does not deliver {story.name}")
+            raise StoryMapEditRefused(self, operation, f"it does not deliver {story.name}: a bullet of its thin slice names a story alone or in emphasis before what it says more, `- *{story.name}* (a note)`")
         return found
-
-    def _deliver_in_order(self, stories: List["Story"]) -> None:
-        """Deliver stories, in their order, and have no other increment deliver one of them."""
-        for increment in self.story_map.increments:
-            if increment is not self:
-                increment.stories = [each for each in increment.stories if not any(each is story for story in stories)]
-        self.stories = stories
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         out, into = (self.story_map.part_with(LinkText(written).path) if written else None for written in (taken_out, put_in))
@@ -1618,8 +1617,9 @@ class Increment(StoryNode):
     @agent_tool
     @persisted
     def remove_story(self, story: "Story") -> "StoryMap":
-        """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
-        found = self.story_map.part_with(story.read_path)
+        """Stop delivering story in this increment; the story stays on its story map. Save the map and return it. Refused
+        with StoryMapEditRefused for a story it does not deliver."""
+        found = self._delivered(story, "remove_story")
         self.stories = [each for each in self.stories if each is not found]
         return self.story_map.opened.save_undelivered(found, self)
 

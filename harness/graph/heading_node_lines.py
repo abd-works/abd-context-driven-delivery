@@ -168,7 +168,7 @@ class HeadingNodeLines(NodeLines):
         one, it goes into parent's list (``_listed_under``)."""
         lines = self._stripped
         start, end = self._span_with_under
-        held_start, held_end = self.of(parent)._span_with_under
+        held_start, held_end = self.start_of(parent), self._last_line_under(parent)
         heads = [self.level_of(lines[start - 1]), self.level_of(lines[held_start - 1])]
         if start <= held_start <= end or max(heads) > MARKED_LEVELS or self._deepest_level(lines[start - 1:end]) + heads[1] + 1 - heads[0] > MARKED_LEVELS:
             return False
@@ -203,7 +203,7 @@ class HeadingNodeLines(NodeLines):
         part the list from the nodes beside it. Always moves."""
         lines, (start, end) = self._stripped, self._span_with_under
         own = start + len(without_blank_end(lines[start:end]))
-        held_start, held_end = self.of(parent)._span_with_under
+        held_start, held_end = self.start_of(parent), self._last_line_under(parent)
         last = held_start + len(without_blank_end(lines[held_start:held_end]))
         if last == own:
             return True
@@ -254,6 +254,10 @@ class HeadingNodeLines(NodeLines):
         while end < len(lines) and not self.ends_outline(lines[end]) and not (self.heads_next(lines[end]) and self.level_of(lines[end]) <= level):
             end += 1
         return start, end
+
+    def _last_line_under(self, parent: Node) -> int:
+        """The line this node goes after when it is put last under parent: the last of parent's and those headed under it."""
+        return self.of(parent)._span_with_under[1]
 
     def _shifted(self, line: str, levels: int) -> str:
         """line with its epic or story heading marks raised or lowered by levels; any other line as it is."""
