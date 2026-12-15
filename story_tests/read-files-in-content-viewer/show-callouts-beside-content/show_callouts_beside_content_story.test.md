@@ -131,25 +131,11 @@ callouts = file.callouts
 | ++an operation beside a code step++ | Delete Ticket's Python shared story test | the When that deletes the ticket | invokes | the operation *Ticket.delete* of the class *Ticket* | *space/kanban/ticket.py* |
 | ++a story beside a screen++ | the UX map | the screen *Cart* | shows | the story *Add Book To Cart* | *.context/story-map.md* |
 
-## Story: Filter Step Callouts By Node Filter
+## Story: Filter Step Callouts By Practice
 
-#### Scenario: A connector left out of the node filter leaves out what a step reaches by it
-
-*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET
-*When* the Person views the shared story test with observes left out of the Knowledge Graph app's connectors
-*Then* the When's line carries delete, and the Then's line carries nothing
-*When* the Person leaves invokes out instead
-*Then* the Then's line carries CHECKOUT_TICKET, and the When's line carries nothing
-
-#### Scenario: A node type left out of the node filter leaves out the nodes of that type a step reaches
-
-*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example
-*When* the Person views the shared story test with the node filter narrowed to operations
-*Then* the When's line carries delete, and the Then's line carries nothing
-
-#### Scenario: A step keeps what it reaches in the files listed with it
+#### Scenario: A step keeps what it reaches in the files of the practices on
 
 *Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares
-*When* the Person views the shared story test with the story test and its examples file listed
+*When* the Person views the shared story test with Clean Engineering turned off
 *Then* the Then's line carries CHECKOUT_TICKET
-  *But* the When's line carries nothing, since ticket.py is Clean Engineering's and is not listed
+  *But* the When's line carries nothing, since ticket.py is Clean Engineering's

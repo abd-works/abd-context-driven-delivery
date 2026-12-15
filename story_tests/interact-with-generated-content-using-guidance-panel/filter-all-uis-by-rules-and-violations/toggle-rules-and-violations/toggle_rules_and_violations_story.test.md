@@ -58,9 +58,9 @@ The file view's filters are the files the page lists for the stages, practices a
 #### Scenario: A practice turned off leaves out the callouts into its files
 
 *Given* Delete Ticket's Given links the ticket to space/kanban/ticket.py and its Then links the board to the kanban's class model, both files of Clean Engineering
-*When* the Person views the scenarios file with Clean Engineering turned off, so the files listed are the story map and the scenarios
+*When* the Person views the scenarios file with Clean Engineering turned off
 *Then* the scenarios file carries no callout, in the rendered view and the source view alike
-*When* the Person turns Clean Engineering on again, so ticket.py and the class model are listed too
+*When* the Person turns Clean Engineering on again
 *Then* line 7 carries its callout into ticket.py and line 9 its callout into the class model
 
 #### Scenario: A callout into a file no practice declares shows whatever is turned off
@@ -68,13 +68,13 @@ The file view's filters are the files the page lists for the stages, practices a
 A note belongs to no practice, so no practice turned off can hide it.
 
 *Given* a note, notes/reading.md, links to notes/plain.md, and no fidelity declares either
-*When* the Person views notes/reading.md with every practice turned off, so no file is listed
+*When* the Person views notes/reading.md with Clean Engineering turned off
 *Then* line 1 carries its callout into notes/plain.md
 
 #### Scenario: A link to a heading not there, in a file left out, says nothing
 
 *Given* a markdown file of no practice links to a heading the kanban's class model does not have
-*When* the Person views it with Clean Engineering turned off
+*When* the Person views it with Clean Engineering turned off, then on again
 *Then* the line carries no callout
   *But* with the class model listed, the line's callout says the model has no heading no-such-heading
 
@@ -83,7 +83,7 @@ A note belongs to no practice, so no practice turned off can hide it.
 A file that is not there is in no list of files, so no filter hides the callout that says it is missing.
 
 *Given* a markdown file links to nowhere/gone.md, a file not there
-*When* the Person views it with every practice turned off, so no file is listed
+*When* the Person views it with Clean Engineering turned off
 *Then* the line's callout says nowhere/gone.md is not there
 
 #### Scenario: A read that sends no filter holds every callout
@@ -91,5 +91,11 @@ A file that is not there is in no list of files, so no filter hides the callout 
 An agent, or a page that lists no session's files, reads a file without the file view's filters.
 
 *Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test
-*When* an agent reads the shared story test, sending no files listed and no node filter
+*When* an agent reads the shared story test, following no guidance selection
 *Then* the When's line carries delete and the Then's line carries CHECKOUT_TICKET
+
+#### Scenario: A callout into a file outside the session's areas shows while its practice is on
+
+*Given* the story map links Delete Ticket to its scenarios file, and checkout-flow's areas hold only the kanban package  
+*When* the Person views the story map with Stories on  
+*Then* line 5 carries its callout into Delete Ticket's scenarios file, though the session's areas do not hold that file

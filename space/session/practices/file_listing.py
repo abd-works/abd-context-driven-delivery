@@ -76,6 +76,15 @@ class FileListing:
         belongs = (bool(of_listed) if entry.fidelities else self._is_no_practice_selected) and self._areas.holds(entry.path)
         return entry.listed_as(in_format and belongs, self._is_in_changes(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
 
+    def shows(self, entry: FileEntry) -> bool:
+        """Whether the stages, practices and formats chosen show entry, a file with the fidelities whose files it is,
+        whatever the session's areas hold: what a callout into it follows, since a link leads out of the session's own
+        work as often as within it. A file no fidelity declares belongs to no practice, so none turned off hides it."""
+        if not entry.fidelities:
+            return True
+        of_listed = [slug for slug in entry.fidelities if slug in self.listed]
+        return bool(of_listed) and self._in_formats(entry.format, entry, of_listed)
+
     def of_any(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's roots as All files lists it: listed whatever stages, practices, fidelities
         and formats are selected, since those filters apply from Session files onwards."""

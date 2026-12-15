@@ -293,7 +293,7 @@ Mixed into *Session*: the published tools that list, read, and write a session's
 	-> SessionFiles.read
 + write_file(path: str, text: str): FileText
 	-> SessionFiles.write
-+ file(path: str, rules: bool = False, cross_file: bool = False): SessionFile
++ file(path: str, rules: bool = False, cross_file: bool = False, folds: bool = False, follows_selection: bool = False): SessionFile
 + add_to_chat_context(chat: str, path: str, start_line: int = 0, end_line: int = 0): Chat
 
 ## SessionGuidanceTools

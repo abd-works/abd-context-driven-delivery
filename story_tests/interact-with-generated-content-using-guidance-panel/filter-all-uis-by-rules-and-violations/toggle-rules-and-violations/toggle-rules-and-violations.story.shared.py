@@ -27,6 +27,7 @@ from expects import equal, expect
 from space.kanban.story_test import SharedStories
 from space.kanban.graph_view_examples import (
     STORY_MAP,
+    STORY_MAP_DELETE_LINE,
     SCENARIOS,
     SCENARIOS_GIVEN_LINE,
     SCENARIOS_THEN_LINE,
@@ -57,6 +58,11 @@ MISLINKED_NOTE = "notes/mislinked.md"
 MISLINKED_NOTE_TEXT = "See the [swimlane](../space/kanban/.context/kanban-model.md#no-such-heading).\n"
 
 
+# Seed: the one node checkout-flow's area of change holds, the kanban package of space/kanban, so neither the story map
+# nor Delete Ticket's scenarios file is in the session's areas.
+KANBAN_AREA = "kanban"
+
+
 # Seed: a note at the project's top that links to a file not there.
 GONE_LINK_NOTE = "gone-link.md"
 
@@ -64,26 +70,29 @@ GONE_LINK_NOTE = "gone-link.md"
 GONE_LINK_NOTE_TEXT = "See [what was here](nowhere/gone.md).\n"
 
 
-# Interaction: the files the page lists with Clean Engineering turned off, and with it on.
-STORIES_LISTED = [STORY_MAP, SCENARIOS]
-
-
-STORIES_AND_CODE_LISTED = [STORY_MAP, SCENARIOS, TICKET_CODE, KANBAN_MODEL]
-
-
 STEP_STORY_THEN_LINE = 17
 
 
-def shown_callouts_of(world, path: str, paths: list[str] | None) -> list[tuple[int, str]]:
-    """Each callout session.file answers for path with the files at paths listed: its line and the file it opens."""
-    found = world.data_of(session_of(world).file(path=path, paths=paths))["callouts"]
-    return [(callout["line"], callout["section"]["path"]) for callout in found]
+def callouts_of(world, path: str) -> list[dict]:
+    """Each callout session.file answers for path as a page of the guidance page reads it, following the session's
+    guidance selection."""
+    return world.data_of(session_of(world).file(path=path, follows_selection=True))["callouts"]
 
 
-def reached_by_steps(world, paths: list[str] | None = STEP_LISTED, node_filter: dict | None = None) -> dict[int, list[str]]:
-    """What each step of Delete Ticket's shared story test carries, by the step's line, as session.file answers it for
-    the files at paths and node_filter: the names it invokes, then those it observes."""
-    steps = world.data_of(session_of(world).file(path=STEP_STORY, rules=True, paths=paths, node_filter=node_filter))["steps"]
+def shown_callouts_of(world, path: str) -> list[tuple[int, str]]:
+    """Each callout of path as a page reads it: its line and the file it opens."""
+    return [(callout["line"], callout["section"]["path"]) for callout in callouts_of(world, path)]
+
+
+def toggle_clean_engineering(world) -> None:
+    """Turn Clean Engineering off, or on again, as a press on the guidance panel does."""
+    session_of(world).toggle_guidance(part="practice", name="clean_engineering")
+
+
+def reached_by_steps(world) -> dict[int, list[str]]:
+    """What each step of Delete Ticket's shared story test carries, by the step's line, as an agent's read of it answers,
+    following no guidance selection: the names it invokes, then those it observes."""
+    steps = world.data_of(session_of(world).file(path=STEP_STORY, rules=True))["steps"]
     return {step["line"]: [callout["target"]["node"]["name"] for callout in step["callouts"]] for step in steps}
 
 
@@ -101,8 +110,10 @@ def _(s):
 
     @s.when("the Person views the scenarios file with Clean Engineering turned off, then on again")
     def _(world):
-        world.turned_off = shown_callouts_of(world, SCENARIOS, STORIES_LISTED)
-        world.turned_on = shown_callouts_of(world, SCENARIOS, STORIES_AND_CODE_LISTED)
+        toggle_clean_engineering(world)
+        world.turned_off = shown_callouts_of(world, SCENARIOS)
+        toggle_clean_engineering(world)
+        world.turned_on = shown_callouts_of(world, SCENARIOS)
 
     @s.then("with it off, the scenarios file carries no callout")
     def _(world):
@@ -121,9 +132,10 @@ def _(s):
         world.project.seed_file(READING_NOTE, READING_NOTE_TEXT)
         world.project.seed_file(PLAIN_NOTE, "# Plain\n")
 
-    @s.when("the Person views notes/reading.md with every practice turned off, so no file is listed")
+    @s.when("the Person views notes/reading.md with Clean Engineering turned off")
     def _(world):
-        world.callouts = shown_callouts_of(world, READING_NOTE, [])
+        toggle_clean_engineering(world)
+        world.callouts = shown_callouts_of(world, READING_NOTE)
 
     @s.then("line 1 carries its callout into notes/plain.md")
     def _(world):
@@ -137,11 +149,12 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         world.project.seed_file(MISLINKED_NOTE, MISLINKED_NOTE_TEXT)
 
-    @s.when("the Person views it with Clean Engineering turned off, then with the class model listed")
+    @s.when("the Person views it with Clean Engineering turned off, then on again")
     def _(world):
-        session = session_of(world)
-        world.turned_off = world.data_of(session.file(path=MISLINKED_NOTE, paths=STORIES_LISTED))["callouts"]
-        world.listed = world.data_of(session.file(path=MISLINKED_NOTE, paths=STORIES_AND_CODE_LISTED))["callouts"]
+        toggle_clean_engineering(world)
+        world.turned_off = callouts_of(world, MISLINKED_NOTE)
+        toggle_clean_engineering(world)
+        world.listed = callouts_of(world, MISLINKED_NOTE)
 
     @s.then("with Clean Engineering off, the line carries no callout")
     def _(world):
@@ -159,9 +172,10 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         world.project.seed_file(GONE_LINK_NOTE, GONE_LINK_NOTE_TEXT)
 
-    @s.when("the Person views it with every practice turned off, so no file is listed")
+    @s.when("the Person views it with Clean Engineering turned off")
     def _(world):
-        world.callouts = world.data_of(session_of(world).file(path=GONE_LINK_NOTE, paths=[]))["callouts"]
+        toggle_clean_engineering(world)
+        world.callouts = callouts_of(world, GONE_LINK_NOTE)
 
     @s.then("the line's callout says nowhere/gone.md is not there")
     def _(world):
@@ -174,10 +188,26 @@ def _(s):
     def _(world):
         seed_step_story_graph(world)
 
-    @s.when("an agent reads the shared story test, sending no files listed and no node filter")
+    @s.when("an agent reads the shared story test, following no guidance selection")
     def _(world):
-        world.reached = reached_by_steps(world, paths=None)
+        world.reached = reached_by_steps(world)
 
     @s.then("the When's line carries delete and the Then's line carries CHECKOUT_TICKET")
     def _(world):
         expect(world.reached).to(equal({STEP_STORY_WHEN_LINE: ["delete"], STEP_STORY_THEN_LINE: ["CHECKOUT_TICKET"]}))
+
+
+@shared_stories.scenario("Toggle Rules And Violations", "A callout into a file outside the session's areas shows while its practice is on")
+def _(s):
+    @s.given("the story map links Delete Ticket to its scenarios file, and checkout-flow's areas hold only the kanban package")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        session_of(world).set_area(area="primary_area_of_change", practice="clean_engineering", paths=[KANBAN_AREA])
+
+    @s.when("the Person views the story map with Stories on")
+    def _(world):
+        world.callouts = shown_callouts_of(world, STORY_MAP)
+
+    @s.then("line 5 carries its callout into Delete Ticket's scenarios file, though the session's areas do not hold that file")
+    def _(world):
+        expect(world.callouts).to(equal([(STORY_MAP_DELETE_LINE, SCENARIOS)]))

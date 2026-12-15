@@ -1,7 +1,7 @@
 """Toggle Rules And Violations in a real browser: a practice turned off leaving out the rendered page's callouts into its
-files, on the Files app served for real (files_app_browser.FilesStack). Each read of a file sends the file view's filters
-and the session answers the callouts they show (session.file paths and node_filter); here the page, its server and the
-cdd server do it for real.
+files, on the Files app served for real (files_app_browser.FilesStack). Each read of a file follows the session's guidance
+selection and the session answers the callouts it shows (session.file follows_selection); here the page, its server and
+the cdd server do it for real.
 
 Scenarios: toggle_rules_and_violations_story.test.md beside this file."""
 

@@ -2573,7 +2573,7 @@ Requested (2026-12-09, "the key is the above and integration with panel and othe
 - Built: the same callouts beside content.
 - Missing: stories and classes shown in them is not confirmed.
 
-### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-node-filter)
+### (S) Files App --> [Filter Step Callouts By Practice](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-practice)
 
 Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
 

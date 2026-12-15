@@ -2274,7 +2274,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person views the scenarios file with Clean Engineering turned off, so the files listed are the story map and the scenarios](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person views the scenarios file with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the scenarios file carries no callout, in the rendered view and the source view alike](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-3)"
             ]
@@ -2290,7 +2290,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person turns Clean Engineering on again, so ticket.py and the class model are listed too](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-4)",
+            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person turns Clean Engineering on again](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-4)",
             "thens": [
               "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a line 7 carries its callout into ticket.py and line 9 its callout into the class model](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-5)"
             ]
@@ -2306,7 +2306,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a the Person views notes/reading.md with every practice turned off, so no file is listed](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a the Person views notes/reading.md with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a line 1 carries its callout into notes/plain.md](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-3)"
             ]
@@ -2322,7 +2322,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the Person views it with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the Person views it with Clean Engineering turned off, then on again](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the line carries no callout](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-3)",
               "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a with the class model listed, the line's callout says the model has no heading no-such-heading](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-3/step-1)"
@@ -2339,7 +2339,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the Person views it with every practice turned off, so no file is listed](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the Person views it with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the line's callout says nowhere/gone.md is not there](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-3)"
             ]
@@ -2355,7 +2355,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a an agent reads the shared story test, sending no files listed and no node filter](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a an agent reads the shared story test, following no guidance selection](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a the When's line carries delete and the Then's line carries CHECKOUT_TICKET](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-3)"
             ]
