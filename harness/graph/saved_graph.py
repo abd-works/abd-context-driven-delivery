@@ -24,7 +24,6 @@ from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
-from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
@@ -116,17 +115,6 @@ class GraphDocument(TypedDict, total=False):
     held_beside: list[str]
     manifest: dict[str, Any]
     judgment: JudgmentRecord
-
-
-class PracticeChangesRecord(TypedDict):
-    """How one practice changed in a build."""
-
-    dropped_nodes: list[str]
-    nodes: list[NodeRecord]
-    dropped_edges: list[list[str]]
-    edges: list[EdgeRecord]
-    violations: dict[str, list[ViolationData]]
-    root_facts: RootFactsChangeRecord | None
 
 
 class SavedRecordsTaker(Protocol):
@@ -370,17 +358,6 @@ class SavedPractice:
         for violation in self.violations:
             found.setdefault(violation.node_id, []).append(violation)
         return found
-
-    def violations_changed_since(self, before: SavedPractice, nodes: RecordChanges) -> dict[str, list[Violation]]:
-        """Each node this practice holds whose violations changed since before, with those it has now. A node changed
-        in place is given its violations again, since a node of another type carries other rules."""
-        old_hits, new_hits = before.violations_by_node, self.violations_by_node
-        differ = {node_id for node_id in {*old_hits, *new_hits} if self._data_of(old_hits.get(node_id)) != self._data_of(new_hits.get(node_id))}
-        hit = {node.node_id for node in nodes.changed} | differ
-        return {node_id: new_hits.get(node_id, []) for node_id in sorted(hit) if node_id in nodes.after}
-
-    def _data_of(self, violations: list[Violation] | None) -> list[ViolationData]:
-        return [data_of(violation) for violation in violations or []]
 
     @property
     def record(self) -> PracticeRecord:
@@ -1035,153 +1012,6 @@ class SavedGraphFile:
         if reasons:
             raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
         return saved
-
-
-class PracticeChanges:
-    """How one practice of a graph changed in a build, by saved records: the nodes it no longer holds, the nodes it
-    holds new or changed, the edges kept on it that went or changed, the edges new or changed, each node whose
-    violations changed with the violations it has now, and how the facts about the practice as a whole changed
-    (*RootFactsChange*), never those facts whole."""
-
-    def __init__(self) -> None:
-        self.dropped_nodes: list[str] = []
-        self.nodes: list[SavedNode] = []
-        self.dropped_edges: list[tuple[str, str, str]] = []
-        self.edges: list[Edge[str]] = []
-        self.violations_by_node: dict[str, list[Violation]] = {}
-        self.root_facts: RootFactsChange | None = None
-
-    @classmethod
-    def from_fields(
-        cls,
-        dropped_nodes: list[str],
-        nodes: list[SavedNode],
-        dropped_edges: list[tuple[str, str, str]],
-        edges: list[Edge[str]],
-        violations: dict[str, list[Violation]],
-        root_facts: RootFactsChange | None,
-    ) -> PracticeChanges:
-        """The changes that drop dropped_nodes and dropped_edges, hold nodes and edges new or changed, give each node
-        violations names the violations it has now, and, unless root_facts is none, change the practice's root facts as it says."""
-        changes = cls()
-        changes.dropped_nodes = list(dropped_nodes)
-        changes.nodes = list(nodes)
-        changes.dropped_edges = list(dropped_edges)
-        changes.edges = list(edges)
-        changes.violations_by_node = dict(violations)
-        changes.root_facts = root_facts
-        return changes
-
-    @classmethod
-    def between(cls, before: SavedPractice, after: SavedPractice) -> PracticeChanges:
-        """The changes that make before what after is. A node's edges are its parts in order, such as a sub-epic's
-        stories, and a graph taking the changes adds each new edge after the edges it kept; so when the edges leaving a
-        node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
-        a story renamed between two others stays between them."""
-        nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
-        # Each edge's key worked out once: a large graph holds hundreds of thousands of edges, and making each key again
-        # at every step took seconds of a one-file check (card 60058fc5eccd).
-        keyed_before = [(edge.key, edge) for edge in before.edges]
-        keyed_after = [(edge.key, edge) for edge in after.edges]
-        edges = RecordChanges(dict(keyed_before), dict(keyed_after))
-        changed = {key for key, edge in keyed_after if edges.is_changed(key)}
-        reordered = EdgeOrder([key for key, _ in keyed_before]).reordered_in([key for key, _ in keyed_after]) - changed
-        return cls.from_fields(
-            nodes.gone,
-            nodes.changed,
-            [*edges.gone, *edges.replaced, *[key for key, _ in keyed_after if key in reordered]],
-            [edge for key, edge in keyed_after if key in reordered or key in changed],
-            after.violations_changed_since(before, nodes),
-            RootFactsChange.between(before.root_facts, after.root_facts),
-        )
-
-    @classmethod
-    def from_record(cls, record: PracticeChangesRecord) -> PracticeChanges:
-        """The changes record keeps, made a record at a time, giving way to the calls beside a run in the background
-        (``BACKGROUND_RUNS.through``), as a saved practice's records are: a put-off read's answer, taken
-        on a session's put-off reads, held chats' calls while its nodes and violations were made (#219)."""
-        return cls.from_fields(
-            [str(node_id) for node_id in record.get("dropped_nodes") or []],
-            [SavedNode(item) for item in BACKGROUND_RUNS.through(record.get("nodes") or [])],
-            [(str(kind), str(parent), str(child)) for kind, parent, child in record.get("dropped_edges") or []],
-            [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
-            {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in BACKGROUND_RUNS.through((record.get("violations") or {}).items())},
-            None if record.get("root_facts") is None else RootFactsChange.from_record(record["root_facts"]),
-        )
-
-    @property
-    def record(self) -> PracticeChangesRecord:
-        return {
-            "dropped_nodes": self.dropped_nodes,
-            "nodes": [node.record for node in self.nodes],
-            "dropped_edges": [list(key) for key in self.dropped_edges],
-            "edges": [edge.record for edge in self.edges],
-            "violations": {node_id: [data_of(hit) for hit in hits] for node_id, hits in self.violations_by_node.items()},
-            "root_facts": None if self.root_facts is None else self.root_facts.record,
-        }
-
-    @property
-    def is_empty(self) -> bool:
-        return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
-
-
-class RecordChanges:
-    """How saved records, each by the key that tells it apart, changed between two builds: the keys gone, the records new
-    or different, and the keys of those different."""
-
-    def __init__(self, before: dict[Any, Any], after: dict[Any, Any]) -> None:
-        self._before = before
-        self.after = after
-        # The keys of the records new or different, each record written once.
-        self._differ = {key for key, item in after.items() if self._differs(before.get(key), item)}
-
-    def _differs(self, earlier: Any, later: Any) -> bool:
-        return earlier is not later and (earlier is None or earlier.record != later.record)
-
-    @property
-    def gone(self) -> list[Any]:
-        return [key for key in self._before if key not in self.after]
-
-    @property
-    def changed(self) -> list[Any]:
-        return [item for key, item in self.after.items() if key in self._differ]
-
-    @property
-    def replaced(self) -> list[Any]:
-        return [key for key in self.after if key in self._before and key in self._differ]
-
-    def is_changed(self, key: Any) -> bool:
-        """Whether the record at key is new or different."""
-        return key in self._differ
-
-
-class EdgeOrder:
-    """The order a build holds a practice's edges in under each parent, kind by kind: what a reader such as the story
-    map reads an epic's stories in. A refresh that only moves a node, such as a story dragged before another, changes
-    no edge, only their order, so a graph taking the changes must be told the edges whose order changed."""
-
-    def __init__(self, keys: list[tuple[str, str, str]]) -> None:
-        """The order of the edges of keys, each edge's key, in the order the build holds them."""
-        self._order = self._grouped(keys)
-
-    def reordered_in(self, keys: list[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
-        """The keys of every edge of keys under a parent whose edges of one kind sit in another order than a graph
-        holding this order would hold them once it took the changes: the edges it keeps, in this order, then the new
-        ones after them, as it records them."""
-        reordered: set[tuple[str, str, str]] = set()
-        for group, grouped in self._grouped(keys).items():
-            held = self._order.get(group, [])
-            wanted, kept = set(grouped), set(held)
-            if grouped != [key for key in held if key in wanted] + [key for key in grouped if key not in kept]:
-                reordered.update(grouped)
-        return reordered
-
-    @staticmethod
-    def _grouped(keys: list[tuple[str, str, str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
-        grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
-        for key in keys:
-            grouped.setdefault((key[0], key[1]), []).append(key)
-        return grouped
 
 
 def _on_demand(node: Node) -> bool:

@@ -44,8 +44,8 @@ class SettledHeap:
 
     A whole settle is one collection no call can come between, seconds on the cdd server's heap, so it is made only at
     a quiet moment (walks, ``BackgroundRuns.may_walk_heap``): a settle asked for at any other moment, on a call's
-    thread, a run in the background such as a session's put-off reads taking a worker's answer (#219), or the idle
-    graph workers' thread, freezes what is new without walking it and leaves the whole settle to a thread of its own,
+    thread, a run in the background such as a session's put-off reads taking a build's answer (#219), or the idle
+    graph's thread, freezes what is new without walking it and leaves the whole settle to a thread of its own,
     which looks every look_seconds for a quiet moment and walks the heap then. The after-edit check, answering a chat,
     walked the heap the put-off reads had left to settle on its own thread, 10 s in which every other chat waited (#221).
     A quiet moment is one in which no call was answered for ``QUIET_MULTIPLE_OF_LAST_WALK`` as long as the last walk took: a
@@ -74,7 +74,7 @@ class SettledHeap:
         self._settling = threading.RLock()
         # How many objects settles of what is new froze since the last whole settle, or the last restore settled without
         # walking, counted as each froze them: counting every frozen object (``get_freeze_count``) walks them all, 0.09 s
-        # on this repository's graph after every worker's answer (card 0a45fcb26c4c).
+        # on this repository's graph after every build's answer (card 0a45fcb26c4c).
         self._frozen_since_settle = 0
         self._guard = threading.Lock()
         # How many blocks, on any thread, keep the collector paused now, and whether it ran before the first of them.
@@ -129,7 +129,7 @@ class SettledHeap:
     def settle(self) -> None:
         """Collect what is no longer held, frozen objects included, then freeze everything still held; at a moment the
         heap may not be walked, freeze what is new without walking it and leave the whole settle to the thread that waits
-        for a quiet moment (``_whole_settled_when_quiet``): collecting what one worker's answer of 20,000 nodes made held
+        for a quiet moment (``_whole_settled_when_quiet``): collecting what one build's answer of 20,000 nodes made held
         the interpreter 0.24 s (#219), and the whole heap of the cdd server 10 s (#221)."""
         if not self._may_walk():
             with self._settling:
@@ -146,7 +146,7 @@ class SettledHeap:
     def _freeze_counting_young(self) -> None:
         """Freeze every object held, counting those made since the last freeze: the youngest generation by the count the
         collector keeps of it, the objects made less those let go of since it last ran, never by listing them, since a
-        list of them is made in one call no other thread can come between, and after a worker's whole answer is taken
+        list of them is made in one call no other thread can come between, and after a build's whole answer is taken
         with the collector paused every object of the answer is in it (#228); the two older generations, which hold only
         what survived a collection since the last freeze, by listing them."""
         young = self._collector.get_count()[0] + sum(len(self._collector.get_objects(generation)) for generation in _OLDER_YOUNG_GENERATIONS)

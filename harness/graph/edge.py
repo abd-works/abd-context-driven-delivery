@@ -492,7 +492,7 @@ class EdgeIndex:
         """Take removed out of their kinds' lists, the parents' and the children's edges; the nodes whose
         place that changed, by ``id``, in order: for a direct edge its child and the siblings of its kind after it. Each
         parent's edges of a kind, and each child's edges, are looked through once for all of removed: taking them out
-        one at a time looked through them once for each, and a worker's answer dropping the 10,000 parts of one node
+        one at a time looked through them once for each, and a refresh dropping the 10,000 parts of one node
         held the server thread taking it for 3.6 s, which every other call of the cdd server waited behind (#215, #216)."""
         leaving: dict[tuple[str, int], set[int]] = {}
         reaching: dict[int, set[int]] = {}

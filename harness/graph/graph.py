@@ -69,7 +69,7 @@ from harness.graph.nodes_touched import NodesTouched
 from harness.graph.violated_over_all import ViolatedOverAll
 from harness.graph.format_settings import FormatSettings
 from harness.installation.context_config import ContextConfig
-from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -2415,22 +2415,6 @@ class PracticeRestore:
         part.graph.build.changed()
         part.graph.paths.held()
 
-    def changes(self, changes: PracticeChanges) -> None:
-        """Drop the edges and nodes changes says the practice no longer holds, and hold each node it names new or
-        changed: a node the practice holds already is changed in place, so the edges that join it stay. A run in the
-        background, such as a session's put-off reads, gives way to the calls beside it as it takes each node
-        (``BACKGROUND_RUNS``, #219)."""
-        part = self._part
-        if changes.dropped_edges:
-            named = set(changes.dropped_edges)
-            part.edge_index.drop_touching_where(self._ends_of(named), lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
-        dropped = set(changes.dropped_nodes)
-        part.drop([node for node_id in dropped if (node := part.node(node_id)) is not None])
-        for kept in BACKGROUND_RUNS.through(changes.nodes):
-            self._take(kept)
-        if changes.root_facts is not None:
-            part.root.data = changes.root_facts.applied_to(part.root.data)
-
     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
         the edges are found by their nodes: asking each of the graph's 390,000 edges whether changes named it took a
@@ -2462,7 +2446,7 @@ class PracticeRestore:
         if counted:
             part.graph.build.changed()
 
-    def links(self, saved: SavedPractice | PracticeChanges) -> None:
+    def links(self, saved: SavedPractice) -> None:
         """Record each edge saved keeps between nodes the graph holds, as it was saved and no other way: a practice that
         links its nodes to another's records the edge back itself when it wants one, so the graph holds exactly the edges
         the build that saved them held. Then give each node its saved violations in place of those it held. A run in the

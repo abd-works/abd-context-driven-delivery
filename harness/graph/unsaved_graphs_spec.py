@@ -1,5 +1,5 @@
 """The graphs of a cdd server told it is about to be stopped, as one the front door swapped away from is: it stops its
-worker processes, then saves each graph as far as it has read, since the stop may end the process at once, with nothing
+render worker processes, then saves each graph as far as it has read, since the stop may end the process at once, with nothing
 saved as it ends. A swap threw what a graph had read away at every restart (card 4f01d4c31b2c)."""
 
 from pathlib import Path
@@ -31,8 +31,8 @@ with description("the unsaved graphs of a server told it is about to be stopped"
         graphs = UnsavedGraphs()
         self.save = _WaitingSave(self.done)
         graphs.keep(Path(__file__).parent / "graph.json", self.save)
-        with patch.object(WORKER_PROCESSES, "stop_every", lambda: self.done.append("stopped the workers")):
+        with patch.object(WORKER_PROCESSES, "stop_every", lambda: self.done.append("stopped the render workers")):
             graphs.save_all_before_stop()
 
-    with it("should stop the workers, then save each graph"):
-        expect(self.done).to(equal(["stopped the workers", "saved the graph"]))
+    with it("should stop the render workers, then save each graph"):
+        expect(self.done).to(equal(["stopped the render workers", "saved the graph"]))

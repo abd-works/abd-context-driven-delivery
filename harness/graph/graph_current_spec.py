@@ -322,7 +322,7 @@ with description("a graph made current before it is read"):
                 expect(".context/story-map.md" in self.graph.manifest.file_key.paths).to(equal(False))
 
     # Seen on main, 2026-12-11 (card b9893a823107): after a restart a step.rename waited four minutes, while its load of
-    # the story map checked every story file and a worker read again the story tests changed and deleted elsewhere.
+    # the story map checked every story file and the build read again the story tests changed and deleted elsewhere.
     with context("held as saved, with two story files changed since, and a chat's node load naming one of them"):
 
         with before.each:

@@ -33,7 +33,7 @@ class JsonParts:
     """A JSON document written to a file a part at a time: each object and array down to depth levels is written key by
     key and item by item, and each part below them is encoded on its own. A graph of hundreds of megabytes is written
     this way because ``json.dumps`` makes its whole text as one string and writing that string makes a second, encoded
-    copy, beside the graph and its document already in memory: a worker answering a big graph so ran out of memory
+    copy, beside the graph and its document already in memory: a build of a big graph so ran out of memory
     (card 06ab4d2fc3ae). The file holds exactly the text ``json.dumps`` writes with compact separators.
 
     A part encodes in microseconds, so the interpreter changes threads between parts as it does between any two lines of
@@ -98,7 +98,7 @@ class JsonPartsRead:
 
     With sinks, the items of an array of an object that sinks names are handed on as each is read, and the array is
     answered empty: a saved graph's records are each made into the node or edge they keep as they are read, so the read
-    never holds the whole file's records, 1 GB at a server's and a worker's start (card b9425cd866d9)."""
+    never holds the whole file's records, 1 GB at a server's start (card b9425cd866d9)."""
 
     def __init__(self, pieces: Iterable[str], depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, sinks: Sinks | None = None) -> None:
         self._pieces = iter(pieces)

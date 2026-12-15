@@ -1,6 +1,6 @@
 """An edge's facts (*Edge* ``keep_facts``): each value of a fact kept once, in the order it first came, however many
 values the fact holds, as a class that calls another from thousands of lines keeps each line (card 60058fc5eccd: the
-graph's worker spent two seconds of a one-file check keeping the facts of the edges it saved, each value looked for in
+graph build spent two seconds of a one-file check keeping the facts of the edges it saved, each value looked for in
 the list before it)."""
 
 import time
@@ -167,7 +167,7 @@ with description("an edge index dropping the edges touching some nodes that a te
             expect([edge.child for edge in self.index.of("owns")]).to(equal([self.caller]))
 
 
-# #215 and #216: a worker's answer that drops every edge of one kind leaving a node, as it does when their order changed,
+# #215 and #216: a refresh that drops every edge of one kind leaving a node, as it does when their order changed,
 # was taken out one edge at a time, each looking through its parent's other edges and its child's: 10,000 parts of one
 # node took 3.6 s, and 20,000 took 15 s, of Python on the server thread taking the answer, which every other call of
 # the cdd server waited behind. They are taken out together, each parent's edges and each child's looked through once.

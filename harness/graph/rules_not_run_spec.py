@@ -1,11 +1,11 @@
 """What a run of the rules runs of what they have not yet run (*RulesBatchNotYetRun*): a catch-up after a restart runs them a batch at a time,
-since run in one refresh they held the graph's worker a minute on this repository, and a check arriving meanwhile
+since run in one refresh they held the graph's build a minute on this repository, and a check arriving meanwhile
 waited it out (card c62eddea46ce)."""
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_NOT_RUN_FACT, BatchSizes, RulesBatchNotYetRun, RulesNotRun, RulesNotRunChange
+from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_NOT_RUN_FACT, BatchSizes, RulesBatchNotYetRun, RulesNotRun
 
 
 class _Root:
@@ -75,7 +75,7 @@ with description("what a catch-up runs next of what the rules have not yet run")
                 expect((sorted(runs.checks), sorted(runs.nodes))).to(equal((["node-rule"], ["node-1", "node-2"])))
 
 
-with description("what a run of the rules runs, as a build's order carries it to the worker"):
+with description("what a run of the rules runs, as a build's order carries it"):
 
     with it("should be the same batch once read back"):
         runs = RulesBatchNotYetRun("batch", "bdd", frozenset({"n1", "n2"}), frozenset({"c"}))
@@ -143,55 +143,3 @@ with description("how many nodes the next batch of a practice's node rules takes
         with it("should size nothing"):
             self.sizes.took(RulesBatchNotYetRun("batch", "bdd", checks=frozenset({"a-check"})), 100 * BATCH_SECONDS)
             expect(self.sizes.nodes_of("bdd")).to(equal(NODES_NOT_YET_RUN_A_BATCH))
-
-
-def _kept(checks: list[str], nodes: list[str]) -> dict:
-    """What a root keeps of the rules it has not yet run (*RulesNotRun*)."""
-    return _root(set(checks), set(nodes)).data[RULES_NOT_RUN_FACT]
-
-
-# Card e4ac104994da: after a restart the rules not yet run name every node of the repository, and each check after an
-# edit sent the whole list to the worker and back, about 15 MB each way, though it ran the rules of a few dozen nodes.
-with description("what changed of what a practice's rules have not yet run, as a worker's answer and an edit's order carry it"):
-
-    with before.each:
-        self.before = _kept(["a-check", "b-check"], ["node-1", "node-2", "node-3"])
-
-    with context("with the rules of some nodes and a check run since"):
-
-        with before.each:
-            self.change = RulesNotRunChange.between(self.before, _kept(["b-check"], ["node-3"]))
-
-        with it("should name the nodes whose rules ran"):
-            expect(sorted(self.change.ran_nodes)).to(equal(["node-1", "node-2"]))
-
-        with it("should name the checks that ran"):
-            expect(sorted(self.change.ran_checks)).to(equal(["a-check"]))
-
-        with it("should add nothing"):
-            expect((self.change.added_checks, self.change.added_nodes)).to(equal((frozenset(), frozenset())))
-
-        with it("should give, taken on the list before, the list as it is now"):
-            expect(self.change.applied_to(self.before)).to(equal(_kept(["b-check"], ["node-3"])))
-
-        with it("should run only what it names on a list it was not found against, and keep the rest"):
-            expect(self.change.applied_to(_kept(["a-check", "c-check"], ["node-1", "node-9"]))).to(equal(_kept(["c-check"], ["node-9"])))
-
-        with it("should be the same change once read back"):
-            expect(RulesNotRunChange.from_record(self.change.record).record).to(equal(self.change.record))
-
-    with context("with nodes and a check added since"):
-
-        with it("should add them in the sorted order the list keeps"):
-            change = RulesNotRunChange.between(self.before, _kept(["a-check", "b-check", "c-check"], ["node-0", "node-1", "node-2", "node-3"]))
-            expect(change.applied_to(self.before)).to(equal(_kept(["a-check", "b-check", "c-check"], ["node-0", "node-1", "node-2", "node-3"])))
-
-    with context("with every rule run since"):
-
-        with it("should leave nothing not yet run"):
-            expect(RulesNotRunChange.between(self.before, None).applied_to(self.before)).to(equal(None))
-
-    with context("with nothing changed since"):
-
-        with it("should be no change"):
-            expect(RulesNotRunChange.between(self.before, _kept(["a-check", "b-check"], ["node-1", "node-2", "node-3"]))).to(equal(None))

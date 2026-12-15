@@ -180,7 +180,7 @@ class RuleReach:
     def _answering(self, node: Node) -> list[Node]:
         """Each node held before that answers node's facts as its own (``PracticeReading.nodes_answering_facts_of``),
         so a fact set on node changes it too, or is copied onto it by its practice's next read: a DDD building block a
-        worker or a build holds as the class it is, whose facts a refresh's read of a file it calls sets
+        build holds as the class it is, whose facts a refresh's read of a file it calls sets
         (graph_incremental_heavy_spec, renaming a TypeScript file). Found once for each node, from what each practice
         keeps by node: walking every edge touching each node a fact was set on took 0.2 s of a body edit's refresh on
         this repository (card 2f5349326f11)."""

@@ -48,7 +48,7 @@ class UnsavedGraphs:
 
     def save_all_before_stop(self) -> None:
         """Save every graph as far as it has read before the process is stopped, as a cdd server the front door swapped
-        away from is, at once when another process stops it: stop the workers, whose builds then end with the graph as
+        away from is, at once when another process stops it: stop the render workers, whose renders then end with the graph as
         it was, then save each graph (``save_all``). A file a build was reading is saved as it was before it, so the next
         server reads it again (*ReadsAhead*). A swap threw what a graph had read away at every restart (card
         4f01d4c31b2c)."""

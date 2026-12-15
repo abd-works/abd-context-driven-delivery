@@ -35,7 +35,7 @@ with description("a graph's manifest while a refresh reads its files"):
         _written(self.folder, "cart.py", "class Cart:\n    total = 2\n")
         self.receipt = _written(self.folder, "receipt.py", "class Receipt:\n    pass\n")
         self.ahead = ReadsAhead()
-        # The manifest a refresh keeps before its worker reads cart.py and the receipt added since.
+        # The manifest a refresh keeps before its build reads cart.py and the receipt added since.
         self.read = self.before.read_with_added([self.cart, self.receipt])
 
     with after.each:

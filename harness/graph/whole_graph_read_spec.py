@@ -1,5 +1,5 @@
 """A read of the graph as it holds the whole working copy, such as a design canvas comment's answer (#137): a validate
-holds the graph's reads for the minutes its worker builds, and the graph changes only once the worker answers, so a
+holds the graph's reads for the minutes its build runs, and the graph changes only once the build answers, so a
 read of a graph that already holds the whole working copy reads it as it is, between a build's changes, without waiting
 for another call's build. A graph that does not hold it yet is read whole first, in its turn."""
 
@@ -39,7 +39,7 @@ with description("a read of the graph as it holds the whole working copy") as se
     with before.each:
         self.made = SPEC_FOLDERS.since()
         self.graph = _graph(Path(SPEC_FOLDERS.made()))
-        # Another call's build, as a validate's while its worker reads: it holds the graph's reads until it answers.
+        # Another call's build, as a validate's while it reads: it holds the graph's reads until it answers.
         self.graph.reads.changing.__enter__()
 
     with after.each:

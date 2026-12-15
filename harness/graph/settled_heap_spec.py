@@ -110,7 +110,7 @@ with describe("the heap settled after a graph is built"):
                 pass
             expect(self.cycle()).to(be_none)
 
-    # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a worker's answer, one
+    # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a build's answer, one
     # collection of every object the cdd server holds that no call can come between, while chats' calls were answered.
     with describe("asked to settle whole on a thread that may not walk the heap now"):
 

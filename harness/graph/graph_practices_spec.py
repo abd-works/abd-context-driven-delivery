@@ -1,5 +1,5 @@
 """A graph's practices letting go of the nodes they hold: as a session lets go of its graph (``GraphPractices.let_go``),
-as the cdd server holds a worker's whole answer in place of the nodes it held (``GraphPractices.hold``), and as an
+as the cdd server holds a build's whole answer in place of the nodes it held (``GraphPractices.hold``), and as an
 explorer tree placed whole again makes new groups in place of those it placed before. A graph is frozen out of the
 collector's reach (*SettledHeap*), and a whole walk of the heap waits for a quiet stretch three times as long as the
 last walk, so nodes freed only by the collector stayed in the cdd server, about 750 MB of this repository's graph, until
@@ -93,7 +93,7 @@ with description("a graph's practices letting go of their nodes"):
         with it("should free the groups its explorer tree made"):
             expect(self.groups_alive).to(equal(0))
 
-    with context("that hold a saved graph's nodes in place of those they held, as the server holds a worker's whole answer, with the collector off"):
+    with context("that hold a saved graph's nodes in place of those they held, as the server holds a build's whole answer, with the collector off"):
         with before.all:
             with _CollectorOff():
                 self.shop = _Shop()
