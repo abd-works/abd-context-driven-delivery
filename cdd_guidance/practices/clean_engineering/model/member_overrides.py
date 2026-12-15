@@ -76,6 +76,10 @@ class MemberOverrides:
         self._name = name
         self.members: list["Node"] = [member]
         self.lines_not_told: dict[Path, set[int]] = {}
+        # The members on those lines.
+        self.not_told: list["Node"] = []
+        # The files of the classes that extend the member's and write its name, read to tell what each declares.
+        self.files_extending: list[Path] = []
         self._classes: list["Node"] = []
         # An edit of a class before this one changed the classes the index holds, with no read to renew it.
         self._index.forget()
@@ -140,7 +144,9 @@ class MemberOverrides:
         if not self._references.is_opened_by_names:
             return
         headings = self._headings
-        bases = {each.name: each.bases for each in headings}
+        bases: dict[str, list[str]] = {}
+        for each in headings:
+            bases.setdefault(each.name, []).extend(each.bases)
         above, waiting = {name}, [name]
         while waiting:
             for base in bases.get(waiting.pop(), ()):
@@ -148,24 +154,27 @@ class MemberOverrides:
                     above.add(base)
                     waiting.append(base)
         # A class above that declares neither name has no override of its own, so what else extends it is not asked.
-        declared = re.compile(rf"(?<![\w$.])(?:{'|'.join(map(re.escape, filter(None, (self._member.name, self._name))))})\s*[(:=?!]")
+        declared = re.compile(rf"(?:(?<![\w$.])|\b(?:self|this)\.)(?:{'|'.join(map(re.escape, filter(None, (self._member.name, self._name))))})\s*[(:=?!]")
         from_class = {name, *(each.name for each in headings if each.name in above and declared.search(self._references.text_of(each.file)))}
-        path_to: dict[str, set[Path]] = {each: set() for each in from_class}
+        # The files from the member's class to each class that extends it, by the class: two files may each declare one of
+        # the same name.
+        path_to: dict[str, dict[Path | None, set[Path]]] = {each: {None: set()} for each in from_class}
         files = {each.file for each in headings if each.name in above or each.is_base_not_told(bases) and declared.search(self._references.text_of(each.file))}
         found = True
         while found:
             found = False
             for each in headings:
-                reached = [path_to[base] for base in each.bases if base in path_to]
-                if reached and each.name not in path_to:
-                    path_to[each.name] = set().union({each.file}, *reached)
+                reached = [path for base in each.bases for path in path_to.get(base, {}).values()]
+                if reached and each.name not in from_class and each.file not in path_to.get(each.name, {}):
+                    path_to.setdefault(each.name, {})[each.file] = path = set().union({each.file}, *reached)
                     found = True
                     if declared.search(self._references.text_of(each.file)):
-                        files |= path_to[each.name]
+                        files |= path
         files |= {each.file for each in headings if _PROTOCOL in each.bases and declared.search(self._references.text_of(each.file))}
         if _PROTOCOL in bases.get(name, ()):
             files |= self._files_satisfying(name)
-        self._references.read(sorted(files | self._passing_on(files)))
+        self.files_extending = sorted(files | self._passing_on(files))
+        self._references.read(self.files_extending)
 
     def _passing_on(self, files: set[Path]) -> set[Path]:
         """Each file not read yet that one of files imports a class its headings extend through, such as a package's
@@ -246,6 +255,9 @@ class MemberOverrides:
             # A class of another language extends none of these.
             if declaring is None or declaring in self._classes or Path(declaring.source.file).suffix not in files_importing(Path(self._member.source.file).suffix):
                 continue
+            if self._index.is_protocol(declaring) and any(self._satisfies(each, declaring) for each in self._classes):
+                self._keep_member(declaring)
+                continue
             causes = self._index.file(declaring.source.file).receiver_causes
             if any(not causes.is_outside(base) and base not in self._interfaces for base in self._bases_not_held(declaring)):
                 self._keep(member)
@@ -265,7 +277,14 @@ class MemberOverrides:
     def _keep_member(self, declaring: "Node") -> None:
         held = self._declared_on(declaring, self._member.name)
         if held is not None and held not in self.members:
+            self.not_told.append(held)
             self._keep(held)
+
+    def _satisfies(self, declaring: "Node", protocol: "Node") -> bool:
+        """Whether declaring declares, or inherits, every member protocol does, so an object of it may be handed where
+        the protocol is asked for; the graph links no class to a protocol of one member."""
+        asked = {node.name for node in self._references.nodes_of(protocol.source.file) if node.type in _MEMBERS and self._index.class_declaring(node) is protocol and not node.name.startswith("__")}
+        return all(any(self._declared_on(each, name) is not None for each in (declaring, *self._extended_by(declaring))) for name in asked)
 
     def _keep(self, node: "Node") -> None:
         self.lines_not_told.setdefault(self._references.file_at(node.source.file), set()).add(node.source.start_line)
