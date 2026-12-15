@@ -11,7 +11,8 @@ before it writes the file, whatever the adapter did:
   the file gave it, since people lay a drawing out by hand; unless the render placed the file's cells itself
   (``Rendered.layout_kept``), such as a thin slice that moves columns over to make room for a new one, when each stays
   where the render put it.
-- **A whiteboard**: the same, for its elements.
+- **A whiteboard**: the same, for its elements, each with the size a person gave it when that is larger than the render's,
+  as in a draw.io drawing.
 
 A cell or element is the one the render drew when both have one name: its cell id or element id, which each format
 works out from the node's path, so a node the source renamed is at another path and drawn as a new one; a markdown line
@@ -52,6 +53,7 @@ from harness.whiteboard import Arrow, ElementId
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
 _PLACE = ("x", "y")
+_SIZE = ("w", "h")
 _ARROW_ENDS = ("from", "to")
 
 
@@ -135,19 +137,29 @@ class KeptDocument:
             name for name in before.get("order", list(held))
             if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names or not ElementId.read(name).is_given_by_a_render)
         ]
-        moved = [] if self._layout_kept else [name for name in held if name in drawn and any(held[name].get(side) != drawn[name].get(side) for side in _PLACE if side in held[name])]
+        placed = {} if self._layout_kept else {name: self._place_kept(held, drawn, name) for name in held if name in drawn}
+        moved = {name: place for name, place in placed.items() if any(drawn[name].get(side) != at for side, at in place.items())}
         dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]
         dropped += [f"{name} '{held[name].get('text', '')}', drawn again as {new}" for name, new in again.items() if name not in taken_off]
         if not only_in_file and not moved:
             return Reshaped(rendered, [], [], dropped=dropped)
-        for name in moved:
-            drawn[name].update({side: held[name][side] for side in _PLACE if side in held[name]})
+        for name, place in moved.items():
+            drawn[name].update(place)
         only_in_file, gone = self._joined(held, drawn, only_in_file, again)
         dropped += gone
         drawn.update({name: held[name] for name in only_in_file})
         after["order"] = [*after.get("order", []), *only_in_file]
         kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
         return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
+
+    def _place_kept(self, held: dict, drawn: dict, name: str) -> dict[str, float]:
+        """Where the element called name stands and how large it is, once written onto the board: at the place the file
+        has it, and at its size there when that is larger than the render's. A bar too wide for one element keeps the
+        render's size, since its pieces stand side by side."""
+        place = {side: held[name][side] for side in _PLACE if side in held[name]}
+        if any(f"{ElementId.read(name).whole}~2" in elements for elements in (held, drawn)):
+            return place
+        return {**place, **{side: max(held[name][side], drawn[name][side]) for side in _SIZE if side in held[name] and side in drawn[name]}}
 
     def _joined(self, held: dict, drawn: dict, kept: list[str], again: dict[str, str]) -> tuple[list[str], list[str]]:
         """The elements of kept once each arrow joins what the board holds, an end on an element drawn again under

@@ -52,8 +52,6 @@ class PublishedEvent:
     def renamed(self, name: str) -> None:
         """Call it name everywhere the document names it, the types and calls on its aggregates' cards among them."""
         card, listed = self.card, self._listed
-        order = self._sections.map.event_order
-        self._sections.map.event_order = [name if each == self._name else each for each in order]
         for aggregate in self._sections.map.every_aggregate:
             aggregate.consumed_events = [name if each == self._name else each for each in aggregate.consumed_events]
             for block in aggregate.classes:
@@ -101,6 +99,7 @@ class PublishedEvent:
         """Have put_in react to it, in the place of taken_out when that is named; either may be none."""
         if self._listed is None:
             self.producer.publish(self._name)
+        self._sections.event_map_begun()
         consumers = self._listed.consumers
         at = next((index for index, each in enumerate(consumers) if each is taken_out), len(consumers))
         kept = [each for each in consumers if each is not taken_out and each is not put_in]

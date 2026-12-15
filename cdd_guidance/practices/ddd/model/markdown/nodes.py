@@ -12,14 +12,14 @@ from cdd_guidance.practices.ddd.model.aggregate_lines import AggregateLines
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, owner_from, plain_name
 from cdd_guidance.practices.ddd.model.card_node_lines import leaves_card
 from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, card_in_root, cards_of
+from cdd_guidance.practices.ddd.model.markdown.event_map import EVENT_MAP, EventMapSection
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import HeadingSection, MarkdownText, heading_anchor
 
-_EVENT_MAP = "event map"
 # The `##` sections a map holds that are no context: the event map, and the template's explanation of the map's format.
-_NOT_CONTEXTS = (_EVENT_MAP, "map format")
+_NOT_CONTEXTS = (EVENT_MAP, "map format")
 # The map's own heading, which names it.
 _TITLE = "# "
 _CONTEXT = "## "
@@ -36,6 +36,7 @@ _GROUP = re.compile(r"^\*([^*].*?)\*$")
 
 # The part of an aggregate's section that holds its cards, beside its arcs and its events.
 _CARDS = "cards"
+_EVENT_LISTS = ("emits", "consumes")
 _PART_AT = {CARD.strip(): _CARDS, "integrations:": "integrations", "emits events:": "emits", "consumes events:": "consumes"}
 
 
@@ -86,8 +87,12 @@ class AggregateSection:
             written.extend([*aggregate.description.split("\n"), ""])
         own = AggregateLines(aggregate)
         parts = {_CARDS: self._root_lines(), "integrations": own.arc_lines(), "emits": own.emitted_lines(), "consumes": own.consumed_lines()}
-        for part in aggregate.parts_written(list(parts)):
+        # An edit writes each list apart from what follows it, as a person does, so an event added to a list stays in it.
+        in_order = aggregate.parts_written(list(parts))
+        for part, following in zip(in_order, [*in_order[1:], ""]):
             written.extend(parts[part])
+            if parts[part] and written[-1] and (aggregate.keeps_order or following not in _EVENT_LISTS):
+                written.append("")
         if (parts["emits"] or parts["consumes"]) and written[-1]:
             written.append("")
         return written
@@ -206,8 +211,10 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         # The lines of the text being parsed, and the line the next context is looked for from.
         self._lines: list[str] = []
         self._index = 0
-        # The names of the events in the order the text's event map lists them, for a map that keeps that order.
-        self.event_order: list[str] = []
+        # The event map the text writes.
+        self.event_map = EventMapSection([])
+        # Whether the map writes its event map as the text does, for an edit, or as a whole render does.
+        self._keeps_event_map = False
 
     def _read_context_at(self, start: int) -> BoundedContext:
         """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
@@ -227,26 +234,28 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         self._nest_contexts()
         return self
 
-    def parse_as_written(self, text: str) -> "MarkdownBoundedContextMap":
-        """Read the text's contexts into this map as an edit of the text needs them, and return it: every context in
-        the order the text heads them, each nested one by its own line, and the parts of each aggregate and the entries
-        of the event map in the order they are written, so the map renders each line where the text holds it."""
-        self._read_text(text)
+    def parse_as_written(self, text: str, file: str = "") -> "MarkdownBoundedContextMap":
+        """Read the text's contexts into this map as an edit of the text, the one at file, needs them, and return it:
+        every context in the order the text heads them, each nested one by its own line, the parts of each aggregate in
+        the order they are written, and the event map as it is written (*EventMapSection*), so the map renders each line
+        where the text holds it."""
+        self._read_text(text, file)
+        self._keeps_event_map = True
         for aggregate in self.every_aggregate:
             aggregate.keeps_order = True
             for card in aggregate.classes:
                 card.keeps_constructors = True
-        self.event_order = [entry.partition(":")[0].strip() for entry in self._event_map_entries()]
         return self
 
-    def _read_text(self, text: str) -> None:
+    def _read_text(self, text: str, file: str = "") -> None:
         self.contexts = []
         self._lines = text.splitlines()
         self._index = 0
         self._read_title()
         self._read_contexts()
         self._hold_links(text)
-        self.wire_events(self._event_map_entries())
+        self.event_map = EventMapSection(self._lines, file)
+        self.event_map.joined(self.wire_events(self.event_map.entries), self.every_aggregate)
 
     def _hold_links(self, text: str) -> None:
         """Know each context and aggregate by the anchor of its heading in text, numbered when another heading before it
@@ -344,13 +353,12 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         return "\n".join(lines)
 
     def _event_map_lines(self, source: BoundedContextMap) -> list[str]:
-        """The event map's section of source, each domain event its aggregates emit; none when they emit none."""
+        """The event map's section of source, each domain event its aggregates emit; none when they emit none. A map
+        read for an edit writes the section its text holds (*EventMapSection*)."""
         events = [event for aggregate in source.every_aggregate for event in aggregate.events]
-        if not events:
-            return []
-        order = {name: at for at, name in enumerate(getattr(source, "event_order", []))}
-        events.sort(key=lambda event: order.get(event.name, len(order)))
-        return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
+        if isinstance(source, MarkdownBoundedContextMap) and source._keeps_event_map:
+            return source.event_map.lines(events, source.every_aggregate)
+        return EventMapSection([]).lines(events, source.every_aggregate)
 
     def _wrap_bounded_context_document(self, body: str, sketch: str) -> str:
         document = DiscoveryDocument("bounded-context-map", "Bounded Context Map", sketch)
@@ -400,17 +408,6 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         """Whether the last line above the heading at start that is not blank is a ``---`` rule."""
         above = next((line.strip() for line in reversed(self._lines[:start]) if line.strip()), "")
         return above == _RULE
-
-    def _event_map_entries(self) -> list[str]:
-        entries: list[str] = []
-        in_event_map = False
-        for raw in self._lines:
-            line = raw.strip()
-            if line.startswith(_CONTEXT):
-                in_event_map = line[len(_CONTEXT):].split("|", 1)[0].strip().lower() == _EVENT_MAP
-            elif in_event_map and line.startswith("- ") and ":" in line:
-                entries.append(line[2:])
-        return entries
 
 
 def _numbered(anchor: str, heading: str) -> str:

@@ -208,8 +208,22 @@ class StoryMapDrawnAgain:
             drawn = self._drawn_with_room(drawn, misplaced, bars)
         if PlacesGathered.is_gathering():
             cells = DrawnCells(self._map.held_in(drawn).cells_drawn(bars.others), self._held.boxes)
-            PlacesGathered.note(CellsPlaced(cells.placed, not keeps_every_place and self._held.laid_out().places == self._held.places))
+            PlacesGathered.note(CellsPlaced(cells.placed, None if keeps_every_place else self._boxes_laid_out()))
         return drawn
+
+    def _boxes_laid_out(self) -> Dict[str, Box]:
+        """The box a layout alone puts each cell of the drawing in, by its id: its own, when it stands as a render lays it
+        out; else its place in the map as it is now with what the drawing holds alone, in the order it lists them. The
+        drawing read back by where its cells stand would give a bar a person moved or widened its neighbour's cards."""
+        held = self._held.cells
+        if self._held.laid_out().places == self._held.places:
+            return {name: cell.box for name, cell in held.items()}
+        order = {name: place for place, name in enumerate(held)}
+        laid_out = self._map.copy_of(self._map)
+        for epic in [None, *laid_out.descendants.epics()]:
+            for parts in [laid_out.epics] if epic is None else [epic.epics, epic.stories]:
+                parts.refill(sorted((part for part in parts if part.drawn_id in order), key=lambda part: order[part.drawn_id]))
+        return {name: cell.box for name, cell in self._map.held_in(laid_out.save()).cells.items() if name in order}
 
     def _drawn_with_room(self, drawn: str, misplaced: List[Epic], bars: "RoomForBars") -> str:
         """The drawing once each bar and card that has no place in it has one; drawn and the epics misplaced in it are

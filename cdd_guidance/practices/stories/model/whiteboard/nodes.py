@@ -411,7 +411,7 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         previous = str(written.previous or "")
         before = Whiteboard.from_text(previous) if previous else Whiteboard()
         drawing = _ThinSliceBoard(self, Whiteboard(), before)
-        drawing.places.note_placed(lambda: _ThinSliceBoard(self.copy_of(self).load_thin_slice(previous), Whiteboard(), Whiteboard()).places)
+        drawing.places.note_placed(lambda headed_as_held: _ThinSliceBoard(headed_as_held(self.copy_of(self).load_thin_slice(previous)), Whiteboard(), Whiteboard()).places)
         board = drawing.board()
         return board.drawn_over(previous, fresh=frozenset(board.order))
 
