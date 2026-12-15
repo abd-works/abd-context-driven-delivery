@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.givens_in_code import GIVEN_COMMENT, GivensInCode
@@ -24,6 +25,9 @@ _SHARED_EXAMPLES = "background-examples:"
 _BACKGROUND_BLOCK = re.compile(r"^\s*(?:with background\.(?P<attribute>\w+)\s*:|background\(\s*(?:['\"](?P<called>\w+)['\"])?)")
 # A background a story test writes as comments, as Python writes a scenario's own.
 _BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
+
+# A line of a given that holds no code of its own: its call or its comment, what closes it, or what keeps it valid code.
+_SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:given|and_|but_)\(.*|(?:\}?\)?)\.(?:and|but)\(.*|[\]})\s;,:]*|pass|(?:#|//)\s*background-step:.*)$")
 
 
 class SectionInCode:
@@ -102,6 +106,14 @@ class SectionInCode:
         if givens is None:
             return self._lines
         return self._lines if givens.put(self._background_written(background), chained_onto) else None
+
+    def code_taken(self, name: str, place: Tuple[int, int], kept: List[str]) -> List[Tuple[int, str]]:
+        """Each line the given at place takes out with it (``_given_taken``) beside its call and the lines that close
+        it: the code a person wrote in it, with the number of each, counted from the block's first line."""
+        before = list(self._lines)
+        left = self._given_taken(name, place, kept)
+        taken = [at for tag, start, end, _, _ in SequenceMatcher(None, before, left, autojunk=False).get_opcodes() if tag != "equal" for at in range(start, end)]
+        return [(at, before[at]) for at in taken if not _SAYS_NO_CODE.match(before[at])]
 
     def _given_taken(self, name: str, place: Tuple[int, int], kept: List[str]) -> List[str]:
         """The given at place of the background called name taken out with what is chained onto it (*GivensInCode*

@@ -72,7 +72,7 @@ class GivensChanged:
     def __init__(self, *edits: tuple, files: "dict | None" = None) -> None:
         shop = Shop(files or _with_backgrounds())
         for tool, path, arguments in edits:
-            shop.call(tool, file=SCENARIOS, read_path=path, **arguments)
+            self.answer = shop.call(tool, file=SCENARIOS, read_path=path, **arguments)
         self.text = {file: shop.text(file) for file in (SCENARIOS, PYTHON, TYPESCRIPT, JAVASCRIPT)}
         self.failed = [failed for format in ("python", "typescript", "javascript") if (failed := shop.graph.changes.failure_of(format))]
         held, read_anew = shop.said_by_the_graph(), Shop.read_again_from(shop).said_by_the_graph()
@@ -87,6 +87,23 @@ def _refused(shop: Shop, tool: str, path: str, file: str = SCENARIOS, **argument
     except Exception as refusal:  # noqa: BLE001 - the example shows what it says
         return str(refusal)
     return ""
+
+
+with description("a step of a scenario whose code holds a text written far to the left") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        files = dict(FILES)
+        files[PYTHON] = files[PYTHON].replace("            cart.add(tiny_tales())\n", '            cart.add("""\nTiny Tales\n""")\n', 1)
+        files[TYPESCRIPT] = files[TYPESCRIPT].replace("      cart.add(tinyTales());\n", "      cart.add(`\nTiny Tales\n`);\n", 1)
+        self.changed = GivensChanged(("step.remove", f"{ONE_BOOK}/step-2", {}), files=files)
+
+    with after.all:
+        self.made.remove()
+
+    with it("should be taken out whole, the step after it kept"):
+        expect(self.changed.failed).to(be_empty)
+        expect(self.changed.text[PYTHON]).to(contain('            cart = Cart()\n        with then("the Cart total is 5"):\n            assert cart.total == 5\n'))
+        expect(self.changed.text[TYPESCRIPT]).to(contain('      cart = new Cart();\n    });\n    then("the Cart total is 5", () => {\n'))
 
 
 with description("the givens of a Background") as self:
@@ -280,6 +297,26 @@ with description("a Background") as self:
         with it("should keep the comment above the next one"):
             expect(self.changed.text[PYTHON]).to(contain('            shop = stocked_shop()\n        # the Clerk is new\n        with given("a Clerk"):'))
             expect(self.changed.text[TYPESCRIPT]).to(contain('      shop = stockedShop();\n    });\n    // the Clerk is new\n    given("a Clerk"'))
+
+    with context("that lost one before code a person wrote between two givens, its own body holding a text far to the left"):
+        with before.all:
+            files = _with_backgrounds()
+            files[PYTHON] = files[PYTHON].replace("            shop.till.open()\n", '            shop.till.open("""\n        a note\n""")\n        if late:\n            shop.light()\n')
+            files[TYPESCRIPT] = files[TYPESCRIPT].replace("        shop.till.open();\n      });\n", "        shop.till.open(`\n    a note\n`);\n      });\n    if (late) {\n      shop.light();\n    }\n")
+            self.changed = GivensChanged(("step.remove", f"{SHARED}/step-1/step-1", {}), files=files)
+            self.code_taken = self.changed.answer["code_taken"]
+            self.next_answer = GivensChanged(("step.remove", f"{SHARED}/step-1/step-1", {}), ("step.rename", f"{SHARED}/step-2", {"name": "two Clerks"})).answer
+
+        with it("should say nothing of it in the next edit's answer"):
+            expect(self.next_answer["code_taken"]).to(equal(""))
+
+        with it("should show the code it took out in its answer, each story test by its file and lines"):
+            expect(self.code_taken).to(contain(f'{PYTHON}\n13: shop.till.open("""\n14: a note\n15: """)', f"{TYPESCRIPT}\n18: shop.till.open(`\n19: a note\n20: `);"))
+            expect(self.code_taken).not_to(contain("shop.light"))
+
+        with it("should take out its whole body and leave the code between"):
+            expect(self.changed.text[PYTHON]).to(contain('            shop = stocked_shop()\n        if late:\n            shop.light()\n        with given("a Clerk"):'))
+            expect(self.changed.text[TYPESCRIPT]).to(contain('      shop = stockedShop();\n    });\n    if (late) {\n      shop.light();\n    }\n    given("a Clerk"'))
 
     with context("whose edits a story test takes later, its format chosen after they were made"):
         with before.all:

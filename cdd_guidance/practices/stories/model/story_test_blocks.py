@@ -5,7 +5,7 @@ file as it was."""
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable, Iterator
 
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
@@ -112,13 +112,19 @@ class StoryTestBlock(NodeLines):
         lines = self._stripped
         depth = depth_of(lines[start - 1])
         end = decorated_through(lines, start)
-        for number in range(end + 1, len(lines) + 1):
-            line = lines[number - 1]
-            if line.strip() and depth_of(line) <= depth:
+        for number, line, goes_on in self._lines_below(end):
+            if not goes_on and depth_of(line) <= depth:
                 break
-            if line.strip():
-                end = number
+            end = number
         return start, end
+
+    def _lines_below(self, start: int) -> Iterator[tuple[int, str, bool]]:
+        """Each line below start that is not blank, with its number and whether it goes on with a text opened above it
+        (``inside_long_texts``), read from its block's own opening on."""
+        lines = self._stripped[start - 1:]
+        for number, (line, goes_on) in enumerate(zip(lines, inside_long_texts(lines, self._writing.language.line_comment)), start):
+            if number > start and line.strip():
+                yield number, line, goes_on
 
 
 class StoryBlockWithComments(StoryTestBlock):
@@ -149,14 +155,12 @@ class BraceBlock(StoryTestBlock):
         if _CHAINED_CALL.match(opening.strip()):
             return self._chained_span(start, lines)
         depth, end = depth_of(opening), start
-        for number in range(start + 1, len(lines) + 1):
-            line = lines[number - 1].strip()
-            if not line:
-                continue
-            if depth_of(lines[number - 1]) < depth or (depth_of(lines[number - 1]) == depth and not line.startswith(_CLOSING)):
+        for number, line, goes_on in self._lines_below(start):
+            at = depth_of(line)
+            if not goes_on and (at < depth or (at == depth and not line.strip().startswith(_CLOSING))):
                 break
             end = number
-            if depth_of(lines[number - 1]) == depth and line.endswith(";"):
+            if not goes_on and at == depth and line.strip().endswith(";"):
                 break
         return start, end
 
@@ -164,11 +168,10 @@ class BraceBlock(StoryTestBlock):
         """A chained call's lines: from the line that opens it, or the closing line above when it opens a line of its
         own, down to the line at its depth that closes its callback."""
         depth, end = depth_of(lines[start - 1]), start
-        for number in range(start + 1, len(lines) + 1):
-            if lines[number - 1].strip():
-                end = number
-                if depth_of(lines[number - 1]) <= depth and lines[number - 1].strip().startswith("}"):
-                    break
+        for number, line, goes_on in self._lines_below(start):
+            end = number
+            if not goes_on and depth_of(line) <= depth and line.strip().startswith("}"):
+                break
         above = next((number for number in range(start - 1, 0, -1) if lines[number - 1].strip()), start)
         return (above if lines[start - 1].strip().startswith(".") else start), end
 
@@ -193,6 +196,13 @@ class BraceBlockWithComments(BraceBlock):
 
 # A line that opens a step chained onto the one before it: `.and(`, `.but(`, or the closing `})` of the step before.
 _CHAINED_CALL = re.compile(r"^(?:\}\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
+# What the next thing on a line is that may open a text of several lines, its mark named: a comment and a text closed on
+# the line open none, whatever marks they hold.
+_CLOSED_TEXTS = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
+_LONG_TEXT_OPENS = {
+    "#": re.compile(rf"""#.*|(?P<mark>\"{{3}}|'{{3}})|{_CLOSED_TEXTS}"""),
+    "//": re.compile(rf"""//.*|/\*.*?\*/|(?P<mark>`)|{_CLOSED_TEXTS}"""),
+}
 # How a line that closes a callback, or chains onto one, begins.
 _CLOSING = ("}", ")", ".")
 
@@ -205,6 +215,28 @@ def decorated_through(lines: list[str], start: int) -> int:
     while number < len(lines) and lines[number - 1].strip().startswith("@"):
         number += 1
     return number if number > start else start
+
+
+def inside_long_texts(lines: Iterable[str], comment_mark: str) -> Iterator[bool]:
+    """Whether each of lines, in order, goes on with a text opened on a line above it, such as a page a story test
+    writes between triple quotes, or between backticks where comment_mark is a brace language's: how far in it stands
+    says nothing of the block it is in."""
+    opens = _LONG_TEXT_OPENS["#" if comment_mark == "#" else "//"]
+    opened = ""
+    for line in lines:
+        yield bool(opened)
+        at = 0
+        while at < len(line):
+            if opened:
+                closed = re.compile(rf"(?:\\.|(?!{opened})[^\\])*{opened}").match(line, at)
+                if closed is None:
+                    break
+                opened, at = "", closed.end()
+                continue
+            found = opens.search(line, at)
+            if found is None:
+                break
+            opened, at = found.group("mark") or "", found.end()
 
 
 def depth_of(line: str) -> int:
