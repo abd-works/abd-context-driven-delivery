@@ -123,10 +123,12 @@ function lastCharacterOf(editor: CalloutEditor, line: number): number | undefine
 
 function markOf(callouts: SourceCallout[], line: number, isOpen: boolean): monaco.IModelDeltaDecoration {
   const named = callouts.map((callout) => callout.title).join(', ');
-  // The label sits after the line's last character: Monaco keeps a column past it at the line's end.
+  // The label sits after the line's last character: Monaco keeps a column past it at the line's end. The range
+  // holds no text, and Monaco leaves out what such a range adds unless it is told to show it collapsed.
   return {
     range: { startLineNumber: line, startColumn: LINE_END, endLineNumber: line, endColumn: LINE_END },
     options: {
+      showIfCollapsed: true,
       glyphMarginClassName: `${CALLOUT_MARK}${isOpen ? ' callout-mark-open' : ''}`,
       glyphMarginHoverMessage: { value: callouts.map(calloutPlace).join('\n\n') },
       after: isOpen ? undefined : { content: ` ▸ ${named}`, inlineClassName: CALLOUT_LABEL },
