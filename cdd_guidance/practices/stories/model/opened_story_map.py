@@ -1250,12 +1250,15 @@ class OpenedStoryMap(OpenedSections):
 
     def _save_example_removed(self, example: StoryNode, node: Node) -> StoryMap:
         """Take the row example is written on out of its Examples table in this scenarios file (*ExampleNodeLines*), and
-        have the knowledge graph drop its node (*MovedInGraph* ``removed``)."""
+        have the knowledge graph drop its node (*MovedInGraph* ``removed``); a row its table names by its place leaves
+        each row after it the name of the place before, which the section that holds the table is read again for."""
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleNodeLines
 
         texts, file = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root, node.source.file).resolve()
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, lambda in_graph: in_graph.removed(example.read_path), (file, lambda: ExampleNodeLines(node, texts).take_out() is None)))
+        numbered, holder = example.named_by_its_place, example.scope.read_path
+        take = lambda in_graph: in_graph.removed(example.read_path) and (not numbered or in_graph.section_read_again(holder, self._practice))  # noqa: E731 - the one removal
+        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, take, (file, lambda: ExampleNodeLines(node, texts).take_out() is None)))
 
     def _save_removed_from_map(self, removed: StoryNode, nodes: list[Node]) -> StoryMap:
         """Take out the lines removed and every node under it are written on in the story map, and each removed story's
