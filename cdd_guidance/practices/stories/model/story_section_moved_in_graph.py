@@ -13,7 +13,7 @@ from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, S
 from cdd_guidance.practices.stories.model.said_otherwise import SAID_OTHERWISE_FACT
 
 if TYPE_CHECKING:
-    from harness.graph.code_body import CodeBody
+    from cdd_guidance.practices.source_code import CodeBody
     from harness.graph.graph import Node, PracticeNodes
     from harness.guidance.guidance import PracticeGuidance
 
