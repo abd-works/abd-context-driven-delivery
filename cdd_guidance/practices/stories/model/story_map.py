@@ -47,6 +47,7 @@ from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
 from .story_copies import StoryCopies
 from .story_map_files import source_at
+from .outline_runs import OutlineRuns
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
@@ -77,6 +78,8 @@ NOTE_FACT = "note"
 SHARED_BACKGROUND = "background"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
+# The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
+_RUN = "run"
 # The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
 _TEST_LINE = "Test:"
 _TEST_FILE = re.compile(r"[\w./\\-]+\.\w+")
@@ -1078,15 +1081,38 @@ class Example(StoryNode):
         """A drawing of a story map draws no example, so an example's edit has nothing to write there."""
         return True
 
+    def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
+        """What a story test calls the scenario that runs this row of an outline alone before the edit changes its cells
+        or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example."""
+        return {_RUN: OutlineRuns.called(self)} if self.outline_row and self.scope.is_outline else {}
+
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the examples of the scenario that holds this example over the comment lines its block carries them on
         in each story test of format, the scenario rendered through the format's adapter (``rendered_in_code``);
-        whether every block carries them so. A scenario no story test writes has nothing to write; an example a story
-        or an epic shares is not written yet, and fails loudly."""
+        whether every block carries them so; and, where a story test writes each row of an outline as a scenario of its
+        own, call this row's by its cells now, or take it out (*OutlineRuns*). A scenario no story test writes has
+        nothing to write; an example a story or an epic shares is not written yet, and fails loudly."""
         scope = self.scope
         if not isinstance(scope, Scenario):
             return False
-        return scope.examples_written_in_code(format)
+        written = scope.examples_written_in_code(format)
+        run = change.named_before.get(_RUN)
+        if run and change.operation == "remove":
+            return scope.runs_in(format).taken_out(run, change) and written
+        if run and change.operation in ("edit_field", "rename"):
+            scope.runs_in(format).renamed(run, OutlineRuns.called(self))
+        return written
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change, the removal of an example, in format, as graph replays its log: in a story test, on the comment
+        lines that carry the rows left of its outline, and with the scenario that ran it taken out, as the removal is
+        written at once (``code_edit_written``); in any other format as every node writes a removal."""
+        if not Format(format).is_code or change.written_at.cards.get(format) or _RUN not in change.named_before:
+            return super().removal_replayed_in(graph, change, format, call)
+        outline = Scenario.load(change.file, change.node_path.rpartition("/")[0], call=call)
+        written = outline.examples_written_in_code(format)
+        return outline.runs_in(format).taken_out(change.named_before[_RUN], change) and written
 
 
 class Examples(dict):
@@ -2150,7 +2176,7 @@ class Scenario(Grounded):
         if change.operation == "make_outline":
             return not self._own_rows() or self.examples_written_in_code(format)
         if change.operation in ("new_example", "make_plain"):
-            return self.examples_written_in_code(format)
+            return self.examples_written_in_code(format) and self.parent.runs_lacking_put_in_code(self, format)
         if change.operation == "new_background":
             return self.background_written_in_code(format, change)
         if change.operation == "edit_field":
@@ -2184,11 +2210,14 @@ class Scenario(Grounded):
         files = self.test_files
         return bool(files) and not any(file.endswith(Format(format).extension) for file in files)
 
+    def runs_in(self, format: str) -> OutlineRuns:
+        """The scenarios the story tests of format write each row of its Examples table as, for an outline."""
+        return OutlineRuns(self.persisted_on, self._practice_key, format, self.read_path.rpartition("/")[0])
+
     def without_steps(self) -> "Scenario":
         """This scenario, at its path, with none of its steps: what a story test writes for it before its steps are put
         in one by one."""
         shell = self.clone()
-        shell.read_path = self.read_path
         shell.steps = []
         return shell
 
@@ -2754,14 +2783,34 @@ class Story(Grounded):
             path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
             return self._scenario_written_in_code(format, self._scenario_added_at(path, change))
         if change.operation == "write_missing_scenarios":
-            missing = [scenario for scenario in self.scenarios if not scenario.tested_apart_from(format)]
-            return all([self._scenario_written_in_code(format, scenario) for scenario in missing])
+            return all([self._missing_put_in_code(format, scenario) for scenario in self.scenarios if not scenario.tested_apart_from(format)])
         return super().code_edit_written(format, change)
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
         """The story's path before a move before a story of another epic, which moves its own folder; none for any other
         change. A move among its siblings keeps its path, and moves nothing."""
         return change.node_path if change.operation == "move_before" else None
+
+    def _missing_put_in_code(self, format: str, scenario: "Scenario") -> bool:
+        """Put what the story tests of format lack of scenario in them: the scenario of each row of an outline whose
+        other rows they write so (``runs_lacking_put_in_code``), else the scenario itself."""
+        if scenario.runs_in(format).of(scenario.name):
+            return self.runs_lacking_put_in_code(scenario, format)
+        return self._scenario_written_in_code(format, scenario)
+
+    def runs_lacking_put_in_code(self, outline: "Scenario", format: str) -> bool:
+        """Put in each story test of format that writes the story a scenario for each row of outline that none runs,
+        where others of its rows are written so (*OutlineRuns* ``lacking``), and read the story tests again, since no
+        scenarios file holds those scenarios; whether each was put. A shared story file, which writes no block of the
+        story, has no place for one."""
+        opened, runs = self.story_map.opened, outline.runs_in(format)
+        lacking = runs.lacking(outline)
+        if not lacking:
+            return True
+        places = opened.code_places_of(self.read_path, format)
+        put = [self.put_in_code(holder, at, "scenario_put", {"scenario": run}, run) for run in map(runs.scenario_of, lacking) for holder, at in places]
+        opened.story_tests_read_again({at.file for _, at in places})
+        return bool(put) and all(put)
 
     def _scenario_written_in_code(self, format: str, added: "Scenario") -> bool:
         """Put added, a scenario of the story, in after the block of the story's last scenario at each place a story

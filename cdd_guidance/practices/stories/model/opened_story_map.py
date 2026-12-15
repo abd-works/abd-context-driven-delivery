@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, NamedTuple, NoReturn
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
@@ -570,6 +570,11 @@ class OpenedStoryMap(OpenedSections):
         self.text_left = " ".join(said for said in kept if said)
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
         return self._made_from_graph() if self.text_left else self._shown_as_held()
+
+    def story_tests_read_again(self, files: Iterable[str]) -> None:
+        """Have the knowledge graph read files, story tests named from the source root, again, once an edit wrote them."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        self._session.session_graph.read_again([root / file for file in sorted(files)])
 
     def missing_scenarios_told(self, story: StoryNode) -> StoryMap:
         """The map as the graph holds it, ``scenarios_left`` naming each scenario of story its story tests are not to

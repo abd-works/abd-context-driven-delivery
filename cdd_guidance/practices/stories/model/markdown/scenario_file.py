@@ -12,7 +12,7 @@ import os
 
 import re
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Sequence
 
 from harness.graph.file_lines import long_path
 
@@ -75,6 +75,25 @@ def ends_story_notes(raw: str) -> bool:
         return True
     heading = HEADING_PATTERN.match(raw)
     return kind == "heading" and heading is not None and strip_markup(heading.group(2)).lower() == _BEHAVIORS
+
+
+def examples_end(lines: Sequence[str], start: int, end: int) -> int:
+    """The last line of the scenario whose heading is line start and whose section ends on line end, both counted from 1:
+    the last line of the Examples headings that follow it at its own level, with the tables under them, which are the
+    scenario's own though its heading's section ends above them (``_section_heading``); end when none follow."""
+    own = _heading_level(lines[start - 1])
+    while True:
+        heading = next((at for at in range(end, len(lines)) if lines[at].strip()), None)
+        if heading is None or heading_of(lines[heading])[0] != "examples" or _heading_level(lines[heading]) != own:
+            return end
+        after = next((at for at in range(heading + 1, len(lines)) if 0 < _heading_level(lines[at]) <= own), len(lines))
+        end = max(at + 1 for at in range(heading, after) if lines[at].strip())
+
+
+def _heading_level(line: str) -> int:
+    """How many marks open a heading line; none for a line that is no heading."""
+    heading = HEADING_PATTERN.match(line)
+    return len(heading.group(1)) if heading else 0
 
 
 def _inferred_story_name(lines: List[str], path: Path) -> str:

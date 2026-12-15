@@ -14,6 +14,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Callable, Iterator, NamedTuple, Optional
 from pathlib import Path, PurePosixPath
 
+from harness.graph.file_lines import FileLines
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.graph import Node, Source, as_code_writes
 from harness.graph.location import Location
@@ -580,6 +581,8 @@ class StoryRecording:
             node.source.align_to_label(node.name)
         elif node.type in {"Scenario", "Story", "Background"}:
             node.source.widen_to_call_close()
+            if node.type == "Scenario" and PurePosixPath(node.source.file or "").suffix.lower() == ".md":
+                self._widen_to_examples(node)
         elif node.type == "Example" and PurePosixPath(node.source.file or "").suffix.lower() == ".md":
             node.source.align_to_table_row(node.name)
         elif node.type == "Example" and story_object.declaration is not None:
@@ -588,6 +591,16 @@ class StoryRecording:
             declared_in = self._declaring_file(node.source.file or "", node.name)
             if declared_in is not None:
                 node.source.align_to_example_export(node.name, declared_in)
+
+    def _widen_to_examples(self, scenario: Node) -> None:
+        """Have scenario, read from a scenarios file, run on through the Examples tables that follow it under a heading
+        at its own level (``examples_end``), so an edit of it, its removal and its move take them with it."""
+        # The markdown of a story map imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.scenario_file import examples_end
+
+        lines = FileLines(Path(self._in_graph.source_root, scenario.source.file)).lines
+        if 0 < scenario.source.start_line <= len(lines):
+            scenario.source.end_line = examples_end(lines, scenario.source.start_line, scenario.source.end_line)
 
     def written_again(self, node: Node, again: "StoryNode", file: str) -> None:
         """Record that node, read from markdown, is written again in code as again, in the story test file

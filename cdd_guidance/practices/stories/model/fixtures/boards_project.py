@@ -20,6 +20,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
+    "cdd_guidance.practices.stories.model.story_map:Example",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
