@@ -1614,13 +1614,14 @@ class GraphReads:
 
     def _changed_since_held(self) -> list[str] | None:
         """The files changed, added or gone since this graph read them, each by its path from the project; none when the
-        whole has to be read again, since no graph of it is held or saved, or too many changed."""
+        whole has to be read again, since no graph of it is held or saved. However many they are, reading those that bear on
+        the files a check names is quicker than reading the whole, which a server does while every call beside it waits."""
         self._choose_every_practice(Path(self._graph.scope.folder))
         sources = GraphSources(self._graph)
         if self._stale_because is not None or self._hold_manifest(sources.key) is not None:
             return None
         check = self._graph.manifest.check(sources.key, sources.files)
-        return None if check.rebuilt is not None else sorted(check.files.files_to_read)
+        return None if check.files is None else sorted(check.files.files_to_read)
 
     def files_at(self, paths: list[str], changed: list[str] = []) -> list[Path]:
         """The files the graph has read at paths, each a file or a folder, with those of changed, files it has yet to read."""
