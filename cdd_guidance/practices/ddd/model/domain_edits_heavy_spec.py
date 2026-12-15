@@ -11,10 +11,15 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DomainOnGraph
 
 
-def made(path: str, tool: str, arguments: tuple[Any, ...], writes: tuple[str, ...] = (), writes_no_more: tuple[str, ...] = ()) -> None:
-    """Make one edit of the bookshop, tool on the node at path with arguments, and check that the document then writes
-    each of writes and none of writes_no_more, and that the graph holds what a read of it gives."""
-    shop = DomainOnGraph()
+# The bookshop whose Order aggregate holds two roots, Order and Payment, as a document can before the rule is kept.
+_TWO_ROOTS = BOOKSHOP.replace("#### Payment <<Entity>>", "#### Payment <<Aggregate Root>> <<Entity>>")
+
+
+def made(path: str, tool: str, arguments: tuple[Any, ...], writes: tuple[str, ...] = (), writes_no_more: tuple[str, ...] = (), text: str = BOOKSHOP) -> None:
+    """Make one edit of the bookshop, its domain model written as text, tool on the node at path with arguments, and
+    check that the document then writes each of writes and none of writes_no_more, and that the graph holds what a read
+    of it gives."""
+    shop = DomainOnGraph(text=text)
     try:
         shop.edited(path, tool, *arguments)
         for written in writes:
@@ -151,6 +156,13 @@ with description("the edits of a domain model") as self:
 
         with it("should gather its members by the concepts they serve, as any class does"):
             made("ordering/order/order", "new_concept", ("Payment", ["ordering/order/order/payment"], "Order"), ("// Order\n+ orderId: OrderId\n", "// Payment\n+ << association >> payment: Payment\n"))
+
+    with context("of an aggregate that holds two roots"):
+        with it("should keep the root it names and make the other an entity"):
+            made("ordering/order", "change_root", ("ordering/order/payment",), ("#### Payment <<Aggregate Root>> <<Entity>>\n", "#### Order <<Entity>>\n"), ("#### Order <<Aggregate Root>>",), text=_TWO_ROOTS)
+
+        with it("should have its repository keep the root it names, called after it"):
+            made("ordering/order", "change_root", ("ordering/order/payment",), ("#### PaymentRepository <<Repository>>\n", "+ load(paymentId: PaymentId): Payment\n"), ("OrderRepository",), text=_TWO_ROOTS)
 
     with context("that would break a rule of the aggregate"):
         with it("should refuse a second root, naming the one there and the tool that changes it"):

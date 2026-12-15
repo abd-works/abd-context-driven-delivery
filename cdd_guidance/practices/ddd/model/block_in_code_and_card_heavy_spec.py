@@ -22,6 +22,7 @@ _TOOLSETS = (
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
 )
 _ORDER, _LINE = "ordering/order/order", "ordering/order/order-line"
+_AGGREGATE_FOLDER = "ordering/order"
 
 
 class _Bookshop:
@@ -98,6 +99,16 @@ with description("a building block code declares and the domain model draws"):
         with it("should have a block added beside it drawn after its card"):
             for shop in edited_from_each("domain-class.new_class_after", _ORDER, name="Parcel", stereotypes=["Entity"], description="What is sent."):
                 expect(shop.text(DOCUMENT)).to(contain("#### Parcel <<Entity>>\n\nWhat is sent."))
+                expect(shop.drift()).to(be_empty)
+
+        with it("should make another entity its aggregate's root in both files, the old root kept as an entity"):
+            # The aggregate is named by its card in the domain model, and in code by the folder that holds its classes.
+            for named_by in (CODE, DOCUMENT):
+                shop = _Bookshop().edited("domain-class.set_stereotypes", named_by, _LINE, stereotypes=["Entity"])
+                shop.edited("aggregate.change_root", _AGGREGATE_FOLDER if named_by == CODE else DOCUMENT, "ordering/order", entity=_LINE)
+                expect(shop.text(DOCUMENT)).to(contain("#### OrderLine <<Aggregate Root>> <<Entity>>", "#### Order <<Entity>>", "#### OrderLineRepository <<Repository>>"))
+                expect(shop.text(CODE)).to(contain("@aggregate_root\n@entity\nclass OrderLine:"))
+                expect(shop.text(CODE)).not_to(contain("@aggregate_root\n@entity\nclass Order:"))
                 expect(shop.drift()).to(be_empty)
 
     with context("with a member added on its card"):

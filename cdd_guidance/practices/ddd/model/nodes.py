@@ -387,26 +387,32 @@ class Aggregate(SectionNode, Module):
     @mcp
     @agent_tool
     def change_root(self, entity: str) -> Aggregate:
-        """Make the entity at the path entity, one this aggregate holds, its root, the one way into it, and the root it
-        has until now an entity inside it, on their cards and in their code; answer the aggregate. Its repository keeps
-        the new root, and one called after the old root is called after the new. A path that is no entity of this
-        aggregate is refused before any line is written (*AggregateRuleBroken*)."""
-        practice, parts, held = self._graph_node.practice, AggregateParts(self._graph_node), self.persisted_on.edges.direct_children(self._graph_node)
+        """Make the entity at the path entity, one this aggregate holds, its root, the one way into it, and every root it
+        has until now an entity inside it, on their cards and in their code; answer the aggregate. Naming one of two
+        roots an aggregate holds keeps that one and makes the other an entity. Its repository keeps the new root, and one
+        called after the old root is called after the new. A path that is no entity or root of this aggregate is refused
+        before any line is written (*AggregateRuleBroken*)."""
+        parts, held = AggregateParts(self._graph_node), self.persisted_on.edges.direct_children(self._graph_node)
         becoming = next((each for each in held if each.path == LinkText(entity).path), None)
-        root, repository = parts.root, parts.repository
-        if becoming is not None and becoming is root:
+        roots = [each for each in held if each.type == "EntityRoot"]
+        if becoming is not None and roots == [becoming]:
             return self
-        if becoming is None or becoming.type != "Entity":
+        if becoming is None or becoming.type not in ("Entity", "EntityRoot"):
             raise AggregateRuleBroken("change_root", f"{entity!r} is no entity of {self.graph_path}; add it with aggregate.new_entity, or make a value object an entity with domain-class.set_stereotypes")
-        was, now = root.path if root is not None else "", becoming.path
-        for path, is_root in ((was, False), (now, True)):
-            if path:
-                block = self._block_at(path)
-                block._marked(root_marks(block.stereotypes_held, is_root))
-        if was and repository is not None:
-            self._block_at(repository.path).relink("accesses", was, now)
-            if repository.name == f"{root.name}Repository":
-                self._block_at(repository.path).rename(f"{becoming.name}Repository")
+        leaving, now, repository = [each for each in roots if each is not becoming], becoming.path, parts.repository
+        kept = [edge.child for edge in self._graph_node.practice.reading.in_graph.edge_index.from_parent("accesses", repository)] if repository is not None else []
+        was = next((each for each in leaving if each in kept), leaving[0] if leaving else None)
+        relinks = repository is not None and was is not None and becoming not in kept
+        was_path, named_after_was = (was.path, repository.name == f"{was.name}Repository") if repository is not None and was is not None else ("", False)
+        repository_path, becoming_name = repository.path if repository is not None else "", becoming.name
+        marks = [(each.path, False) for each in leaving] + [(now, True)]
+        for path, is_root in marks:
+            block = self._block_at(path)
+            block._marked(root_marks(block.stereotypes_held, is_root))
+        if relinks:
+            self._block_at(repository_path).relink("accesses", was_path, now)
+        if named_after_was:
+            self._block_at(repository_path).rename(f"{becoming_name}Repository")
         return self
 
     def _block_at(self, path: str) -> DomainClass:
