@@ -28,6 +28,8 @@ _FILTERS = [
     {},
     {"paths": ["shop/price.py"]},
     {"paths": ["shop/cart.py"], "formats": ["code"]},
+    {"formats": ["code"]},
+    {"formats": ["markdown"]},
     {"violations": True},
     {"violations": True, "rules": [_BROKEN_RULE]},
     {"relationships": ["invokes"]},

@@ -180,7 +180,7 @@ class UncheckedFiles:
         return {named for file in files if file.is_file() and self._is_reached(named := self._named(file))}
 
     def _is_reached(self, named: str) -> bool:
-        return not self._wanted.paths or self._wanted.lists(named)
+        return self._wanted.reaches(named)
 
     def _named(self, file: Path) -> str:
         """file named from the graph's folder, as the filter's paths are; whole when it is outside it."""
