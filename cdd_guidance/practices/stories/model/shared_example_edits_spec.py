@@ -4,7 +4,7 @@ example: its cells and its name, the class its table is the examples of, and the
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import COPIES, FILES, JAVASCRIPT, PYTHON, SCENARIOS, TYPESCRIPT, Shop
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import COPIES, FILES, JAVASCRIPT, MODEL, PYTHON, SCENARIOS, TYPESCRIPT, Shop
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY = COPIES.rpartition("/")[0]
@@ -134,15 +134,31 @@ with description("the class an example demonstrates") as self:
             expect(self.edited.wrong).to(be_empty)
             expect(self.edited.said(("| example | copies |", f"| [example]({CART}) | copies |"))).to(equal(True))
 
-    with context("led elsewhere, then linked no more"):
+    with context("led elsewhere"):
         with before.all:
             linked = _scenarios(("#### books\n", f"#### The [books]({BOOK}) sold\n"))
             self.led = Edited(("example.relink", TALES, {"relation": "demonstrates", "old": BOOK_CLASS, "new": CART_CLASS}), files=linked)
-            self.gone = Edited(("example.unlink", TALES, {"relation": "demonstrates", "target": BOOK_CLASS}), files=linked)
 
         with it("should change that link alone"):
-            expect([*self.led.wrong, *self.gone.wrong]).to(be_empty)
+            expect(self.led.wrong).to(be_empty)
             expect(self.led.said((BOOK, CART))).to(equal(True))
+
+    with context("linked no more, in an area a model is written for"):
+        with before.all:
+            linked = _scenarios(("#### books\n", f"#### The [books]({BOOK}) sold\n"))
+            self.gone = Edited(("example.unlink", TALES, {"relation": "demonstrates", "target": BOOK_CLASS}), files=linked)
+
+        with it("should be refused, since each example there shows a class, naming the edit that leads it elsewhere"):
+            expect(self.gone.refused[0]).to(contain("example.relink"))
+            expect(self.gone.changed).to(be_empty)
+
+    with context("linked no more, in an area no model is written for"):
+        with before.all:
+            linked = _scenarios(("#### books\n", f"#### The [books]({BOOK}) sold\n"))
+            self.gone = Edited(("example.unlink", TALES, {"relation": "demonstrates", "target": BOOK}), files={**linked, MODEL: "# Domain Model\n"})
+
+        with it("should take that link out alone"):
+            expect(self.gone.wrong).to(be_empty)
             expect(self.gone.said((f"[books]({BOOK})", "books"))).to(equal(True))
 
     with context("linked a second time, to another class"):

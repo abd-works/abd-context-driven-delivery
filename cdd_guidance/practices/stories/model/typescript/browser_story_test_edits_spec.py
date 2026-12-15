@@ -100,12 +100,16 @@ class BrowserTestEdit:
         for synch in (lambda: None, self._project.synch, self._project.synch):
             synch()
             self.lines.append(self._changed())
-            self.texts.append(self._project.text_of(TEST))
+            self.texts.append(self._test_text())
             self.waits_at_synch.append(self._project.failure_of("typescript"))
 
     def _changed(self) -> list[str]:
         """Each line of the test the edit wrote anew."""
-        return lines_written(self._project.text_of(TEST), self._read)
+        return lines_written(self._test_text(), self._read)
+
+    def _test_text(self) -> str:
+        """What the test says where it is now: a story's rename takes it to the folder of the story's new name."""
+        return next(text for file, text in self._project.sources.items() if file.endswith(Path(TEST).name))
 
 
 def three_times(*lines: str) -> list[list[str]]:

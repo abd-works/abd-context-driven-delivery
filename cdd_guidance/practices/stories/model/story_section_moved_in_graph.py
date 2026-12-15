@@ -44,13 +44,14 @@ class WrittenElsewhere:
             places = {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] != self._left}
             # A second story test of a format that writes the node too, beside the one place kept for each format.
             again = [place for place in node.data.get(_HEADED_IN_FACT) or [] if place[0] != self._left]
-            held = found.setdefault(node.path, {}) if places or again else {}
+            said_otherwise = node.data.get(SAID_OTHERWISE_FACT)
+            held = found.setdefault(node.path, {}) if places or again or said_otherwise else {}
             if places:
                 held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
             if again:
                 held[_HEADED_IN_FACT] = again
-            if node.data.get(SAID_OTHERWISE_FACT) and (places or again):
-                held[SAID_OTHERWISE_FACT] = node.data[SAID_OTHERWISE_FACT]
+            if said_otherwise:
+                held[SAID_OTHERWISE_FACT] = said_otherwise
             if held and not (code := code_of(node)).is_empty:
                 self._code[node.path] = code
             pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._left)

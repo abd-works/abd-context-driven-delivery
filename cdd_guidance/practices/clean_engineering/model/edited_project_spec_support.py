@@ -22,7 +22,7 @@ from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 _MODEL_TOOLS = "cdd_guidance.practices.clean_engineering.model.base_class_model"
-_TOOLSETS = (f"{_MODEL_TOOLS}:OoadClass", f"{_MODEL_TOOLS}:Module", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
+_TOOLSETS = (f"{_MODEL_TOOLS}:OoadClass", f"{_MODEL_TOOLS}:Module", "cdd_guidance.practices.clean_engineering.model.package:Package", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 _CLEAN_ENGINEERING = "clean_engineering"
 # What a node of the graph says that a file writes.
 _WRITTEN = ("held_fields", "stereotypes", "bases", "card_purpose", "card_line", "card_notes", "return_type", "value_type", "type_hint", "body_fingerprint")

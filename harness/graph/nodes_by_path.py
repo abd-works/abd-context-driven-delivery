@@ -93,7 +93,7 @@ class NodesByPath:
         found: dict[str, list[Node]] = {}
         self._changed = {}
         gathered = 0
-        for node in self._in_graph.nodes():
+        for node in (*self._in_graph.nodes(), *self._in_graph.named_only()):
             if node.type != FILE_NODE_TYPE:
                 found.setdefault(node.path, []).append(node)
                 gathered += 1

@@ -99,7 +99,7 @@ class ModuleMove:
 
     def _refused_by_place(self) -> None:
         if self._folder.holds(self.to):
-            raise self._refusal("that is the place it has" if self.to == self._left else "that is inside the module itself")
+            raise self._refusal("that is the place it has" if self.to == self._left else "that is inside itself")
         place = self._root / self.to
         if long_path(place).exists():
             raise self._refusal(f"{self.to} is there already")

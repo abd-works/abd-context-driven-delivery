@@ -24,19 +24,19 @@ class DocumentsRead:
         if not long_path(file).is_file():
             self._written_at.pop(relative, None)
             return
-        self._written_at[relative] = _written_at(file)
+        self._written_at[relative] = written_at(file)
 
     def is_written_since(self, relative: str, file: Path) -> bool:
         """Whether file, named relative from the reading's root, was written since the reading read it; a file that is
         gone was not, so the model read from it stays until a read leaves it out."""
-        return long_path(file).is_file() and _written_at(file) != self._written_at.get(relative)
+        return long_path(file).is_file() and written_at(file) != self._written_at.get(relative)
 
     def forget(self) -> None:
         """Forget every document: the reading reads them all again."""
         self._written_at = {}
 
 
-def _written_at(file: Path) -> tuple[int, int, int]:
+def written_at(file: Path) -> tuple[int, int, int]:
     """When file was last written, its size, and the text it waits to be written with (``mark_waiting``): a change to any
     says it was written again."""
     stat = long_path(file).stat()

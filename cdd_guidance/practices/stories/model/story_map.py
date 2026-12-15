@@ -25,7 +25,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
-from harness.graph.node_links import LinkText, RelationNotEditable, WrittenLinks
+from harness.graph.node_links import JoinedLinks, LinkEdit, LinkText
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -36,7 +36,7 @@ from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, map_files_beside, story_path_in
-from cdd_guidance.practices.stories.model.term_links import term_targets
+from cdd_guidance.practices.stories.model.term_links import ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .estimate_line import as_estimate
@@ -57,7 +57,7 @@ from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
 from .background_in_code import BackgroundInCode
 from .givens_not_run import GivensNotRun
-from .said_otherwise import SaidOtherwise, StepInCode, is_said
+from .said_otherwise import OTHER_STEPS_FACT, SaidOtherwise, StepInCode, is_another_step, is_said
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import lines_with_code
 from .story_test_left import StoryTestLeft
@@ -538,32 +538,33 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Another is
-        refused (*RelationNotEditable*), as each edit of a link is, saying what writes it."""
-        self._refuse_relation(relation)
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Each edit of a
+        link is checked first, as every practice's is (*LinkEdit* ``checked``)."""
+        self._link_checked(relation, "", target)
         self._link_saved(relation, "", target)
         return self.now()
 
     def unlinked(self, relation: str, target: str) -> "StoryNode":
         """Take the link of relation to target off this node; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, target, "")
         self._link_saved(relation, target, "")
         return self.now()
 
     def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
         """Link this node by relation to new in the place of old; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, old, new)
         self._link_saved(relation, old, new)
         return self.now()
 
-    def _refuse_relation(self, relation: str) -> None:
-        if relation not in self.editable_links:
-            raise RelationNotEditable(self, relation)
+    def _link_checked(self, relation: str, taken_out: str, put_in: str) -> None:
+        """Refuse the edit of relation that takes taken_out out and puts put_in in, either of them empty, where the
+        knowledge graph's node of this one cannot have it (*LinkEdit* ``checked``)."""
+        LinkEdit(type(self).named(self.name).standing_on(self.story_map.opened.node_in_graph(self)), relation, taken_out, put_in).checked()
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
         refused for a kind that says not how."""
-        raise StoryMapEditRefused(self, "link", f"a {self.semantic_type()} writes no {relation} link")
+        raise NotImplementedError(f"a {self.semantic_type()} declares {relation} as a link and says not how it is written")
 
     def now(self) -> "StoryNode":
         """This node as the knowledge graph holds it once an edit of it was saved, on its story map shown again."""
@@ -1087,6 +1088,14 @@ class CodeHeld(StoryNode, CodeReadWith):
 FIXTURE_FACT = "fixture"
 
 
+class CellLinks(JoinedLinks):
+    """*CellLinks* are the links the cells of an example's row write to other examples. A link to the example itself
+    relates it to nothing, so none is written."""
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        return super().refused(node, path) or ("it is this example itself" if path == node._graph_node.path else "")
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Example(StoryNode):
@@ -1104,7 +1113,7 @@ class Example(StoryNode):
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
-    editable_links = {"demonstrates": WrittenLinks("demonstrates", "heading_links", "demonstratedThrough"), "refersTo": WrittenLinks("refersTo", "example_links")}
+    editable_links = {"demonstrates": ModelLinks("demonstrates", ""), "refersTo": CellLinks("refersTo", "")}
     tool_details = {
         "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
                 "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
@@ -1275,10 +1284,7 @@ class Example(StoryNode):
             led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
             opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
             return
-        named = opened.example_at(into.path) if put_in else None
-        if put_in and (named is None or into.path == self.read_path):
-            raise StoryMapEditRefused(self, "link", f"{into.path} is this example itself" if named is not None else f"no example is at {into.path}")
-        words = into.words or (named.name if named is not None and not taken_out else "")
+        words = into.words or (opened.example_at(into.path).name if put_in and not taken_out else "")
         opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
     @mcp
@@ -1514,7 +1520,7 @@ class Increment(StoryNode):
     _semantic_type_name = "Increment"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
-    editable_links = {"retires": WrittenLinks("retires", "retires")}
+    editable_links = {"retires": JoinedLinks("retires", "")}
     facts_not_edited = {
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
@@ -1619,8 +1625,6 @@ class Increment(StoryNode):
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         out, into = (self.story_map.part_with(LinkText(written).path) if written else None for written in (taken_out, put_in))
-        if out is not None and not any(each is out for each in self.retires):
-            raise StoryMapEditRefused(self, "unlink", f"it does not retire {out.name}")
         kept = [into if each is out else each for each in self.retires if each is not out or into is not None]
         self.retires = [*kept, *([into] if into is not None and not any(each is into for each in kept) else [])]
         self.story_map.opened.save_retires(self, out, into)
@@ -1667,7 +1671,7 @@ class Step(CodeHeld):
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
     }
-    editable_links = {"names": WrittenLinks("names", "linked_terms")}
+    editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
         "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document.",
     }
@@ -2753,6 +2757,8 @@ class Scenario(Grounded):
         self.code_file = ""
         # The scenario as each other story test writes it, such as one in another language, each with its file.
         self.other_code: List[Tuple["Scenario", str]] = []
+        # What each step says whose line in a story test says another step, by the story test.
+        self.other_steps: Dict[str, List[str]] = {}
 
     def _copy_fields(self, original: "Scenario", copy_part: CopyPart) -> None:
         self.sequential_order, self.is_outline, self.note = original.sequential_order, original.is_outline, original.note
@@ -2760,6 +2766,7 @@ class Scenario(Grounded):
         self.evidence, self.source = list(original.evidence), original.source
         self.code_written, self.code_file = original.code_written, original.code_file
         self.other_code = list(original.other_code)
+        self.other_steps = {file: list(steps) for file, steps in original.other_steps.items()}
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.steps = [copy_part(step, type(self).step_class) for step in original.steps]
         self.examples = original.examples.clone(self)
@@ -3256,7 +3263,8 @@ class Scenario(Grounded):
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
         gives the step of this one it is paired with (``_paired_steps``) its body and, when this one writes no
         realization, its realization, a step paired by its kind alone with one that says other words keeping what that
-        one says (*SaidOtherwise*); and, unless this one is an
+        one says (*SaidOtherwise*), and taking no code from one that is another step (``is_another_step``), which this
+        scenario keeps (``other_steps``); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         if self.code_file and self.code_file != file:
@@ -3264,11 +3272,14 @@ class Scenario(Grounded):
         self.code_written, self.code_file = written_again, file
         own, again = _step_lines(self.steps), _step_lines(written_again.steps)
         for step, code in _paired_steps(own, again):
+            if len(own) != len(again) and _words_told_apart(step) != _words_told_apart(code):
+                step.said_otherwise[file] = code.text
+                if is_another_step(step.words_in_code, code.words_in_code):
+                    self.other_steps.setdefault(file, []).append(step.words_in_code)
+                    continue
             if step.code_written is not None and step.code_file != file:
                 step.other_code.append((step.code_written, step.code_file))
             step.code_written, step.code_file = code, file
-            if len(own) != len(again) and _words_told_apart(step) != _words_told_apart(code):
-                step.said_otherwise[file] = code.text
             step.body = code.body
             if not step.call_graph:
                 step.call_graph = code.call_graph
@@ -3304,6 +3315,8 @@ class Scenario(Grounded):
         node.set_fact("is_outline", bool(self.is_outline))
         if self.note:
             node.set_fact(NOTE_FACT, self.note)
+        if self.other_steps:
+            node.set_fact(OTHER_STEPS_FACT, self.other_steps)
         self._take_facts_of_files(recording, node, story)
         recording.graph.edges.link("scenarios", parent, node)
         for background in self.own_backgrounds():

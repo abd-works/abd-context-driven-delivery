@@ -5,6 +5,7 @@ from cdd_guidance.practices.stories.rules.acceptance_tests import (
     DomainFixtureExampleFiles,
     ExampleRoleNames,
     ExamplesExportDataNotRepository,
+    StoryTestWritesItsScenariosSteps,
 )
 from cdd_guidance.practices.stories.rules.scenarios import (
     AndChaining,
@@ -51,6 +52,7 @@ RULES: tuple = (
     GwtStepsTraceToDomainOperations(),
     DomainFixtureExampleFiles(),
     CodeStepsInvokeCode(),
+    StoryTestWritesItsScenariosSteps(),
     ExampleRoleNames(),
     AndChaining(),
     ButMarksMissingState(),

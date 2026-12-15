@@ -10,11 +10,12 @@ from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
+from harness.graph import names_in_text
 
 CARD, CART, LEDGER, STYLE = "shop/.context/shop-model.md", "shop/cart.py", "shop/ledger.py", "shop/page.css"
 STORIES = "story_tests/sell-books/fill-cart/add_book_story.test.md"
 FILES = {
-    CARD: "# shop\n\n## Cart\n\nWhat a shopper buys.\n\n------\n----\n+ add(title: str): None\n\n## Ledger\n\nKeeps each.\n\n------\n----\n+ record(title: str): None\n",
+    CARD: "# shop\n\n## Cart\n\nWhat a shopper buys.\n\n------\n----\n+ add(title: str): None\n\n## Ledger\n\nKeeps each.\n\n------\n----\n+ record(title: str): None\n\n## Receipt\n\nWhat a shopper is given.\n\n------\n----\n+ total: int\n",
     "shop/.context/module-context.md": "# Shop\n\n## Purpose\n\nSells books.\n",
     CART: "class Cart:\n    def add(self, title: str) -> None:\n        self.title = title\n",
     LEDGER: "class Ledger:\n    def record(self, title: str) -> None:\n        self.noted(title)\n\n    def noted(self, title: str) -> None:\n        self.title = title\n",
@@ -60,7 +61,7 @@ class _Page:
         (self.project.root / file).write_text(text, encoding="utf-8", newline="\n")
 
     def id_of(self, node_type: str, path: str) -> str:
-        return next(node.node_id for practice in self.project.graph.practices.opened.values() for node in practice.reading.in_graph.nodes(node_type) if node.path == path)
+        return next(node.node_id for practice in self.project.graph.practices.opened.values() for node in practice.reading.in_graph.nodes_at_path(path) if node.type == node_type)
 
     def branch(self, node_type: str, path: str) -> dict[str, Any]:
         return self.asked("graph.explorer_branch", node_id=self.id_of(node_type, path), filter={})
@@ -80,7 +81,9 @@ _STORY = "sell-books/fill-cart/add-book"
 
 with description("the Graph app's page opened on a project") as self:
     with before.all:
-        self.page = _Page()
+        with patch.object(names_in_text, "bytes_on_disk", side_effect=names_in_text.bytes_on_disk) as searched:
+            self.page = _Page()
+            self.times_searched = searched.call_count
         self.read_to_open = set(self.page.read)
         self.page.read.clear()
 
@@ -91,9 +94,15 @@ with description("the Graph app's page opened on a project") as self:
         expect(_CODE.union({STORIES}).intersection(self.read_to_open)).to(be_empty)
         expect(_names(self.page.trees["stories"])).to(equal(["Sell Books"]))
 
-    with it("should show a folder of code not read yet as one to open"):
+    with it("should show a folder of code as one to open, having searched no file for the names of its classes"):
         shop = next(child for child in self.page.trees["clean_engineering"]["children"] if child["node"]["name"] == "shop")
-        expect((shop["is_unread"], shop["children_left_out"])).to(equal((True, 1)))
+        expect((shop["is_unread"], shop["children_left_out"], self.times_searched)).to(equal((True, 1, 0)))
+
+    with it("should find a class by its name in a folder nobody opened, having read no code"):
+        self.page.read.clear()
+        trees = self.page.asked("graph.explorer_trees", filter={"types": ["OoadClass"], "name": "Shelf"})
+        expect([(child["node"]["name"], child["children_left_out"]) for tree in trees for child in tree["children"]]).to(equal([("store", 1)]))
+        expect(self.page.read).to(be_empty)
 
     with it("should read no file as a person comes back to it, after a file no practice reads changed"):
         self.page.write(STYLE, "a { color: red }\n")
@@ -103,6 +112,11 @@ with description("the Graph app's page opened on a project") as self:
     with it("should show no folder of code as the way to a story, once the tree is kept to stories"):
         trees = self.page.asked("graph.explorer_trees", filter={"types": ["Story"]})
         expect([child["node"]["name"] for tree in trees for child in tree["children"]]).to(equal(["Sell Books"]))
+
+    with it("should show the source of a story and of a folder of code, having read no other file for either"):
+        story = self.page.asked("graph.source", node_id=self.page.id_of("Story", _STORY))
+        shop = self.page.asked("graph.source", node_id=self.page.id_of("Module", "shop"))
+        expect((story["text"].strip(), shop["node"]["name"], self.page.read)).to(equal(("### (S) Shopper --> Add Book", "shop", [])))
 
     with it("should show an opened story's scenarios, having read that story's file alone"):
         story = self.page.branch("Story", "sell-books/fill-cart/add-book")
@@ -114,19 +128,36 @@ with description("a folder of code a person opened on the Graph app's page") as 
         self.page = _Page()
         self.page.read.clear()
         self.shop = self.page.branch("Module", "shop")
-        self.read_to_show = set(self.page.read)
+        self.read_to_show = list(self.page.read)
         self.held = self.page.nodes("OoadClass")
 
     with after.all:
         projects_closed()
 
-    with it("should show its classes, having read the files of that folder alone"):
-        expect(_names(self.shop)).to(contain("Cart", "Ledger"))
-        expect(self.read_to_show).to(equal({CART, LEDGER, CARD}))
+    with it("should show its classes and the class only its model document cards, each as one to open, having read no file"):
+        expect([(child["node"]["name"], child["is_unread"], child["children_left_out"]) for child in self.shop["children"]]).to(equal([("Cart", True, 1), ("Ledger", True, 1), ("Receipt", True, 1)]))
+        expect(self.read_to_show).to(be_empty)
 
-    with it("should answer a member's source with the members its lines reach, and no other the graph holds"):
-        source = self.page.asked("graph.source", node_id=self.page.id_of("Operation", "shop/ledger/record"))
-        expect([member["node"]["name"] for member in source["members"]]).to(equal(["noted"]))
+    with context("with one of its classes opened"):
+        with before.all:
+            self.page.read.clear()
+            self.cart = self.page.branch("OoadClass", "shop/cart")
+
+        with it("should show that class's members, having read its own file and the model document that cards it"):
+            expect(_names(self.cart)).to(contain("add"))
+            expect(set(self.page.read)).to(equal({CART, CARD}))
+
+        with it("should keep the id and the file of every class"):
+            expect(self.page.nodes("OoadClass")).to(equal(self.held))
+            expect(sorted(self.held.values())).to(equal([CARD, CART, LEDGER, "store/shelf.py"]))
+
+    with context("with another of its classes opened"):
+        with before.all:
+            self.page.branch("OoadClass", "shop/ledger")
+
+        with it("should answer a member's source with the members its lines reach, and no other the graph holds"):
+            source = self.page.asked("graph.source", node_id=self.page.id_of("Operation", "shop/ledger/record"))
+            expect([member["node"]["name"] for member in source["members"]]).to(equal(["noted"]))
 
     with context("after a tool edited one of its classes"):
         with before.all:
@@ -135,7 +166,6 @@ with description("a folder of code a person opened on the Graph app's page") as 
             self.page.opened()
 
         with it("should keep them all, with the same ids and files, and read nothing as a person comes back"):
-            expect(sorted(self.held.values())).to(equal([CART, LEDGER]))
             expect((self.page.nodes("OoadClass"), self.page.read)).to(equal((self.held, [])))
 
     with context("after one of its files changed"):
@@ -147,3 +177,15 @@ with description("a folder of code a person opened on the Graph app's page") as 
         with it("should show what that file says now, having read it alone"):
             expect(set(self.page.read)).to(equal({CART}))
             expect(list(self.page.nodes("Operation"))).to(contain(f"clean_engineering:Operation:{CART}:empty:Cart"))
+
+    with context("after files nobody opened were written, added and deleted"):
+        with before.all:
+            self.page.read.clear()
+            self.page.write("store/shelf.py", '"""\nclass Shelf:\n"""\n\n\nclass Rack:\n    pass\n')
+            self.page.write("shop/receipt.py", "class Receipt:\n    total = 0\n")
+            self.page.opened()
+            self.classes = {name.rpartition(":")[2]: file for name, file in self.page.nodes("OoadClass").items()}
+
+        with it("should show the classes they declare now, a class no longer only carded at its code, having read none"):
+            expect(self.classes).to(equal({"Cart": CART, "Ledger": LEDGER, "Receipt": "shop/receipt.py", "Rack": "store/shelf.py"}))
+            expect(self.page.read).to(be_empty)
