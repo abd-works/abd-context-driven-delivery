@@ -11,7 +11,7 @@ from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.givens_in_code import Edits, GivenInCode, GivensInCode, SaidGiven, comment_givens
-from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, story_calls
+from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, says_no_code, story_calls
 from cdd_guidance.practices.stories.model.story_test_blocks import inside_long_texts
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, story_description, story_notes_lines
@@ -27,9 +27,6 @@ _DESCRIBED = re.compile(rf"^(?:Actor:|Kind:|{re.escape(FRONT_MATTER_MARK)}(?:\s|
 _SHARED_EXAMPLES = "background-examples:"
 # A background a story test writes as comments, as Python writes a scenario's own.
 _BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
-
-# A line of a given that holds no code of its own: its call or its comment, what closes it, or what keeps it valid code.
-_SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_|background)[(.].*|(?:\}?\)?)\.(?:and|but)\(.*|[\]})\s;,:]*|pass|raise NotImplementedError|// TODO: implement step|(?:#|//)\s*background(?:-step)?:.*)$")
 
 
 class SectionInCode:
@@ -315,12 +312,6 @@ def _every_given(background: "Background") -> Iterator["Step"]:
     for step in background.steps:
         yield step
         yield from step.ands
-
-
-def says_no_code(line: str) -> bool:
-    """Whether line is only a call of a background or of a step, what closes one, or what a new one holds until a person
-    writes its code."""
-    return _SAYS_NO_CODE.match(line) is not None
 
 
 def _outdented(lines: List[str]) -> List[str]:
