@@ -1138,6 +1138,11 @@ class Transition(UxComponent):
                 "place of the one it had.",
     }
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its transitions as, such as the JSON document's."""
+        return adapter.transition_type
+
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A transition called name; the screens it joins, its trigger, and its kind of navigation are set on it once
         it is made (``joining``)."""
@@ -1220,6 +1225,11 @@ class ContentType(UxComponent):
                       "does with it, such as ``[\"open\", \"buy\"]``.",
     }
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its content types as, such as the JSON document's."""
+        return adapter.content_type_type
+
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.hierarchy = ""
@@ -1254,6 +1264,11 @@ class NavComponent(UxComponent):
         "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",
         "link": "``destinations`` leads to every screen of its map it takes the user to, in their order.",
     }
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its nav components as, such as the JSON document's."""
+        return adapter.nav_component_type
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)

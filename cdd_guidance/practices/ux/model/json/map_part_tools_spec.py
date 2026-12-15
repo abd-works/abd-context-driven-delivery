@@ -13,7 +13,7 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxContext, JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
+from cdd_guidance.practices.ux.model.nodes import ContentType, InteractionNotFound, NavComponent, Transition
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
@@ -607,3 +607,20 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should keep the map's one context on the graph, holding none of them"):
             node = self.shop.node("UxContext", "context")
             expect((node.get_fact("notes"), node.get_fact("invariants"))).to(equal(([], [])))
+
+    with context("a transition, a content type and a nav component loaded by their own kinds from a node of the graph"):
+        with before.all:
+            self.shop = _Shop()
+            self.practice = self.shop.graph.practices.named("ux")
+
+        with it("should load the transition as the JSON document writes it"):
+            loaded = Transition.from_graph_node(self.shop.node("Transition", "Open Details"), self.practice, _MAP_FILE)
+            expect(type(loaded)).to(equal(JsonTransition))
+
+        with it("should load the content type as the JSON document writes it"):
+            loaded = ContentType.from_graph_node(self.shop.node("ContentType", "Book"), self.practice, _MAP_FILE)
+            expect(type(loaded)).to(equal(JsonContentType))
+
+        with it("should load the nav component as the JSON document writes it"):
+            loaded = NavComponent.from_graph_node(self.shop.node("NavComponent", "Top Nav"), self.practice, _MAP_FILE)
+            expect(type(loaded)).to(equal(JsonNavComponent))
