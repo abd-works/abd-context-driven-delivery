@@ -18,7 +18,19 @@ from space.session.practices.practice_session_output import LastFormatLeftOut
 from space.session.spec_support.refund_order_examples import REFUND_CODE, REFUND_POLICY, REFUND_STORIES, RefundOrderSession
 
 
+def read_practices_once() -> None:
+    """Read the practices' guidance before the first example, since the process reads it once and the example that came
+    first would be timed with it, over the unit budget."""
+    refund = RefundOrderSession()
+    refund.output("stories", "story_map")
+    refund.output("clean_engineering", "code").written.holds(refund.repo / REFUND_CODE / "notes.md")
+    refund.close()
+
+
 with description("where a practice writes in a session") as self:
+    with before.all:
+        read_practices_once()
+
     with before.each:
         self.refund = RefundOrderSession()
         self.stories = self.refund.session.practice("stories")
