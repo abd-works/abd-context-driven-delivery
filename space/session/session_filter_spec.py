@@ -240,10 +240,27 @@ def node_of(name: str, path: str, type_label: str, type: str = "") -> SimpleName
     return SimpleNamespace(name=name, path=path, type_label=type_label, type=type or type_label, is_group=False)
 
 
-def session_on(**nodes_by_practice: HeldNodes) -> SimpleNamespace:
-    """Fake: a session whose graph holds these practices' nodes."""
+class NamesFirstReads:
+    """Fake: the reads of a graph opened by names, which holds a node under a story or a module only once its path is
+    opened (``GraphReads.open_path``), noting each path opened."""
+
+    def __init__(self, not_read_yet: dict[str, list[SimpleNamespace]] | None = None) -> None:
+        self._not_read_yet = not_read_yet or {}
+        self.held: dict[str, HeldNodes] = {}
+        self.opened: list[tuple[str, str]] = []
+
+    def open_path(self, practice_key: str, read_path: str) -> None:
+        self.opened.append((practice_key, read_path))
+        held = self.held[practice_key]
+        held._nodes += [node for node in self._not_read_yet.pop(practice_key, []) if read_path.startswith(node.path) or node.path.startswith(read_path)]
+
+
+def session_on(reads: NamesFirstReads | None = None, **nodes_by_practice: HeldNodes) -> SimpleNamespace:
+    """Fake: a session whose graph holds these practices' nodes, read by reads."""
+    reads = reads or NamesFirstReads()
+    reads.held = nodes_by_practice
     opened = {key: SimpleNamespace(key=key, reading=SimpleNamespace(in_graph=held)) for key, held in nodes_by_practice.items()}
-    return SimpleNamespace(graph=SimpleNamespace(practices=SimpleNamespace(opened=opened)))
+    return SimpleNamespace(graph=SimpleNamespace(practices=SimpleNamespace(opened=opened, named=lambda key: opened[key]), reads=reads))
 
 
 with description("the nodes a person sees in a session's areas, and those found to add to one") as self:
@@ -276,6 +293,19 @@ with description("the nodes a person sees in a session's areas, and those found 
     with context("for an area holding nodes of a practice the graph does not hold"):
         with it("should answer each path with no name"):
             expect(self.node_paths.nodes_of({"ux": ["cart-screen"]})).to(equal([AreaNode("ux", "cart-screen", "", "")]))
+
+    # Card ff6d88a35590: a session's graph opens by names, epics down to stories (card baf9af6cecfc), so a scenario in an
+    # area is held only once its story's scenarios file is read.
+    with context("for an area holding a scenario of a story whose scenarios file the graph has not read yet"):
+        with before.each:
+            self.reads = NamesFirstReads({"stories": [node_of("Pay by voucher", f"{PAY}/pay-by-voucher", "Scenario")]})
+            self.node_paths = GraphNodePaths(session_on(self.reads, stories=HeldNodes(node_of("Pay", PAY, "Story"))))
+
+        with it("should open the scenario's path and name it"):
+            expect(self.node_paths.nodes_of({"stories": [f"{PAY}/pay-by-voucher"]})).to(equal([AreaNode("stories", f"{PAY}/pay-by-voucher", "Pay by voucher", "Scenario")]))
+
+        with it("should find the scenario there when it is put in an area"):
+            expect(self.node_paths.missing("stories", [f"{PAY}/pay-by-voucher"])).to(equal([]))
 
     with context("found by a word, whatever its letters' case"):
         with it("should answer the node of that name first, then those whose name starts with it, then those holding it, each once and no file"):

@@ -96,7 +96,7 @@ class GraphNodePaths:
     def _inside(self, practices: list, primary: Area) -> dict[int, Node]:
         """Each node of primary, and every node the tree hangs under one, by its identity."""
         held = {practice.key: practice for practice in practices}
-        pending = [node for key, paths in primary.items() if key in held for path in paths for node in held[key].reading.in_graph.nodes_at_path(path)]
+        pending = [node for key, paths in primary.items() if key in held for path in paths for node in self._nodes_at(key, path)]
         inside: dict[int, Node] = {}
         while pending:
             node = pending.pop()
@@ -109,17 +109,24 @@ class GraphNodePaths:
     def missing(self, practice: str, paths: list[str]) -> list[str]:
         """Each of paths no node of the practice whose key is practice is at; a practice the graph does not hold is
         refused (*UnknownPractice*)."""
-        in_graph = self._session.graph.practices.named(practice).reading.in_graph
-        return [path for path in paths if not in_graph.nodes_at_path(path)]
+        return [path for path in paths if not self._nodes_at(practice, path)]
 
     def nodes_of(self, area: Area) -> list[AreaNode]:
         """The node at each path area holds, by practice, in its order."""
         return [self._node_at(practice, path) for practice, paths in area.items() for path in paths]
 
     def _node_at(self, practice: str, path: str) -> AreaNode:
-        opened = self._session.graph.practices.opened.get(practice)
-        held = opened.reading.in_graph.nodes_at_path(path) if opened is not None else []
+        held = self._nodes_at(practice, path) if practice in self._session.graph.practices.opened else []
         return AreaNode(practice, path, held[0].name, held[0].type_label) if held else AreaNode(practice, path, "", "")
+
+    def _nodes_at(self, practice: str, path: str) -> list[Node]:
+        """The nodes of the opened practice keyed practice at path, its files and those above it read first: a session's
+        graph opens by names, epics down to stories, and holds a scenario or a class only once the file behind it is
+        read (``GraphReads.open_path``, card ff6d88a35590)."""
+        practices = self._session.graph.practices
+        practices.named(practice)
+        self._session.graph.reads.open_path(practice, path)
+        return practices.named(practice).reading.in_graph.nodes_at_path(path)
 
     def matching(self, text: str) -> list[AreaNode]:
         """The first nodes a person means by text, whatever its letters' case: the node at that path, else each node whose
