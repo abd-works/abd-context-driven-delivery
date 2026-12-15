@@ -174,6 +174,9 @@ with description("the tools of a DDD section"):
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("edit_description"))
 
+        with it("should add no module card in it"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("new_module"))
+
     with context("that is a bounded context"):
         with it("should edit the contexts it depends on"):
             expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("set_dependencies"))

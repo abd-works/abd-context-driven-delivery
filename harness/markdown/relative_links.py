@@ -13,7 +13,8 @@ RELATIVE_LINK = re.compile(r"\]\((?P<target>(?![#/]|[A-Za-z][A-Za-z0-9+.-]*:)[^)
 def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> tuple[str, dict[str, str]]:
     """text, markdown written in old_folder, as written in new_folder, both folders by their
     paths from one above them: each relative link reaches from new_folder what it reached from old_folder, a target under
-    old_base, a folder a move takes to new_base, reached at its new place; with each target rewritten, old to new."""
+    old_base, a folder a move takes to new_base, reached at its new place, and one that leads there as it is written left
+    so; with each target rewritten, old to new."""
     rewritten: dict[str, str] = {}
 
     def reached_from_there(link: re.Match) -> str:
@@ -21,6 +22,8 @@ def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: 
         reached = posixpath.normpath(posixpath.join(old_folder, target))
         if reached == old_base or reached.startswith(f"{old_base}/"):
             reached = new_base + reached[len(old_base):]
+        if posixpath.normpath(posixpath.join(new_folder, target)) == posixpath.normpath(reached):
+            return link.group(0)
         moved = posixpath.relpath(reached, new_folder)
         if moved != target:
             rewritten[target] = moved

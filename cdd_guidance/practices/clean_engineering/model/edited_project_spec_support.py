@@ -12,10 +12,12 @@ from typing import Any
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.drawn_again import DrawnAgain
 from harness.graph.refused_writes_spec_support import files_held_open, writes_refused
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
+from harness.markdown.format import Format
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
@@ -34,6 +36,8 @@ class EditedProject:
     # The practice whose model it is, the fidelities that model is written at, and the toolsets a chat edits it with.
     practice = _CLEAN_ENGINEERING
     fidelities = ("modules", "model")
+    # The formats its first fidelity is written in, of those the project is.
+    first_formats: tuple[str, ...] = ("markdown",)
     toolsets = _TOOLSETS
 
     def __init__(self, files: dict[str, str], formats: tuple[str, ...] = ("markdown", "python"), is_read: bool = True) -> None:
@@ -45,7 +49,7 @@ class EditedProject:
         session.mkdir(parents=True)
         (self.root / ".git").mkdir()
         first, *others = self.fidelities
-        fidelities = {first: {"formats": [each for each in formats if each == "markdown"]}, **{each: {"formats": list(formats)} for each in others}}
+        fidelities = {first: {"formats": [each for each in formats if each in self.first_formats]}, **{each: {"formats": list(formats)} for each in others}}
         (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": {self.practice: {"enabled": True, "fidelities": fidelities}}}), encoding="utf-8")
         for file, text in files.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
@@ -92,6 +96,15 @@ class EditedProject:
         finally:
             WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
+    def draw(self, drawing: str, *files: str) -> None:
+        """Draw the Clean Engineering model of files as drawing, as a render does."""
+        path, format = self.root / drawing, Format.from_extension(Path(drawing).suffix)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+        DrawnAgain(self.graph.render_stamps, path, format).drawn_from_graph(self.graph.practices.named(self.practice).formats, self.graph, [self.root / file for file in files])
+        self._files.append(drawing)
+        self._session_graph.read_again([path])
+
     def refusal(self, tool: str, **arguments: Any) -> str:
         """What the call is refused with: the failure's kind and what it says; empty for one that is answered."""
         try:
@@ -110,8 +123,8 @@ class EditedProject:
 
     @property
     def texts(self) -> dict[str, str]:
-        """The text of each file it was made of that is still there, and of each code file an edit added."""
-        added = (path.relative_to(self.root).as_posix() for path in scanned_files(self.root, {Path(file).suffix for file in self._files}))
+        """The text of each file it was made of that is still there, and of each file of their kinds an edit added."""
+        added = (path.relative_to(self.root).as_posix() for path in scanned_files(self.root, {Path(file).suffix for file in self._files}, entering_context=True) if ".sessions" not in path.parts)
         files = [file for file in dict.fromkeys([*self._files, *added]) if (self.root / file).is_file()]
         return {file: (self.root / file).read_text(encoding="utf-8") for file in files}
 

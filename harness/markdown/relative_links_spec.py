@@ -18,3 +18,8 @@ with description("the relative links of a markdown document"):
         with it("should lead there, and answer each target it rewrote"):
             moved, rewritten = relative_links_moved(_TEXT, "notes/week", "notes/week", "notes/plans", "notes/old/plans")
             expect((moved.split(" ")[0], rewritten)).to(equal(("[plan](../old/plans/plan.md#goal)", {"../plans/plan.md": "../old/plans/plan.md"})))
+
+    with context("moved with a file beside it that it links to"):
+        with it("should keep the link as a person wrote it"):
+            moved, rewritten = relative_links_moved("[plan](./plan.md)\n", "notes/week", "past/week", "notes/week", "past/week")
+            expect((moved, rewritten)).to(equal(("[plan](./plan.md)\n", {})))

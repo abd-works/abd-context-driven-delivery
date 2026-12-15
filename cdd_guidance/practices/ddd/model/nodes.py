@@ -260,6 +260,8 @@ class SectionNode(DomainNode):
     heading_line = 0
     # Its heading's anchor, numbered, when another heading before it in the document has its words: `basket-1`.
     numbered_anchor = ""
+    # A section holds aggregates and building blocks, which their own tools add: a module card is not one of them.
+    new_module = None
 
     @property
     def anchor(self) -> str:

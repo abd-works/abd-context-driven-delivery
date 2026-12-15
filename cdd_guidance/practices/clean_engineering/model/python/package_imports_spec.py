@@ -28,3 +28,16 @@ with description("the imports of a Python file once a package is moved"):
     with context("naming the package by its whole name with no `as`"):
         with it("should be refused, naming the file and the line"):
             expect(lambda: _moved("import shop.ledger.page\n")).to(raise_error(ImportCannotFollow, "app.py line 1 imports shop.ledger.page by its whole name, which its other lines spell out; import the class from it first"))
+
+    with context("that its project reads from a folder such as src"):
+        with it("should name it as the project does, the folder left out"):
+            rewritten = PackageImports("src/shop/ledger/book.py", "src/desk/ledger/book.py", "src/shop/ledger", "src/desk/ledger", ("src",)).rewritten("from shop.ledger.page import Page\nfrom ..till import Till\n")
+            expect(rewritten).to(equal("from desk.ledger.page import Page\nfrom shop.till import Till\n"))
+
+        with it("should be refused when the package leaves that folder"):
+            leaving = PackageImports("src/app.py", "src/app.py", "src/shop/ledger", "tools/ledger", ("src",))
+            expect(lambda: leaving.rewritten("from shop.ledger.page import Page\n")).to(raise_error(ImportCannotFollow, "src/app.py imports shop.ledger.page by its name under src, which it would leave, so the import would name nothing"))
+
+    with context("read through an import of a package above it"):
+        with it("should be refused, naming the line that reads it"):
+            expect(lambda: _moved("import shop\n\nprint(shop.ledger)\n")).to(raise_error(ImportCannotFollow, "app.py line 3 reads shop.ledger through its import of shop; import what it reads from the module it is in first"))
