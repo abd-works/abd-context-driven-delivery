@@ -284,7 +284,7 @@ with description("a Background") as self:
             expect(self.changed.text[TYPESCRIPT]).to(equal(self.files[TYPESCRIPT]))
 
         with it("should tell the file, the line and what to write there"):
-            expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces: write 'two Clerks' there"))
+            expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces, where the scenarios file said 'a Clerk': write 'two Clerks' there"))
             expect(self.changed.failed[1]).to(contain(f"{TYPESCRIPT}: line 20, `given(CLERK, () => {{`"))
 
     with context("that lost one a comment about the next one stands under"):

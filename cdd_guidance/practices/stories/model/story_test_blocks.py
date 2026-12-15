@@ -5,10 +5,15 @@ file as it was."""
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
+from harness.graph.rendered_over import RenderedOver
+
+from cdd_guidance.practices.stories.model.story_calls import story_calls
+from cdd_guidance.practices.stories.model.story_test_kept import StoryTestKept
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
@@ -78,6 +83,67 @@ class StoryTestBlock(NodeLines):
         self.taken_out_apart()
         return True
 
+    def rendered_keeping(self, before: list[str], after: list[str], given_up: list[str]) -> bool:
+        """Write after over its own lines (``rendered_over``), given_up the lines of them the edit takes out or writes
+        anew. The file is first worked out as it would be, and left as it was when it would lose anything else a person
+        wrote (*StoryTestKept* ``refuse_lost``, *StoryTestLeft*)."""
+        left = self._rendered(before, after)
+        if left is None:
+            return False
+        start, end = self._span
+        held = self._stripped
+        above, below = held[:start - 1], held[end:]
+        taken = given_up if after else held[start - 1:end]
+        named = self._scenario_named(held)
+        kept = StoryTestKept(held, [*above, *left, *below], self._is_python)
+        if not after and not kept.still_reads:
+            # Taken out of a block that holds nothing else, which its language needs something in.
+            left = [f"{held[start - 1][:len(held[start - 1]) - len(held[start - 1].lstrip())]}{line}" for line in self._writing.empty_block]
+            kept = StoryTestKept(held, [*above, *left, *below], self._is_python)
+        kept.refuse_lost(taken, [named] if named else [])
+        if not after and left:
+            self._replace(start, end, left)
+            return True
+        further_in = _before_moved_out(before, after)
+        written = self.rendered_over(before, further_in)
+        if further_in != after:
+            first, _ = self._span
+            for at, (there, line) in enumerate(zip(further_in, after)):
+                if there != line:
+                    self._replace(first + at, first + at, [line])
+        return written
+
+    @property
+    def _is_python(self) -> bool:
+        return self._writing.language.line_comment == "#"
+
+    def _scenario_named(self, held: list[str]) -> str:
+        """The scenario its block opens, whose name an edit may change; empty for a block that opens none."""
+        start, end = self._span
+        calls = story_calls("\n".join(held[start - 1:end]), self._is_python) if self._reads(held[start - 1:end]) else []
+        return calls[0].said or "" if calls and calls[0].verb == "scenario" else ""
+
+    def _reads(self, lines: list[str]) -> bool:
+        return StoryTestKept([], lines, self._is_python).reads_after
+
+    def _rendered(self, before: list[str], after: list[str]) -> list[str] | None:
+        """Its own lines as ``rendered_over`` would leave them; none when a changed line is written nowhere in them."""
+        if not after:
+            return []
+        edits = RenderedOver(before, self.text).edits(after)
+        if edits is None:
+            return None
+        moved, changes = edits
+        lines = list(self.text)
+        if moved is not None:
+            start, end, target = moved
+            block, rest = lines[start:end], [*lines[:start], *lines[end:]]
+            at = target if target <= start else target - (end - start)
+            lines = [*rest[:at], *block, *rest[at:]]
+        for start, end, written in changes:
+            lines[start:end] = written
+        return lines
+
     def names_declared(self, declared: type) -> None:
         """Declare each name its lines call that the story test does not, as declared, its language's *DeclaredNames*,
         writes it; no line of the story test moves."""
@@ -125,6 +191,17 @@ class StoryTestBlock(NodeLines):
         for number, (line, goes_on) in enumerate(zip(lines, inside_long_texts(lines, self._writing.language.line_comment)), start):
             if number > start and line.strip():
                 yield number, line, goes_on
+
+
+def _before_moved_out(before: list[str], after: list[str]) -> list[str]:
+    """after with each line it only writes less far in than before written as far in as before has it, so the lines taken
+    out around them are written first, and every node written on those lines keeps its place in them."""
+    if not {line.strip() for line in set(after) - set(before)} & {line.strip() for line in before} - {""}:
+        return after
+    held = list(after)
+    for start, at, size in SequenceMatcher(None, [line.strip() for line in before], [line.strip() for line in after], autojunk=False).get_matching_blocks():
+        held[at:at + size] = before[start:start + size]
+    return held
 
 
 class StoryBlockWithComments(StoryTestBlock):
