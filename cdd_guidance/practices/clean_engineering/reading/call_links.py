@@ -347,6 +347,7 @@ class ModelHeadings:
         self._root = Path(reading.in_graph.source_root)
         self._classes = list(reading.in_graph.nodes("OoadClass"))
         self._texts: dict[str, MarkdownText | None] = {}
+        self._written_at: dict[tuple[str, int], "Node"] | None = None
 
     def class_at(self, written_in: str, file: str, anchor: str) -> "Node | None":
         """The class whose card sits at the heading anchor names in file, a path from written_in, the document the link
@@ -357,7 +358,25 @@ class ModelHeadings:
         lines = text.anchored_lines(anchor) if text is not None else None
         if lines is None:
             return None
-        return next((node for node in self._classes if any((place.file, place.line) == (document, lines[0]) for place in node.places.values())), None)
+        return self._classes_by_place().get((document, lines[0]))
+
+    def _classes_by_place(self) -> dict[tuple[str, int], "Node"]:
+        """Each class by each file and line it is written at, the first class of the graph's order for a place two
+        name, worked out once for the check. Walking every class's places for each linked call took 1.2 s of a 4.4 s
+        refresh of one file in a graph of 1,685 classes (#242), since each place asks the format of the class's file."""
+        if self._written_at is None:
+            self._written_at = {}
+            for node in self._classes:
+                for place in self._places_of(node):
+                    self._written_at.setdefault(place, node)
+        return self._written_at
+
+    def _places_of(self, node: "Node") -> list[tuple[str, int]]:
+        """Each file and line node is written at: its own file's first, then each other format's, as ``Node.places``
+        lists them, without working out its own file's format, which a class written in one file alone never needs."""
+        if node.source is None:
+            return [(place.file, place.line) for place in node.places.values()]
+        return [(node.source.file, node.source.start_line), *((place.file, place.line) for place in node.other_places)]
 
     def _text(self, document: str) -> "MarkdownText | None":
         """The model document at document, from the practice's root, read once; none when it is not there."""

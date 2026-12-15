@@ -4,12 +4,14 @@ classes are used. A call on another class links to that class's heading (`-> [Cl
 and the link, never the class's name, says which class it is. A call to an operation of the caller's own class may
 leave the class off."""
 
-from expects import equal, expect
+from expects import be_below_or_equal, equal, expect
 from mamba import before, description, it
 
+from harness.graph.graph import Node
 from harness.graph.rule_fixture import RuleFixture
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.call_links import CallLinks
 
 # The back office grants credits through the billing account, which its call links to, checks the grant through an
 # operation of its own, and audits through a ledger its call names without a link.
@@ -75,3 +77,45 @@ with description("a model document whose operation writes a linked call without 
         model = _MODEL["office/.context/office-model.md"].replace(".creditCustomer(customerId, amount)", ".creditCustomer")
         fixture = RuleFixture(CleanEngineering, {"office/.context/office-model.md": model})
         expect(sorted(_invoked(fixture, "grantCredits"))).to(equal(["BackOffice.checkGrant", "BillingAccount.creditCustomer"]))
+
+
+# Seed: a counter whose calls all link to the heading of the last of many classes, so a lookup that walks every class
+# for each call works out where each class is written once for each call.
+_SHELVES = [f"Shelf{number}" for number in range(8)]
+_MANY_CLASSES = "# shop\n\n## **Counter** <<Domain Service>>\n\n------\n----\n+ sell(): void\n" + "".join(
+    f"\t-> [{_SHELVES[-1]}](shop-model.md#{_SHELVES[-1].lower()}-entity).take{number}()\n" for number in range(6)
+) + "".join(
+    f"\n## **{shelf}** <<Entity>>\n\n------\n+ id: str\n----\n" + "".join(f"+ take{number}(): void\n" for number in range(6))
+    for shelf in _SHELVES
+)
+
+
+class _CountedPlaces:
+    """How many times the graph's nodes are asked where they are written while it is installed."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+        self._original = Node.places
+
+    def __enter__(self) -> "_CountedPlaces":
+        original, counted = self._original, self
+
+        def places(node):
+            counted.asked += 1
+            return original.fget(node)
+
+        Node.places = property(places)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        Node.places = self._original
+
+
+with description("a model document whose calls link to the headings of many classes") as self:
+    with before.all:
+        self.fixture = RuleFixture(CleanEngineering, {"shop/.context/shop-model.md": _MANY_CLASSES})
+
+    with it("should work out where each class is written no more than once a check, however many calls link to a heading"):
+        with _CountedPlaces() as counted:
+            CallLinks(self.fixture.practice.reading).link()
+        expect(counted.asked).to(be_below_or_equal(len(_SHELVES) + 1))
