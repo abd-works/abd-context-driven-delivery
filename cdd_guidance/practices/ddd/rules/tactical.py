@@ -23,6 +23,8 @@ _CAMEL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 _TACTICS = "tactics"
 # What a block refers to another by, in the domain model and through the class it is.
 _REFERENCES = ("dependsOn", "associates")
+# What an operation returns: the class its code's return type names, or the block a model card's return names.
+_RETURNS = ("returns", "returnType")
 
 
 class PrivateMethodNaming(PracticeGraphRule):
@@ -144,16 +146,20 @@ class MembersComposedByRoot(PracticeGraphRule):
     node_types: tuple[str, ...] = BUILDING_BLOCK_KINDS
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """An entity no aggregate holds, such as a block kept with none, has no root to refer to, so it is passed over."""
         edges = context.practice.reading.in_graph.edge_index
         own = edges.direct_parent(node)
-        return [self._reached(node, entity, edges) for entity in self._entities_referred(node, context) if edges.direct_parent(entity) is not own]
+        outside = [entity for entity in self._entities_referred(node, context) if edges.direct_parent(entity) not in (None, own)]
+        return [self._reached(node, entity, edges) for entity in outside]
 
     def _entities_referred(self, node: Node, context: RuleCheckContext) -> list[Node]:
         """The entities this block refers to: the targets of its own dependsOn and associates, and of the class it is
-        (``isA``), each taken as the building block it is."""
+        (``isA``), and the classes its operations return, each taken as the building block it is."""
         classes = [node, *context.targets(node, "isA")]
         referred = [target for each in classes for kind in _REFERENCES for target in context.targets(each, kind)]
-        blocks = [self._block_of(target, context) for target in referred]
+        operations = [each for holder in classes for each in context.targets(holder, "owns") if each.type == "Operation"]
+        returned = [target for operation in operations for kind in _RETURNS for target in context.targets(operation, kind)]
+        blocks = [self._block_of(target, context) for target in [*referred, *returned]]
         return list(dict.fromkeys(block for block in blocks if block is not None and block.type == "Entity" and block is not node))
 
     def _block_of(self, target: Node, context: RuleCheckContext) -> Node | None:

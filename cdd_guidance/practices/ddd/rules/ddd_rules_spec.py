@@ -39,6 +39,121 @@ _TWO_AGGREGATES_MODEL = (
     "+ line: CartLine\n+ cost: Money\n----\n+ send(): void\n"
 )
 
+# Code of six aggregates. Order holds its lines and a value object; Shipment returns a line, Invoice makes one in a
+# local, Refund holds, makes and returns Money; Courier holds a Parcel that the spec takes out of its aggregate, as a
+# block kept with no aggregate is.
+_ORDER_PY = """
+# <<Aggregate Root>> <<Entity>>
+class Order:
+    def __init__(self, order_id: str, lines: list["OrderLine"]) -> None:
+        self.order_id = order_id
+        self.lines = lines
+
+    def line_count(self) -> int:
+        return len(self.lines)
+
+
+# <<Entity>>
+class OrderLine:
+    def __init__(self, line_id: str, price: int) -> None:
+        self.line_id = line_id
+        self.price = price
+
+    def reprice(self, price: int) -> None:
+        self.price = price
+
+
+# <<Value Object>>
+class Money:
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
+
+    def plus(self, other: "Money") -> "Money":
+        return Money(self.amount + other.amount)
+"""
+
+_SHIPMENT_PY = """
+from example.order.order import OrderLine
+
+
+# <<Aggregate Root>> <<Entity>>
+class Shipment:
+    def __init__(self, shipment_id: str) -> None:
+        self.shipment_id = shipment_id
+
+    def first_line(self) -> OrderLine:
+        return None
+"""
+
+_INVOICE_PY = """
+from example.order.order import OrderLine
+
+
+# <<Aggregate Root>> <<Entity>>
+class Invoice:
+    def __init__(self, invoice_id: str) -> None:
+        self.invoice_id = invoice_id
+
+    def bill(self, price: int) -> int:
+        line = OrderLine(self.invoice_id, price)
+        line.reprice(price)
+        return price
+"""
+
+_REFUND_PY = """
+from example.order.order import Money
+
+
+# <<Aggregate Root>> <<Entity>>
+class Refund:
+    def __init__(self, refund_id: str, amount: Money) -> None:
+        self.refund_id = refund_id
+        self.amount = amount
+
+    def total(self) -> Money:
+        cost = Money(1)
+        return self.amount.plus(cost)
+"""
+
+_PARCEL_PY = """
+# <<Entity>>
+class Parcel:
+    def __init__(self, parcel_id: str) -> None:
+        self.parcel_id = parcel_id
+
+    def weigh(self) -> int:
+        return 1
+"""
+
+_COURIER_PY = """
+from example.parcel.parcel import Parcel
+
+
+# <<Aggregate Root>> <<Entity>>
+class Courier:
+    def __init__(self, courier_id: str, parcel: Parcel) -> None:
+        self.courier_id = courier_id
+        self.parcel = parcel
+
+    def carry(self) -> int:
+        return self.parcel.weigh()
+"""
+
+_REACHING_CODE = {
+    "order/order.py": _ORDER_PY, "shipment/shipment.py": _SHIPMENT_PY, "invoice/invoice.py": _INVOICE_PY,
+    "refund/refund.py": _REFUND_PY, "parcel/parcel.py": _PARCEL_PY, "courier/courier.py": _COURIER_PY,
+}
+
+
+def _out_of_its_aggregate(fixture: RuleFixture, name: str) -> None:
+    """The building block called name, held by no aggregate any more, and every block's rules fresh, so the next check
+    judges them all as they stand now."""
+    edges = fixture.context.practice.reading.in_graph.edge_index
+    block = next(node for node in fixture.context.nodes() if node.name == name and node.type == "Entity")
+    edges.drop(lambda edge: edge.child is block and edge.type.display == "direct")
+    for node in fixture.context.nodes():
+        node.forget_rules()
+
 _ONBOARDING_ROOT = """
 /** <<Aggregate Root>> <<Entity>> */
 export class Onboarding {
@@ -268,6 +383,10 @@ export class Sim {
             self.shop = RuleFixture(Ddd, {"src/.context/domain-model.md": _TWO_AGGREGATES_MODEL})
             run = SchemaRuleRun(BY_SLUG["members-composed-by-root"], self.shop.context)
             self.shop_hits = {node.name: run.node_hits(node) for node in self.shop.context.nodes() if node.type in ("EntityRoot", "Entity", "ValueObject")}
+            self.code = ddd_fixture(_REACHING_CODE)
+            _out_of_its_aggregate(self.code, "Parcel")
+            code_run = SchemaRuleRun(BY_SLUG["members-composed-by-root"], self.code.context)
+            self.code_hits = {node.name: code_run.node_hits(node) for node in self.code.context.nodes() if node.type == "EntityRoot"}
 
         with it("should flag a root whose code refers to an entity inside another aggregate and accept one that refers to its root"):
             self.pair.check()
@@ -283,6 +402,18 @@ export class Sim {
 
         with it("should accept a value object of another aggregate, which is copied and not reached"):
             expect(" ".join(self.shop_hits["Shipment"])).not_to(contain("Money"))
+
+        with it("should flag a root whose operation returns an entity inside another aggregate"):
+            expect(" ".join(self.code_hits["Shipment"])).to(contain("OrderLine", "its root, Order"))
+
+        with it("should flag a root that makes an entity inside another aggregate in a local variable"):
+            expect(" ".join(self.code_hits["Invoice"])).to(contain("OrderLine", "its root, Order"))
+
+        with it("should accept a root whose code holds, makes and returns a value object of another aggregate"):
+            expect(self.code_hits["Refund"]).to(equal([]))
+
+        with it("should pass over an entity no aggregate holds, since it has no root to refer to"):
+            expect(self.code_hits["Courier"]).to(equal([]))
 
         with it("should say in its installed text that the graph decides it"):
             expect(decided_values(RULES)).to(have_key("decided.members_composed_by_root", contain("Checked")))
