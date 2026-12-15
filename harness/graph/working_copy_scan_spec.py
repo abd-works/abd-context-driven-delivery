@@ -122,8 +122,8 @@ with description("a working copy scan") as self:
         with it("should read the source classes"):
             expect(_class_names(self.graph)).to(contain("Order", "Invoice"))
 
-        with it("should read classes under an .examples folder"):
-            expect(_class_names(self.graph)).to(contain("Sample"))
+        with it("should leave an example project under an .examples folder out"):
+            expect("Sample" in _class_names(self.graph)).to(equal(False))
 
         with it("should leave test-results, playwright-report, dist, and dot-folders out"):
             names = _class_names(self.graph)

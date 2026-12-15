@@ -100,3 +100,13 @@ with description("the files a scan of a working copy lists") as self:
     with context("with a folder that is not there"):
         with it("should list nothing"):
             expect(scanned_files(self.root / "gone", {".py"})).to(equal([]))
+
+    # An example project is read as a graph of its own by the specs that use it, never as the project's own code: the
+    # person, 2026-12-15, "these example projects do not belong in the KG".
+    with context("with example projects in it"):
+        with before.each:
+            _made(self.root, "shop/.examples/sample.py")
+            _made(self.root, "test-area/pml-web/src/line.py")
+
+        with it("should leave an .examples folder and the test area out"):
+            expect(_named(self.root, scanned_files(self.root, {".py"}))).to(equal(["shop/cart.py"]))

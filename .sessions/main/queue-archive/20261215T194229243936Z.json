@@ -1,0 +1,26 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:42:29.243936+00:00",
+  "prompts": [
+    {
+      "id": "04e3cf837afe",
+      "text": "Split from card a4716a83b308 (the person, 2026-12-15: \"kill all these multiple routes\"). Every Stories spec and fixture that calls Graph.load_working_copy, including bookshop_project, pack_orders_project and map_edits_fixture, moves to the one fixture helper that a4716a83b308 builds: open by names, read the files, and get findings through the whole check. A spec that reads graph.violations right after a load reads the whole check's findings instead. No compatibility path. Code: cdd_guidance/practices/stories and story_tests.",
+      "steps": [
+        {
+          "text": "List the Stories callers of load_working_copy and open_saved",
+          "state": "pending"
+        },
+        {
+          "text": "Move each to the one fixture helper; findings through the whole check",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs, commit only my paths and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph clean-up",
+      "title": "Stories specs and fixtures read the graph the one way"
+    }
+  ]
+}

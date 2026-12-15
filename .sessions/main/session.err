@@ -45930,3 +45930,81 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\change_discarded.py", line 62, in in_format
     raise self._refused(f"{format} does not wait for it. {self._what_waits}")
 harness.graph.change_discarded.ChangeNotDiscarded: Change 4228 was not discarded, and nothing was written: markdown does not wait for it. No change waits
+2026-12-15T19:33:47Z graph.discard ChangeNotDiscarded: Change 4230 was not discarded, and nothing was written: python does not wait for it. No change waits
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2781, in discard
+    discarded.in_format(format)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\change_discarded.py", line 62, in in_format
+    raise self._refused(f"{format} does not wait for it. {self._what_waits}")
+harness.graph.change_discarded.ChangeNotDiscarded: Change 4230 was not discarded, and nothing was written: python does not wait for it. No change waits
+2026-12-15T19:37:19Z step.rename StoryNodeNotFound: no Step 'map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/3036627' on its story map; under map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph the map holds map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-1, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-2, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-3, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/example-1
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 390, in load
+    raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path), opened.given_not_read(read_path))
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no Step 'map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/3036627' on its story map; under map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph the map holds map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-1, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-2, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/step-3, map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/a-removal-the-drawing-missed-is-taken-off-it-by-a-later-synch-the-node-already-off-the-graph/example-1
+2026-12-15T19:38:47Z graph.discard ChangeNotDiscarded: Change 4232 was not discarded, and nothing was written: python does not wait for it. No change waits
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2781, in discard
+    discarded.in_format(format)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\change_discarded.py", line 62, in in_format
+    raise self._refused(f"{format} does not wait for it. {self._what_waits}")
+harness.graph.change_discarded.ChangeNotDiscarded: Change 4232 was not discarded, and nothing was written: python does not wait for it. No change waits
+2026-12-15T19:49:57Z story.edit_description StoryNodeNotFound: no Story 'Map Work Into Knowledge Graph/Load And Save Graph/Skip Build And Cache Folders' on its story map; at its top the map holds build-guideline, register-and-install-toolsets, start-session, work-in-session, move-work-forward-on-board, customize-board, move-work-forward-from-chat-bar, deliver-work-with-context-guidance, interact-with-generated-content-using-guidance-panel, interact-with-knowledge-graph-using-ui-components, map-work-into-knowledge-graph, review-generated-work-in-file-windows, connect-sessions-across-channels-and-apps, read-files-in-content-viewer, author-story-maps, explore-stories-in-story-ui, build-design-canvas-screens, queue-prompts-for-later, draw-practice-models-on-claude-whiteboard, review-end-to-end-screens
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 390, in load
+    raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path), opened.given_not_read(read_path))
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no Story 'Map Work Into Knowledge Graph/Load And Save Graph/Skip Build And Cache Folders' on its story map; at its top the map holds build-guideline, register-and-install-toolsets, start-session, work-in-session, move-work-forward-on-board, customize-board, move-work-forward-from-chat-bar, deliver-work-with-context-guidance, interact-with-generated-content-using-guidance-panel, interact-with-knowledge-graph-using-ui-components, map-work-into-knowledge-graph, review-generated-work-in-file-windows, connect-sessions-across-channels-and-apps, read-files-in-content-viewer, author-story-maps, explore-stories-in-story-ui, build-design-canvas-screens, queue-prompts-for-later, draw-practice-models-on-claude-whiteboard, review-end-to-end-screens

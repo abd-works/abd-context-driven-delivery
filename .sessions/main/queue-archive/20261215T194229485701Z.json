@@ -1,0 +1,26 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:42:29.485701+00:00",
+  "prompts": [
+    {
+      "id": "519af54af992",
+      "text": "Split from card a4716a83b308 (the person, 2026-12-15: \"kill all these multiple routes\"). Every caller of Graph.load_working_copy in DDD, TDD, validate, render, patterns and space, including every_node_tool_fixture and rule_fixture, moves to the one fixture helper: open by names, read the files, and get findings through the whole check. That includes render.py's read_whole and validate.py's advice at line 147. No compatibility path.",
+      "steps": [
+        {
+          "text": "List the callers of load_working_copy in DDD, TDD, validate, render, patterns and space",
+          "state": "pending"
+        },
+        {
+          "text": "Move each to the one fixture helper; findings through the whole check",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs, commit only my paths and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph clean-up",
+      "title": "The other practices' specs and fixtures read the graph the one way"
+    }
+  ]
+}

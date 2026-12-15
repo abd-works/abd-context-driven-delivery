@@ -1,0 +1,34 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:42:29.605464+00:00",
+  "prompts": [
+    {
+      "id": "45f37e81da0b",
+      "text": "The last card of the split from a4716a83b308 (the person, 2026-12-15: \"kill all these multiple routes\", \"make sure all dead code is removed!\").\n- The callers of reads.open_saved, about 45 and mostly specs and heavy specs, open by names instead.\n- Then, with no caller left, delete the whole-read route: Graph.load_working_copy, GraphReads.load, _read_whole, _hold_saved, _saved_to_load, _made_current and _made_current_held, _hold_manifest, _rebuild, _read_changed_of, _rebuild_stale, read_whole's whole branch, save_whole and PutOffSave.\n- The Graph app's load of a folder chosen outside a project (harness/graph/app/explorer/graph-load.ts:86) opens it by names.\n- module-context.md, graph-populate-model.md with its drawing, and CDRs 0005, 0007 and 0008 describe one way to read; change the drawing only through the node tools.\n- Done when git grep finds none of these names.",
+      "steps": [
+        {
+          "text": "Move open_saved's callers to open by names",
+          "state": "pending"
+        },
+        {
+          "text": "Move the Graph app's folder load to open by names",
+          "state": "pending"
+        },
+        {
+          "text": "Delete the whole-read route, checking with git grep that nothing calls it",
+          "state": "pending"
+        },
+        {
+          "text": "Update module-context.md, graph-populate-model.md and its drawing, and the CDRs",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs, commit only my paths and push; list the heavy specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph clean-up",
+      "title": "Nothing opens a saved whole graph; the read-everything route is deleted"
+    }
+  ]
+}
