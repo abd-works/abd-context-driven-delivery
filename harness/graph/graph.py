@@ -2124,9 +2124,13 @@ class PracticeRuleRun:
 
     def _not_run_by(self, not_run: RulesNotRun, rules_batch: RulesBatchNotYetRun) -> tuple[frozenset[str], frozenset[str]]:
         """The checks over the whole practice and the nodes not yet run (not yet run) that runs runs in this practice: for a check
-        after an edit, the not yet run nodes read from the files the graph's refresh names."""
+        after an edit, the not yet run nodes read from the files the graph's refresh names, with, in its rules stage, what
+        its read left not run of this practice (*RulesLeft*)."""
         if rules_batch.runs_read:
-            return frozenset(), self._not_run_read_from(not_run, list(self._part.graph.scope.named or []))
+            read = self._not_run_read_from(not_run, list(self._part.graph.scope.named or []))
+            if rules_batch.practice != self._part.practice.key:
+                return frozenset(), read
+            return rules_batch.checks & not_run.checks, read | (rules_batch.nodes & not_run.nodes)
         return rules_batch.not_run_in(self._part.practice.key, not_run)
 
     def _not_run_read_from(self, not_run: RulesNotRun, files: list[Path]) -> frozenset[str]:
@@ -2141,20 +2145,23 @@ class PracticeRuleRun:
         # check after an edit 0.2 s in the server and as long again in the worker (card c62eddea46ce).
         return frozenset(node.node_id for file in read for node in self._part.naming_lines_of(file) if node.source_file in read and node.node_id in not_run_nodes)
 
-    def keep_rules_not_run(self, reach: RuleReach) -> None:
+    def keep_rules_not_run(self, reach: RuleReach) -> tuple[frozenset[str], frozenset[str]]:
         """After a refresh that ran no rules, keep what its change reached for the next run of the rules (*RulesNotRun*):
-        each check over the whole practice that reads what it changed, and each node it reached. The nodes it read again
-        take what every other such check found on the nodes they replace, at the lines they moved to, as a refresh that
-        runs the rules gives them, since those checks would find it again."""
+        each check over the whole practice that reads what it changed, and each node it reached; answer them, the slugs
+        of the checks and the ids of the nodes, as the rules stage of an after-edit check runs them (*RulesLeft*). The
+        nodes it read again take what every other such check found on the nodes they replace, at the lines they moved
+        to, as a refresh that runs the rules gives them, since those checks would find it again."""
         practice = self._part.practice
         checks = list(practice.reading.checks().values())
         if not checks or not reach.changes(practice):
-            return
+            return frozenset(), frozenset()
         whole = [check for check in checks if check.checks_whole_practice]
         reached_checks = {check.slug for check in whole if reach.reaches(check, practice)}
         self._keep_found(reach, frozenset(check.slug for check in whole) - reached_checks)
         reached = reach.reached
-        RulesNotRun(self._part.root).add(reached_checks, {node.node_id for node in self._part.nodes() if id(node) in reached})
+        reached_nodes = {node.node_id for node in self._part.nodes() if id(node) in reached}
+        RulesNotRun(self._part.root).add(reached_checks, reached_nodes)
+        return frozenset(reached_checks), frozenset(reached_nodes)
 
     def _reached_with_not_run(self, reach: RuleReach, not_run_nodes: frozenset[str]) -> set[int]:
         """The nodes reach reached, with each node held now of not_run_nodes, those whose node rules the check runs."""

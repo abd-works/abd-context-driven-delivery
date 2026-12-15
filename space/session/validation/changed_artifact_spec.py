@@ -29,7 +29,7 @@ class BuildsAsked:
         def run(task: BuildTask, state=None) -> None:
             self.apart.append(task.apart)
             self.steps.append(task.step.value)
-            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+            in_process(task, state)
 
         build.run = run
 
@@ -100,7 +100,7 @@ class BuildHeldOpen:
         def run(task: BuildTask, state=None) -> None:
             self.started.set()
             self._let_go.wait(30.0)
-            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+            in_process(task, state)
 
         build.run = run
 
@@ -116,6 +116,8 @@ class ChangingAfterFirstRefresh:
     def __init__(self, session, seconds: float) -> None:
         self._seconds = seconds
         self._started: threading.Thread | None = None
+        # When the other call took the lock; never, until it does.
+        self.took_at = float("inf")
         reads = session.graph.reads
         refreshes = reads.refreshed
 
@@ -135,6 +137,7 @@ class ChangingAfterFirstRefresh:
 
     def _hold(self, changing, held) -> None:
         with changing:
+            self.took_at = time.monotonic()
             held.set()
             time.sleep(self._seconds)
 
@@ -237,8 +240,9 @@ with description("ChangedArtifact") as self:
                 checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
             # One refresh reads the edit before its fidelities are decided; the validate checks what it left (Ripple-3).
+            # The read runs no rule; its rules run after it, a step at a time (card 9eb5fa46b8a1).
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
-                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
+                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh", "rules"]))
 
     # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
     # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
@@ -264,7 +268,7 @@ with description("ChangedArtifact") as self:
         # Ripple-3 (card 4879c4ec5400): the validate refreshed the file the check had just read again, a second build
         # that costs as much as the first and grows with the graph.
         with it("should read the edited file into the graph once, its validate checking what that read left"):
-            expect(self.builds.steps).to(equal(["refresh"]))
+            expect(self.builds.steps).to(equal(["refresh", "rules"]))
 
         # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
         # The refresh that reads the edit before its fidelities are decided joins as well as the validate's.
@@ -354,23 +358,24 @@ with description("ChangedArtifact") as self:
             expect(self.reports_after).to(equal(2))
 
     # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
-    # the put-off checks' thread took between the check's first refresh and its validate's refresh.
+    # the put-off checks' thread took between the check's first refresh and its validate's refresh. Card 9eb5fa46b8a1
+    # decided the other way for a call that waits for the graph: an edit goes ahead of after-edit checks, which every
+    # edit otherwise waited out, about 24 s each on the cdd server; the check then waits out one call, not ten minutes.
     with context("whose session's graph another call starts changing after the check's first refresh"):
         with before.all:
             self.project = seed_checkout_flow()
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             session = checkout_flow_of(self.project)
-            other_call = ChangingAfterFirstRefresh(session, seconds=3.0)
-            started = time.monotonic()
+            self.other_call = other_call = ChangingAfterFirstRefresh(session, seconds=0.05)
             self.checked = session.check_changed_artifact(STORY_MAP)
-            self.seconds = time.monotonic() - started
+            self.ended_at = time.monotonic()
             other_call.let_go()
 
         with after.all:
             self.project.close()
 
-        with it("should never wait for the other call, holding the graph for the whole check"):
-            expect(self.seconds).to(be_below(1.0))
+        with it("should let the other call take the graph before the check ends, as edits go ahead of after-edit checks"):
+            expect(self.other_call.took_at).to(be_below(self.ended_at))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
@@ -390,7 +395,7 @@ with description("ChangedArtifact") as self:
             self.project.close()
 
         with it("should refresh only the edited file, never reading the whole working copy"):
-            expect(self.builds.steps).to(equal(["refresh"]))
+            expect(self.builds.steps).to(equal(["refresh", "rules"]))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))

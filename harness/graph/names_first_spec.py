@@ -3,22 +3,25 @@ down to stories, modules, bounded contexts, aggregates and screens, from the few
 every other file that it is not read yet."""
 
 import json
+import threading
+import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Iterator
 from unittest.mock import patch
 
-from expects import be, be_empty, be_false, be_true, contain, equal, expect
+from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.graph import Graph
-from harness.graph.graph_build import GraphBuild
+from harness.graph.graph import Graph, PracticeRuleRun
+from harness.graph.graph_build import BuildStep, GraphBuild
 from harness.graph.graph_reads import GraphReads
 from harness.graph.links_owed import LinksOwed
 from harness.graph.practice_reading import PracticeReading
+from harness.graph.rules_not_run import RulesNotRun
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -247,6 +250,46 @@ def owed_while_drawn(graph: Graph, practices: list[str]) -> bool:
         stack.close()
 
 
+def steps_of_batch(graph: Graph, practices: list[str], edits: int) -> list[BuildStep]:
+    """The step of each build made while a batch of edits of nodes of practices is made, holding the Change Log's turn
+    as a batch does (*NodeBatch*), each edit in its own ``unchanging`` block."""
+    steps: list[BuildStep] = []
+    run = GraphBuild.run
+    stack = ExitStack()
+    stack.enter_context(patch.object(GraphBuild, "run", side_effect=lambda build, task, state=None: steps.append(task.step) or run(build, task, state), autospec=True))
+    stack.enter_context(graph.changes.taking_turns)
+    reads = graph.reads
+    try:
+        for _ in range(edits):
+            with reads.unchanging(practices):
+                pass
+    finally:
+        stack.close()
+    return steps
+
+
+class LinksBuildFailed(Exception):
+    """The build making the owed links failed, as a read that meets a file it cannot parse does."""
+
+
+def edited_with_links_failing(graph: Graph, practices: list[str]) -> bool:
+    """Edit a node of practices while every build making owed links fails; whether the edit failed for it."""
+
+    def fails(build, task, state=None) -> None:
+        if task.step is BuildStep.LINK:
+            raise LinksBuildFailed()
+        run(build, task, state)
+
+    run = GraphBuild.run
+    reads = graph.reads
+    with patch.object(GraphBuild, "run", side_effect=fails, autospec=True):
+        try:
+            with reads.unchanging(practices):
+                return False
+        except LinksBuildFailed:
+            return True
+
+
 with description("a file a chat's edit opens on a graph opened by names") as self:
     with context("that is code") as self:
         with before.all:
@@ -414,6 +457,42 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
         with it("should still owe DDD its links while the formats are written"):
             expect(self.owed_in_write).to(be_true)
 
+    # The review of 44d0f8eac: each edit of a batch may build the owed links again.
+    with context("that is code, then five nodes of DDD edited in one batch before the owed links are made"):
+        with before.all:
+            self.shop = OpenedBookshop()
+            graph = self.shop.graph
+            with patch.object(LinksOwed, "starts_thread", return_value=False):
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                    self.steps = steps_of_batch(graph, ["ddd"], 5)
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should make the owed links once, not once for each edit"):
+            expect([step for step in self.steps if step is BuildStep.LINK]).to(equal([BuildStep.LINK]))
+
+    # The review of 44d0f8eac: a build making the owed links that fails must not leave the graph on the scope it built.
+    with context("that is code, then a node of DDD edited while the build making the owed links fails"):
+        with before.all:
+            self.shop = OpenedBookshop()
+            graph = self.shop.graph
+            with patch.object(LinksOwed, "starts_thread", return_value=False):
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                    self.scope_before = graph.scope
+                    edited_with_links_failing(graph, ["ddd"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should put the graph's scope back as the edit's read left it"):
+            expect(self.shop.graph.scope).to(be(self.scope_before))
+
+        with it("should leave the graph stale, so the next read reads it whole"):
+            expect(self.shop.graph.reads.stale_because).not_to(be_none)
+
     with context("that is a story's scenarios") as self:
         with before.all:
             self.shop = OpenedBookshop()
@@ -453,6 +532,67 @@ with description("a file opened on a graph opened by names for no chat's call") 
 
     with it("should owe no practice its links"):
         expect(self.shop.graph.build.links_owed.owed).to(be_false)
+
+
+class RulesHeldForAnEdit:
+    """The rules a check runs, each practice's in turn, the first of them held until a call waits for the graph's
+    reads, as a slow rule over a large graph keeps an edit arriving meanwhile waiting; what ran, in order: each
+    practice's rules and the edit."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.happened: list[str] = []
+        self.started = threading.Event()
+        self._graph = graph
+        self._check = PracticeRuleRun.check
+
+    @contextmanager
+    def held(self) -> Iterator[None]:
+        with patch.object(PracticeRuleRun, "check", side_effect=self._checked, autospec=True):
+            yield
+
+    def _checked(self, run: PracticeRuleRun, *given) -> None:
+        if not self.started.is_set():
+            self.started.set()
+            waits_until = time.monotonic() + 5
+            while not self._graph.reads.changing.waiters and time.monotonic() < waits_until:
+                time.sleep(0.005)
+        self._check(run, *given)
+        self.happened.append("rules")
+
+
+# Card 9eb5fa46b8a1, step 13: the check after an edit read its file and ran its rules in one build, holding the graph's
+# reads, so every edit arriving meanwhile waited out the whole check, about 24 s on the server, half of it the TDD
+# overlay. The lead's decision: an edit goes ahead of after-edit checks.
+with description("an after-edit check on a graph opened by names") as self:
+    with context("that runs its rules while an edit waits for the graph"):
+        with before.all:
+            self.shop = OpenedBookshop()
+            graph = self.shop.graph
+            self.checked = self.shop.root / "checked.json"
+            self.rules = rules = RulesHeldForAnEdit(graph)
+            with rules.held():
+                check = threading.Thread(target=graph.reads.refreshed, args=(["shop/cart.py"], self.checked), kwargs={"joins": True}, daemon=True)
+                check.start()
+                rules.started.wait(5)
+                reads = graph.reads
+                with reads.unchanging(["clean_engineering"]):
+                    rules.happened.append("edit")
+                check.join(10)
+            in_graph = graph.practices.named("clean_engineering").reading.in_graph
+            self.cart_nodes = {node.node_id for node in in_graph.nodes() if node.source_file is not None and Path(node.source_file).name == "cart.py"}
+            self.not_run = RulesNotRun(in_graph.root).nodes
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should make the edit before the check runs the rest of its rules"):
+            expect(self.rules.happened[-1]).to(equal("rules"))
+
+        with it("should still run the rules of every node read from the file it checks"):
+            expect(self.cart_nodes & self.not_run).to(be_empty)
+
+        with it("should write the nodes of the file it checks at the check's file"):
+            expect(self.checked.is_file()).to(be_true)
 
 
 # Card d28752e68380: every edit reads its file again, which gives the graph a new manifest, and UX asks of each story a

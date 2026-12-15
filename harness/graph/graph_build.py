@@ -46,7 +46,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.overlays_read import OverlaysRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
-from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesBatchNotYetRunDocument
+from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesBatchNotYetRunDocument, RulesLeft
 from harness.graph.saved_graph import GraphChanges, GraphDocument, NodeFacts, SavedGraph, SavedGraphFile, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
@@ -101,14 +101,18 @@ class BuildStep(str, Enum):
     """What a build does with the graph it is given: read the working copy into it and run the rules (``read``); drop
     the nodes of the files in scope, read those files again, and run the rules (``refresh``); only run the rules on
     what it holds (``check``), as a graph read back from ``graph.json`` does; read the names alone, from the files in
-    scope that hold them, and run no rule (``names``); or read again, over the files in scope and dropping none of their
-    nodes, the practices refreshes for edits left owing their links (``link``, *LinksOwed*), running no rule."""
+    scope that hold them, and run no rule (``names``); read again, over the files in scope and dropping none of their
+    nodes, the practices refreshes for edits left owing their links (``link``, *LinksOwed*), running no rule; or run the
+    rules an after-edit check's read of the files in scope left not run, a step at a time, stopping before the next step
+    while a call waits for the graph's reads (``rules``, *RulesLeft*).
+    """
 
     NAMES = "names"
     READ = "read"
     REFRESH = "refresh"
     CHECK = "check"
     LINK = "link"
+    RULES = "rules"
 
 
 class GraphBuildFailed(RuntimeError):
@@ -201,7 +205,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False, links_after: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -226,6 +230,8 @@ class BuildTask:
         # Whether a refresh reads again only the practices its files name, as one made for an edit on a graph opened by
         # names does, the practices that read after them owing their links until the edit answered (*LinksOwed*).
         self.links_after = links_after
+        # The rules a rules step runs, and how far the steps before it went (*RulesLeft*); none for any other step.
+        self.rules_left = rules_left
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
@@ -1068,6 +1074,8 @@ class GraphBuild:
         self._overlays_read = OverlaysRead()
         # The practices refreshes for edits left unread, whose links are made after the edit answers.
         self.links_owed = LinksOwed()
+        # What the builds that ran no rules leave not run while an after-edit check reads its files (``rules_left_kept``).
+        self._rules_left: RulesLeft | None = None
         # What the last build carried out in this process saved, when it saved the graph: a kept worker notes it for
         # the cdd server, which counts the save as its own (``_worker_saved``).
         self.saved_to: GraphFileWritten | None = None
@@ -1243,6 +1251,16 @@ class GraphBuild:
             files = touched.taken()
             if files is not None and self.revision != since:
                 self.changed_by(files, since)
+
+    @contextmanager
+    def rules_left_kept(self) -> Iterator[RulesLeft]:
+        """Keep, in the rules left answered, what each build that runs no rule leaves not run while the block runs, as an
+        after-edit check's read of its files does before its rules stage runs it (``BuildStep.RULES``)."""
+        left = self._rules_left = RulesLeft()
+        try:
+            yield left
+        finally:
+            self._rules_left = None
 
     @contextmanager
     def watched(self, meanwhile: ChangedMeanwhile) -> Iterator[None]:
@@ -1566,6 +1584,9 @@ class GraphBuild:
         if step is BuildStep.CHECK:
             self._check()
             return
+        if step is BuildStep.RULES:
+            self._rules_left_run(task.rules_left, since)
+            return
         self.graph.schema_edges.syncs = False
         if step in (BuildStep.NAMES, BuildStep.READ):
             # Every practice is read again, so none owes its links any more.
@@ -1777,7 +1798,39 @@ class GraphBuild:
             self._check(reach, rules_batch)
         elif reach is not None:
             for practice in graph.practices.opened.values():
-                practice.reading.in_graph.rule_run.keep_rules_not_run(reach)
+                checks_left, nodes_left = practice.reading.in_graph.rule_run.keep_rules_not_run(reach)
+                if self._rules_left is not None:
+                    self._rules_left.add(practice.key, checks_left, nodes_left)
+
+    def _rules_left_run(self, left: RulesLeft, since: int) -> None:
+        """Run the rules left (*RulesLeft*) a step at a time, from the step the build before stopped at: each supplement
+        overlay the read did not read, since a supplement's overlay records only what its rules read, then each
+        practice's rules on what the read left not run and the nodes read from the files in scope. Before each step but
+        the first of the build, a call waiting for the graph's reads stops it (``GraphReads.must_give_way``), so the call
+        waits out one step, not the whole check; the reads give way, and the next build takes the steps left."""
+        graph = self.graph
+        practices = self._in_reading_order()
+        supplements = graph.applied_patterns.supplement_overlays_of(practices)
+        self._reach = reach = RuleReach(graph)
+        # The supplements' overlays record facts over the whole graph, which every build reading files reads again.
+        self._overlays_read.build_began(since, reads_files=True)
+        steps = 0
+        for overlay in supplements[left.overlays_read:]:
+            if steps and graph.reads.must_give_way:
+                return
+            overlay.read(graph)
+            left.overlays_read += 1
+            steps += 1
+        self._offer_overlay_types()
+        for practice in practices:
+            if left.has_run(practice.key):
+                continue
+            if steps and graph.reads.must_give_way:
+                return
+            practice.reading.in_graph.rule_run.check(reach, left.batch_of(practice.key))
+            left.ran(practice.key)
+            steps += 1
+        left.finished = True
 
     def _offer_overlay_types(self) -> None:
         """Offer the overlay schemas' node and relationship types in the filter lists before rules run."""

@@ -464,7 +464,6 @@ with description("a graph that has not yet run its rules, checked after an edit"
         self.graph = _graph()
         self.graph.reads.open_saved(self.folder)
         self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
-        self.not_run_before = sorted(_not_run(self.graph).checks)
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -475,11 +474,13 @@ with description("a graph that has not yet run its rules, checked after an edit"
             _static_file(self.folder, _TILL)
             self.graph.reads.refreshed([str(self.folder / _TILL)], self.folder / "till-checked.json", joins=True)
 
-        with it("should still have not yet run the rules of the nodes the catch-up read with none"):
-            expect(any("basket" in node_id for node_id in _not_run(self.graph).nodes)).to(equal(True))
+        # Card 9eb5fa46b8a1: the check runs its rules after its read, apart from it, on what the read's change reached,
+        # which in this shop takes in the basket the catch-up read with none and every check over the whole practice.
+        with it("should have run the rules of the nodes the catch-up read with none that the edit's change reached"):
+            expect([node_id for node_id in _not_run(self.graph).nodes if "basket" in node_id]).to(equal([]))
 
-        with it("should still have not yet run the checks over the whole practice the catch-up's reads have not yet run"):
-            expect(sorted(_not_run(self.graph).checks)).to(equal(self.not_run_before))
+        with it("should have run the checks over the whole practice the catch-up's reads left not run that the edit's change reached"):
+            expect(sorted(_not_run(self.graph).checks)).to(equal([]))
 
         with it("should have not yet run no rule of the edited file's nodes"):
             expect([node_id for node_id in _not_run(self.graph).nodes if "till" in node_id]).to(equal([]))

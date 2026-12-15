@@ -36,11 +36,13 @@ SHOP_CARD = "shop/.context/module-context.md"
 
 
 class HeldBuild:
-    """A graph's build that counts each build it is asked to run, and holds the first one until it is let go, as a
-    worker that takes minutes over a large graph does; each build is then carried out as the graph's own build would."""
+    """A graph's build that counts each build it is asked to run, and each that reads files again (reads), and holds
+    the first one until it is let go, as a worker that takes minutes over a large graph does; each build is then carried
+    out as the graph's own build would."""
 
     def __init__(self, graph: Graph) -> None:
         self.runs = 0
+        self.reads = 0
         self.started = threading.Event()
         self._let_go = threading.Event()
         build = graph.build
@@ -48,6 +50,7 @@ class HeldBuild:
 
         def run(task, state=None) -> None:
             self.runs += 1
+            self.reads += task.step is BuildStep.REFRESH
             if self.runs == 1:
                 self.started.set()
                 self._let_go.wait(10)
@@ -130,10 +133,11 @@ def burst(graph: Graph, checked: Path, joins: bool) -> HeldBuild:
 class HeldWorkerBuild:
     """A graph's build whose first run has the graph's worker, with the graph's reads let go, until it is let go, as a
     check's build in a kept worker does while the worker reads for minutes (*WorkerBuild*); it counts each build it is
-    asked to run, and each check that waits for the worker's turn."""
+    asked to run, each that reads files again (reads), and each check that waits for the worker's turn."""
 
     def __init__(self, graph: Graph) -> None:
         self.runs = 0
+        self.reads = 0
         self.started = threading.Event()
         self.waiting_for_worker = CountedLock(threading.Lock())
         self._let_go = threading.Event()
@@ -148,6 +152,7 @@ class HeldWorkerBuild:
 
         def run(task, state=None) -> None:
             self.runs += 1
+            self.reads += task.step is BuildStep.REFRESH
             if self.runs == 1:
                 # No worker process runs here, so the first run takes the worker's turn as WorkerBuild does.
                 reads, turn = graph.reads.changing, build._worker_turn
@@ -286,6 +291,10 @@ class SlowTurn:
     def locked(self) -> bool:
         return self._turn.locked()
 
+    @property
+    def waiters(self) -> frozenset[int]:
+        return self._turn.waiters
+
     def __enter__(self):
         self.acquire()
         return self
@@ -331,8 +340,8 @@ with description("a graph's after-edit refreshes") as self:
         with before.all:
             self.build = burst(shop(self.folder / "joined"), self.checked / "joined", joins=True)
 
-        with it("should cost one more build, not one for each check"):
-            expect(self.build.runs).to(equal(2))
+        with it("should cost one more read of the files, not one for each check"):
+            expect(self.build.reads).to(equal(2))
 
         with it("should write the running check's file with the nodes of its own file"):
             expect(files_checked(self.checked / "joined" / "cart.json")).to(equal({FIRST}))
@@ -359,8 +368,8 @@ with description("a graph's after-edit refreshes") as self:
         with before.all:
             self.build = burst_behind_worker(shop(self.folder / "behind-worker"), self.checked / "behind-worker")
 
-        with it("should cost one more build, not one for each check"):
-            expect(self.build.runs).to(equal(2))
+        with it("should cost one more read of the files, not one for each check"):
+            expect(self.build.reads).to(equal(2))
 
         with it("should write each waiting check's file with the nodes of its own file"):
             written = {path: files_checked(self.checked / "behind-worker" / f"{Path(path).stem}.json") for path in WAITING}
@@ -389,12 +398,14 @@ with description("a graph's after-edit refreshes") as self:
     # Card 58bd7c1e8cd8 (defect #135): a check holds the graph for the whole check, yet its joined refresh let the graph
     # go while it waited for the worker, though no build had it, and a call waiting for the graph took it then, so the
     # check waited out that call, as changed_artifact_spec's example of #135 did on a busy machine (3.3 s for 1 s).
+    # Card 9eb5fa46b8a1 decided the other way: an edit goes ahead of after-edit checks, which every edit otherwise waited
+    # out, about 24 s each on the cdd server, so the check gives way to every call waiting for the graph.
     with context("asked by a check that holds the graph, no build having the worker"):
         with before.all:
             self.happened = held_through_refresh(shop(self.folder / "held"), self.checked / "held.json")
 
-        with it("should let no other call take the graph until the check lets it go"):
-            expect(self.happened).to(equal(["the check refreshed and let the graph go", "another call took the graph"]))
+        with it("should let the other call waiting for the graph take it before the check ends"):
+            expect(self.happened).to(equal(["another call took the graph", "the check refreshed and let the graph go"]))
 
 
 def counted(graph: Graph) -> HeldBuild:

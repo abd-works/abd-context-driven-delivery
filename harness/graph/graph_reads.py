@@ -27,7 +27,7 @@ from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
-from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun
+from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesLeft, RulesNotRun
 from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphUnusable, SavedPractice
 from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -122,6 +122,16 @@ class RefreshedFiles:
         self._states = dict(states)
         self._revision = revision
         self._checked = checked
+
+    def ruled(self, since: int, revision: int, finished: bool) -> None:
+        """A step of the rules stage of an after-edit check ran the rules on the files the last refresh read, taking the
+        graph from revision since to revision: when nothing else changed the graph since that refresh, it holds them as
+        read at revision, and checked once the stage has finished (*RulesLeft*); otherwise the next refresh reads them
+        again."""
+        if since != self._revision:
+            return
+        self._revision = revision
+        self._checked = finished
 
     def hold(self, files: list[Path], revision: int, checks: bool = True) -> bool:
         """Whether the graph holds files as they are now: the last refresh read exactly them, they are as it read them,
@@ -1190,7 +1200,8 @@ class GraphReads:
     def _owed_links_made(self) -> None:
         """Read again, in one build over the files the refreshes for edits read, every practice that owes its links
         (*LinksOwed*, ``BuildStep.LINK``), running no rule, holding the graph's reads. None owing, as on any graph not
-        opened by names, nothing is read."""
+        opened by names, nothing is read. A build that fails puts the graph's scope back and owes nothing any more: it
+        marks the graph stale (``_build_or_mark_stale``), so the next read reads it whole, every practice linked."""
         graph = self._graph
         if not self.opened_by_names or not graph.build.links_owed.owed:
             return
@@ -1477,14 +1488,21 @@ class GraphReads:
         once the answer is taken, since the answer was made from the graph before that change. A check that joined a
         refresh another check carries out waits for its answer with the reads let go, however many times it holds them,
         as a session's check of a changed artifact holds them for its whole check: the check carrying it out takes the
-        reads back once its worker answers, and waited for ever behind the check waiting on it (card 9dff947f583e)."""
+        reads back once its worker answers, and waited for ever behind the check waiting on it (card 9dff947f583e).
+
+        A refresh that joins runs in the background (``in_background``): it reads its files with no rule run, then runs
+        their rules a step at a time (``_read_then_ruled``, *RulesLeft*), giving way before it starts and before each
+        step to every call waiting for the graph's reads, so an edit goes ahead of after-edit checks rather than wait
+        out a whole check, about 24 s each on the cdd server's graph (card 9eb5fa46b8a1). A call arriving during one
+        step, such as the TDD overlay's read, waits for that step."""
         if not joins:
             with self.taken():
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
             return
         joined = self._join(CheckedFiles(paths, checked, edited_only=True), apart)
         self._graph.build.wait_for_worker()
-        with self.taken():
+        with self.in_background(), self.taken():
+            self.give_way()
             self._carry_out_joined(joined)
         self._answered_with_reads_let_go(joined)
 
@@ -1557,18 +1575,52 @@ class GraphReads:
             joined.taken = True
             if self._waiting.get(joined.apart) is joined:
                 del self._waiting[joined.apart]
-        checks = joined.checks
         try:
-            if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN), keeps_stale=True)
-                return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN), keeps_stale=True)
-            for check in checks:
+            self._read_then_ruled(joined.paths, joined.apart)
+            for check in joined.checks:
                 check.write(self._graph)
         except Exception as failure:
             joined.failure = failure
         finally:
             joined.answered()
+
+    def _read_then_ruled(self, paths: list[str], apart: bool) -> None:
+        """Read the files at paths again with no rule run, then run their rules a step at a time (``_rules_left_run``),
+        as an after-edit check's refresh does: an edit waits out the read of the files, not the rules too, which took
+        about 24 s on the cdd server's graph while every edit arriving meanwhile waited (card 9eb5fa46b8a1). Files the
+        graph holds as they are, checked, are neither read nor checked again (*RefreshedFiles*)."""
+        graph = self._graph
+        if self._holds_checked_as_they_are(paths):
+            return
+        with graph.build.rules_left_kept() as left:
+            self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=False), keeps_stale=True)
+        self._rules_left_run(paths, left, apart)
+
+    def _holds_checked_as_they_are(self, paths: list[str]) -> bool:
+        """Whether the graph's last refresh read exactly the files at paths, with those read with them, as they are now,
+        and ran their rules, with nothing changed since (*RefreshedFiles*)."""
+        graph = self._graph
+        scope = graph.scope.refreshing(paths)
+        if not scope.named or not graph.practices.chosen:
+            return False
+        return self._refreshed.hold(scope.also_naming(self._read_with(scope.named)).named or [], graph.build.revision)
+
+    def _rules_left_run(self, paths: list[str], left: RulesLeft, apart: bool) -> None:
+        """Run the rules the read of the files at paths left not run (*RulesLeft*), a build of the rules step at a time,
+        each stopping before its next step while a call waits for the graph's reads, which are given way to before each
+        build (``give_way``), as this thread runs its reads in the background (``refreshed``). Each build names the
+        files again, since a call given way to may have refreshed others."""
+        graph = self._graph
+        while not left.finished:
+            self.give_way()
+            scope = graph.scope.refreshing(paths)
+            if not scope.named or not graph.practices.chosen:
+                return
+            graph.scope = scope.also_naming(self._read_with(scope.named))
+            since = graph.build.revision
+            self._build_or_mark_stale(BuildTask(BuildStep.RULES, apart=apart, rules_left=left))
+            self._refreshed.ruled(since, graph.build.revision, left.finished)
+        self.changed_unsaved()
 
     def apply_overlays(self, overlays: list[str], apart: bool) -> Graph:
         """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the
