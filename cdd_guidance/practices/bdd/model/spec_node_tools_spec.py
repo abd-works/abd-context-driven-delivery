@@ -8,7 +8,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.bdd.model.spec_files import SpecFileRefused
-from cdd_guidance.practices.bdd.model.specs_on_graph import ADD_ONE, BASKET_SPEC, CART_REALIZATION, CART_SPEC, COUPON_REALIZATION, FILES, SpecsOnGraph
+from cdd_guidance.practices.bdd.model.specs_on_graph import ADD_ONE, BASKET_SPEC, CART_REALIZATION, CART_SPEC, COUPON_REALIZATION, FILES, SHELF_SPEC, SpecsOnGraph
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.guidance.node_tools import PracticeNodeTools
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -19,6 +19,7 @@ _HOLDS, _HOLDS_NONE = f"{_FILLED}/should-hold-the-book", f"{_EMPTY}/should-hold-
 _BASKET, _COUPON = "basket-spec/a-basket", "coupon/a-coupon"
 _COUPON_CLASS = "shop/coupon"
 _COUPON_LINK = "[Coupon](#shop/coupon)"
+_SHELF = "shelf-spec/a-shelf"
 
 # Each block added: the edit, then the lines each file that holds its spec is written with.
 _ADDED = {
@@ -74,6 +75,30 @@ _ADDED = {
             CART_SPEC: '\n\nwith description("a shop"):\n    pass\n\n\nwith description("a till"):\n',
             CART_REALIZATION: "### a shop\n\n### a till\n",
         },
+    ),
+}
+
+# Each block added or taken out where its holder spaces its blocks apart unevenly, and the whole spec then: every other
+# block keeps the blank lines it was read with, which a spec laid out by place moved onto the block after it (card
+# 99d89c16ccf8).
+_SHELF_HEAD = 'from mamba import context, description\n\n\nwith description("a shelf"):\n'
+_SHELF_TIDY = '\n\n    # A shelf is tidy once every book stands upright.\n    with context("that is tidy"):\n        pass\n'
+_SPACED = {
+    "a context added before one": (
+        lambda shop: shop.standing(Description, _SHELF).new_context("that is half full", before=f"{_SHELF}/that-is-full"),
+        {SHELF_SPEC: _SHELF_HEAD + '    with context("that is empty"):\n        pass\n\n    with context("that is half full"):\n        pass\n\n    with context("that is full"):\n        pass\n' + _SHELF_TIDY},
+    ),
+    "a context added before the first": (
+        lambda shop: shop.standing(Description, _SHELF).new_context("that is new", before=f"{_SHELF}/that-is-empty"),
+        {SHELF_SPEC: _SHELF_HEAD + '    with context("that is new"):\n        pass\n\n    with context("that is empty"):\n        pass\n\n    with context("that is full"):\n        pass\n' + _SHELF_TIDY},
+    ),
+    "a context taken out between two": (
+        lambda shop: shop.standing(Context, f"{_SHELF}/that-is-full").remove(),
+        {SHELF_SPEC: _SHELF_HEAD + '    with context("that is empty"):\n        pass\n' + _SHELF_TIDY},
+    ),
+    "the first context taken out": (
+        lambda shop: shop.standing(Context, f"{_SHELF}/that-is-empty").remove(),
+        {SHELF_SPEC: _SHELF_HEAD + '    with context("that is full"):\n        pass\n' + _SHELF_TIDY},
     ),
 }
 
@@ -218,6 +243,16 @@ with description("the specs of a shop, edited by BDD's node tools"):
             self.made = _edits_made(_ADDED)
 
         with it("should write it at its place in each format that holds the spec"):
+            expect(_unlike(self.made, 0)).to(equal({}))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(_unlike(self.made, 1)).to(equal({}))
+
+    with context("given a new block, or one taken out, where blocks stand unevenly apart"):
+        with before.all:
+            self.made = _edits_made(_SPACED)
+
+        with it("should leave every other block's blank lines as they were"):
             expect(_unlike(self.made, 0)).to(equal({}))
 
         with it("should hold on the graph what a fresh read of the files gives"):

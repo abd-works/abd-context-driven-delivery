@@ -15,6 +15,8 @@ from harness.graph.graph import Graph
 CART_SPEC = "shop/cart_spec.py"
 CART_REALIZATION = ".context/cart-bdd-realization.md"
 BASKET_SPEC = "shop/basket.spec.ts"
+# A spec whose blocks stand one and two blank lines apart, as a person spaces a block under a comment of its own.
+SHELF_SPEC = "shop/shelf_spec.py"
 COUPON_REALIZATION = ".context/coupon-bdd-realization.md"
 CODE = "shop/cart.py"
 STORY_MAP = ".context/story-map.md"
@@ -134,6 +136,22 @@ by Herbert`]);
     });
   });
 });
+''',
+    SHELF_SPEC: '''\
+from mamba import context, description
+
+
+with description("a shelf"):
+    with context("that is empty"):
+        pass
+
+    with context("that is full"):
+        pass
+
+
+    # A shelf is tidy once every book stands upright.
+    with context("that is tidy"):
+        pass
 ''',
     COUPON_REALIZATION: '''\
 # BDD Realization — coupon

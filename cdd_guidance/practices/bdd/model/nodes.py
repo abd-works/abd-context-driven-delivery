@@ -303,6 +303,7 @@ class HoldsBlocks:
             raise OwnLinesNotWritten(self, operation)
         rest = [block for block in blocks if block not in named]
         if operation == "take_out":
+            _gaps_kept(read, blocks.index(named[0]), added=False)
             read.hold_blocks(rest)
         elif operation == "move":
             at = next((index for index, block in enumerate(rest) if _at_path(block, arguments["before_path"])), None)
@@ -311,17 +312,19 @@ class HoldsBlocks:
             read.hold_blocks([*rest[:at], *named, *rest[at:]])
         elif operation in _ADDED_KINDS:
             added = read.add_child(_ADDED_KINDS[operation], arguments["name"])
-            self._put_before(read, blocks, added, arguments.get("before", ""), operation)
+            at = self._put_before(read, blocks, added, arguments.get("before", ""), operation)
+            _gaps_kept(read, at, added=True)
         else:
             super().span_edited(read, operation, arguments)
 
-    def _put_before(self, read: Any, held: list, block: Any, before: str, operation: str) -> None:
+    def _put_before(self, read: Any, held: list, block: Any, before: str, operation: str) -> int:
         """Have read hold block beside the blocks held: just before the one at the path before, or after them all when
-        before is empty; refused when read holds none there."""
+        before is empty; answer its place among them. Refused when read holds none there."""
         at = next((index for index, each in enumerate(held) if _at_path(each, before)), None) if before else len(held)
         if at is None:
             raise OwnLinesNotWritten(self, operation)
         read.hold_blocks([*held[:at], block, *held[at:]])
+        return at
 
     def _block_put_under(self, read: Any, arguments: dict[str, Any]) -> None:
         """Take the block at path out of the block of read, a whole spec, that holds it, and have the one at parent
@@ -460,6 +463,21 @@ _ADDED_KINDS = {"new_description": "description", "new_context": "context", "new
 _MOVE_UNDER = "move_under"
 # The edit the block holding a block makes for each of the block's edits it renders (*HoldsBlocks* ``span_edited``).
 _HOLDER_EDITS = {"move_before": "move", "remove": "take_out", _MOVE_UNDER: _MOVE_UNDER, **{edit: edit for edit in _ADDED_KINDS}}
+
+
+def _gaps_kept(read: Any, at: int, added: bool) -> None:
+    """Keep the blank lines read, a holder as a code file's adapter read it, laid each block it holds out with
+    (``read_gaps``, by place) with that block, once a block is added at place at, or the one there taken out: every
+    other block keeps its own. A block added takes the gap of the block it goes before, the first place keeping its
+    own, and the block after a first taken out takes the first place's. A block added after them all is laid out as a
+    render lays one out past those read, and a holder read from no code file has no gaps to keep."""
+    gaps = list(getattr(read, "read_gaps", ()))
+    if at >= len(gaps):
+        return
+    if added:
+        read.read_gaps = [gaps[0], *gaps[1:2]] + gaps[1:] if at == 0 else [*gaps[:at], gaps[at], *gaps[at:]]
+    else:
+        read.read_gaps = [gaps[0], *gaps[2:]] if at == 0 else [*gaps[:at], *gaps[at + 1 :]]
 
 
 def holder_edit_written(holder: HoldsBlocks, format: str, change: NodeChange) -> bool:
