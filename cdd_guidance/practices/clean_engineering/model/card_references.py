@@ -194,6 +194,19 @@ class CardReferences:
             worked_out = isinstance(declared := getattr(type(node), fact, None), property) and declared.fset is None
             if not worked_out and node.has_fact(fact) and (now := self._renamed_in(node.get_fact(fact), new)) != node.get_fact(fact):
                 node.keep_fact(fact, now)
+        self._written_type_taken(node, new)
+
+    def _written_type_taken(self, node: "Node", new: str) -> None:
+        """Keep new in place of old in the type node's card writes after its name, which a property answers as its
+        value's type and writes on its line, and which no fact of a property saves: a property no code declares, read
+        from its card alone, would else be typed by the class's old name until its card is read again."""
+        written = getattr(node, "type_hint", None)
+        if "type_hint" in node.graph_facts or not isinstance(written, str) or (now := _renamed(written, self._old, new)) == written:
+            return
+        in_graph = node.practice.reading.in_graph
+        node.graph.build.setting_fact(node, "value_type", written, now)
+        in_graph.touched.note(node)
+        node.type_hint = now
 
     def _renamed_in(self, value: object, new: str) -> object:
         """value, the text a fact holds, or a list or a dict of them, with new in place of old."""

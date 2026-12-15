@@ -282,7 +282,7 @@ def held_of(practice: Any) -> list[tuple]:
 
 
 def _said_of(node: Any) -> tuple[str, ...]:
-    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_seam", "names_constraint", "child_parent_in_context") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept", "return_type", "body_fingerprint")
+    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_seam", "names_constraint", "child_parent_in_context") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept", "return_type", "value_type", "type_hint", "body_fingerprint")
     places = sorted((format, place.file, place.line) for format, place in node.places.items())
     held = [node.get_fact(fact) if node.has_fact(fact) else "" for fact in facts]
     return (str(places), *(str(sorted(each.items()) if isinstance(each, dict) else each) for each in held))

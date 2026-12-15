@@ -185,17 +185,19 @@ with description("a class or a member renamed where other files name it"):
 
 _JUDGED = {
     "work/job.py": "class Job:\n    price: int = 0\n",
-    "work/.context/work-model.md": "# work\n\n## Job\n\n------\n+ price: int\n\n## Wide : Job\n\n## Judge\n\n------\n+ last: Job\n----\n+ isFit(job: Job, jobs: list[Job]): Job\n",
+    "work/.context/work-model.md": "# work\n\n## Job\n\n------\n+ price: int\n\n## Wide : Job\n\n## Judge\n\n------\n+ last: Job\n+ all: list[Job]\n----\n+ isFit(job: Job, jobs: list[Job]): Job\n",
 }
+# The cards alone, the class renamed on its own card, which no code declares.
+_CARDED = {"work/.context/work-model.md": _JUDGED["work/.context/work-model.md"].replace("(job: ", "(one: ").replace("## Job\n\n------\n+ price: int\n", "## Job\n")}
 
 
 with description("a class renamed that cards of classes no code declares extend, hold and take as a parameter"):
     with before.all:
         self.held, self.read = {}, {}
-        for file in _JUDGED:
-            shop = ShopOnGraph(_JUDGED)
-            shop.edited(OoadClass, "work/job", file, "rename", {"name": "Task"})
-            self.held[file], self.read[file] = held_of(shop.practice), held_of(shop.read())
+        for says, files, file, path in (*((file, _JUDGED, file, "work/job") for file in _JUDGED), *(("carded alone", _CARDED, file, "job") for file in _CARDED)):
+            shop = ShopOnGraph(files)
+            shop.edited(OoadClass, path, file, "rename", {"name": "Task"})
+            self.held[says], self.read[says] = held_of(shop.practice), held_of(shop.read())
             shop.removed()
 
     with it("should leave the graph holding what a read of the cards gives"):
