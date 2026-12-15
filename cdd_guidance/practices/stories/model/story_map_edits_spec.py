@@ -1963,13 +1963,6 @@ with description("a story map edited through its tools") as self:
             with it("should leave the file as it was"):
                 expect(self.project.text(SCENARIO_FILE)).to(equal(self.written))
 
-        with context("with an example moved before another"):
-            with before.all:
-                self.moving = _failure(lambda: self.project.call("example.move_before", **_subject(self.trace["examples"][1]), other=_subject(self.trace["examples"][0])))
-
-            with it("should refuse to move an example, which keeps the place its table gives it"):
-                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("keeps the place its table gives it")))
-
     # (S) Refactor Story UI App To Web Domain Access: an example named by its example column is renamed in that cell.
     with context("opened on a scenario file whose examples are named"):
         with context("with an example renamed through its example column"):

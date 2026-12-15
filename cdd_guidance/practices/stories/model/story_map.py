@@ -1110,6 +1110,8 @@ class Example(StoryNode):
     fact_tools = {"row": "edit_field"}
     facts_not_edited = {
         "decomposedInto": "an example holds no nodes under it",
+        "belongsTo": "an example stays in its table: take it out with example.remove and add it to the other with scenario.new_example or story.new_example",
+        "sequential_order": "an example keeps the place its table gives it",
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
@@ -1331,6 +1333,10 @@ class Example(StoryNode):
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers
         it."""
         raise StoryMapEditRefused(self, "edit_description", f"{self.name} is a row of its table, which holds no description")
+
+    def move_before(self, other: "StoryNode") -> "StoryMap":
+        """An example keeps the place its table gives it: refused with StoryMapEditRefused, and no tool offers it."""
+        raise StoryMapEditRefused(self, "move_before", "an example keeps the place its table gives it")
 
     @property
     def is_named_by_its_row(self) -> bool:
@@ -1695,6 +1701,7 @@ class Step(CodeHeld):
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
         "description_text": "a step says only what its line says",
+        "belongsTo": "a step stays in its scenario: take it out with step.remove and add it to the other with scenario.new_step or step.new_continuation",
     }
     editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
@@ -1798,10 +1805,15 @@ class Step(CodeHeld):
     @agent_tool
     @persisted
     def move_before(self, other: "StoryNode") -> "StoryMap":
-        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario
-        or of another on the same story map; save the map and return it. Each link from another practice's file to a path
+        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario;
+        save the map and return it. Each link from another practice's file to a path
         the move changed is rewritten to the new path (*LinksFollowed*). ``code_left`` names each line of a story test
-        left where it is, since it says another step than this one."""
+        left where it is, since it says another step than this one. A step of another scenario is refused with
+        StoryMapEditRefused: the code of this step stays with its scenario, so take it out with ``step.remove`` and add it
+        there with ``scenario.new_step`` or ``step.new_continuation``."""
+        there = self.story_map.part_with(other.read_path)
+        if isinstance(there, Step) and there._held_in is not self._held_in:
+            raise StoryMapEditRefused(self, "move_before", f"{there.name} is a step of {there._held_in.name}, another scenario: take {self.name} out with step.remove, then add it there with scenario.new_step or step.new_continuation")
         alone = self._lines_left_alone([self, *self.ands])
         return _told_left_alone(super().move_before(other), alone)
 
@@ -2843,8 +2855,6 @@ class Scenario(Grounded):
         return [*self.steps, *self.examples.values()]
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
-        if isinstance(part, Example):
-            raise StoryMapEditRefused(part, "move", "an example keeps the place its table gives it")
         return self._steps
 
     @mcp
