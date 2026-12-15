@@ -12,6 +12,7 @@ from harness.annotations.name import Name
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
+from cdd_guidance.practices.stories.model.outline_runs import columns_named
 from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
 
 _LINE_BREAK = "  "
@@ -31,7 +32,15 @@ _FRONT_MATTER = "---"
 _EPIC_HEADING = re.compile(r"^#{1,6}\s+\(E\)")
 _OUTLINE_HEADING = re.compile(r"^#{1,6}\s+\((?:E|S(?::\w+)?)\)")
 _ESTIMATE = re.compile(r"^\s*\*\s+\S")
-_EXAMPLES_HEADING = re.compile(r"^#{1,6}\s+Examples\s*$", re.IGNORECASE)
+
+
+class ColumnsNamed(NamedTuple):
+    """A line of a scenario that names columns of an Examples table, ``<copies>`` or ``{copies}``: its number, what it
+    says and the columns."""
+
+    number: int
+    line: str
+    columns: List[str]
 
 
 class SectionLinesRefused(ValueError):
@@ -205,6 +214,11 @@ def _is_step(line: str) -> bool:
     return bool(STEP_LINE.match(line) or _BULLET.match(line))
 
 
+def _column_name(text: str) -> str:
+    """The name of a column, as a table's header or a step writes it, without its marks."""
+    return strip_markup(text).strip("`<>{} ")
+
+
 def _fence_at(lines: List[str], at: int) -> Optional[int]:
     """The last line of the fence that opens at line at; none when none does, or it never closes."""
     if not lines[at].strip().startswith(_FENCE):
@@ -317,18 +331,48 @@ class SectionLines:
 
     ## whether its steps run through examples
 
-    def made_plain(self) -> None:
-        """Head it a scenario, not an outline, and take out the Examples heading and the table's header it keeps once the
-        table holds no row."""
+    def made_plain(self) -> List[ColumnsNamed]:
+        """Head it a scenario, not an outline, and take out each Examples heading with its tables, whose rows are gone,
+        and the headings of their groups; every other line as it was, a step's own table and a block of code among them.
+        Answer each line that still names a column of those tables, by its number once they are out."""
         marks, _, name = self.lines[self.heading].partition("Scenario Outline")
         self.lines[self.heading] = f"{marks}Scenario{name}"
-        left = [at for at in range(self.heading + 1, self.end) if _EXAMPLES_HEADING.match(self.lines[at]) or TABLE_LINE.match(self.lines[at])]
-        for at in reversed(left):
+        going, columns = self._emptied_tables()
+        for at in reversed(going):
             after = at + 1
             while after < len(self.lines) and not self.lines[after].strip():
                 after += 1
             del self.lines[at:after]
         self._trimmed()
+        named = [(at, [column for column in columns if column in {_column_name(each) for each in columns_named(self.lines[at])}]) for at in range(self.heading + 1, self.end)]
+        return [ColumnsNamed(at + 1, self.lines[at].strip(), names) for at, names in named if names]
+
+    def _emptied_tables(self) -> Tuple[List[int], List[str]]:
+        """Each line of the section that writes its Examples headings, the tables under them that hold no row, and the
+        headings of groups over those, in order; and the columns of the tables."""
+        going, columns = [], []
+        level, group, at = 0, None, self.heading + 1
+        while at < self.end:
+            line, fence = self.lines[at], _fence_at(self.lines, at)
+            kind, _ = heading_of(line)
+            depth = len(line) - len(line.lstrip("#"))
+            if fence is not None:
+                at = fence
+            elif kind == "examples":
+                going.append(at)
+                level, group = depth, None
+            elif kind:
+                group = at if kind == "heading" and level and depth > level else None
+                level = level if group is not None else 0
+            elif level and TABLE_LINE.match(line):
+                last = next((each for each in range(at, self.end) if not TABLE_LINE.match(self.lines[each])), self.end) - 1
+                if last - at < 2:
+                    columns += [_column_name(cell) for cell in table_cells(line) or []]
+                    going += [*([group] if group is not None else []), *range(at, last + 1)]
+                    group = None
+                at = last
+            at += 1
+        return going, columns
 
     ## the examples its scenarios share
 

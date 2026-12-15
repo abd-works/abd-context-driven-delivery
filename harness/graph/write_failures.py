@@ -1,4 +1,4 @@
-"""NodeLeftAsItWas, FailedWrite, OldNameLeft, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""NodeLeftAsItWas, CodeFilesInConflict, FailedWrite, OldNameLeft, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -7,10 +7,14 @@ import difflib
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from harness.graph.change_log import NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.markdown.format import Format
+
+if TYPE_CHECKING:
+    from harness.graph.edits_taken_out import EditsTakenOutTold
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +50,16 @@ class NodeLeftAsItWas(Exception):
         held = f"{part.rpartition('/')[2]} of {named}" if part else named
         super().__init__(f"{file} still holds {held} as it was before change {change.position}, and nothing there was written")
         self.file = file
+
+
+class CodeFilesInConflict(Exception):
+    """An edit that makes, moves or takes away code files is not written in them while one of its code files was changed
+    outside this session where the edit changes it too: they work together only, and a file that moves cannot wait."""
+
+    def __init__(self, whys: dict[str, str]) -> None:
+        """whys says why each file that cannot be written is not, by the file."""
+        super().__init__(f"the code files of the edit work together only, so none was written, as of these {'; '.join(f'{file}: {why}' for file, why in sorted(whys.items()))}. Settle what was changed there, then make the edit again")
+        self.file = min(whys)
 
 
 @dataclass(frozen=True)
@@ -184,6 +198,11 @@ class WriteFailuresTold(ABC):
         """Tell that an edit drew a drawing again and did not keep places a person gave its cards. The server's log keeps
         it unless a chat is told."""
         _LOGGER.warning("%s", put_back.said)
+
+    def edits_taken_out(self, told: EditsTakenOutTold) -> None:
+        """Tell that files saved outside the session took out edits made there. The server's log keeps it unless a chat is
+        told."""
+        _LOGGER.warning("%s", told.said)
 
     def no_space(self, said: str) -> None:
         """Tell that the graph's reads in the background could not write a file of their own, such as the saved graph

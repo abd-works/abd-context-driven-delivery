@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
-from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports, files_importing
+from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
 from harness.graph.file_lines import text_at
 from harness.graph.file_texts import FileChangedOutside
@@ -127,7 +127,8 @@ class ClassReferences:
     def _files_naming_path(self, name: str, files: set[str]) -> list[Path]:
         """Each Python file whose text names the class name by its path through the module one of files is, as a patch
         in a spec that imports nothing of it does."""
-        paths = [f"{file.removesuffix('.py').removesuffix('/__init__').replace('/', '.')}.{name}" for file in files if file.endswith(".py")]
+        read = [file[len(folder):] for file in files if file.endswith(".py") for folder in {"", self.import_roots.own_root_of(file)}]
+        paths = [f"{file.removesuffix('.py').removesuffix('/__init__').replace('/', '.')}.{name}" for file in read]
         return [path for path, text in self.code_texts() if path.suffix == ".py" and any(each in text for each in paths)] if paths else []
 
     def _declared_in(self, format: str) -> str | None:
@@ -160,7 +161,7 @@ class ClassReferences:
                 kept[relative] = _called(ScriptImports("".join(self._texts.of(file))).class_references(file, self._root), old)
         importing = files_importing(PurePosixPath(declared).suffix)
         # By each file imported from, the files still to be found to import it.
-        waiting = {file: {each for reference in references for each in reference.files()} for file, references in kept.items() if PurePosixPath(file).suffix in importing}
+        waiting = {file: {each for reference in references for each in self.import_roots.files_of(reference, file)} for file, references in kept.items() if PurePosixPath(file).suffix in importing}
         importers, passing, asked = [], {declared}, [declared]
         while asked:
             imported = asked.pop()
@@ -204,6 +205,11 @@ class ClassReferences:
                 if spec.has_fact(_IMPORTED_BY_SPEC):
                     kept.setdefault(spec.source.file, _called(spec.get_fact(_IMPORTED_BY_SPEC), old))
         return {file: references for file, references in kept.items() if references}
+
+    def imports_written(self, file: str) -> None:
+        """Keep what file, by its path from the project, imports once an edit wrote an import in it."""
+        if self._clean_engineering is not None:
+            self._clean_engineering.reading.code_index.imports_written(file, "".join(self._texts.of(self._root / file)))
 
     ## a member's callers
 
@@ -253,7 +259,8 @@ class ClassReferences:
         typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in _TYPED.finditer(self.text_of(file)) if found.group("name") in names)
         words = {*names, *(word for said in typed for word in _WORD.findall(said))}
         references = ScriptImports(self.text_of(file)).class_references(file, self._root)
-        found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in reference.files()]
+        relative = self.relative(file)
+        found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in self.import_roots.files_of(reference, relative)]
         return [path for path in dict.fromkeys(found) if path.is_file() and self._is_unread(path)]
 
     def edges_to(self, member: "Node") -> "Iterator[Edge]":
@@ -277,10 +284,31 @@ class ClassReferences:
         return {*(self._root / file for file in (*declared, *importers)), *named}
 
     def brings_in(self, file: Path, name: str) -> bool:
-        """Whether file's code declares a class called name, or imports one by that name."""
+        """Whether file's code declares a class called name, or imports one by that name, which the caller knows to be
+        another's: an import from a module called as the class's own, which leads to no file of the project, may be
+        this one's."""
         text = self.text_of(file)
         imported = ScriptImports(text).class_references(file, self._root)
-        return re.search(rf"\b(?:class|interface|enum|struct|record|type)\s+{re.escape(name)}\b", text) is not None or any(reference.name == name for reference in imported)
+        return re.search(rf"\b(?:class|interface|enum|struct|record|type)\s+{re.escape(name)}\b", text) is not None or any(reference.name == name and not self._may_be_own(reference, self.relative(file)) for reference in imported)
+
+    def imports_another(self, file: Path, name: str) -> bool:
+        """Whether file's code imports the class called name from a file of the project that neither declares this one
+        nor passes it on."""
+        text, relative = self.text_of(file), self.relative(file)
+        if name not in text or not Format.from_extension(file.suffix).is_code:
+            return False
+        sources = [each for reference in ScriptImports(text).class_references(file, self._root) if reference.name == name for each in self.import_roots.files_of(reference, relative)]
+        own = {place.file for place in self.code_places.values()}
+        return any((self._root / each).is_file() for each in sources) and not any(each in own or self._passes_on_own(each, name) for each in sources)
+
+    def _passes_on_own(self, file: str, name: str) -> bool:
+        return any(file in self.importers_of(name, place.file)[1] for place in self.code_places.values())
+
+    def _may_be_own(self, reference: ClassReference, importer: str) -> bool:
+        """Whether reference, an import in importer, names a module called as one that declares the class, and no file
+        of the project is found to be it."""
+        own = {module_name(place.file) for place in self.code_places.values()}
+        return module_name(f"{reference.source}.py") in own and not any((self._root / each).is_file() for each in self.import_roots.files_of(reference, importer))
 
     def importers_of(self, name: str, declared: str) -> tuple[list[str], set[str]]:
         """Each file whose imports bring in the class the file declared declares as name, and those passing it on."""
@@ -432,6 +460,10 @@ class ClassReferences:
             self._searched[path] = text_at(path, errors="replace")
         return self._searched[path]
 
+    def has_read(self, path: Path) -> bool:
+        """Whether the graph holds what path's code declares and calls."""
+        return not self._is_unread(path)
+
     def _is_unread(self, path: Path) -> bool:
         """Whether the graph was opened by names and has not read path: such a graph holds only the files its calls
         opened, so a rename that asks the graph alone leaves every other file with the old name (card e8ba6f4fecb3)."""
@@ -488,7 +520,7 @@ class ClassReferences:
         from cdd_guidance.practices.clean_engineering.model.python.python_names import PythonNames
 
         read = PythonNames if file.suffix == ".py" else CodeNames
-        return read(self.lines_now(file), self.relative(file), self._root)
+        return read(self.lines_now(file), self.relative(file), self._root, self.import_roots)
 
     def lines_now(self, file: Path) -> list[str]:
         """The lines of file, read again by the graph when a hand, or another chat, changed it since: a file that only
@@ -506,7 +538,7 @@ class ClassReferences:
         changed = [file for file, lines in written.items() if lines != self._texts.of(file)]
         for file in changed:
             self._texts.write(file, written[file])
-        read = [file for file in changed if not self._is_unread(file)]
+        read = [file for file in changed if self.has_read(file)]
         if read:
             self._texts.write_held()
         return read
@@ -518,6 +550,11 @@ class ClassReferences:
     @property
     def root(self) -> Path:
         return self._root
+
+    @cached_property
+    def import_roots(self) -> ImportRoots:
+        """The folders the project's imports are read from, as they stand before the edit this answers for."""
+        return ImportRoots(self._root)
 
     def file_at(self, relative: str) -> Path:
         return self._root / relative

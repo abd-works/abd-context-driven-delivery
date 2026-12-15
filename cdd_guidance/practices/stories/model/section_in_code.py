@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
-from cdd_guidance.practices.stories.model.givens_in_code import Edits, GivenInCode, GivensInCode, SaidGiven, comment_givens
+from cdd_guidance.practices.stories.model.comment_background import CommentBackground
+from cdd_guidance.practices.stories.model.givens_in_code import Edits, GivenInCode, GivensInCode, SaidGiven
 from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, code_alone, every_call, says_no_code, story_calls
 from cdd_guidance.practices.stories.model.story_test_blocks import inside_long_texts
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
@@ -25,8 +25,6 @@ _STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*)Story:")
 # What each comment line that describes a story opens with after its comment mark.
 _DESCRIBED = re.compile(rf"^(?:Actor:|Kind:|{re.escape(FRONT_MATTER_MARK)}(?:\s|$)|{re.escape(NOTES_MARK)}(?:\s|$))")
 _SHARED_EXAMPLES = "background-examples:"
-# A background a story test writes as comments, as Python story tests wrote a scenario's own before its givens ran.
-_BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
 
 
 class SectionInCode:
@@ -99,7 +97,7 @@ class SectionInCode:
             raise strange
         return self._without(going)
 
-    def _without(self, going: List["StoryCall | _CommentBackground"]) -> List[str]:
+    def _without(self, going: List["StoryCall | CommentBackground"]) -> List[str]:
         """The block without the backgrounds going, the scenarios written in each kept one level further out; left and
         told (*StoryTestLeft*) when one holds code that is no given and no scenario stands in it."""
         edits = Edits(self._text)
@@ -157,7 +155,7 @@ class SectionInCode:
         is_whole = all(edits.covers(each.start) for each in self._givens_in(found))
         return self._without([found]) if is_whole else self._edited(edits)
 
-    def _background_saying(self, words: List[str], name: str, others: List[str]) -> "StoryCall | _CommentBackground":
+    def _background_saying(self, words: List[str], name: str, others: List[str]) -> "StoryCall | CommentBackground":
         """The background whose own givens say the first of words that any says, else the one called name, whose others
         say others (``_background``)."""
         for said in words:
@@ -166,16 +164,16 @@ class SectionInCode:
                 return max(saying, key=lambda each: (self._givens_of(each).shared_with(others), each.scope == name))
         return self._background(name, [*words, *others])
 
-    def _givens_of(self, background: "StoryCall | _CommentBackground") -> GivensInCode:
+    def _givens_of(self, background: "StoryCall | CommentBackground") -> GivensInCode:
         line = self._text[self._line_start(background.start):background.start + 1]
         indent = line[: len(line) - len(line.lstrip())] + self._span.writing.language.indent
         return GivensInCode(self._text, self._givens_in(background), (background.inner[0], indent), self._span.writing)
 
-    def _givens_in(self, background: "StoryCall | _CommentBackground") -> List[GivenInCode]:
+    def _givens_in(self, background: "StoryCall | CommentBackground") -> List[GivenInCode]:
         """The givens background writes itself, none of a scenario in it."""
         return background.givens if background.is_comment else [GivenInCode.of_call(call) for call in background.inside if call.is_given]
 
-    def _background(self, name: str, words: List[str]) -> "StoryCall | _CommentBackground":
+    def _background(self, name: str, words: List[str]) -> "StoryCall | CommentBackground":
         """The background called name, whose givens say words: of those its block writes itself, the one that says most
         of them, called by its name when two say as many; else the one called so, or the only one when it says nothing
         of its own. None of them is told (*StoryTestLeft*)."""
@@ -185,18 +183,18 @@ class SectionInCode:
             return found
         raise StoryTestLeft(f"it writes no Background that says {' or '.join(repr(each) for each in words[:2]) or name}: write the edit there, then call graph.synch")
 
-    def _says_nothing(self, background: "StoryCall | _CommentBackground") -> bool:
+    def _says_nothing(self, background: "StoryCall | CommentBackground") -> bool:
         """Whether background writes no given whose words can be read."""
         return all(given.said is None for given in self._givens_in(background))
 
     @property
-    def _backgrounds(self) -> List["StoryCall | _CommentBackground"]:
+    def _backgrounds(self) -> List["StoryCall | CommentBackground"]:
         """The backgrounds its block writes itself: in a story's, none a scenario in it starts from; in a scenario's,
         those its comments say too, as Python story tests wrote a scenario's own."""
         calls = self._calls
         opened = next((call for call in every_call(calls) if call.verb == ("scenario" if self._is_scenario else "story")), None)
         found = list(_backgrounds_in(opened)) if opened is not None else []
-        return [*found, *(self._said_in_comments if self._is_scenario else [])]
+        return [*found, *(CommentBackground.said_in(self._text, self._span.writing.language.line_comment) if self._is_scenario else [])]
 
     @property
     def _calls(self) -> List[StoryCall]:
@@ -204,19 +202,6 @@ class SectionInCode:
             return story_calls(self._text, self._span.writing.language.line_comment == "#")
         except CodeNotRead as error:
             raise StoryTestLeft(f"it does not read as code ({error}), so its Background cannot be told from its scenarios: mend it, then call graph.synch") from error
-
-    @property
-    def _said_in_comments(self) -> List["_CommentBackground"]:
-        found, at = [], 0
-        goes_on = inside_long_texts(self._lines, self._span.writing.language.line_comment)
-        for line, is_text in zip(self._lines, goes_on):
-            named = None if is_text else _BACKGROUND_COMMENT.match(line)
-            after = at + len(line) + 1
-            if named is not None:
-                givens = comment_givens(self._text, after)
-                found.append(_CommentBackground(at, givens[-1].end if givens else at + len(line), named.group("name"), givens))
-            at = after
-        return found
 
     def _left_inside(self, background: StoryCall) -> str:
         """The block's text with everything but the code written in background beside its givens made a space."""
@@ -274,7 +259,7 @@ class SectionInCode:
     def _text(self) -> str:
         return "\n".join(self._lines)
 
-    def _last_line_of(self, background: "StoryCall | _CommentBackground") -> int:
+    def _last_line_of(self, background: "StoryCall | CommentBackground") -> int:
         """Just after the last line background is written on."""
         return min(self._line_end(background.end) + 1, len(self._text))
 
@@ -297,21 +282,6 @@ class SectionInCode:
     def _first_inside(self) -> int:
         parts = self._span.parts
         return parts[0][0] if parts else self._span.opening + 1
-
-
-@dataclass
-class _CommentBackground:
-    """A background a story test says in comments, read as a call's is: where it stands, its name and its givens."""
-
-    start: int
-    end: int
-    scope: str
-    givens: List[GivenInCode]
-    is_comment: bool = True
-
-    @property
-    def inner(self) -> Tuple[int, int]:
-        return self.end, self.end
 
 
 def _backgrounds_in(call: StoryCall) -> Iterator[StoryCall]:

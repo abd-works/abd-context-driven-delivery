@@ -37,6 +37,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.files_of_change import held_back
 from harness.graph.files_of_edit import edit_whole
+from harness.graph.edits_taken_out import EditsTakenOut
 from harness.graph.files_waiting import FilesWaiting
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
@@ -2580,6 +2581,7 @@ class Graph(GraphExplorer):
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
         self.files_waiting = FilesWaiting(self)
+        self.edits_taken_out = EditsTakenOut(self)
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write, waiting=self.files_waiting)
         # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
         # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.

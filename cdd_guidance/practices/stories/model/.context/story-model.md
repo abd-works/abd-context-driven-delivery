@@ -639,6 +639,26 @@ What an edit takes out of story tests, read before it is made: each story test w
 + told_by(saved: StoryMap): StoryMap
 + said: str
 
+## GivensNotRun
+
+The Backgrounds of the story tests an edit of a Background is written in whose givens nothing runs, told in the edit's answer (`givens_not_run`) with what makes them run: those the project's own copy of `story_test.py` passes over or stops on, those of a story test whose project holds no copy, and those an older CDD wrote in comments.
+
++ GivensNotRun(texts, root, files)
+------
+----
++ said: str
+
+## StoryTestCopy
+
+A project's own copy of `story_test.py`, the module its Python story tests run through. What it runs is found by trying it: the shape of the story test, its Backgrounds and scenarios alone, is run through the copy in a process of its own (*StoryTestTrial*), since the copy is the project's code. A copy that is the template as shipped is not tried.
+
++ StoryTestCopy(path)
+------
+----
++ run_by(story_test, text, root): StoryTestCopy
++ left_out(shape, root): list[int]
+	// refused when the copy stops on the shape (*CopyStopped*) or cannot be loaded (*CopyNotTried*)
+
 ## GivensInCode
 
 The givens of one Background on the lines of a story test, in any language: one said anew, put in or taken out, with the code people wrote for every other given kept. A given is found by the words it had before the edit (*SaidGiven*), which the change log keeps; its place decides only between two that say the same. One whose words are not there, or which the code names instead of writing, is refused, not guessed.

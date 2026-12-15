@@ -6,13 +6,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.graph.graph import Graph  # noqa: E402
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -268,12 +269,19 @@ class Shop:
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self._server.invoke(tool, arguments), default=data_of))
 
+    def answer(self, tool: str, **arguments) -> dict:
+        """What tool sends a chat that calls it, the writes it leaves for after its answer made before this returns."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            answered = json.loads(json.dumps(self._server.answer(tool, call).for_chat(call), default=data_of))
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        return answered
+
     def batch(self, *edits: tuple):
         """Make edits, each a node tool, the path of a node of the story map and what the tool takes beside it, in one
         graph.batch, as a chat asks for them; answer what each edit answered, every one made."""
         arguments = {"edits": [{"tool": tool, "arguments": {"file": MAP, "read_path": path, **given}} for tool, path, given in edits]}
-        request = ToolRequest(tool="graph.batch", mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True)
-        answered = json.loads(json.dumps(self._server.answer("graph.batch", ToolCall(arguments, self.root, request)), default=data_of))
+        answered = self.answer("graph.batch", **arguments)
         assert not answered["failed"], answered["edits"]
         return answered
 

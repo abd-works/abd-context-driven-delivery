@@ -1,4 +1,4 @@
-"""NamesLeft, TextOfCode. Where a name a rename took away is still written once the rename is made: every code file, under
+"""NamesLeft, ImportsLeft, TextOfCode. Where a name a rename took away is still written once the rename is made: every code file, under
 any ending, and every markdown document that names the class or its module is searched for the name as a whole word, and
 each line neither written nor known to mean another class is told with the answer, so a way of naming a class or a
 member that no rename knows is at least looked at (card e8ba6f4fecb3)."""
@@ -13,7 +13,7 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, NamedTuple
 
-from cdd_guidance.practices.source_code import configs_not_read
+from cdd_guidance.practices.source_code import ClassReference, ImportRoots, ScriptImports, configs_not_read, module_name
 from harness.graph.skipped_folders import CONTEXT_FOLDER, WALKS, scanned_files
 
 if TYPE_CHECKING:
@@ -63,6 +63,8 @@ class NamesLeft:
         # each, so those it changed say the same.
         self._meaning = {*self._own_files} if self._is_class else references.files_meaning(self._owners[0], {})
         self._searched = [path for path in self._files() if self._word.search(references.text_of(path))]
+        # The files that import another class of the name: after the rename no file passes this one on as old any more.
+        self._of_another = {path for path in self._searched if references.imports_another(path, old)} if self._is_class else set()
         self._unread_configs = self._configs_unread()
 
     def settle(self, settled: dict[Path, set[int]]) -> None:
@@ -112,6 +114,8 @@ class NamesLeft:
         if path in self._meaning or path in self._settled:
             return True
         text = self._references.text_of(path)
+        if path in self._of_another:
+            return False
         if any(each in text for each in self._module_names) and self._module.search(text) is not None:
             return True
         if self._named.search(text) is None:
@@ -252,6 +256,57 @@ class NamesLeft:
                 if name not in self._owners:
                     others.add(section)
         return declaring, others
+
+
+class ImportsLeft:
+    """The lines that still take the class called name from source, the file it was declared in, once it is moved to
+    another (``ooad-class.move_to``): an import no search followed to that file, and a path through its module in a string
+    or a document, `"shop.ledger.Ledger"`. Made before the move, while an import of source still leads there."""
+
+    def __init__(self, references: "ClassReferences", name: str, source: str) -> None:
+        self._references = references
+        self._name = name
+        self._source = source
+        self._module = module_name(source)
+        parts = [*PurePosixPath(source).parent.parts, *([] if PurePosixPath(source).stem in ("__init__", "index") else [self._module])]
+        paths = "|".join(re.escape(".".join(parts[at:])) for at in range(len(parts))) or r"(?!)"
+        self._path = re.compile(rf"(?<![\w$.])(?:{paths})\.{re.escape(name)}(?![\w$])")
+        self._importing = [path for path in self._files({*_CODE}) if any(self._is_of_source(each, references.relative(path)) for each in self._made_in(path, references.text_of(path)))]
+
+    def told(self, target: str) -> list[str]:
+        """Each file with such lines once the class is in target, and the first of them, `tools/use.py line 3: from ledger
+        import Ledger`."""
+        found = []
+        for path in self._files({*_CODE, ".md"}):
+            lines = self._references.document_lines(path)
+            named = {at for at, line in enumerate(lines, 1) if self._path.search(line)}
+            if path in self._importing:
+                named.update(self._still_importing(path, "".join(lines), target))
+            if at := sorted(named):
+                found.append(f"{_lines_named(self._references.relative(path), at)}: {lines[at[0] - 1].strip()[:_LONGEST_LINE]}")
+        return [*found[:_MOST_FILES], *([f"and {len(found) - _MOST_FILES} more files"] if len(found) > _MOST_FILES else [])]
+
+    def _files(self, suffixes: set[str]) -> list[Path]:
+        """Each file of the project with one of suffixes that writes both names, as it stood before the move."""
+        root = self._references.root
+        with WALKS.walked_once():
+            files = [*scanned_files(root, suffixes - {".md"}), *(scanned_files(root, {".md"}, entering_context=True) if ".md" in suffixes else [])]
+        return [path for path in files if path.is_file() and all(each in self._references.text_of(path) for each in (self._name, self._module))]
+
+    def _made_in(self, path: Path, text: str) -> list[ClassReference]:
+        """The imports of the class from a module called as source's that path's text makes."""
+        return [each for each in ScriptImports(text).class_references(path, self._references.root) if each.name == self._name and module_name(f"{each.source}.py") == self._module]
+
+    def _still_importing(self, path: Path, text: str, target: str) -> list[int]:
+        """The lines on which path, as the move left it, imports the class from such a module other than target's."""
+        relative, roots = self._references.relative(path), ImportRoots(self._references.root)
+        is_left = any(target not in roots.files_of(each, relative) for each in self._made_in(path, text))
+        return ScriptImports(text).lines_importing(self._name, path) if is_left else []
+
+    def _is_of_source(self, reference: ClassReference, importer: str) -> bool:
+        """Whether reference leads to the file the class left, or to no file of the project."""
+        files = self._references.import_roots.files_of(reference, importer)
+        return self._source in files or not any(self._references.file_at(each).is_file() for each in files)
 
 
 class TextOfCode:

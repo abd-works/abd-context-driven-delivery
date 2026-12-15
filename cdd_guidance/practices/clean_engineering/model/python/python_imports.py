@@ -30,11 +30,13 @@ class ReadImports(NamedTuple):
 
 class PythonImports:
     """The imports of file, a Python file by its path from the project, by which its relative imports are read, whose
-    lines are lines, each without its line ending; a file that is not valid Python is refused (*UnreadableSource*)."""
+    lines are lines, each without its line ending; a file that is not valid Python is refused (*UnreadableSource*).
+    read_from is the folder its package is imported from, such as `src/`, when that is not the project's own."""
 
-    def __init__(self, lines: list[str], file: str) -> None:
+    def __init__(self, lines: list[str], file: str, read_from: str = "") -> None:
         self._lines = list(lines)
         self._file = file
+        self._read_from = read_from
         try:
             self._tree = ast.parse("\n".join(lines))
         except SyntaxError as error:
@@ -76,7 +78,7 @@ class PythonImports:
         first of all. As they are when every name is there."""
         lines = list(self._lines)
         for line in imports:
-            lines = PythonImports(lines, self._file)._with_line(line)
+            lines = PythonImports(lines, self._file, self._read_from)._with_line(line)
         return lines
 
     def with_type_lines(self, imports: list[str]) -> list[str]:
@@ -84,7 +86,7 @@ class PythonImports:
         imports when it has none; one whose name the file has already is left out."""
         lines = list(self._lines)
         for line in imports:
-            lines = PythonImports(lines, self._file)._with_type_line(line)
+            lines = PythonImports(lines, self._file, self._read_from)._with_type_line(line)
         return lines
 
     def _with_type_line(self, line: str) -> list[str]:
@@ -96,7 +98,7 @@ class PythonImports:
         if checked:
             last = [each for each in checked[0].body if isinstance(each, (ast.Import, ast.ImportFrom))][-1:] or checked[0].body[:1]
             return [*self._lines[: last[0].end_lineno], f"{' ' * last[0].col_offset}{line}", *self._lines[last[0].end_lineno:]]
-        imported = PythonImports(self.with_lines(["from typing import TYPE_CHECKING"]), self._file)
+        imported = PythonImports(self.with_lines(["from typing import TYPE_CHECKING"]), self._file, self._read_from)
         at = imported._last_import().end_lineno
         return [*imported._lines[:at], "", "if TYPE_CHECKING:", f"    {line}", *imported._lines[at:]]
 
@@ -208,7 +210,7 @@ class PythonImports:
         """The module a `from` import reads, a relative one read against the file's own module."""
         if not statement.level:
             return statement.module or ""
-        package = list(PurePosixPath(self._file).parent.parts)
+        package = list(PurePosixPath(self._file.removeprefix(self._read_from)).parent.parts)
         package = package[: len(package) - statement.level + 1]
         return ".".join([*package, *([statement.module] if statement.module else [])])
 

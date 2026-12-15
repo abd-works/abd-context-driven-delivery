@@ -318,6 +318,7 @@ class GraphReads:
             EditsLeftHalfway(graph).taken_back()
             if graph.files_waiting.graph is graph:
                 graph.files_waiting.tried()
+                graph.edits_taken_out.every_file_told()
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 
@@ -1854,6 +1855,7 @@ class GraphReads:
             self._built_reading_ahead(task, manifest if manifest is not None else self._read_again(graph.scope.named or []))
             self.changed_unsaved()
             self._refreshed.keep(states, graph.build.revision, task.checks)
+            graph.edits_taken_out.were_read(refreshing.named or [])
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
         if task.checked is not None:
             task.checked.write(graph)

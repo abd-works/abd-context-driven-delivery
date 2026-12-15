@@ -13,6 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames,
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_of
 from cdd_guidance.practices.clean_engineering.model.python.python_locals import PythonLocals, Way
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
+from cdd_guidance.practices.source_code import ImportRoots
 
 _FUTURE = "__future__"
 # The modules whose `replace` copies an object with other values of its fields.
@@ -27,8 +28,8 @@ _COMMENT = re.compile(r"\s+#[^'\"]*$")
 class PythonNames(CodeNames):
     """The names a Python file writes; a file that is not valid Python is refused (*UnreadableSource*)."""
 
-    def __init__(self, lines: list[str], file: str, root: Path) -> None:
-        super().__init__(lines, file, root)
+    def __init__(self, lines: list[str], file: str, root: Path, roots: ImportRoots | None = None) -> None:
+        super().__init__(lines, file, root, roots)
         # The object each copy found is made of, by where the copy names the field.
         self._copied_at: dict[CodePlace, ast.expr] = {}
         # What is worked out of the file's locals, once for each part of it, and its lines each way they are written.
@@ -65,7 +66,8 @@ class PythonNames(CodeNames):
     def _at_paths(self, files: set[str], named: str, at: int = 0) -> set[CodePlace]:
         """Where a string is the path of named, a class or a member of one, through a module one of files is, as a
         patch writes it (`"billing.line.Line.total"`): the place at characters into named."""
-        modules = {_module_of(file) for file in files}
+        importer = self._file.relative_to(self._root).as_posix()
+        modules = {each.replace("/", ".") for file in files if file.endswith(".py") for each in self._roots.modules_of(file, importer)}
         written = re.compile(rf"(?<=\.){re.escape(named)}(?!\w)")
         texts = (node for node in self._nodes if isinstance(node, ast.Constant) and isinstance(node.value, str) and named in node.value)
         meant = (node for node in texts if any(re.match(rf"{re.escape(module)}\.{re.escape(named)}(?:\.\w+)*$", node.value) for module in modules))
@@ -258,11 +260,6 @@ def _is_called(func: ast.expr, name: str) -> bool:
 
 def _last_name(func: ast.expr) -> str:
     return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
-
-
-def _module_of(file: str) -> str:
-    """The module the file at that path from the project is, in dots: `billing.line` for `billing/line.py`."""
-    return file.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
 
 
 def _is_own_class(func: ast.expr) -> bool:

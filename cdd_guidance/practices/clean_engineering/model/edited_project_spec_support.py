@@ -13,6 +13,7 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.refused_writes_spec_support import files_held_open, writes_refused
+from harness.graph.skipped_folders import scanned_files
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
@@ -103,7 +104,10 @@ class EditedProject:
 
     @property
     def texts(self) -> dict[str, str]:
-        return {file: (self.root / file).read_text(encoding="utf-8") for file in self._files}
+        """The text of each file it was made of that is still there, and of each code file an edit added."""
+        added = (path.relative_to(self.root).as_posix() for path in scanned_files(self.root, {Path(file).suffix for file in self._files}))
+        files = [file for file in dict.fromkeys([*self._files, *added]) if (self.root / file).is_file()]
+        return {file: (self.root / file).read_text(encoding="utf-8") for file in files}
 
     @property
     def operations_logged(self) -> list[str]:

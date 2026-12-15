@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -67,6 +67,18 @@ class WritesWaiting:
         """Whether nobody else's words are on disk at path, where a file waits."""
         return True
 
+    def held_for_edit(self, path: Path) -> bool:
+        """Whether the write just told (``about_to_write``) of the file at path is made as the edit running now is over,
+        with those of its other code files (``FileTexts.write_for_edit``)."""
+        return False
+
+    def is_unwritten(self, path: Path) -> bool:
+        """Whether the file at path, which the edit running now changes, holds on disk what it did before that edit."""
+        return False
+
+    def unwritten_put_back(self, path: Path) -> None:
+        """Let go of the file at path (``is_unwritten``) when the write just told puts back what it held before the edit."""
+
     def refused(self, path: Path, why: str) -> bool:
         """Keep that the write just told (``about_to_write``) of the file at path waits, and why; whether it does."""
         return False
@@ -82,7 +94,14 @@ class FilesNoted:
         self.before: dict[Path, str | None] = {}
         self.wrote: dict[Path, str | None] = {}
         self.folders_made: dict[Path, Path] = {}
+        # The folders a read makes nodes of that the edit changes, those of an edit inside it too.
+        self.folders: list[Path] = []
         self.thread = threading.get_ident()
+
+    @property
+    def made_or_taken_away(self) -> list[Path]:
+        """Each file the edit made or took away, a file it moved being one of each."""
+        return [path for path, before in self.before.items() if (before is None) != (self.wrote.get(path, before) is None)]
 
 
 class FileTexts:
@@ -118,6 +137,8 @@ class FileTexts:
         self._about_to_write = about_to_write
         # The writes held (``held``) while they are; none while they are not.
         self._held: HeldWrites | None = None
+        # The thread putting a file back now (``put_back``), whose writes are made at once; none while none does.
+        self._putting_back: int | None = None
         # The files each edit running now writes, an edit inside another's after it (``noted``).
         self._noted: list[FilesNoted] = []
 
@@ -308,7 +329,7 @@ class FileTexts:
         self._about_to_write(resolved, before, text, _folder_missing(resolved) if before is None else None)
         if waits and not self._waiting.may_write(resolved):
             self._waiting.refused(resolved, "")
-        else:
+        elif before is None or self._putting_back == threading.get_ident() or not self._waiting.held_for_edit(resolved):
             self._swapped_or_waiting(resolved, before, text, waits)
         self._lines[resolved] = list(lines)
         self._note_wrote(resolved, text)
@@ -341,7 +362,31 @@ class FileTexts:
         self._waiting.wrote(resolved)
         self._written(resolved)
 
+    def write_for_edit(self, path: Path, text: str) -> None:
+        """Write text, held for the end of the edit running now, at path; it waits when another program holds the file
+        open, and the write fails for any other refusal of the system's."""
+        resolved = Path(path).resolve()
+        try:
+            if long_path(resolved).read_bytes() != text.encode("utf-8", LOSSLESS):
+                self._swapped_in(resolved, text, tried_once=False)
+        except PermissionError as refused:
+            self._waiting.refused(resolved, refused.strerror or str(refused))
+        else:
+            self._waiting.wrote(resolved)
+        self._kept_stamp(resolved, _stamp(resolved))
+
     ## what an edit wrote, and puts back when it fails
+
+    @property
+    def is_noting(self) -> bool:
+        """Whether an edit running on this thread notes what it writes (``noted``)."""
+        return any(each.thread == threading.get_ident() for each in self._noted)
+
+    def note_folders(self, folders: Iterable[Path]) -> None:
+        """Have each edit running on this thread read folders again when it is taken back."""
+        for each in self._noted:
+            if each.thread == threading.get_ident():
+                each.folders.extend(folder for folder in folders if folder not in each.folders)
 
     @contextmanager
     def noted(self) -> Iterator[FilesNoted]:
@@ -363,6 +408,14 @@ class FileTexts:
         holds nobody's words, and is written again. An edit that fails and one a server was killed in the middle of are
         both taken back here."""
         resolved = Path(path).resolve()
+        if not self._is_held(resolved) and before is not None and self._waiting.is_unwritten(resolved):
+            # Only the log holds the edit's text: nobody's words on disk are written over.
+            self._about_to_write(resolved, "".join(self._lines.get(resolved, ())), before, None)
+            self._waiting.unwritten_put_back(resolved)
+            self._lines[resolved] = before.splitlines(keepends=True)
+            self._kept_stamp(resolved, _stamp(resolved))
+            self._written(resolved)
+            return
         now = self._whole_now(resolved)
         if not same_text(now, before):
             if now is not None and (self._is_changed_under_held(resolved) or not any(same_text(now, each) for each in wrote)):
@@ -375,7 +428,11 @@ class FileTexts:
                     # The text there now is one the edit wrote, whatever was last kept of the file.
                     self._lines[resolved] = [] if now is None else now.splitlines(keepends=True)
                     self._kept_stamp(resolved, _stamp(resolved))
-                self.write(resolved, (before if now is None or now in wrote else with_endings_of(before, now)).splitlines(keepends=True))
+                self._putting_back = threading.get_ident()
+                try:
+                    self.write(resolved, (before if now is None or now in wrote else with_endings_of(before, now)).splitlines(keepends=True))
+                finally:
+                    self._putting_back = None
         if before is None and folder_made is not None:
             _emptied_folders_taken_away(resolved.parent, folder_made)
 
@@ -391,6 +448,8 @@ class FileTexts:
         if self._is_held(resolved):
             text = "".join(self._lines[resolved])
             return text if text or _stamp(resolved) is not None else None
+        if resolved in self._lines and self._waiting.is_unwritten(resolved):
+            return "".join(self._lines[resolved])
         return _whole(resolved) if _stamp(resolved) is not None else None
 
     def _note_before(self, resolved: Path) -> None:

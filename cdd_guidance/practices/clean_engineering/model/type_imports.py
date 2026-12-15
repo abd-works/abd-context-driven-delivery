@@ -21,10 +21,10 @@ class TypeImports(BaseImports):
         """What block, the lines of a member of this class, needs imported in the code of target, which it is moved to:
         each name this code gives it, its own imports' and its own declarations' (*PythonImports* ``lines_read_by``);
         nothing within one file, nor in a language whose code writes no import yet."""
-        imports = self._written.file_imports(self._held(), self._file) if target._file != self._file else None
+        imports = self._written.file_imports(self._held(), self._file, self._references.import_roots.own_root_of(self._file)) if target._file != self._file else None
         if imports is None:
             return ReadImports([], [])
-        read = imports.lines_read_by(dedent("\n".join(block)).split("\n"), self._written.import_module_of(self._file), "")
+        read = imports.lines_read_by(dedent("\n".join(block)).split("\n"), target._imported_as(self._file), "")
         return ReadImports([line for line in read.lines if not line.startswith("from __future__")], read.type_lines)
 
     def told(self, before: list[str], after: list[str], logged: bool, given: ReadImports = ReadImports([], [])) -> tuple[list[str], ReadImports]:
@@ -74,12 +74,13 @@ class TypeImports(BaseImports):
             raise BaseNotImportable(self._class, name, files, f"the project declares a class of that name in each of {', '.join(files)}, so no one import names it; import the one it means first", "type")
         if len(files) > 1:
             return ""
-        return self._written.import_module_of(files[0]) if files else self._module_imported_elsewhere(name)
+        return self._imported_as(files[0]) if files else self._module_imported_elsewhere(name)
 
     def _way_back(self, line: str) -> list[str]:
         """The files of the project loaded on the way from the one the import line names back to this one; none when it
         does not load this one."""
-        file = f"{line.split()[1].replace('.', '/')}.py"
+        module = line.split()[1].replace(".", "/")
+        file = f"{self._references.import_roots.root_of(module, self._file)}{module}.py"
         return self._written.loads(self._root).way(file, self._file) if (self._root / file).is_file() else []
 
     def _module_imported_elsewhere(self, name: str) -> str:

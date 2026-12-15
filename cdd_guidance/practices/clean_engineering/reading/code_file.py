@@ -35,7 +35,7 @@ from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ReceiverCauses,
     UnjoinedCalls,
 )
-from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports, imported_files
+from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -498,7 +498,7 @@ class CodeFile:
         if not self.names_module(holder):
             return None
         reference = ClassReference(self._modules_named[holder], name)
-        files = {path for path in reference.files() if reference.through_adapter() or _language_of(path) == _language_of(self.relative)}
+        files = {path for path in self._files_of(reference) if reference.through_adapter() or _language_of(path) == _language_of(self.relative)}
         return self._passed_on_from(files, self._index.classes_named(name), name, frozenset({self.relative}))
 
     def _brought_in(self, name: str, imported: ClassReference) -> "Node | None":
@@ -507,7 +507,7 @@ class CodeFile:
         on."""
         candidates = self._index.classes_named(imported.name)
         sources = {reference.source for reference in self._imports if reference.name == imported.name}
-        files = self.imported_files_of(imported.name) & set(imported.files())
+        files = self.imported_files_of(imported.name) & set(self._files_of(imported))
         if len(sources) > 1 and files:
             return self._passed_on_from(files, candidates, imported.name, frozenset({self.relative}))
         return self._in_reach(candidates, name) if imported.name == name else self._passed_on(candidates, imported.name, frozenset({self.relative}))
@@ -554,7 +554,7 @@ class CodeFile:
         `from garage import polish`; none when the file imports no such module or it declares no such function."""
         files = {
             path for reference in self._imports if module in reference.names()
-            for path in [*imported_files(f"{reference.source}/{module}"), *reference.files()]
+            for path in [*self._files_of(ClassReference(f"{reference.source}/{module}", name)), *self._files_of(reference)]
         }
         found = [member for member in self._index.members_named(name) if member.get_fact("owner") == MODULE_FUNCTION_HOLDER and member.source.file in files]
         return found[0] if len(found) == 1 else None
@@ -606,6 +606,10 @@ class CodeFile:
         import of a generated language adapter names the Python module it is generated from."""
         return {path for names, paths in self._followed_imports() if name is None or name in names for path in paths}
 
+    def _files_of(self, reference: ClassReference) -> list[str]:
+        """The files reference, an import of this file, may name its class from."""
+        return self._index.import_roots.files_of(reference, self.relative)
+
     def _followed_imports(self) -> "list[tuple[frozenset[str], frozenset[str]]]":
         """Each import of this file, as the names it may name and the files it leads to in this file's own language,
         followed the first time it is asked: a file is asked which files it imports for each member it looks for, and
@@ -613,7 +617,7 @@ class CodeFile:
         if self._followed is None:
             own = _language_of(self.relative)
             self._followed = [
-                (frozenset(reference.names()), frozenset(path for path in reference.files() if reference.through_adapter() or _language_of(path) == own))
+                (frozenset(reference.names()), frozenset(path for path in self._files_of(reference) if reference.through_adapter() or _language_of(path) == own))
                 for reference in self._imports
             ]
         return self._followed
