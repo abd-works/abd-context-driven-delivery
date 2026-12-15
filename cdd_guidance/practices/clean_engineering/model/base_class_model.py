@@ -433,9 +433,18 @@ class OoadClass(OoadNode):
         return read
 
     def linked_by_name(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """arguments of an edit of a dependency, each class it names by a path or a link named as the arrow names it."""
+        """arguments of an edit of a dependency, each class it names by a path or a link named as the arrow names it;
+        arguments as given for links of another relation, or written another way, which their paths name."""
         links = self.editable_links[arguments["relation"]]
+        if not self._links_read_from_file(arguments):
+            return arguments
         return {name: links.by_name(self, value) if name in ("target", "old", "new") else value for name, value in arguments.items()}
+
+    def _links_read_from_file(self, arguments: dict[str, Any]) -> bool:
+        """Whether the links of the relation an edit names are the arrows to the classes this class acts on
+        (*DependencyLinks*), which the graph takes by reading the class's files again; links written another way are
+        taken as every node's are (``PersistentNode.span_taken``)."""
+        return isinstance(self.editable_links.get(arguments["relation"]), DependencyLinks)
 
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
@@ -614,8 +623,10 @@ class OoadClass(OoadNode):
         longer, which no read of the code takes off the graph (issue #230). Any other edit gives its node the fact a read
         of the span gives it."""
         node = self._graph_node
-        if operation in PART_EDITS or operation in LINK_EDITS:
+        if operation in PART_EDITS or (operation in LINK_EDITS and self._links_read_from_file(arguments)):
             self._read_from_files_again([self.change_file])
+        elif operation in LINK_EDITS:
+            super().span_taken(moved, operation, arguments)
         elif operation not in _MEMBER_EDITS:
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.span_is_card:
@@ -683,6 +694,8 @@ class OoadClass(OoadNode):
         (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
         node = self._graph_node
         is_code = place.file == node.source.file
+        if operation in LINK_EDITS and not self._links_read_from_file(arguments):
+            return
         if operation in PART_EDITS or operation in LINK_EDITS:
             # Read with the file the edit was named by, since a concept or an arrow is held by the two together.
             self._read_from_files_again([self.change_file, place.file])
