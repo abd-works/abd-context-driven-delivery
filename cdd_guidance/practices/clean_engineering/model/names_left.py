@@ -1,7 +1,8 @@
-"""NamesLeft, ImportsLeft, TextOfCode. Where a name a rename took away is still written once the rename is made: every code file, under
+"""NamesLeft, NameElsewhere, ImportsLeft, TextOfCode. Where a name a rename took away is still written once the rename is made: every code file, under
 any ending, and every markdown document that names the class or its module is searched for the name as a whole word, and
 each line neither written nor known to mean another class is told with the answer, so a way of naming a class or a
-member that no rename knows is at least looked at (card e8ba6f4fecb3)."""
+member that no rename knows is at least looked at. The files that write a member's name as text and never name the class,
+such as one that asks for a fact by it, are told together (card e8ba6f4fecb3)."""
 
 from __future__ import annotations
 
@@ -23,10 +24,18 @@ if TYPE_CHECKING:
 _SCRIPTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"})
 # The files that hold code of a class, whether a read of the graph reads them or not.
 _CODE = _SCRIPTS | {".py", ".pyi", ".vue", ".svelte", ".astro", ".html", ".ipynb", ".java", ".cs", ".kt", ".go", ".rb", ".php", ".swift"}
+# The files of data that may name a class or a member by its text, such as a field of an answer kept in a file; what a
+# program locks its packages to is none.
+_DATA = frozenset({".json", ".yaml", ".yml", ".toml"})
+_LOCKED = re.compile(r"(?:-lock|\.lock)\.\w+$")
+_PYTHON = frozenset({".py", ".pyi"})
 # The most lines named in one file, and the most files named, so the answer of a common name stays short to read.
 _MOST_LINES = 12
 _MOST_FILES = 40
 _LONGEST_LINE = 120
+# The same of the files that never name the class, by whether the name is one no sentence writes by chance.
+_MOST_ELSEWHERE = {True: 60, False: 12}
+_MOST_LINES_ELSEWHERE = 3
 _HEADING = re.compile(r"#+\s+[*`]*(?P<name>[\w$]*)")
 _LISTED = r"\s*(?:[-*]\s+)?[+#~-]?\s*(?:\{{\w+\}}\s*)?(?:<<[^>]*>>\s*)?[*`]*{name}[*`]*\s*(?:\(|:|$)"
 _DECLARES_TYPE = re.compile(r"\b(?:class|interface|enum|struct|record|type)\s+(?P<name>[\w$]+)[^{};]*\{")
@@ -78,7 +87,8 @@ class NamesLeft:
     def told(self, answered: Iterable[str]) -> list[str]:
         """Each file that still writes the name, with its lines and the first of them, `desk/use.py lines 4, 9:
         getattr(line, "total")`, but for the lines answered tells already; then the files where it is a word of a
-        sentence alone; and, first, each config no import could be followed through."""
+        sentence alone, and those that never name the class (*NameElsewhere*); and, first, each config no import could be
+        followed through."""
         already = self._lines_in(answered)
         found: list[tuple[str, list[int], str]] = []
         worded: list[str] = []
@@ -86,7 +96,7 @@ class NamesLeft:
             if not self._is_class and not self._is_about(path):
                 continue
             lines = self._references.document_lines(path)
-            if self._is_class and path.suffix != ".md" and "".join(lines).replace("\r\n", "\n") != self._references.text_of(path):
+            if self._is_class and path.suffix in _CODE and "".join(lines).replace("\r\n", "\n") != self._references.text_of(path):
                 self._meaning.add(path)
             if self._is_class and not self._is_about(path):
                 continue
@@ -96,12 +106,15 @@ class NamesLeft:
                 found.append((relative, code, lines[code[0] - 1].strip()))
             if words := sorted({each.line for each in mentions} - set(code)):
                 worded.append(_lines_named(relative, words))
+        elsewhere = NameElsewhere(self._old, self._is_no_word, {file.suffix for file in self._own_files}).told(self._elsewhere, self._references)
         told = [f"{_lines_named(file, lines)}: {text[:_LONGEST_LINE]}" for file, lines, text in found[:_MOST_FILES]]
         if rest := found[_MOST_FILES:]:
             told.append(f"and {sum(len(lines) for _file, lines, _text in rest)} more lines, in {len(rest)} files")
         if worded:
             more = f", and {len(worded) - _MOST_LINES} more files" if len(worded) > _MOST_LINES else ""
             told.append(f'the word "{self._old}" in a sentence: {"; ".join(worded[:_MOST_LINES])}{more}')
+        if elsewhere:
+            told.append(f'"{self._old}" in files that never name {self._owners[0]}: {elsewhere}')
         return [*self._unread_configs, *told]
 
     ## the files searched
@@ -109,7 +122,13 @@ class NamesLeft:
     def _files(self) -> list[Path]:
         root = self._references.root
         with WALKS.walked_once():
-            return [*scanned_files(root, set(_CODE)), *scanned_files(root, {".md"}, entering_context=True)]
+            data = [path for path in scanned_files(root, set(_DATA)) if _LOCKED.search(path.name) is None]
+            return [*scanned_files(root, set(_CODE)), *data, *scanned_files(root, {".md"}, entering_context=True)]
+
+    @property
+    def _elsewhere(self) -> list[Path]:
+        """The files that write a member's name and name neither its class nor its module."""
+        return [] if self._is_class else [path for path in self._searched if not self._is_about(path) and self._named.search(self._references.text_of(path)) is None]
 
     def _is_about(self, path: Path) -> bool:
         """Whether the name, where path writes it, may be the class's: path is the class's own, imports it, or names the
@@ -125,6 +144,8 @@ class NamesLeft:
             return False
         if path.suffix == ".md":
             return not self._is_of_another(path)
+        if path.suffix in _DATA:
+            return True
         return not any(self._references.brings_in(path, each) for each in self._owners if each in text)
 
     @cached_property
@@ -175,6 +196,8 @@ class NamesLeft:
     def _mentions(self, path: Path, lines: list[str]) -> Iterator[Mention]:
         if path.suffix == ".md":
             yield from self._in_document(path, lines)
+        elif path.suffix in _DATA:
+            yield from (_written_at(at, line, found, self._is_no_word) for at, line in enumerate(lines, 1) for found in self._word.finditer(line))
         elif self._is_class and path in self._meaning:
             # Every place such a file names the class is the class's.
             yield from (Mention(at, True) for at, line in enumerate(lines, 1) if self._word.search(line))
@@ -190,7 +213,7 @@ class NamesLeft:
                     if self._names_in_code(text, at, found, others, at in self._settled.get(path, ())):
                         yield Mention(at, True)
                 elif not any(at in span for span in others) or self._named.search(line):
-                    yield self._written_at(at, line, found)
+                    yield _written_at(at, line, found, self._is_no_word)
 
     def _names_in_code(self, text: "TextOfCode", at: int, found: re.Match, others: list[range], is_settled: bool) -> bool:
         """Whether a word of code may name the class or the member, and not a local, or another class's member, as the
@@ -215,15 +238,6 @@ class NamesLeft:
         index = self._code_index
         return index is not None and bool(index.classes_named(called) or index.members_named(called))
 
-    def _written_at(self, at: int, line: str, found: re.Match) -> Mention:
-        """The mention found in a string, a comment or a document: as code writes the name, `total()`, `.total`, in
-        backticks or in quotes of its own, or as a word."""
-        before, after = line[: found.start()], line[found.end() :]
-        is_quoted = before[-1:] in ("'", '"', "`", "*", "[") and after[:1] in ("'", '"', "`", "*", "]")
-        is_ticked = before.count("`") % 2 == 1 and "`" in after
-        is_reached = re.search(r"[\w\])]\.$", before) is not None or before.endswith(("#", "~")) and not before.strip("# ") == ""
-        return Mention(at, self._is_no_word or is_quoted or is_ticked or is_reached or after.startswith("("))
-
     def _in_document(self, path: Path, lines: list[str]) -> Iterator[Mention]:
         is_its_own = any(file.is_relative_to(path.parent.parent) for file in self._own_files) and path.parent.name == CONTEXT_FOLDER
         listed = re.compile(_LISTED.format(name=re.escape(self._old)))
@@ -236,7 +250,7 @@ class NamesLeft:
             if at in self._settled.get(path, ()):
                 continue
             for found in self._word.finditer(line):
-                mention = self._written_at(at, line, found)
+                mention = _written_at(at, line, found, self._is_no_word)
                 if self._is_class:
                     yield Mention(at, True) if is_its_own else mention
                 elif section in others:
@@ -259,6 +273,44 @@ class NamesLeft:
                 if name not in self._owners:
                     others.add(section)
         return declaring, others
+
+
+class NameElsewhere:
+    """The files that write old, a member's name before its rename, and name neither its class nor its module: one that
+    asks for a fact, a tool or a field by its text may mean the member, and nothing in the file says so. A name no
+    sentence writes by chance (is_no_word) is told wherever such a file writes it but in code of the class's own
+    languages, declared the suffixes of the files that declare it, whose calls the rename looked at one by one; any
+    other name only where it is a whole text, or the end of one, `"total"`, `"line.total"`."""
+
+    def __init__(self, old: str, is_no_word: bool, declared: set[str]) -> None:
+        self._old = old
+        self._is_no_word = is_no_word
+        self._own = frozenset().union(*({*group, suffix} for suffix in declared for group in (_PYTHON, _SCRIPTS, {suffix}) if suffix in group))
+        word = rf"(?<![\w$]){re.escape(old)}(?![\w$])"
+        as_text = rf"""(?<=["'`]){re.escape(old)}(?=["'`])|(?<=[\w)\]]\.){re.escape(old)}(?=["'`])"""
+        self._written = re.compile(word if is_no_word else as_text)
+        self._field = re.compile(rf"^\s*(?:-\s+)?{re.escape(old)}\s*[:=]", re.MULTILINE)
+
+    def told(self, files: Iterable[Path], references: "ClassReferences") -> str:
+        """Those of files with their lines, `c/get.py line 2; web/tool.ts line 9`, the first of many; empty for none."""
+        most, named, waiting = _MOST_ELSEWHERE[self._is_no_word], [], [path for path in files if self._may_write(path, references.text_of(path))]
+        while waiting and len(named) < most:
+            path = waiting.pop(0)
+            if lines := self._lines_of(path, references.document_lines(path)):
+                named.append(_lines_named(references.relative(path), lines, _MOST_LINES_ELSEWHERE))
+        return "; ".join([*named, *([f"and {len(waiting)} more files"] if waiting else [])])
+
+    def _may_write(self, path: Path, text: str) -> bool:
+        return self._written.search(text) is not None or path.suffix in _DATA and self._field.search(text) is not None
+
+    def _lines_of(self, path: Path, lines: list[str]) -> list[int]:
+        """The lines of the file at path that write the name so, but for those of a class there with a member of it."""
+        if path.suffix not in _CODE:
+            return [at for at, line in enumerate(lines, 1) if self._may_write(path, line)]
+        text = TextOfCode.of(path.suffix, lines)
+        others = text.others_declaring(self._old, [])
+        found = ((at, each) for at, line in enumerate(lines, 1) for each in self._written.finditer(line) if not any(at in span for span in others))
+        return sorted({at for at, each in found if path.suffix not in self._own or not text.is_code(at, each.start())})
 
 
 class ImportsLeft:
@@ -444,7 +496,17 @@ def _closed_at(text: str, opened: int) -> int:
     return len(text)
 
 
-def _lines_named(file: str, lines: list[int]) -> str:
-    """lines of file as an answer names them, `README.md line 3`, the first of many."""
-    more = f" and {len(lines) - _MOST_LINES} more" if len(lines) > _MOST_LINES else ""
-    return f"{file} line{'s' if len(lines) > 1 else ''} {', '.join(map(str, lines[:_MOST_LINES]))}{more}"
+def _written_at(at: int, line: str, found: re.Match, is_no_word: bool) -> Mention:
+    """The mention found in a string, a comment or a document: as code writes the name, `total()`, `.total`, in
+    backticks or in quotes of its own, or as a word."""
+    before, after = line[: found.start()], line[found.end() :]
+    is_quoted = before[-1:] in ("'", '"', "`", "*", "[") and after[:1] in ("'", '"', "`", "*", "]")
+    is_ticked = before.count("`") % 2 == 1 and "`" in after
+    is_reached = re.search(r"[\w\])]\.$", before) is not None or before.endswith(("#", "~")) and not before.strip("# ") == ""
+    return Mention(at, is_no_word or is_quoted or is_ticked or is_reached or after.startswith("("))
+
+
+def _lines_named(file: str, lines: list[int], most: int = _MOST_LINES) -> str:
+    """lines of file as an answer names them, `README.md line 3`, the first most of them."""
+    more = f" and {len(lines) - most} more" if len(lines) > most else ""
+    return f"{file} line{'s' if len(lines) > 1 else ''} {', '.join(map(str, lines[:most]))}{more}"
