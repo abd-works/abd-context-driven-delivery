@@ -47,6 +47,7 @@ from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.event_edits import refused_when_twice
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
@@ -685,6 +686,7 @@ class Aggregate(SectionNode, Module):
         card.intent = str(add.fields.get("description", "")).strip()
         stated = [add.fields["identity"]] if add.fields.get("identity") else list(add.fields.get("payload") or ())
         card.properties = [self._property_declared(add.name, written) for written in stated]
+        refused_when_twice(f"adding {add.name}", card.properties)
         links = LINKS_OF_KIND.get(add.kind)
         for target in self._linked_of(add, links):
             links.changed_on(card, LinkChange(into=links.name_of(target)))
