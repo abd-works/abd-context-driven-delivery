@@ -1,4 +1,4 @@
-"""NodeLeftAsItWas, FailedWrite, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""NodeLeftAsItWas, FailedWrite, OldNameLeft, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -83,6 +83,20 @@ class FileWaits(FailedWrite):
     def said(self) -> str:
         made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
         return f"{self.file} waits to be written with {made}: {self.error}. {self.read_as}"
+
+
+@dataclass(frozen=True)
+class OldNameLeft(FailedWrite):
+    """A code file an edit's renaming was joined in with lines written there outside the session, which still say the
+    name the edit took away (*JoinedText*): error says which lines, and which name."""
+
+    @property
+    def said(self) -> str:
+        return f"{self.file} holds change {self.change.position} ({self.change.operation} on {self.change.node_path}) beside what was written there outside this session: {self.error}"
+
+    @property
+    def way_out(self) -> str:
+        return "Give those lines the new name; nothing needs calling again."
 
 
 @dataclass(frozen=True)

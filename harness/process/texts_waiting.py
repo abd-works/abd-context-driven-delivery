@@ -22,18 +22,23 @@ class TextsWaiting(ABC):
     def text_of(self, path: Path) -> str | None:
         """The whole text the file at path waits to be written with; none for one that does not wait."""
 
+    def was_read(self, path: Path, data: bytes) -> None:
+        """Hear that the graph read data from the file at path on disk (``read_here``); kept by none but one that joins
+        what others write with it."""
+
     @contextmanager
-    def read_here(self) -> Iterator[None]:
+    def read_here(self, is_heard: bool = False) -> Iterator[None]:
         """Have the reads this thread makes while the block runs get the texts of this graph's files alone: another
-        session's graph of the same folder may wait with a text of its own for one."""
-        token = _READING.set(self)
+        session's graph of the same folder may wait with a text of its own for one. Each read from disk is told to this
+        graph (``was_read``) when is_heard, as while its nodes are made from what is read."""
+        token = _READING.set((self, is_heard))
         try:
             yield
         finally:
             _READING.reset(token)
 
 
-_READING: ContextVar[TextsWaiting | None] = ContextVar("harness_graph_texts_waiting", default=None)
+_READING: ContextVar[tuple[TextsWaiting, bool] | None] = ContextVar("harness_graph_texts_waiting", default=None)
 _EVERY_GRAPHS: WeakSet[TextsWaiting] = WeakSet()
 
 
@@ -41,11 +46,19 @@ def text_waiting(path: Path) -> str | None:
     """The whole text the file at path waits to be written with, for the graph reading on this thread, or for any when
     none does (*TextsWaiting*); none for a file that does not wait."""
     reading = _READING.get()
-    for graph in [reading] if reading is not None else list(_EVERY_GRAPHS):
+    for graph in [reading[0]] if reading is not None else list(_EVERY_GRAPHS):
         text = graph.text_of(path)
         if text is not None:
             return text
     return None
+
+
+def tell_read(path: Path, data: bytes) -> None:
+    """Tell the graph reading on this thread that it read data from the file at path, when it hears its reads
+    (``TextsWaiting.read_here``)."""
+    reading = _READING.get()
+    if reading is not None and reading[1]:
+        reading[0].was_read(path, data)
 
 
 def mark_waiting(path: Path) -> int:

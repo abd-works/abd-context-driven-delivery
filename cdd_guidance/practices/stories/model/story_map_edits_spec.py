@@ -23,6 +23,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph_build import GraphBuild
 from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -837,25 +838,6 @@ def _files_held_under(project: "StoryMapProject", folder: str) -> list[str]:
     return sorted({node.source.file for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes() if node.source is not None and (node.source.file or "").startswith(folder)})
 
 
-class _files_opened:
-    """Each file read as text while it holds, by its path."""
-
-    def __enter__(self) -> list[str]:
-        opened: list[str] = []
-        read_text = Path.read_text
-
-        def recorded(path, *arguments, **keywords):
-            opened.append(Path(path).as_posix())
-            return read_text(path, *arguments, **keywords)
-
-        self._patch = patch.object(Path, "read_text", recorded)
-        self._patch.start()
-        return opened
-
-    def __exit__(self, *_) -> None:
-        self._patch.stop()
-
-
 class _steps_linked:
     """Each step the links from Stories to the code and to the model documents link while it holds, by its id."""
 
@@ -1039,7 +1021,7 @@ with description("a story map edited through its tools") as self:
             self.story_before = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
             self.facts_before = {key: self.story_before.get_fact(key) for key in ("scenario_count", "notes", "headed_in")}
             self.below_before = _held_below(self.stories, self.story_before)
-            with _files_opened() as self.opened, _steps_linked() as self.linked:
+            with files_read() as self.opened, _steps_linked() as self.linked:
                 self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(heading, heading + "\nOpened from the chat bar's panel button.\n", 1))
             self.story = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
 
@@ -1047,7 +1029,7 @@ with description("a story map edited through its tools") as self:
             expect(self.story.get_fact("description_text")).to(contain("Opened from the chat bar's panel button."))
 
         with it("should read no story file but the map again"):
-            expect([Path(file).name for file in self.opened if "story_tests" in file]).to(equal([]))
+            expect([file.name for file in self.opened if "story_tests" in file.as_posix()]).to(equal([]))
 
         with it("should keep the story's scenarios and their steps under it"):
             expect(_held_below(self.stories, self.story)).to(equal(self.below_before))

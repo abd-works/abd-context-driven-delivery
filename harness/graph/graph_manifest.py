@@ -53,9 +53,14 @@ def content_hash(path: Path) -> str:
     graph reads (``text_waiting``): one that waits has changed, and has not once it is written."""
     waiting = text_waiting(path)
     if waiting is not None:
-        return hashlib.blake2b(waiting.encode("utf-8", "surrogateescape"), digest_size=_HASH_DIGEST_BYTES).hexdigest()
+        return hash_of(waiting.encode("utf-8", "surrogateescape"))
     with long_path(path).open("rb") as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
+
+
+def hash_of(data: bytes) -> str:
+    """The content hash of a file that holds data."""
+    return hashlib.blake2b(data, digest_size=_HASH_DIGEST_BYTES).hexdigest()
 
 
 def _same_lines(one: Path, other: Path) -> bool:

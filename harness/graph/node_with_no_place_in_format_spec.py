@@ -1,8 +1,8 @@
 """A change of the Change Log on a class a format holds no place for, which leaves nothing waiting, and one on a class
-whose place a person's hand edit took out of the file, which is told and waits (card 5ae6eb761302: a member added to
+whose card a person renamed by hand, which is written beside that hand edit (card 5ae6eb761302: a member added to
 ListedChoices, a class no model markdown has a card of, kept every later card edit of the repository waiting)."""
 
-from expects import contain, equal, expect
+from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.two_module_shop_spec_support import CART, CART_CARD, CART_CODE, CODE, FILES, TILL, TILL_CARD, TILL_CODE, ShopOfTwoModules
@@ -19,11 +19,6 @@ EDITS_OF_GIFT = (
     ("set_bases", {"bases": ["Cart"]}),
     ("edit_description", {"description": "A gift."}),
     ("rename", {"name": "Present"}),
-)
-# What the chat is told of a member its class's card, renamed by hand, does not hold the class for.
-GONE = (
-    f"{CART_CARD} was changed by hand and no longer holds Cart, which change 2 (new_member on {CART}) was made on, so markdown did not write it: "
-    f"put Cart back in {CART_CARD} as it was, and the next synch writes the change"
 )
 
 
@@ -67,19 +62,17 @@ with description("a class given a member in its code once a person renamed its c
     with after.all:
         self.shop.removed()
 
-    with it("should have the hand edit told to the chat, never passed over"):
-        expect(self.told).to(contain("changed by hand"))
-
-    with it("should have the change waiting for the markdown"):
-        expect(self.waiting).to(equal([CART]))
+    with it("should hold the member on the card the person renamed, with nothing told or waiting"):
+        expect([self.shop.text(CART_CARD).count(words) for words in ("## Basket", "## Cart", "total(")]).to(equal([1, 0, 1]))
+        expect((self.told, self.waiting)).to(equal(("", [])))
 
     with context("the cdd server having started again"):
         with before.all:
             self.shop.server_started_again()
             self.told, self.waiting = self.shop.failure_told("markdown"), self.shop.waiting("markdown")
 
-        with it("should have the change waiting still, told as the card gone from the document"):
-            expect((self.told, self.waiting)).to(equal((GONE, [CART])))
+        with it("should have nothing told or waiting still"):
+            expect((self.told, self.waiting)).to(equal(("", [])))
 
     with context("the person having put the card back, and graph.synch called"):
         with before.all:

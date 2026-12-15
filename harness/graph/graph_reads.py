@@ -418,7 +418,8 @@ class GraphReads:
             unread = [*unread, *(found for path in unread for practice in chosen for found in practice.reading.files_read_with(Path(path)) if not self.has_read(found))]
             unread = [str(path) for path in unread if not self.has_read(path) and any(practice.reading.may_read([path]) for practice in chosen)]
             if unread:
-                self.refresh(unread, apart=False, checks=False)
+                with self._graph.files_waiting.opened_beside():
+                    self.refresh(unread, apart=False, checks=False)
                 self.whole_check.tell_names()
 
     def open_saved(self, folder: Path, seed: SeedGraph | None = None) -> None:

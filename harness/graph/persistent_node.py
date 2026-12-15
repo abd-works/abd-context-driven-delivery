@@ -136,11 +136,13 @@ _WRITTEN_AS_MADE = (EditWrite.OWN_LINES, EditWrite.RENDERED)
 class PersistentNodeNotFound(LookupError):
     """A tool named a node of a model by a file and a path the knowledge graph holds no such node at; held_at names the
     path of each node of that kind the graph holds written in the file, so the caller can name the node again, as a
-    class of a module's model markdown that code declares is held at the path its code gives it."""
+    class of a module's model markdown that code declares is held at the path its code gives it. A file that waits holds
+    other names than the graph does, so one that names a node by those is told so."""
 
-    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None) -> None:
+    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False) -> None:
         held = f"; the {kind.__name__} nodes written in {file} are at: {', '.join(held_at)}" if held_at else ""
-        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{held}")
+        waiting = f". {file} still waits to be written with an edit, so name a node as that edit left it, not as the file has it" if waits else ""
+        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{held}{waiting}")
         self.file = file
         self.path = path
         self.kind = kind
@@ -434,7 +436,7 @@ class PersistentNode(ModelNode):
         found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
         if found is None:
             held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
-            raise PersistentNodeNotFound(file, read_path, cls, held_at)
+            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
         return cls._standing_on_held(found, read_from)
 
     @classmethod
@@ -1059,7 +1061,7 @@ class PersistentNode(ModelNode):
         elif not node.lines_written_in(format, change):
             raise OwnLinesNotWritten(node, change.operation)
         root = Path(left.practice.reading.in_graph.source_root)
-        graph.reads.refresh([str(root / each) for each in (file, change.file)], apart=False, checks=False)
+        graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], apart=False, checks=False)
         return [file]
 
     @classmethod
@@ -1617,6 +1619,11 @@ class PersistentNode(ModelNode):
         others = [format for format in self.persisted_on.active_formats if format != self.lines_format]
         return others if drawings is None else [format for format in others if (format in DRAWN_FORMATS) == drawings]
 
+    def renamed_files_taken(self) -> list[str]:
+        """The other files a rename of this node wrote that the graph has not read again yet, such as code that calls a
+        class, each once: whoever takes them reads them. Most kinds write none."""
+        return []
+
     def written_everywhere(self, change: NodeChange) -> None:
         """Finish change once every active format has had it written, such as moving the files a kind of node names
         for it to the names its new path gives them, which no format could do before the others wrote the files where
@@ -1860,5 +1867,6 @@ class PersistentNode(ModelNode):
         self.persisted_on.failures_told.hand_edit(edit)
 
     def _told_failed(self, failure: FailedWrite, log: ChangeLog) -> None:
-        log.failed(failure.format, failure.said, failure.file, failure.change.position)
+        # By its whole path, by which a synch finds that somebody changed the file since and reads it again.
+        log.failed(failure.format, failure.said, self._source_root / failure.file, failure.change.position)
         self.persisted_on.failures_told.failed(failure)

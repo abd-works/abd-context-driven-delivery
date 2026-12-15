@@ -400,7 +400,7 @@ class OoadClass(OoadNode):
         overrides = self.__dict__.pop("_overrides_left", [])
         if not overrides:
             return
-        files = [*self.__dict__.pop("_renamed_files", []), *self._files_written_in]
+        files = [*self.renamed_files_taken(), *self._files_written_in]
         for declaring, path in overrides:
             node = self.persisted_on.node(declaring)
             renamed = OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
@@ -515,6 +515,9 @@ class OoadClass(OoadNode):
         super().took_over_from(edited)
         self._renamed_files = [*edited.__dict__.get("_renamed_files", [])]
 
+    def renamed_files_taken(self) -> list[str]:
+        return self.__dict__.pop("_renamed_files", [])
+
     def written_everywhere(self, change: NodeChange) -> None:
         """Finish a rename of the class, or of one of its members, by having the graph read again each code file the
         rename wrote, so what a class, a member or a
@@ -524,7 +527,7 @@ class OoadClass(OoadNode):
         if self.__dict__.get("_overrides_left"):
             # The files are read once each override has the new name too (``overrides_renamed``).
             return
-        if files := self.__dict__.pop("_renamed_files", []):
+        if files := self.renamed_files_taken():
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
             card = self._graph_node.places.get("markdown")
             self._read_from_files_again([*files, *([card.file] if card is not None else [])])

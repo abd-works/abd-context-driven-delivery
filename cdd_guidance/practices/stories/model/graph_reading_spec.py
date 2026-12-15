@@ -3,6 +3,7 @@
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import NodeTree
 from harness.graph.rule_fixture import RuleFixture
 
@@ -330,17 +331,10 @@ def _map_refreshed_alone(map_text: str):
     """The files read, the story test's path, and the story test each scenario keeps as its own fact, once a project
     holding the story map, a scenarios file and a story test writing one of its scenarios refreshed its map alone,
     written as map_text."""
-    from pathlib import Path
-
     fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
     (fixture.root / MAP).write_text(map_text, encoding="utf-8")
-    read: list[Path] = []
-    kept = Path.read_text
-    Path.read_text = lambda path, *arguments, **named: (read.append(Path(path).resolve()), kept(path, *arguments, **named))[1]
-    try:
+    with files_read() as read:
         fixture.practice.reading.graph.refresh([str(fixture.root / MAP)])
-    finally:
-        Path.read_text = kept
     code_files = [node.get_fact(CODE_FILE_FACT) for node in fixture.practice.reading.in_graph.nodes("Scenario") if node.has_fact(CODE_FILE_FACT)]
     return read, (fixture.root / PYTHON_STORY_TEST).resolve(), code_files
 

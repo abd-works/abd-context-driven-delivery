@@ -14,6 +14,7 @@ import harness.graph.opened_model as opened_model_module
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.location import Location
 from harness.graph.opened_model import LinesEdit, OpenedModel
+from harness.graph.refused_writes_spec_support import NoFilesWait
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILE = "notes.md"
@@ -105,7 +106,7 @@ with description("a model opened from one file in a session"):
         self.first, self.elsewhere = _node("first", _FILE, 1), _node("first", "other.md", 1)
         in_graph = SimpleNamespace(source_root=str(self.root), nodes_at_path=lambda path: [self.first, self.elsewhere] if path == "first" else [])
         manifest = SimpleNamespace(file_key=SimpleNamespace(changed_since_read=lambda path: self.changed_by_hand))
-        graph = SimpleNamespace(file_texts=self.texts, changes=SimpleNamespace(taking_turns=threading.RLock()), manifest=manifest, answers_put_off=False)
+        graph = SimpleNamespace(file_texts=self.texts, changes=SimpleNamespace(taking_turns=threading.RLock()), manifest=manifest, answers_put_off=False, files_waiting=NoFilesWait())
         self.graph = graph
         session = SimpleNamespace(graph=graph, session_graph=self.session_graph, paths=SimpleNamespace(from_project=lambda path: Path(path).name))
         practice = SimpleNamespace(key="notes", reading=SimpleNamespace(in_graph=in_graph), formats=SimpleNamespace(reading=lambda path: "markdown"))

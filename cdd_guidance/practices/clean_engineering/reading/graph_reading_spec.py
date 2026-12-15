@@ -20,6 +20,7 @@ from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStor
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, UnreadableSource
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
+from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import Graph
 from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.saved_graph import SavedGraph
@@ -830,18 +831,17 @@ with description("Clean Engineering reading code into its graph"):
                 "till/till_spec.py": "from till.till import Till\n\n\nclass FakeTill(Till):\n    pass\n",
             })
             (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Tray:\n    pass\n", encoding="utf-8")
-            self.read: list[str] = []
             self.imports_read: list[str] = []
-            kept_read, kept_imports = Path.read_text, script_imports.ScriptImports.class_references
-            Path.read_text = lambda path, *args, **kwargs: (self.read.append(_whole_path(path)), kept_read(path, *args, **kwargs))[1]
+            kept_imports = script_imports.ScriptImports.class_references
             script_imports.ScriptImports.class_references = lambda imports, file, *args, **kwargs: (self.imports_read.append(_whole_path(file)), kept_imports(imports, file, *args, **kwargs))[1]
             try:
-                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+                with files_read() as self.read:
+                    self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
             finally:
-                Path.read_text, script_imports.ScriptImports.class_references = kept_read, kept_imports
+                script_imports.ScriptImports.class_references = kept_imports
 
         with it("should not read the file it left again"):
-            expect(_whole_path(self.fixture.root / "till/till.py") in self.read).to(equal(False))
+            expect([(self.fixture.root / file).resolve() in self.read for file in ("shop/cart.py", "till/till.py")]).to(equal([True, False]))
 
         with it("should not read the classes the spec imports again"):
             expect(_whole_path(self.fixture.root / "till/till_spec.py") in self.imports_read).to(equal(False))
