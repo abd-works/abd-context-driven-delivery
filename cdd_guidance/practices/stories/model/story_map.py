@@ -840,22 +840,21 @@ class StoryNode(PersistentNode, ABC):
         if change.operation in ("edit_description", "move_story_tests"):
             return True
         opened = self.story_map.opened
-        if opened.first_drawn(format):
+        if change.operation not in ("rename", "remove"):
+            if opened.draws_in(format):
+                opened.drawn_again(format)
+            elif not opened.first_drawn(format):
+                opened.slice_drawn_again(format)
             return True
-        if not opened.draws_in(format):
-            opened.slice_drawn_again(format)
-            return True
+        # The thin slice's cells are paired or taken off before a map with no drawing yet is drawn whole, which draws the
+        # slice again: drawn first, the cells under their old ids would lose the places a person gave them.
+        written = super().lines_written_in(format, change)
         if change.operation == "remove":
-            removed = super().lines_written_in(format, change)
             opened.slice_taken_out(format, _slice_before(change, format))
-            return removed
-        if change.operation != "rename":
-            opened.drawn_again(format)
-            return True
-        renamed = super().lines_written_in(format, change)
-        if renamed:
+        elif written:
             opened.slice_renamed(format, _slice_before(change, format), opened.path_now(self))
-        return renamed
+        opened.first_drawn(format)
+        return written
 
     def written_everywhere(self, change: NodeChange) -> None:
         """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still

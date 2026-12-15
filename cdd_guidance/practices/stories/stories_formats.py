@@ -162,27 +162,28 @@ class StoriesFormats(PracticeFormats):
             diagram = self.adapter_class(request.format)
             with RewrittenLines.gathering() as rewritten:
                 content = request.drawn.drawn_by(diagram, request.written)
-            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout, rewritten=tuple(rewritten))
+            return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout and bool(request.previous), rewritten=tuple(rewritten))
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn
             with RewrittenLines.gathering() as rewritten:
                 content = self.adapter(request.format).render_alone(alone.story_map, alone.path, request.written)
-            return Rendered(request.format, content, layout_kept=self._keeps_layout(request.format), rewritten=tuple(rewritten))
+            return Rendered(request.format, content, layout_kept=self._keeps_layout(request), rewritten=tuple(rewritten))
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)
             return Rendered(request.format, markdown.scenarios_files(STORY_TESTS_FOLDER))
         rendered = super().render(request)
-        if not self._keeps_layout(request.format):
+        if not self._keeps_layout(request):
             return rendered
         return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten)
 
-    def _keeps_layout(self, format: Format) -> bool:
-        """Whether a story map drawn in format places the cells of the drawing it is drawn over itself, so the save
+    def _keeps_layout(self, request: RenderRequest) -> bool:
+        """Whether a story map drawn for request places the cells of the drawing it is drawn over itself, so the save
         leaves each where the render put it, rather than back where the old drawing had a card the markdown has since
-        moved."""
-        diagram = self.adapter_class(format)
-        return isinstance(diagram, type) and issubclass(diagram, DiagramStoryMap) and diagram.keeps_story_map_layout
+        moved. A render given no drawing to draw over placed none of its cells, so the save puts each back where the
+        file has it, as a rename's does, whose ids are paired after the render."""
+        diagram = self.adapter_class(request.format)
+        return bool(request.previous) and isinstance(diagram, type) and issubclass(diagram, DiagramStoryMap) and diagram.keeps_story_map_layout
 
     def _writes_scenarios_files(self, request: RenderRequest) -> bool:
         """Whether request renders story tests in code to the scenarios files of their stories: a render from code to
