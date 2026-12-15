@@ -2,91 +2,12 @@
 later changes of that file, and each change written meanwhile is written once (card 5ae6eb761302, issue 243: one change
 kept every later card edit of the repository waiting)."""
 
-import json
-from dataclasses import replace
-
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall
 from harness.graph.change_log import NodeChange
-from harness.graph.persistent_node import CALLS_BEING_ANSWERED
+from harness.graph.two_module_shop_spec_support import CART, CART_CARD, CART_CODE, CODE, TILL, TILL_CARD, TILL_CODE, VOUCHER, ShopOfTwoModules
 from harness.graph.write_failures import EditWaitsInChangeLog
-from harness.mcp.mcp_server import ProjectToolsets
-import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from space.session.spec_support.throwaway_project import SERVED_SESSIONS, ThrowawayProject
-
-CART_CARD, CART_CODE = "cart/.context/cart-model.md", "cart/cart.py"
-TILL_CARD, TILL_CODE = "till/.context/till-model.md", "till/till.py"
-CART, VOUCHER, TILL = "cart/cart", "cart/voucher", "till/till"
-_CARD = "# {module}\n\n## {name}\n\nOne {module} of the shop.\n\n------\n----\n+ show(): str\n"
-_CODE = "class {name}:\n    def show(self) -> str:\n        return ''\n"
-FILES = {
-    "cart/.context/module-context.md": "# cart\n",
-    "till/.context/module-context.md": "# till\n",
-    CART_CARD: _CARD.format(module="cart", name="Cart") + "\n## Voucher\n\nA voucher of the shop.\n\n------\n----\n+ show(): str\n",
-    TILL_CARD: _CARD.format(module="till", name="Till"),
-    CART_CODE: _CODE.format(name="Cart"),
-    TILL_CODE: _CODE.format(name="Till"),
-}
-_TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
-
-
-class ShopOfTwoModules:
-    """A throwaway shop of two modules, each with its model markdown and its code, whose class tools write both."""
-
-    def __init__(self) -> None:
-        self._project = ThrowawayProject()
-        self.root = self._project.root
-        (self.root / ".git").mkdir()
-        practices = {"clean_engineering": {"enabled": True, "fidelities": {"model": {"formats": ["markdown", "python"]}}}}
-        session = json.dumps({"name": "main", "workpath": str(self.root), "practices": practices})
-        for file, text in {**FILES, ".sessions/main/session.json": session}.items():
-            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / file).write_text(text, encoding="utf-8")
-        self._server_started()
-
-    def _server_started(self) -> None:
-        self._server = ProjectToolsets(project=self.root)
-        self._server.start([ToolsetReference.parsed(text) for text in _TOOLSETS])
-        ToolCall({}, self.root).session.session_graph.current_of("clean_engineering", [self.root / CART_CARD, self.root / TILL_CARD])
-
-    def server_started_again(self) -> None:
-        SERVED_SESSIONS.forget_under(self.root)
-        self._server_started()
-
-    def call(self, tool: str, **arguments):
-        return self._server.invoke(tool, arguments)
-
-    def synched(self) -> None:
-        """graph.synch called as the cdd server calls it, while the call is being answered."""
-        with CALLS_BEING_ANSWERED.answering(ToolCall({}, self.root)):
-            self.call("graph.synch")
-
-    def new_member(self, file: str, path: str, declaration: str) -> None:
-        self.call("ooad-class.new_member", file=file, read_path=path, declaration=declaration)
-
-    def by_hand(self, file: str, old: str, new: str) -> None:
-        (self.root / file).write_text(self.text(file).replace(old, new, 1), encoding="utf-8")
-
-    def text(self, file: str) -> str:
-        return (self.root / file).read_text(encoding="utf-8")
-
-    @property
-    def graph(self):
-        return ToolCall({}, self.root).session.session_graph.graph
-
-    def waiting(self, format: str) -> list[str]:
-        """The path of the class of each change still waiting for format."""
-        changes = self.graph.changes
-        return [change.node_path for each in self.graph.active_fidelity_formats if each.format == format for change in changes.waiting_for(each)]
-
-    def failure_told(self, format: str) -> str:
-        return self.graph.changes.failure_of(format)
-
-    def removed(self) -> None:
-        self._project.close()
 
 
 def _waiting_for_cart_card() -> ShopOfTwoModules:
@@ -180,7 +101,7 @@ with description("a change waiting for a model document, then another class of t
 
 # The lead, 2026-12-15: three additions waited while a robot wrote their bodies in the code by hand, and one member of
 # ClassMove was logged three times.
-_TILL_BY_HAND = _CODE.format(name="Till").rstrip("\n") + "\n\n    def open(self) -> bool:\n        raise NotImplementedError\n\n    def total(self) -> int:\n        # Written by hand.\n        return 3 + 4\n"
+_TILL_BY_HAND = CODE.format(name="Till").rstrip("\n") + "\n\n    def open(self) -> bool:\n        raise NotImplementedError\n\n    def total(self) -> int:\n        # Written by hand.\n        return 3 + 4\n"
 _CARD_CLASS = "cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model.MarkdownOoadClass"
 _CODE_CLASS = "cdd_guidance.practices.clean_engineering.model.python.python_class_model.PythonClass"
 

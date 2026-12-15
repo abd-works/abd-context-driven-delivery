@@ -128,6 +128,7 @@ sandbox/
 .sessions/**/edited-graph.json
 # The change log of each session's knowledge graph belongs to the session, never to the project's history.
 **/change-log.jsonl
+**/render-stamps.jsonl
 !**/fixtures/**/.context/graph.json
 
 # The hook daemon of this checkout: its address, log, and start lock (harness/hooks/hook_daemon.py)

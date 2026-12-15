@@ -950,6 +950,15 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
 ---<<keeps>>--> RenderStamp
 
+## RenderStampsFile
+
+The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is kept in, out of git (card 335eeb2ad3ed). A line is written for each stamp taken and each let go, and the last line of a drawing stands, so the cdd server that ends and the one started in its place both write the file and neither loses a stamp of the other's. *RenderStamps* reads what was written since it last read before it answers anything, so a graph opened by names, which reads no saved graph, refuses to draw over a drawing a person changed before the server started or after, and takes a drawing the other server drew for no hand edit. Each drawing is named from the folder, so the stamps stay true of a checkout moved with it. A line that is no stamp is refused, naming the file and the line (*RenderStampsUnreadable*). Once the file is past a megabyte, the next server writes it again with each drawing's last stamp alone.
+
+------
+----
++ since_read(): dict[Path, RenderStamp | None]
++ keep(drawing: Path, stamp: RenderStamp | None)
+
 ## SavedStamps
 
 The render stamps a save of the graph keeps, beside its manifest (card 24d58cf0409a): whole when they are every stamp

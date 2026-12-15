@@ -1,32 +1,15 @@
 """A change of the Change Log on a class a format holds no place for, which leaves nothing waiting, and one on a class
-whose place a person's hand edit took out of the file, which is told and waits (card 5ae6eb761302: a member added to ListedChoices, a class no model markdown has a card of, kept every later card edit
-of the repository waiting)."""
-
-import json
+whose place a person's hand edit took out of the file, which is told and waits (card 5ae6eb761302: a member added to
+ListedChoices, a class no model markdown has a card of, kept every later card edit of the repository waiting)."""
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall
-from harness.mcp.mcp_server import ProjectToolsets
-import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from space.session.spec_support.throwaway_project import SERVED_SESSIONS, ThrowawayProject
+from harness.graph.two_module_shop_spec_support import CART, CART_CARD, CART_CODE, CODE, FILES, TILL, TILL_CARD, TILL_CODE, ShopOfTwoModules
 
-CART_CARD, CART_CODE = "cart/.context/cart-model.md", "cart/cart.py"
-TILL_CARD, TILL_CODE = "till/.context/till-model.md", "till/till.py"
-CART, GIFT, TILL = "cart/cart", "cart/gift", "till/till"
-_CARD = "# {module}\n\n## {name}\n\nOne {module} of the shop.\n\n------\n----\n+ show(): str\n"
-_CODE = "class {name}:\n    def show(self) -> str:\n        return ''\n"
-FILES = {
-    "cart/.context/module-context.md": "# cart\n",
-    "till/.context/module-context.md": "# till\n",
-    CART_CARD: _CARD.format(module="cart", name="Cart") + "\n## Voucher\n\nA voucher of the shop.\n\n------\n----\n+ show(): str\n",
-    TILL_CARD: _CARD.format(module="till", name="Till"),
-    # No card of the model markdown declares Gift.
-    CART_CODE: _CODE.format(name="Cart") + "\n\n" + _CODE.format(name="Gift"),
-    TILL_CODE: _CODE.format(name="Till"),
-}
+GIFT = "cart/gift"
+# No card of the model markdown declares Gift.
+_WITH_GIFT = {CART_CODE: CODE.format(name="Cart") + "\n\n" + CODE.format(name="Gift")}
 EDITS_OF_GIFT = (
     ("new_class_after", {"name": "Wrapping", "description": "A wrapping."}),
     ("new_member", {"declaration": "wrapped(): bool"}),
@@ -42,63 +25,11 @@ GONE = (
     f"{CART_CARD} was changed by hand and no longer holds Cart, which change 2 (new_member on {CART}) was made on, so markdown did not write it: "
     f"put Cart back in {CART_CARD} as it was, and the next synch writes the change"
 )
-_TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
-
-
-class ShopOfTwoModules:
-    """A throwaway shop of two modules, each with its model markdown and its code, whose class tools write both."""
-
-    def __init__(self) -> None:
-        self._project = ThrowawayProject()
-        self.root = self._project.root
-        (self.root / ".git").mkdir()
-        practices = {"clean_engineering": {"enabled": True, "fidelities": {"model": {"formats": ["markdown", "python"]}}}}
-        session = json.dumps({"name": "main", "workpath": str(self.root), "practices": practices})
-        for file, text in {**FILES, ".sessions/main/session.json": session}.items():
-            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / file).write_text(text, encoding="utf-8")
-        self._server_started()
-
-    def _server_started(self) -> None:
-        self._server = ProjectToolsets(project=self.root)
-        self._server.start([ToolsetReference.parsed(text) for text in _TOOLSETS])
-        ToolCall({}, self.root).session.session_graph.current_of("clean_engineering", [self.root / CART_CARD, self.root / TILL_CARD])
-
-    def server_started_again(self) -> None:
-        SERVED_SESSIONS.forget_under(self.root)
-        self._server_started()
-
-    def call(self, tool: str, **arguments):
-        return self._server.invoke(tool, arguments)
-
-    def new_member(self, file: str, path: str, declaration: str) -> None:
-        self.call("ooad-class.new_member", file=file, read_path=path, declaration=declaration)
-
-    def by_hand(self, file: str, old: str, new: str) -> None:
-        (self.root / file).write_text(self.text(file).replace(old, new, 1), encoding="utf-8")
-
-    def text(self, file: str) -> str:
-        return (self.root / file).read_text(encoding="utf-8")
-
-    @property
-    def graph(self):
-        return ToolCall({}, self.root).session.session_graph.graph
-
-    def waiting(self, format: str) -> list[str]:
-        """The path of the class of each change still waiting for format."""
-        changes = self.graph.changes
-        return [change.node_path for each in self.graph.active_fidelity_formats if each.format == format for change in changes.waiting_for(each)]
-
-    def failure_told(self, format: str) -> str:
-        return self.graph.changes.failure_of(format)
-
-    def removed(self) -> None:
-        self._project.close()
 
 
 with description("a class its code declares and no card of the model markdown"):
     with before.all:
-        self.shop = ShopOfTwoModules()
+        self.shop = ShopOfTwoModules(_WITH_GIFT)
 
     with after.all:
         self.shop.removed()
@@ -127,7 +58,7 @@ with description("a class its code declares and no card of the model markdown"):
 
 with description("a class given a member in its code once a person renamed its card by hand"):
     with before.all:
-        self.shop = ShopOfTwoModules()
+        self.shop = ShopOfTwoModules(_WITH_GIFT)
         self.shop.new_member(CART_CODE, CART, "open(): bool")
         self.shop.by_hand(CART_CARD, "## Cart", "## Basket")
         self.shop.new_member(CART_CODE, CART, "total(): int")
