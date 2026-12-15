@@ -779,7 +779,6 @@ it("should load the open session's graph as it opens and show its classes", asyn
   expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
     'load_practice_roots',
     'explorer_trees',
-    'filter_choices',
     'explorer_branch',
   ]);
 });
@@ -1392,12 +1391,6 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(screen.queryByTestId('tree-opening')).toBeNull();
   });
 
-  it('should show the trees before the connectors they offer arrive', async () => {
-    answeredInstead.set('filter_choices', () => new Promise(() => undefined));
-    render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
-    expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
-  });
-
   it('should show no tree, say why, and ask for none while nothing is in what the panel has chosen', async () => {
     render(<PanesOfPage practicesOn="stories" nodeFilter="null" />);
     expect(await screen.findByText('Nothing is in the chosen stages, practices and formats.')).toBeTruthy();
@@ -1412,23 +1405,20 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
   });
 
-  it('should narrow the tree to the connectors chosen behind Filters, and keep them when the person comes back to the window', async () => {
-    const user = userEvent.setup();
+  it("should read the trees with the panel's filter alone, and again with it when the person comes back to the window", async () => {
     render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    await user.selectOptions(screen.getByRole('listbox', { name: 'Connector' }), ['contains']);
-    await waitFor(() => expect(filters().at(-1)).toEqual({ ...MODULES, relationships: ['contains'] }));
+    const before = filters().length;
     act(() => void window.dispatchEvent(new Event('focus')));
-    await waitFor(() => expect(filters()).toHaveLength(3));
-    expect(filters().at(-1)).toEqual({ ...MODULES, relationships: ['contains'] });
+    await waitFor(() => expect(filters().length).toBeGreaterThan(before));
+    expect(filters().at(-1)).toEqual(MODULES);
   });
 
-  it('should have no list of practices, patterns, nodes or rules, and no Violations switch', async () => {
+  // The person, 2026-12-15: "you can kill this we dont need connectors any more".
+  it('should have no Filters button, no list of connectors, practices, patterns, nodes or rules, and no Violations switch', async () => {
     const user = userEvent.setup();
     await openPane(user);
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    expect([screen.getAllByRole('listbox').map((list) => list.getAttribute('aria-label')), screen.queryByRole('button', { name: 'Violations' }), screen.queryByText(/overlay/i)]).toEqual([['Connector'], null, null]);
+    expect([screen.queryByRole('button', { name: 'Filters' }), screen.queryAllByRole('listbox').length, screen.queryByRole('button', { name: 'Violations' }), screen.queryByText(/overlay/i)]).toEqual([null, 0, null, null]);
   });
 
   it('should load the graph again when another pattern is laid over it', async () => {

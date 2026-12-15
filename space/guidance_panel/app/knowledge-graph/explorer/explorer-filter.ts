@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
-import { connectorFilter } from '../../shared/filter/connector-filter';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures, graphs } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
@@ -12,10 +11,6 @@ type PanelFilter = Record<string, string[]> | null;
 
 interface ExplorerFilterState {
   trees: Held<ExplorerTrees>;
-  // The connectors a person can choose from, and those chosen; latestChosen holds them for work a load under way ends.
-  offered: Held<string[]>;
-  chosen: Held<string[]>;
-  latestChosen: MutableRefObject<string[]>;
   // The filter the trees on the page were read with, which a branch opened later is read with too; null with no trees.
   shown: MutableRefObject<Record<string, unknown> | null>;
   // The panel's filter as one text.
@@ -25,8 +20,8 @@ interface ExplorerFilterState {
   status: LoadStatus;
 }
 
-// The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, and the connectors a
-// person chose in the pane.
+// The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
+// person, 2026-12-15: "you can kill this we dont need connectors any more").
 export class ExplorerFilter {
   constructor(private readonly state: ExplorerFilterState) {}
 
@@ -34,39 +29,22 @@ export class ExplorerFilter {
     return this.state.trees[0];
   }
 
-  get offeredConnectors(): string[] {
-    return this.state.offered[0];
-  }
-
-  get connectors(): string[] {
-    return this.state.chosen[0];
-  }
-
   // Whether no node is in what the guidance panel has chosen.
   get isNothingChosen(): boolean {
     return this.state.panelFilter.current === 'null';
   }
 
-  // Reads the trees the filter keeps, again when it changed while they were read, then the connectors they offer, which
-  // the trees never wait for.
+  // Reads the trees the filter keeps, again when it changed while they were read.
   async show(): Promise<void> {
     this.state.hasRead.current = true;
     for (;;) {
-      const asked = this.asked;
-      const panelFilter = JSON.parse(this.state.panelFilter.current) as PanelFilter;
-      const wanted = panelFilter && { ...panelFilter, ...connectorFilter(this.state.latestChosen.current) };
+      const asked = this.state.panelFilter.current;
+      const wanted = JSON.parse(asked) as PanelFilter;
       const trees = wanted ? ((await graphs.explorerTrees(wanted)) ?? []) : [];
-      if (asked !== this.asked) continue;
+      if (asked !== this.state.panelFilter.current) continue;
       this.state.shown.current = wanted;
-      this.state.trees[1](new ExplorerTrees(trees));
-      const choices = panelFilter ? await graphs.filterChoices([], panelFilter.types ?? []) : null;
-      if (asked !== this.asked) continue;
-      return this.state.offered[1](choices?.relationships ?? []);
+      return this.state.trees[1](new ExplorerTrees(trees));
     }
-  }
-
-  private get asked(): string {
-    return JSON.stringify([this.state.panelFilter.current, this.state.latestChosen.current]);
   }
 
   // Whether the trees were read for a load: until then the load reads them with the newest filter.
@@ -81,12 +59,6 @@ export class ExplorerFilter {
     } catch (cause) {
       this.state.status.failed(cause, 'Reading the trees of the Knowledge Graph app');
     }
-  }
-
-  async chooseConnectors(connectors: string[]): Promise<void> {
-    this.state.latestChosen.current = connectors;
-    this.state.chosen[1](connectors);
-    await this.showAgain();
   }
 
   // The entries a closed entry left out, read with the filter the trees were read with, put in its place. An answer for
@@ -111,9 +83,6 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   latest.current = panelFilter ?? 'null';
   const filter = new ExplorerFilter({
     trees: useState<ExplorerTrees>(ExplorerTrees.NONE),
-    offered: useState<string[]>([]),
-    chosen: useState<string[]>([]),
-    latestChosen: useRef<string[]>([]),
     shown: useRef<Record<string, unknown> | null>(null),
     panelFilter: latest,
     hasRead: useRef(false),
