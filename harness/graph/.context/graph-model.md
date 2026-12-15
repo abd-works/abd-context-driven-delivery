@@ -120,6 +120,9 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + apply_overlays(overlays: list[str], apart: bool): Graph
 + made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
 + holds_checked(practices: list[str]): bool
++ read_landed()
+- _landed_files(changed: list[str]): list[str]
+- _landed_kept()
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
 

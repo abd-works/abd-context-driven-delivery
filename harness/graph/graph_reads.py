@@ -18,7 +18,7 @@ from harness.graph.change_log import ChangeLogUnreadable, NodeChange
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, WorkerAnswerNotWritten, answers_a_chat
-from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
+from harness.graph.graph_manifest import CheckoutCommits, FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -193,6 +193,11 @@ class GraphReads:
         self._background_guard = threading.Lock()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
+        # The commits of the graph's checkout, as git tells them (``read_landed``); none reads them from the graph's
+        # folder, and a spec gives its own.
+        self.checkout_commits: CheckoutCommits | None = None
+        # The commit that landed last, kept as the one the graph was read from once its files are read (``_landed_kept``).
+        self._landed: str | None = None
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
         self.saving = PutOffSave(self, graph)
         # The refreshes whose files the manifest keeps as read before the graph holds what they read.
@@ -1328,6 +1333,7 @@ class GraphReads:
         when it can hold what the graph holds (``_saved_by_worker``): written here, this repository's 245 MB graph took
         the interpreter 7 s, twice in each catch-up, while every call beside it, board.overview and a ping among them,
         waited for the interpreter (card a173d234a52f)."""
+        self._landed_kept()
         with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
             while True:
                 self.give_way()
@@ -1802,3 +1808,61 @@ class GraphReads:
         practice that builds one tree from several files, read from only some of them, would leave a different graph
         than the load that read them all."""
         return [path for practice in self._graph.practices.chosen for path in practice.reading.read_with(files)]
+
+    def read_landed(self) -> None:
+        """Read, after this call answers, only the files the commits that landed on the branch the graph's checkout has
+        checked out changed since the commit the graph was read from (``CheckoutCommits.changed_between``), those a
+        practice reads (``_landed_files``), with no rules run, as a catch-up reads them (*PutOffReads*), and save the
+        graph once they are read, keeping the commit its checkout is at now as the one it was read from
+        (``_landed_kept``). The cdd server calls it each time it sees the main clone's HEAD move: nothing read committed
+        changes until a call asked, so main's saved graph was 664 files behind, and a ticket's worktree seeded from it
+        (CDR 0007) read 689 files, minutes holding every chat (card fd5a40a82018). A commit git no longer knows is caught
+        up as after a restart (``catch_up``), every file compared. Only for a chat's call, whose reads go to a worker;
+        nothing for a graph that does not hold the whole working copy, or whose checkout is still at its commit."""
+        if self.opened_by_names or not answers_a_chat():
+            return
+        graph = self._graph
+        with self.taken():
+            if graph.scope.folder is None or not self.holds_whole_read:
+                return
+            self._choose_every_practice(graph.scope.folder)
+            if not self.holds_whole_read:
+                return
+            commits = self.checkout_commits or CheckoutCommits(graph.manifest.project)
+            since, head = graph.manifest.git_key.commit, commits.head
+            if since == head:
+                return
+            changed = commits.changed_between(since, head)
+            files = None if changed is None else self._landed_files(changed)
+            self._landed = None if changed is None else head
+        if files is None:
+            self.catch_up()
+            return
+        self.put_off.add(files, checks=False, saves=True)
+
+    def _landed_files(self, changed: list[str]) -> list[str]:
+        """Of changed, the files a commit changed by their path from the graph's folder, each the graph must read
+        again, absolute: one its manifest keeps whose content is not what it keeps, or that is gone, and one it does not
+        keep that a chosen practice may read (``_created_since_read``). A file a node edit read before it was committed
+        is kept as it is, so it is not read twice."""
+        manifest = self._graph.manifest
+        key = manifest.file_key
+        paths = [manifest.project / name for name in changed]
+        kept = [path for path in paths if key.keeps(path)]
+        gone = [path for path in kept if not long_path(path).exists()]
+        read_again = [manifest.project / name for name in key.changed_among(kept)]
+        added = [path for path in paths if self._created_since_read(key, path)]
+        return sorted({str(path) for path in [*read_again, *gone, *added]})
+
+    def _landed_kept(self) -> None:
+        """Keep the commit that landed last as the one the graph was read from (``GraphManifest.landed_at``) once
+        nothing put off is left to read, the graph then holding every file it changed, and have the graph saved with it
+        (``changed_unsaved``). While files are left, as a long catch-up's save now and then finds them, the commit read
+        from before stays, so a restart meanwhile reads again what the commit changed."""
+        graph = self._graph
+        with self.taken():
+            if self._landed is None or graph.manifest is None or self.put_off.waiting:
+                return
+            graph.manifest = graph.manifest.landed_at(self._landed)
+            self._landed = None
+            self.changed_unsaved()

@@ -498,3 +498,155 @@ with description("a graph that has not yet run its rules, checked after an edit"
 
             with it("should hold what the rules find in it"):
                 expect("prefer-instance-operations" in _found_in(self.graph, _CHANGED)).to(equal(True))
+
+
+# The commit a saved graph was read from, and the one its checkout's branch is at once a commit has landed on it.
+_READ_FROM = "a" * 40
+_LANDED = "b" * 40
+# Files of a shop kept as saved that a commit may name: one it changes, one it removes, one it leaves as the graph read
+# it, and a file no practice reads, beside one it adds.
+# Enough of them that the three a commit changes are under a quarter, which a catch-up reads whole instead.
+_LANDED_KEPT = [
+    f"shop/{name}.py"
+    for name in ("cart", "till", "shelf", "stock", "price", "offer", "order", "refund", "coupon", "invoice", "tax", "wallet", "review", "wish")
+]
+_LANDED_CHANGED = "shop/cart.py"
+_LANDED_REMOVED = "shop/till.py"
+_LANDED_AS_READ = "shop/stock.py"
+_LANDED_ADDED = "shop/basket.py"
+_NOT_READ = "shop/notes.txt"
+
+
+class _Commits:
+    """A checkout's commits as git would tell them: the commit its HEAD names, and the files changed since another, or
+    none when git does not know that one."""
+
+    def __init__(self, head: str, changed: list[str] | None) -> None:
+        self.head = head
+        self._changed = changed
+        self.asked: list[tuple[str, str]] = []
+
+    def changed_between(self, since: str, until: str) -> list[str] | None:
+        self.asked.append((since, until))
+        return None if self._changed is None else list(self._changed)
+
+
+class _PutOffWaiting(_PutOff):
+    """Put-off reads that note what each call put off, read nothing, and hold waiting as still to read."""
+
+    def __init__(self, waiting: list[str]) -> None:
+        super().__init__()
+        self.waiting = list(waiting)
+
+
+def _landed_shop() -> Path:
+    """A shop read whole and saved, then changed as one commit changes it: a file changed, one added, one removed and one
+    no practice reads changed, each on disk as the commit left it."""
+    folder = Path(SPEC_FOLDERS.made(prefix="landed-"))
+    for path in _LANDED_KEPT:
+        _class_file(folder, path)
+    (folder / _NOT_READ).write_text("notes\n", encoding="utf-8")
+    graph = _graph()
+    graph.reads.open_saved(folder)
+    graph.current()
+    graph.save_json()
+    _class_file(folder, _LANDED_CHANGED, total=2)
+    _class_file(folder, _LANDED_ADDED)
+    (folder / _LANDED_REMOVED).unlink()
+    (folder / _NOT_READ).write_text("more notes\n", encoding="utf-8")
+    return folder
+
+
+def _landed_on(folder: Path, commits: _Commits, waiting: list[str] | None = None) -> tuple[Graph, _PutOffWaiting]:
+    """The graph a server holds for folder from its saved file, read from ``_READ_FROM``, whose checkout's commits are
+    commits, once it read what landed for a chat's call; its put-off reads only note, holding waiting as still to read."""
+    graph = _graph()
+    graph.reads.open_saved(folder)
+    graph.manifest = graph.manifest.landed_at(_READ_FROM)
+    put_off = graph.reads.put_off = _PutOffWaiting(waiting or [])
+    graph.reads.checkout_commits = commits
+    answering = CALLS_BEING_ANSWERED.answering(_FROM_A_CHAT)
+    with answering:
+        graph.reads.read_landed()
+    return graph, put_off
+
+
+def _saved_landed(folder: Path, waiting: list[str]) -> Graph:
+    """The graph of ``_landed_on`` for a commit that changed one file, saved as a catch-up saves it once it read what
+    was put off, with waiting still to read."""
+    graph, _put_off = _landed_on(folder, _Commits(_LANDED, [_LANDED_CHANGED]), waiting)
+    graph.reads.save_caught_up()
+    return graph
+
+
+with description("a graph held as it was saved, as a commit lands on the branch its checkout has checked out"):
+
+    with before.all:
+        self.folder = _landed_shop()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with a commit that changed a file it read, added one a practice reads, removed one, and changed one no practice reads"):
+
+        with before.all:
+            commits = _Commits(_LANDED, [_LANDED_CHANGED, _LANDED_ADDED, _LANDED_REMOVED, _NOT_READ])
+            self.graph, self.put_off = _landed_on(self.folder, commits)
+
+        with it("should put off reading each file the commit changed, added or removed that a practice reads"):
+            expect(_named(self.folder, self.put_off.added)).to(equal(sorted([_LANDED_CHANGED, _LANDED_ADDED, _LANDED_REMOVED])))
+
+        with it("should run no rules on them"):
+            expect([checks for _paths, checks, _saves in self.put_off.added]).to(equal([False]))
+
+        with it("should have the graph saved once they are read"):
+            expect([saves for _paths, _checks, saves in self.put_off.added]).to(equal([True]))
+
+    with context("with a commit whose changed file it holds as it is now, as an edit before the commit read it"):
+
+        with it("should put off reading nothing, and ask for the graph saved"):
+            _graph_held, put_off = _landed_on(self.folder, _Commits(_LANDED, [_LANDED_AS_READ]))
+            expect(put_off.added).to(equal([([], False, True)]))
+
+    with context("with its checkout still at the commit it was read from"):
+
+        with it("should put off reading nothing"):
+            _graph_held, put_off = _landed_on(self.folder, _Commits(_READ_FROM, []))
+            expect(put_off.added).to(equal([]))
+
+    with context("read from a commit git no longer knows"):
+
+        with it("should put off reading every file changed since it was saved, as a catch-up after a restart does"):
+            _graph_held, put_off = _landed_on(self.folder, _Commits(_LANDED, None))
+            expect(_named(self.folder, put_off.added)).to(equal(sorted([_LANDED_CHANGED, _LANDED_ADDED, _LANDED_REMOVED])))
+
+    with context("for no chat, as a spec's or a command's call"):
+
+        with it("should put off reading nothing, the next current reading them"):
+            graph = _graph()
+            graph.reads.open_saved(self.folder)
+            put_off = graph.reads.put_off = _PutOffWaiting([])
+            graph.reads.checkout_commits = _Commits(_LANDED, [_LANDED_CHANGED])
+            graph.reads.read_landed()
+            expect(put_off.added).to(equal([]))
+
+    with context("saved once what the commit changed is read"):
+
+        with before.all:
+            held = _graph()
+            held.reads.open_saved(self.folder)
+            self.kept = held.manifest.git_key
+            self.saved = _saved_landed(self.folder, [])
+
+        with it("should keep the commit as the one the graph was read from"):
+            expect(self.saved.manifest.git_key.commit).to(equal(_LANDED))
+
+        with it("should keep the hashes of the checkout's HEAD and index as they were, so the next check hashes every file"):
+            landed = self.saved.manifest.git_key
+            expect((landed.head_hash, landed.index_hash)).to(equal((self.kept.head_hash, self.kept.index_hash)))
+
+        with context("while files put off are still to read"):
+
+            with it("should keep the commit it was read from before"):
+                graph = _saved_landed(self.folder, [str(self.folder / _LANDED_ADDED)])
+                expect(graph.manifest.git_key.commit).to(equal(_READ_FROM))
