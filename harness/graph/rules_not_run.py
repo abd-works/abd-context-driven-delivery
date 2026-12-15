@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.rule_reach import ChangeSoFar
 
 # The fact on a practice's root that keeps what its rules have not yet run, so the graph's saved file and a worker's answer keep it.
 RULES_NOT_RUN_FACT = "rules_not_run"
@@ -271,6 +272,8 @@ class RulesLeft:
 
     def __init__(self) -> None:
         self._left: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+        # What the read, and each build of the stage so far, changed in each practice, by its key (``changed_in``).
+        self._changed: dict[str, ChangeSoFar] = {}
         # The supplement overlays the stage has read, in the order the graph applies them.
         self.overlays_read = 0
         self._ran: set[str] = set()
@@ -281,6 +284,18 @@ class RulesLeft:
         """A read left the checks over the whole practice and the node rules of nodes of practice, by its key, not run."""
         held_checks, held_nodes = self._left.get(practice, (frozenset(), frozenset()))
         self._left[practice] = (held_checks | checks, held_nodes | nodes)
+
+    def changed(self, practice: str, change: ChangeSoFar) -> None:
+        """A build of the read or of the stage changed change in practice, by its key, after what the builds before it
+        changed there."""
+        held = self._changed.get(practice)
+        self._changed[practice] = change if held is None else held.followed_by(change)
+
+    def changed_in(self, practice: str) -> ChangeSoFar | None:
+        """What the read and the builds of the stage so far changed in practice, by its key, as one change: a supplement
+        overlay the stage reads asks it as it would of the one build that read the files and ran their rules, so it
+        works out again what the read changed; none when they changed nothing there that was kept."""
+        return self._changed.get(practice)
 
     def batch_of(self, practice: str) -> RulesBatchNotYetRun:
         """What the stage runs of practice's rules not yet run: what the read left of it, with the node rules not yet run of

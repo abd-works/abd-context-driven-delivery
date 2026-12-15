@@ -22,7 +22,9 @@ from harness.graph.graph_reads import GraphReads
 from harness.graph.links_owed import LinksOwed
 from harness.graph.practice_reading import PracticeReading
 from harness.graph.rules_not_run import RulesNotRun
+from cdd_guidance.practices.performance.graph_overlay import PerformanceOverlay
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
+from cdd_guidance.practices.tdd.graph_overlay import TddOverlay
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -189,6 +191,8 @@ with description("a graph opened by names for a chat's call") as self:
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                 self.shop = OpenedBookshop()
                 self.shop.opened("clean_engineering", "Module", "shop")
+            # The links the open owes are made on a thread of their own, which reads the shop's folder.
+            self.shop.graph.build.links_owed.wait_until_made()
 
     with after.all:
         self.shop.removed()
@@ -534,30 +538,44 @@ with description("a file opened on a graph opened by names for no chat's call") 
         expect(self.shop.graph.build.links_owed.owed).to(be_false)
 
 
-class RulesHeldForAnEdit:
-    """The rules a check runs, each practice's in turn, the first of them held until a call waits for the graph's
-    reads, as a slow rule over a large graph keeps an edit arriving meanwhile waiting; what ran, in order: each
-    practice's rules and the edit."""
+class StepsHeldForAnEdit:
+    """The steps a check's rules stage takes, each supplement overlay's read and each practice's rules in turn, the
+    first of them held until a call waits for the graph's reads, as the TDD overlay's read over a large graph keeps an
+    edit arriving meanwhile waiting; what ran, in order: each step, named for its overlay or its practice, and the
+    edit."""
 
     def __init__(self, graph: Graph) -> None:
         self.happened: list[str] = []
         self.started = threading.Event()
         self._graph = graph
         self._check = PracticeRuleRun.check
+        self._overlay_reads = {TddOverlay: TddOverlay.read, PerformanceOverlay: PerformanceOverlay.read}
 
     @contextmanager
     def held(self) -> Iterator[None]:
-        with patch.object(PracticeRuleRun, "check", side_effect=self._checked, autospec=True):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(PracticeRuleRun, "check", side_effect=self._checked, autospec=True))
+            for overlay in self._overlay_reads:
+                stack.enter_context(patch.object(overlay, "read", side_effect=self._overlay_read, autospec=True))
             yield
 
+    def _overlay_read(self, overlay, graph: Graph) -> None:
+        self._held_first()
+        self._overlay_reads[type(overlay)](overlay, graph)
+        self.happened.append(f"overlay {type(overlay).__name__}")
+
     def _checked(self, run: PracticeRuleRun, *given) -> None:
-        if not self.started.is_set():
-            self.started.set()
-            waits_until = time.monotonic() + 5
-            while not self._graph.reads.changing.waiters and time.monotonic() < waits_until:
-                time.sleep(0.005)
+        self._held_first()
         self._check(run, *given)
         self.happened.append("rules")
+
+    def _held_first(self) -> None:
+        if self.started.is_set():
+            return
+        self.started.set()
+        waits_until = time.monotonic() + 5
+        while not self._graph.reads.changing.waiters and time.monotonic() < waits_until:
+            time.sleep(0.005)
 
 
 # Card 9eb5fa46b8a1, step 13: the check after an edit read its file and ran its rules in one build, holding the graph's
@@ -569,7 +587,7 @@ with description("an after-edit check on a graph opened by names") as self:
             self.shop = OpenedBookshop()
             graph = self.shop.graph
             self.checked = self.shop.root / "checked.json"
-            self.rules = rules = RulesHeldForAnEdit(graph)
+            self.rules = rules = StepsHeldForAnEdit(graph)
             with rules.held():
                 check = threading.Thread(target=graph.reads.refreshed, args=(["shop/cart.py"], self.checked), kwargs={"joins": True}, daemon=True)
                 check.start()
@@ -585,8 +603,10 @@ with description("an after-edit check on a graph opened by names") as self:
         with after.all:
             self.shop.removed()
 
+        # The review of 003d555dc (card 1e84700583e6): the edit lands after the step under way, the TDD overlay's read,
+        # before every step after it.
         with it("should make the edit before the check runs the rest of its rules"):
-            expect(self.rules.happened[-1]).to(equal("rules"))
+            expect(self.rules.happened[:3]).to(equal(["overlay TddOverlay", "edit", "overlay PerformanceOverlay"]))
 
         with it("should still run the rules of every node read from the file it checks"):
             expect(self.cart_nodes & self.not_run).to(be_empty)
