@@ -121,6 +121,7 @@ sandbox/
 # Saved graphs are a cache graph.load_working_copy writes; spec fixtures are kept
 **/.context/graph.json
 .sessions/**/graph.json
+.sessions/**/found.jsonl
 # The lock beside a saved graph that lets one reader or writer at a time have it (SavedGraphFile).
 **/.context/graph.json.lock
 .sessions/**/graph.json.lock

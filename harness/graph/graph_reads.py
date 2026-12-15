@@ -346,6 +346,7 @@ class GraphReads:
                 graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
             graph.manifest = manifest
             self._folders_named = self._folders_held()
+            self.whole_check.tell_names()
 
     def _folders_held(self) -> list[Path]:
         """Each folder a node of the graph was read from, such as a module or a package, which no manifest keeps: one

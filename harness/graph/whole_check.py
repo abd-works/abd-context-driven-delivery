@@ -10,13 +10,17 @@ from typing import TYPE_CHECKING, Callable, NamedTuple, TypeVar
 from harness.agent_tools.thread_waits import WaitedTurn
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.graph_manifest import content_hash
+from harness.graph.kept_findings import FINDINGS_FILE_NAME, FileFindings, KeptFindings, folder_state
+from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedFiles, SavedGraphUnusable
 from harness.graph.seed_graph import SeedGraph
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
+    from harness.graph.graph_manifest import FileKey
+    from harness.graph.violation import Violation
 
 Read = TypeVar("Read")
 
@@ -56,6 +60,9 @@ class WholeCheck:
         self._reading = WaitedTurn()
         # The whole check another checkout saved, which the first one here starts from.
         self._seed: SeedGraph | None = None
+        # What the checks of an earlier server found, for the files no check of this one judged, with the overlays it was
+        # read for (*KeptFindings*).
+        self._kept: tuple[list[str], KeptFindings] | None = None
 
     def starts_from(self, kept_in: Path, checkout: Path) -> None:
         """Have the first whole check start from the one checkout saved beside the graph it keeps in kept_in, and read
@@ -67,6 +74,7 @@ class WholeCheck:
         with self._reading:
             self._graph = graph = self._graph or self._opened()
             graph.reads.made_whole(apart)
+            self._found_earlier().clear()
             return graph
 
     def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path, apart: bool) -> int:
@@ -82,6 +90,7 @@ class WholeCheck:
                 for key in graph.practices.opened:
                     if practices is None or key in practices:
                         self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
+                        self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
             return left
 
     def _judged_now(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
@@ -95,40 +104,54 @@ class WholeCheck:
         return judged
 
     def tell_names(self, paths: list[str] | None = None) -> None:
-        """Give each node the graph opened by names read what this check found on it, where both read its file with the same
-        content, or a folder it stands for, as a module's: its broken rules are shown, and its other rules pass. A node
-        under paths, what a validate just checked, takes it whatever it held; any other takes it when its own rules have not
-        run, or it held what a check before found. One whose rules are to run again is not checked."""
-        whole, names = self._graph, self._names
-        if whole is None or whole.manifest is None or names.manifest is None:
+        """Give each node the graph opened by names read what a check found on it, where both read its file with the same
+        content, or a folder it stands for, as a module's: its broken rules are shown, and its other rules pass. This
+        check's findings come first, then those an earlier server's kept (*KeptFindings*). A node under paths, what a
+        validate just checked, takes it whatever it held; any other takes it when its own rules have not run, or it held
+        what a check before found. One whose rules are to run again is not checked."""
+        names = self._names
+        if names.manifest is None:
             return
-        checked, read = whole.manifest.file_key, names.manifest.file_key
-        alike = {name for name in read.names & checked.names if read.state_of(name).content_hash == checked.state_of(name).content_hash}
+        read = names.manifest.file_key
         named = SavedFiles(paths or [])
         for key, practice in names.practices.opened.items():
-            in_whole, root = whole.practices.named(key).reading.in_graph, practice.reading.in_graph.source_root_path or names.folder
-            not_run = RulesNotRun(in_whole.root)
-            waiting, checks_wait = not_run.nodes, bool(not_run.checks) or not_run.made_by is None
+            root = practice.reading.in_graph.source_root_path or names.folder
+            live, earlier = self._live_findings(key), _EarlierFindings(self._found_earlier(), key, read)
             for node in practice.reading.in_graph.nodes():
                 if node.source is None or not node.source.file:
                     continue
                 covered = paths is not None and named.reads(node)
                 if node.rules_have_run and not covered and node.node_id not in self._told:
                     continue
-                found, file = in_whole.node(node.node_id), Path(root, node.source.file)
-                name = checked.name_of(file)
-                if found is None or not (name in alike or file.is_dir()):
-                    continue
-                if node.node_id not in waiting and (covered or not checks_wait or self._stands(key, file)):
-                    node.rules_ran_as_on(found)
+                file = Path(root, node.source.file)
+                is_held = live is not None and live.holds(node, file, read)
+                found = live.of(node, file, covered) if is_held else None
+                if found is None:
+                    found = earlier.of(node, file)
+                if found is not None:
+                    node.rules_found(found)
                     self._told.add(node.node_id)
-                elif node.node_id in self._told:
+                elif is_held and node.node_id in self._told:
                     node.rules_wait()
                     self._told.discard(node.node_id)
 
+    def _live_findings(self, practice: str) -> _LiveFindings | None:
+        whole = self._graph
+        return None if whole is None or whole.manifest is None else _LiveFindings(whole, practice, self._stands)
+
     def found_in(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
-        """What this check found the rules of practice say of each of files, of those that stand as it read them; a file
-        changed since, or one whose rules have not all run, is left out."""
+        """What this check, or an earlier server's, found the rules of practice say of each of files, of those that stand
+        as it read them; a file changed since, or one whose rules have not all run, is left out."""
+        found = self._found_live_in(practice, files)
+        earlier, key = self._found_earlier().all_of(practice), self._names.manifest.file_key if self._names.manifest is not None else None
+        if not earlier or key is None:
+            return found
+        for file in files:
+            if file not in found and (kept := earlier.get(key.name_of(file))) is not None and kept.stands(file):
+                found[file] = FileJudged(kept.state.content_hash, kept.has_nodes, kept.is_broken)
+        return found
+
+    def _found_live_in(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
         whole = self._graph
         if whole is None or whole.manifest is None:
             return {}
@@ -146,13 +169,61 @@ class WholeCheck:
                 found[file] = FileJudged(key.state_of(name).content_hash, True, name in broken)
         return found
 
+    def _found_earlier(self) -> KeptFindings:
+        """What an earlier server's checks found, read once for the overlays the graph opened by names applies."""
+        names = self._names
+        if self._kept is None or self._kept[0] != names.overlays:
+            self._kept = (names.overlays, KeptFindings(self._folder / FINDINGS_FILE_NAME, self._rules_made_by))
+        return self._kept[1]
+
+    def _rules_made_by(self) -> dict[str, str]:
+        names = self._names
+        project, practices = Path(names.patterns_project or names.folder), frozenset(names.practices.held)
+        return {key: f"{RULES_OF_PRACTICES.with_choices_of(project, key, practices)} {sorted(names.overlays)}" for key in practices}
+
+    def _keep_found(self, graph: Graph) -> None:
+        """Keep what the rules found in each file graph, the whole, judged, for the next server to show, beside the file
+        graph was just saved in. A file whose rules are to run again keeps what an earlier server found in it."""
+        if graph.manifest is None or graph.overlays != self._names.overlays:
+            return
+        judged = {key: self._findings_of(graph, key) for key in graph.practices.opened}
+        earlier = self._found_earlier()
+        earlier.write(judged)
+        for key, files in judged.items():
+            earlier.drop(key, files)
+
+    def _findings_of(self, graph: Graph, practice: str) -> dict[str, FileFindings]:
+        """What the rules of practice found in each file and folder graph holds nodes of, or a check named, whose rules
+        have all run, by its path from the project."""
+        in_graph, key = graph.practices.named(practice).reading.in_graph, graph.manifest.file_key
+        root, live = in_graph.source_root_path or graph.folder, _LiveFindings(graph, practice, self._stands)
+        nodes_of: dict[Path, list[Node]] = {file: [] for file in self._judged_without_nodes(practice)}
+        for node in in_graph.nodes():
+            if node.source is not None and node.source.file:
+                nodes_of.setdefault(Path(root, node.source.file), []).append(node)
+        found = {}
+        for file, nodes in nodes_of.items():
+            name = key.name_of(file)
+            state = key.state_of(name) or (folder_state(file) if file.is_dir() else None)
+            if state is not None and live.has_judged(file, nodes):
+                found[name] = FileFindings.of(state, nodes)
+        return found
+
     def broken_under(self, folders: list[str]) -> list[Path]:
         """Each file a check covered under one of folders, from the graph's folder, that a rule is broken in, sorted."""
         tops = [whole_path(Path(self._names.folder) / folder) for folder in folders]
-        return sorted({file for (_practice, file), judged in self._judged.items() if judged.is_broken and any(top in file.parents for top in tops)})
+        names = self._names
+        earlier = {Path(names.folder, name): kept for practice in names.practices.opened for name, kept in self._found_earlier().all_of(practice).items() if kept.is_broken}
+        broken = {file for (_practice, file), judged in self._judged.items() if judged.is_broken}
+        broken |= {file for file, kept in earlier.items() if file.is_file() and any(top in file.parents for top in tops) and kept.stands(file)}
+        return sorted(file for file in broken if any(top in file.parents for top in tops))
 
     def without_nodes(self, practice: str) -> list[Path]:
         """Each file a check named that reads now as it did then, and that practice read no node from."""
+        earlier = {Path(self._names.folder, name): kept for name, kept in self._found_earlier().all_of(practice).items() if not kept.has_nodes}
+        return [*self._judged_without_nodes(practice), *(file for file, kept in earlier.items() if kept.stands(file))]
+
+    def _judged_without_nodes(self, practice: str) -> list[Path]:
         return [file for (key, file), judged in self._judged.items() if key == practice and not judged.has_nodes and self._stands(key, file)]
 
     def _stands(self, practice: str, file: Path) -> bool:
@@ -176,7 +247,7 @@ class WholeCheck:
     def let_go(self) -> None:
         """Let go of the graph of the whole checks once no check reads it, what it holds saved, with its worker."""
         with self._reading:
-            graph, self._graph, self._judged = self._graph, None, {}
+            graph, self._graph, self._judged, self._kept = self._graph, None, {}, None
         if graph is None:
             return
         graph.reads.put_off.stop()
@@ -189,7 +260,7 @@ class WholeCheck:
         from what the last whole check saved, here or, where none did, in the checkout it starts from."""
         names = self._names
         graph = type(names)([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in names.practices.held])
-        graph.kept_in = (names.kept_in or names.folder / ".context") / WHOLE_CHECK_FOLDER
+        graph.kept_in = self._folder
         graph.failures_told = names.failures_told
         graph.reads.gives_way_to = names.reads
         # A check judges what the screens show: the files that wait are those of the graph whose edits wrote them.
@@ -197,6 +268,68 @@ class WholeCheck:
         if names.patterns_project is not None:
             graph.use_patterns_of(names.patterns_project)
         graph.overlays = names.overlays
+        graph.reads.saving.once_written = lambda: self._keep_found(graph)
         graph.kept_in.mkdir(parents=True, exist_ok=True)
         graph.reads.open_saved(names.scope.folder, self._seed)
         return graph
+
+    @property
+    def _folder(self) -> Path:
+        """The folder the graph of the whole checks, and what they found, are kept in."""
+        return (self._names.kept_in or Path(self._names.folder) / ".context") / WHOLE_CHECK_FOLDER
+
+
+class _LiveFindings:
+    """What the graph of the whole checks holds of the rules of one practice: stands says whether a check that named a file
+    said what they find in it as it reads now."""
+
+    def __init__(self, whole: Graph, practice: str, stands: Callable[[str, Path], bool]) -> None:
+        self._in_graph = whole.practices.named(practice).reading.in_graph
+        self._key = whole.manifest.file_key
+        self._judged = lambda file: stands(practice, file)
+        not_run = RulesNotRun(self._in_graph.root)
+        self._waiting = not_run.nodes
+        self._checks_wait = bool(not_run.checks) or not_run.made_by is None
+
+    def holds(self, node: Node, file: Path, read: FileKey) -> bool:
+        """Whether the whole read node, in file, with the content read, the key of another graph, keeps."""
+        if self._in_graph.node(node.node_id) is None:
+            return False
+        name = self._key.name_of(file)
+        here, there = self._key.state_of(name), read.state_of(name)
+        return file.is_dir() if here is None or there is None else here.content_hash == there.content_hash
+
+    def of(self, node: Node, file: Path, covered: bool) -> list[Violation] | None:
+        """What was found on node; none while its rules are to run again, unless a check just covered them all."""
+        if node.node_id in self._waiting or not (covered or not self._checks_wait or self._judged(file)):
+            return None
+        return self._in_graph.node(node.node_id).violations
+
+    def has_judged(self, file: Path, nodes: list[Node]) -> bool:
+        """Whether every rule of the practice ran on file, whose nodes are nodes."""
+        return not any(node.node_id in self._waiting for node in nodes) and (not self._checks_wait or self._judged(file))
+
+
+class _EarlierFindings:
+    """What an earlier server kept of the rules of one practice (*KeptFindings*), each file's read once, for the files the
+    graph whose key is read holds with the content they had then."""
+
+    def __init__(self, kept: KeptFindings, practice: str, read: FileKey) -> None:
+        self._kept = kept
+        self._practice = practice
+        self._read = read
+        self._by_file: dict[Path, dict[str, list[Violation]]] = {}
+
+    def of(self, node: Node, file: Path) -> list[Violation] | None:
+        """What was found on node, in file; none when no check found its file so, or held no such node."""
+        if file not in self._by_file:
+            self._by_file[file] = self._found_in(file)
+        return self._by_file[file].get(node.node_id)
+
+    def _found_in(self, file: Path) -> dict[str, list[Violation]]:
+        name = self._read.name_of(file)
+        kept, state = self._kept.of(self._practice, name), self._read.state_of(name)
+        if kept is None:
+            return {}
+        is_same = kept.state.content_hash == state.content_hash if state is not None else file.is_dir() and kept.stands(file)
+        return kept.by_node if is_same else {}

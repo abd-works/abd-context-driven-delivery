@@ -22,6 +22,8 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - A step a person reworded by hand in a scenarios file the server has not read yet, then renamed by step.rename: the new words replace theirs with nothing said. Catching it means comparing with git's copy.
 - On a real server, taking out a DDD repository's last `accesses` link is accepted, where it should be refused; validate reports it later. SchemaRules.current_stage (harness/graph/schema_rules.py line 270) is 0 for an edit, so a link required from the model fidelity on is not yet due.
 - The domain event tools answer with a short `read_path` (`order-taken`) the next call refuses; the refusal gives the right one. No real domain document here writes an event.
+- A step renamed in a browser test written with `test.step` is not written to the test, and nobody is told. No story test here is written that way.
+- Drawing a class whiteboard again behind an edit takes 33 to 41 seconds at worst, after the edit has answered. This repository keeps no class whiteboard.
 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
@@ -76,3 +78,7 @@ The person, 2026-12-15, of "the prose around the nodes, which no node tool holds
 - A table: one that lists nodes, such as a module's parts, is read as those nodes; any other stays as text inside the description or notes it stands in, kept word for word.
 - Words under no known heading: belong to the node above them as its notes, so nothing in a document is outside the graph.
 - It goes with "Move common graph logic out of the practices and into the knowledge graph" above, and should be designed with it.
+
+**Story tests whose steps have grown apart from their scenarios**
+
+120 scenarios (73 browser tests, 47 Python) have a story test with more or fewer steps than the scenarios file. Found 2026-12-15 by the Story tests robot. CDD joins a step to its test line by position, so there it leaves unsure lines alone and unlinked. The lasting fix is to write those tests and scenarios with the same steps again, a few stories at a time, deciding for each which of the two is right.

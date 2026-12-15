@@ -4,6 +4,7 @@ the class as a format read it, so one edit is written on the card and in the cod
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, Optional
 
 from cdd_guidance.practices.clean_engineering.model.concepts import serves_several_concepts
@@ -141,6 +142,7 @@ class ClassParts:
         concept = self._concept(operation, arguments["concept"])
         if operation == "rename_concept":
             self._refused_when_held(operation, arguments["name"])
+            self._responsibility_renamed(concept.name, arguments["name"].strip())
             concept.name = arguments["name"].strip()
         elif operation == "group_member":
             member = self._member(arguments["named_before"]["member"])
@@ -157,16 +159,21 @@ class ClassParts:
         operation = "new_concept"
         self._refused_when_held(operation, arguments["name"])
         named = [self._member(name) for name in arguments["named_before"]["members"].split(_BETWEEN_NAMES)]
-        added = self._class.concept_named(arguments["name"].strip())
-        for member in filter(None, named):
-            added.group(member)
-        if arguments.get("rest", "").strip():
-            others = self._class.concept_named(arguments["rest"].strip())
-            for member in self._members:
-                if member.concept is None and not self._class.is_constructor(member):
-                    others.group(member)
+        rest = arguments.get("rest", "").strip()
+        # Each concept is made as its first member comes, the order a card writes them in.
+        for member in self._members:
+            if any(member is each for each in named):
+                self._class.concept_named(arguments["name"].strip()).group(member)
+            elif rest and member.concept is None and not self._class.is_constructor(member):
+                self._class.concept_named(rest).group(member)
         if not serves_several_concepts(self._members):
             raise ClassPartNotEditable(self._class, operation, "a class writes its concepts once its members serve two: name in rest the concept the other members serve")
+
+    def _responsibility_renamed(self, old: str, new: str) -> None:
+        """Name the responsibility bullet that opens with old, `- **Lines.** The Cart adds...`, new: a concept is named
+        as its bullet names the responsibility, so one renamed alone would leave the class saying two names for it."""
+        bullet = re.compile(rf"^(\s*- \*\*){re.escape(old)}(?=[.:]?\*\*)", re.IGNORECASE | re.MULTILINE)
+        self._class.intent = bullet.sub(lambda opened: opened.group(1) + new, self._class.intent)
 
     def _concept(self, operation: str, path: str) -> "Concept":
         """The concept at path, the graph's path of it or its name."""

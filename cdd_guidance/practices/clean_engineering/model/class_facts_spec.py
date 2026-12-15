@@ -15,6 +15,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TER
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
+_TRAY = "desk/tray"
 _TILL, _DRAWER = "till/till", "till/drawer"
 
 # Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
@@ -79,6 +80,13 @@ PARTS = (
     Fact("a concept renamed", _DESK, "rename_concept", {"concept": f"{_DESK}/money", "name": "Takings"}, {DESK_CARD: "// Takings\n+ taken", DESK: "# concept: Takings\n"}, {DESK_CARD: "// Money", DESK: "concept: Money"}),
     Fact("a member moved to another concept", _DESK, "group_member", {"concept": "Takings", "member": f"{_DESK}/count"}, {DESK_CARD: "// Takings\n+ taken: int\n+ count(): int\n+ take("}),
     Fact("a concept taken off", _DESK, "remove_concept", {"concept": f"{_DESK}/takings"}, {DESK_CARD: "+ taken: int\n----\n+ count(): int\n"}, {DESK_CARD: "Takings", DESK: "concept:"}),
+    Fact("a concept renamed that the code does not name", _TRAY, "rename_concept", {"concept": f"{_TRAY}/emptying", "name": "Clearing the Tray"},
+         {DESK_CARD: "- **Clearing the Tray.** The Tray is emptied at the end of the day.\n- **Holding the Lines.** The Tray holds each line until it is taken.\n\n------\n\n// Clearing the Tray\n+ empty(): None\n\n// Holding the Lines\n+ lines"}, {DESK_CARD: "Emptying", DESK: "concept: Clearing"}),
+    Fact("a concept added to a class whose code names none", _TRAY, "new_concept", {"name": "Taking a Line In", "members": [f"{_TRAY}/hold"]},
+         {DESK_CARD: "+ lines: list[Line]\n\n// Taking a Line In\n+ hold(line: Line): None\n"}, {DESK: "concept: Taking"}),
+    Fact("a member moved to a concept the code does not name", _TRAY, "group_member", {"concept": f"{_TRAY}/holding-the-lines", "member": f"{_TRAY}/empty"},
+         {DESK_CARD: "// Holding the Lines\n+ lines: list[Line]\n+ empty(): None\n\n// Taking a Line In\n+ hold("}, {DESK: "concept: Holding"}),
+    Fact("a concept taken off a class whose code names none", _TRAY, "remove_concept", {"concept": f"{_TRAY}/taking-a-line-in"}, {DESK_CARD: "+ lines: list[Line]\n----\n+ empty(): None\n+ hold("}, {DESK_CARD: "// Taking"}),
     Fact("a dependency added", _DESK, "link", {"relation": "dependsOn", "target": "[hands over through](#desk/runner)"}, {DESK_CARD: "---<<hands over through>>--> Runner\n"}),
     Fact("a dependency said another way", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": "[hands lines to](#desk/runner)"}, {DESK_CARD: "---<<hands lines to>>--> Runner\n"}, {DESK_CARD: "---<<hands over"}),
     Fact("a dependency of a class with two on another", "desk/runner", "link", {"relation": "dependsOn", "target": "desk/line"}, {DESK_CARD: "---<<asks>>--> Desk\n---<<tells>>--> Desk\n---<<uses>>--> Line\n"}),
