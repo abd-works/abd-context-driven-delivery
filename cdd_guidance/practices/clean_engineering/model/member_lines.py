@@ -254,11 +254,19 @@ class MemberLines:
         alone.properties, alone.operations = [], []
         alone.member_put_on(self._of_no_kind(alone, member, kind))
         rendered = self._again(alone.span_render(alone))
+        if not rendered.holds(member.name):
+            rendered = self._again(rendered.declaring_alone(member.name))
         if kind:
             written = rendered.member(member.name)
             parameters = self._as_they_are(written) if isinstance(written, Operation) else ()
             rendered = self._again(rendered.redeclared(member.name, MemberDeclaration(member.name, isinstance(written, Operation), parameters=parameters, kind=kind)))
         return self.put_in(rendered.block(member.name), rendered.member(member.name))
+
+    def declaring_alone(self, field: str) -> List[str]:
+        """The class's lines with field declared on a line of its own in place of the constructor that assigns it, as
+        `total;` in JavaScript, whose render of a new class has the constructor assign each field and declares none."""
+        start, end = self._span(self.read.constructor())
+        return [*self.lines[:start], f"  {self.read.language.identifier(field)};", *self.lines[end:]]
 
     @staticmethod
     def _of_no_kind(alone: "CodeClass", member: "Operation | Property", kind: str) -> "Operation | Property":

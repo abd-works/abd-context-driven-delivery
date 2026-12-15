@@ -263,7 +263,7 @@ class SessionGraph(WriteFailuresTold):
 
     def taken_back(self, said: str, chat: str) -> None:
         """Tell chat, whose call was cut off as the server ended, that its edit was taken back."""
-        self._told(said, "Make the edit again if it is still wanted.", chat)
+        self._told(said, "Make the same call again if it is still wanted.", chat)
 
     def places_put_back(self, put_back: PutBackOn) -> None:
         """Tell the chat which places a person gave the cards of a drawing an edit's draw did not keep, so the person

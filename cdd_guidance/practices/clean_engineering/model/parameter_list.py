@@ -8,9 +8,10 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple, Optional
 
+from cdd_guidance.practices.source_code import ScriptProse
+
 Span = tuple[int, int]
 
-_SCRIPT = re.compile(r"""(?s)(?P<comment>/\*.*?\*/|//[^\n]*)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
 _PYTHON = re.compile(r"""(?s)(?P<comment>\#[^\n]*)|\"{3}(?:\\.|[^\\])*?\"{3}|'{3}(?:\\.|[^\\])*?'{3}|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""")
 # What stands for each character of a quoted text in the code alone: part of a word, so no mark of the language.
 _QUOTED = "_"
@@ -18,13 +19,18 @@ _QUOTED = "_"
 
 class CodeText:
     """Lines of code with their code told from their words: text as it is written, code the same text with each comment
-    blanked and each quoted text filled in, every place kept, and where each comment is."""
+    blanked and each quoted text filled in, a script's regular expressions among them, every place kept, and where each
+    comment is."""
 
     def __init__(self, text: str, is_python: bool = False) -> None:
         self.text = text
-        prose = _PYTHON if is_python else _SCRIPT
-        self.comments: list[Span] = [found.span() for found in prose.finditer(text) if found["comment"]]
-        self.code = prose.sub(lambda found: re.sub(r"[^\n]", " " if found["comment"] else _QUOTED, found.group()), text)
+        prose = [("comment" if found["comment"] else "string", *found.span()) for found in _PYTHON.finditer(text)] if is_python else [each[:3] for each in ScriptProse(text).spans]
+        self.comments: list[Span] = [(start, end) for kind, start, end in prose if kind == "comment"]
+        code, at = [], 0
+        for kind, start, end in prose:
+            code += [text[at:start], re.sub(r"[^\n]", " " if kind == "comment" else _QUOTED, text[start:end])]
+            at = end
+        self.code = "".join([*code, text[at:]])
 
     def comments_in(self, span: Span) -> list[str]:
         return [self.text[start:end] for start, end in self.comments if span[0] <= start and end <= span[1]]
