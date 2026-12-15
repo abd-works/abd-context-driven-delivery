@@ -161,6 +161,18 @@ class CodeOperation(Operation):
         return self.name == operation_name or (operation_name in CONSTRUCTOR_NAMES and self.is_constructor_of(oclass))
 
 
+class ClassDeclarationLines(NodeLines):
+    """*ClassDeclarationLines* are the lines a class is declared on in its code file, as its language spans them, which
+    a class added just after it is put in after."""
+
+    def put_after(self, lines: List[str]) -> int:
+        """Put lines, a new class's declaration, in just after these lines, every line after them moved down; answer
+        the line the first of them that is not blank is on, where the new class begins."""
+        end = self._span[1]
+        self._replace(end + 1, end, lines)
+        return end + 1 + next((index for index, line in enumerate(lines) if line.strip()), 0)
+
+
 class CodeClass(OoadClass):
     """A class as one language writes it: its doc comment, its declaration, its constructor, and its close. Only a
     class read from code is one, so only it declares the measures of its code, which its source facts fill when they
@@ -207,6 +219,18 @@ class CodeClass(OoadClass):
         while start > 1 and held[start - 2].strip().startswith("@"):
             start -= 1
         return NodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line))
+
+    def declaration_lines(self, texts: FileTexts, place: Optional[Location]) -> "ClassDeclarationLines":
+        """Its declaration in the code file, as ``span_lines`` spans it, as the lines a class added just after it is
+        put in after; a class at no line refuses the add (*OwnLinesNotWritten*, at line 0)."""
+        spanned = self.span_lines_edited(texts, place, "add")
+        return ClassDeclarationLines(self._graph_node, texts, spanned.place)
+
+    def declared_beside(self, name: str, description: str, adapter: type) -> List[str]:
+        """The declaration of a new class of its language called name, description its doc comment, as adapter, its
+        language's model, writes a class (``render_class``): a blank line first, which parts it from the class above."""
+        model = adapter()
+        return model.render_class(type(self)(name, 1, intent=description.strip()), [], model)
 
     def _doc_comment_start(self, held: List[str], start: int) -> int:
         """The line the doc comment just above line start opens on, `/**` to `*/`, in held, its file's lines; start

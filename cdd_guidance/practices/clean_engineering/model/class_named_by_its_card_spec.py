@@ -357,6 +357,32 @@ with description("a class added just after a class card of a module's model mark
         with it("should write the new class's card after the section, at the section's level"):
             expect(self.project.text(_MODEL)).to(contain(f"- `types` — its node types.\n\n## FormatSettings\n\n{_FORMAT_SETTINGS}\n"))
 
+    # Card 5f6847ca70a3: ooad-class.new_class_after on cdd_guidance/practices/clean_engineering/reading/kept_reads.py
+    # after KeptReads was refused with "OwnLinesNotWritten: python cannot write the add of PythonClass KeptReads on its
+    # own lines", so no tool added a class to a Python file.
+    with description("in the code that declares a class, named by that code"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"))
+            started = time.perf_counter()
+            self.answered = self.project.call("ooad-class.new_class_after", file=_CODE, read_path=_QUEUE, name="Bot", description="A robot the chat hands cards to.")
+            self.seconds = time.perf_counter() - started
+
+        with it("should declare the new class just after that class, its description as its doc comment"):
+            expect(self.project.text(_CODE)).to(equal(_FILES[_CODE] + '\n\nclass Bot:\n    """A robot the chat hands cards to."""\n\n    pass\n'))
+
+        with it("should answer the class it added"):
+            expect(self.answered["name"]).to(equal("Bot"))
+
+        with it("should leave the class's card and the rest of the model markdown as they were"):
+            expect(self.project.text(_MODEL)).to(equal(_FILES[_MODEL]))
+
+        with it("should write it within a second, as one node edit does"):
+            expect(self.seconds < 1.0).to(equal(True))
+
+        with it("should hold the new class at the path its code gives it, where its tools find it"):
+            self.project.call("ooad-class.edit_description", file=_CODE, read_path="tools/prompt-queue/bot", description="A robot.")
+            expect(self.project.text(_CODE)).to(contain('class Bot:\n    """A robot."""\n'))
+
     with description("held by the graph at a line that heads another card"):
         with before.all:
             self.project = _ToolsProject(more=_SECTION_TEXT)

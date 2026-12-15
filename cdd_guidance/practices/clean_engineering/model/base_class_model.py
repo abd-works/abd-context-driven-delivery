@@ -191,12 +191,27 @@ class OoadClass(OoadNode):
         declares (``ModelDocuments.holder_of``): under the folder the document describes, else the practice's root,
         whichever folder the code of this class is in. Under that folder, not under this class's parent, which is the
         folder of its code or another file's node, so an add beside any card of a module's model document is written
-        (card 68ad8c8d44f3)."""
+        (card 68ad8c8d44f3). Named by the code that declares it, the new class is declared just after it in that code,
+        description its doc comment, and held beside it, at the path the code gives it (``_declared_after``)."""
+        if Format(self.lines_format).is_code:
+            return self._declared_after(name, description)
         markdown = type(self).kind_written_by(self._graph_node.practice.formats.adapter_class("markdown"))
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
         return self._taken_in(heading, lambda: heading.put_after(lines), holder)
+
+    def _declared_after(self, name: str, description: str) -> OoadClass:
+        """Declare a class called name, description its doc comment, just after this class in the code file its tools
+        named it by, as its language's adapter writes a class (*CodeClass* ``declared_beside``), and have the graph
+        take it under the node holding this class, the folder of its code, as a read of the code does (``_taken_in``);
+        answer it (card 5f6847ca70a3)."""
+        format = self.lines_format
+        written = self._written_by(format)
+        lines = written.declaration_lines(self.persisted_on.file_texts, self._own_place)
+        declared = written.declared_beside(name, description, self._formats_writing(format).adapter_class(format))
+        node = self._graph_node
+        return self._taken_in(lines, lambda: lines.put_after(declared), node.practice.reading.in_graph.edge_index.direct_parent(node))
 
     @mcp
     @agent_tool

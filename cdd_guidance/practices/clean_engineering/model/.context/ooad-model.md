@@ -1071,6 +1071,16 @@ A class as one language writes it. Only a class read from code is one, so only i
 + constructor_lines(constructor: Operation | None, body: list[str]): list[str]
 + constructor_parameters(constructor: Operation | None): list[tuple]
 	// the constructor's own parameters, else the class properties
++ declaration_lines(texts: FileTexts, place: Location | None): ClassDeclarationLines
++ declared_beside(name: str, description: str, adapter: type): List[str]
+
+## ClassDeclarationLines : NodeLines
+
+The lines a class is declared on in its code file, as its language spans them, which a class added just after it is put in after (card 5f6847ca70a3).
+
+------
+----
++ put_after(lines: List[str]): int
 
 ## CodeProperty : Property
 ------
