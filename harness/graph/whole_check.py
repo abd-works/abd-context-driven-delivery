@@ -212,14 +212,19 @@ class WholeCheck:
         return FileUses()
 
     def _files_under(self, paths: list[str], practices: list[str]) -> dict[Path, list[str]]:
-        """Each file at paths, a file or a folder from the graph's folder, that one of practices reads, with the keys of
-        those that read it."""
+        """Each file at paths, a file or a folder from the graph's folder, that a practice the graph holds reads, with
+        the keys of those of practices that read it, or of every practice reading it when none of practices does: the
+        rules of one practice judge nodes another reads, as DDD's tactics judge the classes Clean Engineering reads
+        from code, so a check by DDD's rules alone of a code file read nothing and found nothing (validate_spec)."""
         names = self._names
         held, is_read_by = names.practices.held, names.reads.files_not_read.is_read_by
         tops = [whole_path(Path(names.folder) / path) for path in paths]
         found = {}
-        for file in map(whole_path, GraphSources(names).files_of(practices)):
-            reading = [key for key in practices if is_read_by(held[key], file)] if any(file == top or top in file.parents for top in tops) else []
+        for file in map(whole_path, GraphSources(names).files_of(list(held))):
+            if not any(file == top or top in file.parents for top in tops):
+                continue
+            every = [key for key in held if is_read_by(held[key], file)]
+            reading = [key for key in every if key in practices] or every
             if reading:
                 found[file] = reading
         return found
