@@ -14,7 +14,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import ClassHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.source_code import CodeBody, CodeLanguage
+from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, ScriptProse
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
 
@@ -65,8 +65,6 @@ _CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 # A name after ``new`` is constructed, not called.
 _CONSTRUCTION_RE = re.compile(r"\bnew\s+$")
 _STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`')
-# A comment or a string, read left to right so a `//` inside a string, or a quote inside a comment, stays inside it.
-_COMMENT_OR_STRING_RE = re.compile(r"//[^\n]*|/\*.*?\*/|" + _STRING_RE.pattern, re.S)
 
 
 # What a file exports a name by: `export function name`, `export const name`, `export default async function name`;
@@ -86,15 +84,16 @@ def _exported_names(text: str) -> frozenset[str]:
 
 
 def _code_only(text: str) -> str:
-    """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
+    """text with each comment, string and regular expression blanked, every line and offset kept where it is, so only
+    its code is read."""
+    return ScriptProse(text).without()
 
 
 def _without_comments(text: str) -> str:
     """text with each comment blanked and its strings kept, so the doc comments of a parameter list, whose words can
     hold a comma, are not read as parameters, while a string a type or a default writes (`provider: Operator | ''`)
     stays as it is."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: found.group(0) if found.group(0)[0] in "'\"`" else re.sub(r"[^\n]", " ", found.group(0)), text)
+    return ScriptProse(text).without("comment")
 
 # A declared field, `name: Type;` or `name: Type = value;`, with its modifiers. Like `_BODILESS_RE`, its start stays on
 # its own line.
@@ -106,9 +105,9 @@ _ASSIGN_FIELD_RE = re.compile(
     r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)+)(?P<name>\w+)\s*=",
     re.M,
 )
-# A field declared with no type and no modifier, `name;` or `name = value;`, as JavaScript writes one: at the top of a
+# A field declared with no type, `name;`, `name = value;` or `static name;`, as JavaScript writes one: at the top of a
 # class body only a field ends at a semicolon this way, since a method's statements are inside its braces.
-_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
+_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>(?:static\s+)?)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
 # Names a method header pattern also matches that declare no method: control statements, and the constructor, which
 # the constructor pattern reads.
 _NOT_METHOD_NAMES = frozenset({"if", "for", "while", "switch", "catch", "class", "constructor"})

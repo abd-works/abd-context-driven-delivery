@@ -10,10 +10,8 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
-from cdd_guidance.practices.source_code import ScriptImports
+from cdd_guidance.practices.source_code import ScriptImports, ScriptProse
 
-# What of a brace language is no code: a comment, or a string, whose `${...}` parts are code in a template string.
-_PROSE = re.compile(r"""(?s)/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""")
 # A script's `import … from '…'` or `export … from '…'`: its keyword, its clause, and the module it names.
 _FROM = re.compile(r"""\b(import|export)\s+((?:(?!\b(?:import|export)\b)[^;'"])*?)\s*\bfrom\s*['"]([^'"]+)['"]""")
 _BRACKETS = re.compile(r"[()\[\]{}]")
@@ -265,8 +263,9 @@ class CodeNames:
 
     @cached_property
     def _code(self) -> str:
-        """The text with each character of its comments and strings made a space, so every name keeps its place."""
-        return _PROSE.sub(_blanked, self._text)
+        """The text with each character of its comments, strings and regular expressions made a space, so every name
+        keeps its place, the names in the code a template string holds among them."""
+        return ScriptProse(self._text).blanked
 
     @cached_property
     def _code_lines(self) -> list[str]:
@@ -301,8 +300,8 @@ def placed_in(held: list[str], first: int, code: str, at: int) -> CodePlace:
 
 def unclosed_bracket(lines: list[str]) -> int:
     """The line, counted from 1, of the first bracket of a brace language's lines that none opens or none closes; 0 when
-    there is none. A bracket in a comment or a string is none."""
-    code = _PROSE.sub(_blanked, "\n".join(lines))
+    there is none. A bracket in a comment, a string or a regular expression is none."""
+    code = ScriptProse("\n".join(lines)).blanked
     opened: list[tuple[str, int]] = []
     for found in _BRACKETS.finditer(code):
         bracket, line = found.group(0), code.count("\n", 0, found.start()) + 1
@@ -311,17 +310,3 @@ def unclosed_bracket(lines: list[str]) -> int:
         elif not opened or opened.pop()[0] != bracket:
             return line
     return opened[-1][1] if opened else 0
-
-
-def _blanked(prose: re.Match) -> str:
-    """A comment or a string made spaces, its line breaks kept, and so what each `${...}` of a template string holds."""
-    text = prose.group(0)
-    if not text.startswith("`"):
-        return re.sub(r"[^\n]", " ", text)
-    kept, depth = [], 0
-    for at, character in enumerate(text):
-        opens = character == "{" and (depth > 0 or text[at - 1: at] == "$")
-        depth -= 1 if character == "}" and depth else 0
-        kept.append(character if depth or character == "\n" else " ")
-        depth += 1 if opens else 0
-    return "".join(kept)

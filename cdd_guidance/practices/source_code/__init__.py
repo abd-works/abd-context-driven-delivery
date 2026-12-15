@@ -21,6 +21,7 @@ from cdd_guidance.practices.source_code.code_body import (
 )
 from cdd_guidance.practices.source_code.script_imports import SCRIPT_SUFFIXES, STAR, ClassReference, ScriptImports, files_importing, imported_files, relative_imports_moved
 from cdd_guidance.practices.source_code.script_paths import aliased, configs_not_read, path_aliases
+from cdd_guidance.practices.source_code.script_prose import Prose, ScriptProse
 from cdd_guidance.practices.source_code.source_text import MeasuredBody, SourceText, SpanCollaborators, SpanFailures
 from cdd_guidance.practices.source_code.statement_translation import BodyTranslation, TranslatedBody
 from cdd_guidance.practices.source_code.test_files import HoldsProjectTestCode, ProjectTestCode, TestFileName
@@ -43,9 +44,11 @@ __all__ = [
     "MeasuredBody",
     "PYTHON",
     "ProjectTestCode",
+    "Prose",
     "SCRIPT_SUFFIXES",
     "STAR",
     "ScriptImports",
+    "ScriptProse",
     "SourceText",
     "SpanCollaborators",
     "SpanFailures",
