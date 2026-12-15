@@ -9,7 +9,7 @@ import builtins
 import re
 import typing
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile
 
 # The causes of a call the read cannot join, each kept on the class as its own fact (``UNRESOLVED_CALLS_FACTS``).
 ON_OUTSIDE_OBJECTS = "on_outside_objects"
@@ -54,11 +55,9 @@ class ReceiverCauses:
     names, and what a name the code writes with no hint is. The file makes it once and keeps it
     (``CodeFile.receiver_causes``)."""
 
-    def __init__(self, file: "CodeFile", text: str, root: Path) -> None:
-        self._file = file
-        self._root = root
-        # The names the file imports from modules outside the code read.
-        self.outside_names = self._outside_names(text)
+    def __init__(self, outside_names: frozenset[str]) -> None:
+        # The names the file imports from modules outside the code read (*OutsideImports*).
+        self.outside_names = outside_names
 
     def of_hint(self, hint: object) -> str:
         """Why a value a type hint types has no class of the code: no hint, or one that says it may be anything, is
@@ -89,26 +88,86 @@ class ReceiverCauses:
         """Whether the expression at start is a literal value, which is a built-in object."""
         return _LITERAL.match(code, start) is not None
 
-    def _outside_names(self, text: str) -> frozenset[str]:
-        if self._file.is_script:
-            return frozenset(
+class _Imported(NamedTuple):
+    """The names one file imports from modules outside the code read, and the Python modules it names them from."""
+
+    names: frozenset[str]
+    modules: frozenset[str]
+
+
+class OutsideImports:
+    """The names each file of the code read imports from modules outside it, kept by the file's path from one read to
+    the next while its text stays the same (*KeptByFile*). Working them out asks the file system whether each module a
+    Python import names is under the source root, which every after-edit check did again for each test file it walked,
+    whatever file changed (card e18e6bae477d). A file a read names, added or gone, may make a module an import names part
+    of the code, or no longer, so each file importing a module that file may be or hold works its names out again
+    (``forget_reaching``)."""
+
+    def __init__(self, root: Callable[[], Path]) -> None:
+        # The source root, asked when a file's names are worked out: an index is made before its graph is read.
+        self._root = root
+        self._kept: KeptByFile[_Imported] = KeptByFile(self._imported)
+
+    def names_of(self, relative: str, text: str, is_script: bool) -> frozenset[str]:
+        """The names the file at relative, from the source root, whose text is text, imports from outside the code."""
+        return self._kept(relative, text, is_script).names
+
+    def forget_reaching(self, paths: Iterable[Path] | None) -> None:
+        """Forget the names of each file that imports, from outside the code, a Python module one of paths may be or
+        hold; those of every file when paths is none, as a read of the whole working copy names none."""
+        if paths is None:
+            self._kept.forget_where(lambda imported: True)
+            return
+        root = self._root()
+        named = {module for module in (_module_at(Path(path), root) for path in paths) if module}
+        if named:
+            self._kept.forget_where(lambda imported: any(_reaches(module, each) for module in imported.modules for each in named))
+
+    def _imported(self, text: str, _relative: str, is_script: bool) -> _Imported:
+        if is_script:
+            names = frozenset(
                 found.group(1)
                 for imported in _SCRIPT_IMPORT.finditer(text) if not imported.group(2).startswith((".", "@cdd/"))
                 for found in _SCRIPT_NAME.finditer(imported.group(1).replace("{", ",").replace("*", ","))
             )
-        names = {imported.group(2) or imported.group(1).split(".")[0] for imported in _PYTHON_IMPORT.finditer(text) if not self._in_the_code(imported.group(1))}
+            return _Imported(names, frozenset())
+        root = self._root()
+        modules: set[str] = set()
+        names: set[str] = set()
+        for imported in _PYTHON_IMPORT.finditer(text):
+            if not _in_the_code(imported.group(1), root):
+                modules.add(imported.group(1))
+                names.add(imported.group(2) or imported.group(1).split(".")[0])
         for imported in _PYTHON_FROM.finditer(text):
-            if not self._in_the_code(imported.group(1)):
+            if not _in_the_code(imported.group(1), root):
+                modules.add(imported.group(1))
                 names.update(part.split(" as ")[-1].strip() for part in imported.group(2).split(",") if part.strip())
-        return frozenset(names)
+        return _Imported(frozenset(names), frozenset(modules))
 
-    def _in_the_code(self, module: str) -> bool:
-        """Whether a Python module an import names is one of the code read: a relative import, or a module or package
-        under the source root."""
-        if module.startswith("."):
-            return True
-        path = self._root.joinpath(*module.split("."))
-        return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file() or path.is_dir()
+
+def _in_the_code(module: str, root: Path) -> bool:
+    """Whether a Python module an import names is one of the code read: a relative import, or a module or package
+    under the source root."""
+    if module.startswith("."):
+        return True
+    path = root.joinpath(*module.split("."))
+    return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file() or path.is_dir()
+
+
+def _module_at(path: Path, root: Path) -> str:
+    """The Python module a path under root is, or the package a folder or its `__init__.py` is, dotted from root;
+    empty for a path outside root."""
+    try:
+        parts = list(path.resolve().relative_to(root.resolve()).with_suffix("").parts)
+    except ValueError:
+        return ""
+    return ".".join(parts[:-1] if parts and parts[-1] == "__init__" else parts)
+
+
+def _reaches(module: str, named: str) -> bool:
+    """Whether an import of module is found under the source root or not by whether named, a module or package of a
+    path a read names, is there: module is named, or a module inside it, or the package holding it."""
+    return module == named or module.startswith(named + ".") or named.startswith(module + ".")
 
 
 class UnjoinedCalls:

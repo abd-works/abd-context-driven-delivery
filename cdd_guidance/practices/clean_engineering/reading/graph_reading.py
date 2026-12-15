@@ -39,13 +39,14 @@ from cdd_guidance.practices.clean_engineering.reading.drawn_documents import Dra
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
-from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
+from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, source_order
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile, KeptReads
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
@@ -409,6 +410,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.code_index.forget()
         # A file the refresh names gone, or the old path of one renamed, is no longer kept.
         self.code_index.kept_files.forget_gone(self.scope.named or [])
+        self.code_index.outside_imports.forget_reaching(self.scope.named)
         self._drawn = None
         # The project's choices are read again with each read, so a limit changed in its config holds from the next one.
         self._chosen_tools = None
@@ -467,6 +469,11 @@ class CodeIndex:
         # the next: a refresh asks them of every file the graph holds, and a file is read again only when it changed since.
         self._own_kept_files = KeptCodeFiles()
         self._kept_imports = KeptReads(self._imports_read)
+        # What each file declares at its top, and the names it imports from outside the code, kept by its path from one
+        # read to the next while its text stays the same: each after-edit check worked them out again for every test
+        # file it walked (card e18e6bae477d).
+        self.declarations: KeptByFile[ModuleDeclarations] = KeptByFile(lambda text, _relative, is_script: ModuleDeclarations(text, is_script))
+        self.outside_imports = OutsideImports(lambda: Path(self.source_root))
 
     @property
     def kept_files(self) -> KeptCodeFiles:
@@ -476,7 +483,8 @@ class CodeIndex:
         return KeptCodeFiles.of(graph) if graph is not None else self._own_kept_files
 
     def forget(self) -> None:
-        """Drop the index, so the next question after a read indexes what the read added."""
+        """Drop the index, so the next question after a read indexes what the read added. What a file's text alone
+        answers is kept (``declarations``, ``outside_imports``), read again once the text changes."""
         self._classes.renew()
         self._members.renew()
         self._imports = None

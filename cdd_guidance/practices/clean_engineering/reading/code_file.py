@@ -445,7 +445,7 @@ class CodeFile:
     def receiver_causes(self) -> ReceiverCauses:
         """Why a receiver of this file's code has no class the read can tell, as the file's text says, read once."""
         if self._causes is None:
-            self._causes = ReceiverCauses(self, self._index.answers.text_of(self.relative), Path(self._index.source_root))
+            self._causes = ReceiverCauses(self._index.outside_imports.names_of(self.relative, self._index.answers.text_of(self.relative), self.is_script))
         return self._causes
 
     def class_named(self, name: str) -> "Node | None":
@@ -782,9 +782,10 @@ class MemberAnswers:
         return answers[0] if answers and all(answer == answers[0] for answer in answers) else None
 
     def declarations_of(self, relative: str) -> ModuleDeclarations:
-        """What the file at relative declares at its top, read once from its text."""
+        """What the file at relative declares at its top, read from its text once while the text stays the same, which
+        the index keeps from one read to the next (``CodeIndex.declarations``)."""
         if relative not in self._declarations:
-            self._declarations[relative] = ModuleDeclarations(self.text_of(relative), self._index.file(relative).is_script)
+            self._declarations[relative] = self._index.declarations(relative, self.text_of(relative), self._index.file(relative).is_script)
         return self._declarations[relative]
 
     def text_of(self, relative: str) -> str:

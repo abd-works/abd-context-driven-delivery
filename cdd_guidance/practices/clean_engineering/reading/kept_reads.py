@@ -88,3 +88,29 @@ class KeptReads(Generic[_Read]):
     def clear(self) -> None:
         self._kept.clear()
 
+
+
+class KeptByFile(Generic[_Read]):
+    """What one read gives for a file's text, kept by the file's path from one read of the graph to the next while its
+    text stays the same. One result is kept for each file, so a file whose text changed replaces what was kept of it,
+    and nothing is held for a text no file has any more, as a result kept by the text alone would be (*KeptReads*).
+    ``read`` is given the file's text, its path, and the plain values its path decides, such as its language."""
+
+    def __init__(self, read: Callable[..., _Read]) -> None:
+        self.read = read
+        self._kept: dict[str, tuple[int, _Read]] = {}
+
+    def __call__(self, relative: str, text: str, *given: object) -> _Read:
+        """What read gives for the text of the file at relative, read now only when the file had another text, or
+        none, when it was last read."""
+        key = text_key(text)
+        kept = self._kept.get(relative)
+        if kept is not None and kept[0] == key:
+            return kept[1]
+        found = self.read(text, relative, *given)
+        self._kept[relative] = (key, found)
+        return found
+
+    def forget_where(self, dropped: Callable[[_Read], bool]) -> None:
+        """Forget what was kept of each file whose result dropped answers yes for, so the next ask reads it again."""
+        self._kept = {relative: kept for relative, kept in self._kept.items() if not dropped(kept[1])}
