@@ -203,6 +203,14 @@ class ClassParts:
         if not serves_several_concepts(self._members):
             raise ClassPartNotEditable(self._class, operation, "a class writes its concepts once its members serve two: name in rest the concept the other members serve")
 
+    def takes_first_concepts(self, arguments: dict[str, Any]) -> bool:
+        """Whether the class, naming no concept yet, can write the first concepts new_concept names: it declares one of
+        the members named and another that rest then gathers. Code that sets every property named in its constructor
+        alone declares none of them, so its card alone keeps the concepts."""
+        named = [self._member(name) for name in arguments["named_before"]["members"].split(_BETWEEN_NAMES)]
+        others = [member for member in self._members if not any(member is each for each in named) and not self._class.is_constructor(member)]
+        return any(each is not None for each in named) and bool(arguments.get("rest", "").strip()) and bool(others)
+
     def _responsibility_renamed(self, old: str, new: str) -> None:
         """Name the responsibility bullet that opens with old, `- **Lines.** The Cart adds...`, new: a concept is named
         as its bullet names the responsibility, so one renamed alone would leave the class saying two names for it."""

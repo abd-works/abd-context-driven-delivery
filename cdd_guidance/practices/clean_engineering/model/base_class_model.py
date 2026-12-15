@@ -983,7 +983,10 @@ class OoadClass(OoadNode):
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
-        class, which name the concept of every member (``new_concept`` with rest), are written there."""
+        class, which name the concept of every member (``new_concept`` with rest), are written there, and only when the
+        code declares a member they name and another (``ClassParts.takes_first_concepts``): code that sets the
+        properties named in its constructor alone declares none of them, and refused there, the edit held back every
+        later edit of the file."""
         if operation in LINK_EDITS:
             return super().span_holds_edit(read, operation, self.linked_by_name(arguments))
         if operation in INVARIANT_EDITS:
@@ -991,7 +994,7 @@ class OoadClass(OoadNode):
         if operation in RELATIONSHIP_EDITS and ClassParts(read).holds_relationship_edit(arguments):
             return True
         if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
-            return not arguments.get("rest", "").strip()
+            return operation != "new_concept" or not ClassParts(read).takes_first_concepts(arguments)
         if operation == "new_member":
             return bool(self.member_edits.held_name(read, arguments["declaration"])) or bool(getattr(read, "members_above_divider", ()))
         if operation not in ("remove_member", *_MEMBER_RENAMES):

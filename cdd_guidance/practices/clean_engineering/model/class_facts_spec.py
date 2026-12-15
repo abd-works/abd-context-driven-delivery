@@ -206,6 +206,35 @@ with description("a member added to a class"):
             line = FILES[DESK].splitlines().index("    async def take(self, amount: int, *, loud: bool = False) -> None:") + 1
             expect((str(self.refused), self.is_as_it_was)).to(equal((f"Desk already holds take, at {DESK}:{line}, so nothing was written: declare it again with edit_member", True)))
 
+# A class whose code sets its properties in its constructor alone, as most classes of this repository do, so its code
+# declares none of the members a concept of its properties gathers.
+_PORTER = "desk/porter"
+_PORTER_CODE = "\n\nclass Porter:\n    def __init__(self, name: str) -> None:\n        self.name = name\n        self.load = 0\n\n    def carry(self) -> None:\n        pass\n"
+_SET_IN_CONSTRUCTOR = {**FILES, DESK_CARD: f"{FILES[DESK_CARD]}\n## Porter\n\n------\n+ name: str\n+ load: int\n----\n+ carry(): None\n", DESK: f"{FILES[DESK]}{_PORTER_CODE}"}
+_PORTER_CONCEPTS = (
+    Fact("the first concepts of a class over properties its code sets in its constructor alone", _PORTER, "new_concept", {"name": "Who Carries", "members": [f"{_PORTER}/name", f"{_PORTER}/load"], "rest": "Carrying"},
+         {DESK_CARD: "// Who Carries\n+ name: str\n+ load: int\n", DESK: _PORTER_CODE}, {DESK: "concept:"}),
+    Fact("a member added once the code took no concept", _PORTER, "new_member", {"declaration": "rest(): None"}, {DESK: "    def rest(self) -> None:\n        raise NotImplementedError\n"}),
+)
+
+with description("the first concepts of a class over properties its code sets in its constructor alone"):
+    with context("named by the class's card"):
+        with before.all:
+            self.edited = FactsEdited(_PORTER_CONCEPTS, {"desk": DESK_CARD}, _SET_IN_CONSTRUCTOR)
+
+        with it("should be written on the card, the code left as it is, and every later edit written in both"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+    with context("named by the code that declares the class"):
+        with before.all:
+            self.edited = FactsEdited(_PORTER_CONCEPTS, {"desk": DESK}, _SET_IN_CONSTRUCTOR)
+
+        with it("should be written on the card, the code left as it is, and every later edit written in both"):
+            expect(self.edited.unwritten).to(equal({}))
+
 # A class whose file imports nothing, the classes its members are typed with in files of their own, one of them in a file
 # that loads the class's own first, and one that two files declare.
 _CLERK, _CLERK_FILE = "desk/clerk", "desk/clerk.py"
