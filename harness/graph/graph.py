@@ -2871,7 +2871,7 @@ class Graph(GraphExplorer):
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
             try:
-                if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
+                if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._declaration_gone(change, format) or self._removed_later(change):
                     log.wrote(written, change.position)
                     return True
                 failed = self._not_found(change, format, gone, synch)
@@ -2960,7 +2960,8 @@ class Graph(GraphExplorer):
         after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
         renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
         removal no format can write once its node is gone is no such conflict: nothing put back would write it; one a
-        code format cannot write says which code files it looked in and the path it looked for (issue #231). Nor is a
+        code format cannot write, whose code still names the node, says which code files it looked in and the path it
+        looked for (issue #231). Nor is a
         node the replay as the graph loads did not find (``GraphSynch.is_replay_at_load``): the replay reads no file again, so it cannot
         know the file was changed by hand, and the change waits for graph.synch, which reads it again (issue #218).
         Nor is one whose file sits in a folder its path no longer leads to, which the refusal names (``astray``), with
@@ -2971,7 +2972,7 @@ class Graph(GraphExplorer):
         declared_in = change.written_at.code.get(format, []) if change.operation == "remove" else []
         if declared_in and not isinstance(gone, NodeNotReplayable):
             looked_in = declared_in[0] if len(declared_in) == 1 else f"one of {', '.join(declared_in)}"
-            return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path}, so there is no declaration there to take out")
+            return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path} and still names {change.node_name or change.node_path}, so look at what it declares under that name")
         if isinstance(gone, NodeNotReplayable) or change.operation == "remove" or getattr(gone, "astray", None):
             return FailedWrite(change, format, change.file, str(gone))
         if synch.is_replay_at_load:
@@ -3029,6 +3030,21 @@ class Graph(GraphExplorer):
         if written:
             self._taken_in_files(change, format, change.written_at.code.get(format, []))
         return written
+
+    def _declaration_gone(self, change: NodeChange, format: str) -> bool:
+        """Whether change removed a node that no file of format, a code format, declares any more, as once a person or
+        another tool deleted its file: the code holds the removal already, so it counts as written rather than being told
+        at each start. A file that declared it still does while it holds the node's name, or a node at a path the node
+        held before a rename the log keeps, as one whose new name the code was never given (issue #231)."""
+        declared_in = change.written_at.code.get(format, [])
+        if change.operation != "remove" or not declared_in or change.practice not in self.practices.roots_by_key:
+            return False
+        for path in dict.fromkeys((change.node_path, *self.changes.former_paths(change.practice, change.node_path))):
+            self.reads.open_path(change.practice, path)
+            if self.left_in(replace(change, node_path=path), format) is not None:
+                return False
+        there = [file for each in declared_in if (file := self.file_on_disk(replace(change, file=each))).is_file()]
+        return not any(change.node_name and change.node_name in text_at(file, errors="replace") for file in there)
 
     def _taken_in_files(self, change: NodeChange, format: str, files: Iterable[str]) -> None:
         """Record that each fidelity writing one of files, those of format change was just written in, holds it
