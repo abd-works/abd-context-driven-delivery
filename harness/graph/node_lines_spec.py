@@ -4,6 +4,7 @@ file would name it at."""
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -176,6 +177,25 @@ with description("the lines a node of the graph is written on"):
 
         with it("should put the lines just after the other's"):
             expect(self.path.read_text(encoding="utf-8").splitlines()[6:9]).to(equal(["### (S) Person --> Open Board", "", "Opening shows the columns."]))
+
+    # Card 9b99bbcde8f2: the lines between the two changes were written as changed with them, so the story between kept the
+    # line it had, and the next edit of it was refused.
+    with context("whose whole file is written again with a line put in above a story and another taken out below it"):
+        with before.each:
+            held = self.graph.file_texts.of(self.path)
+            self.text = "".join([*held[:7], f"It opens.{self.graph.file_texts.new_line(self.path)}", *held[7:9], *held[10:]])
+            self.written, write = [], self.graph.file_texts.write
+            with patch.object(self.graph.file_texts, "write", lambda path, lines: (self.written.append(Path(path).resolve()), write(path, lines))):
+                self.lines["Display Board"].rewrite_file(self.text)
+
+        with it("should name the story between the two at the line it moved to"):
+            expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Open Board": 7, "Draw Columns": 10, "Close Board": 11}))
+
+        with it("should end the last story on the file's last line"):
+            expect(self.nodes["Close Board"].source.end_line).to(equal(len(self.path.read_text(encoding="utf-8").splitlines())))
+
+        with it("should write the file once"):
+            expect((self.written, self.path.read_bytes().decode("utf-8"))).to(equal(([self.path.resolve()], self.text)))
 
 
 # Seed: the Ordering part of the trip example's bookshop code, which Clean Engineering reads as classes and DDD as an

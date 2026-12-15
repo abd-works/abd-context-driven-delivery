@@ -101,7 +101,7 @@ class IncrementNodeLines(NodeLines):
         at = target - 1 if target < start else target - 1 - (end - start + 1)
         text = NumberedIncrements("".join(rest[:at] + block + rest[at:])).numbered()
         self._texts.write(self._path, text.splitlines(keepends=True))
-        self._moved(lambda line: line)
+        self._file_read_again()
         self._place_increments()
         return True
 

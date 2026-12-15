@@ -4,6 +4,7 @@ file as a read of it would name them."""
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -82,20 +83,16 @@ class NodeLines:
         place among them, such as a scenario moved before another, is written as that move first, so every node written
         in the lines moved keeps its place in them (``_move_block``), then any line the render writes apart from it,
         such as a blank line between two blocks."""
-        rendered = RenderedOver(before, self.text)
-        moved = rendered.moved(after)
-        in_file = rendered.in_file(moved) if moved is not None else None
-        # What is left to write once the move is, worked out before either is, so a move is never written alone.
-        rest = rendered.once_moved(moved, in_file).changes(after) if moved is not None and in_file is not None else None
-        if in_file is not None and rest is not None:
-            start, end, target = in_file
+        edits = RenderedOver(before, self.text).edits(after)
+        if edits is None:
+            return False
+        moved, changes = edits
+        if moved is not None:
+            start, end, target = moved
             first, _ = self._span
             self._move_block(first + start, first + end - 1, first + target, self._file_lines[first + start - 1:first + end - 1])
-            if not rest:
+            if not changes:
                 return True
-        changes = rest if rest is not None else rendered.changes(after)
-        if changes is None:
-            return False
         first, _ = self._span
         ended = self._own_end()
         for start, end, written in changes:
@@ -176,15 +173,16 @@ class NodeLines:
         self._node.files_changed()
 
     def rewrite_file(self, text: str) -> None:
-        """Write its file as text, as a format writes a change it makes in it, such as a thin slice's bullet taken out:
-        only the lines between those both texts start and end with, line endings and all, are written over, so every
-        node below them moves by as many lines as the change added or took out."""
+        """Write its file as text, as a format writes a change it makes in it, such as a thin slice's bullet taken out
+        of one increment and put in another: each run of lines the texts differ in is written over alone (``_runs_changed``),
+        the lowest first, so every node moves by as many lines as the runs above it added or took out, one between two
+        runs too."""
         held, lines = self._file_lines, text.splitlines(keepends=True)
-        same = min(len(held), len(lines))
-        start = next((at for at in range(same) if held[at] != lines[at]), same)
-        tail = next((back for back in range(same - start) if held[-1 - back] != lines[-1 - back]), same - start)
-        end = len(held) - tail
-        self._write(held[:start] + lines[start:len(lines) - tail] + held[end:], _replaced(start + 1, end, len(lines) - tail - start))
+        moves, count = [], len(held)
+        for start, end, added in reversed(_runs_changed(held, lines)):
+            count += added - (end - start)
+            moves.append((_replaced(start + 1, end, added), count))
+        self._write_moving(lines, moves)
 
     def move_before(self, other: NodeLines) -> None:
         """Move its block of lines to just before other's, every node of the file between them moved with the block."""
@@ -253,33 +251,36 @@ class NodeLines:
             raise LinesNotHeld(self._node, self._file, start, end)
 
     def _write(self, lines: list[str], line_after: Callable[[int], int]) -> None:
-        """Write lines as the file, then move the graph's nodes read from it as line_after moves a line. The moves are
-        what a read of the file just written gives, so they count as made by the file (``GraphBuild.changed_by``): the
-        worker's last answer then stands for the graph once it reads the file again, rather than the next refresh
-        sending the worker the whole graph (#197)."""
+        """Write lines as the file, then move the graph's nodes read from it as line_after moves a line."""
+        self._write_moving(lines, [(line_after, len(lines))])
+
+    def _write_moving(self, lines: list[str], moves: list[tuple[Callable[[int], int], int]]) -> None:
+        """Write lines as the file, then move the graph's nodes read from it by each of moves in turn: how it moves a
+        line, with the file's count of lines once it has. The moves are what a read of the file just written gives, so
+        they count as made by the file (``GraphBuild.changed_by``): the worker's last answer then stands for the graph
+        once it reads the file again, rather than the next refresh sending the worker the whole graph (#197)."""
         self._texts.write(self._path, lines)
         graph = self._node.practice.reading.graph
         since = None if graph is None else graph.build.revision
-        self._moved(line_after)
+        for line_after, last in moves:
+            self._moved(line_after, last)
+        self._file_read_again()
         if graph is not None:
             graph.build.changed_by([self._path.resolve()], since)
 
-    def _moved(self, line_after: Callable[[int], int]) -> None:
+    def _moved(self, line_after: Callable[[int], int], last: int) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
         as classes another reads as building blocks: its source and each other place it is written in this file moved
-        as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``);
-        and each practice's node of the file itself read again (``_file_read_again``). A line_after that moves no line
-        moves no node, so only the file's node is read again. The file's count of lines is read
-        once, not for each node, since finding the file's text resolves its path."""
-        last, file = len(self._file_lines), self._file
-        moves = not getattr(line_after, "moves_no_line", False)
+        as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``),
+        no node ending past last, the file's last line then. The practice's node of the file itself is read again apart
+        (``_file_read_again``)."""
+        if getattr(line_after, "moves_no_line", False):
+            # Lines written over by as many lines, as a rename writes a heading, move no node: walking every node of
+            # every practice to move none took 40 to 50 ms of a story's rename on this repository, twice.
+            return
+        file = self._file
         for practice_nodes in self._practices_reading():
             held = practice_nodes.file_node(file)
-            if not moves:
-                # Lines written over by as many lines, as a rename writes a heading, move no node: walking every node
-                # of every practice to move none took 40 to 50 ms of a story's rename on this repository, twice.
-                self._file_read_again(held)
-                continue
             reading = practice_nodes.practice.reading
             for node in practice_nodes.naming_lines_of(file):
                 if node is not held:
@@ -288,16 +289,17 @@ class NodeLines:
                 if written and any(place and place[0] == file for place in written.values()):
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
                 reading.lines_moved(node, file, line_after)
-            self._file_read_again(held)
 
-    def _file_read_again(self, held: Node | None) -> None:
-        """A practice's node of the file, held, given the file's lines as they are now: its last line, and its heading
+    def _file_read_again(self) -> None:
+        """Each practice's node of the file given the file's lines as they are now: its last line, and its heading
         sections when it keeps them."""
-        if held is None or held.source is None:
-            return
-        if held.has_fact(_SECTIONS_FACT):
-            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText("".join(self._file_lines)).sections()]
-        held.source.end_line = max(1, len(self._file_lines))
+        for practice_nodes in self._practices_reading():
+            held = practice_nodes.file_node(self._file)
+            if held is None or held.source is None:
+                continue
+            if held.has_fact(_SECTIONS_FACT):
+                held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText("".join(self._file_lines)).sections()]
+            held.source.end_line = max(1, len(self._file_lines))
 
     def _practices_reading(self) -> list[PracticeNodes]:
         """The nodes of this node's practice, then of each other practice its graph holds on the same source root, so
@@ -341,6 +343,17 @@ def _end_above_taken_out(start: int, end: int, line_after: Callable[[int], int])
     the line that followed them as it was, never above its first line."""
     span = line_after.span
     return max(line_after(start), line_after(span[1] + 1) - 1 - (span[1] - end))
+
+
+def _runs_changed(held: list[str], lines: list[str]) -> list[tuple[int, int, int]]:
+    """Each run of held's lines that lines writes otherwise, in order: the count of held's lines above it, that of those
+    down to its end, and how many lines are written there. Only the lines between those both start and end with are
+    compared, since comparing a whole story map for one bullet takes longer than the edit."""
+    same = min(len(held), len(lines))
+    top = next((at for at in range(same) if held[at] != lines[at]), same)
+    foot = next((back for back in range(same - top) if held[-1 - back] != lines[-1 - back]), same - top)
+    compared = SequenceMatcher(None, held[top:len(held) - foot], lines[top:len(lines) - foot])
+    return [(top + start, top + end, until - at) for tag, start, end, at, until in compared.get_opcodes() if tag != "equal"]
 
 
 def _replaced(start: int, end: int, added: int) -> Callable[[int], int]:
