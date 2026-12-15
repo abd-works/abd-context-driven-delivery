@@ -1,15 +1,19 @@
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="cdd_guidance/practices/ddd" id="page-cdd-guidance-practices-ddd">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1330" pageHeight="708" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1330" pageHeight="756" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="cdd-guidance-practices-ddd--ddd" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Ddd&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ formats_type: type&lt;br/&gt;+ reading_type: type&lt;br/&gt;+ extends: str&lt;br/&gt;+ shows_every_fidelity: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Ddd(fidelity: str = &amp;#x27;bounded_context&amp;#x27;, format: str | None = None)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=cdd_guidance/practices/ddd;" vertex="1" parent="1">
-          <mxGeometry x="730" y="350" width="400" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="cdd-guidance-practices-ddd--dddreading" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;DddReading&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ reads_after: tuple[type[PracticeGuidance], ...]&lt;br/&gt;+ class_types: tuple[str, ...]&lt;br/&gt;+ root: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ own_graph_checks(): dict&lt;br/&gt;+ read_working_copy(): None&lt;br/&gt;+ documents_heading(node: Node, paths: list[str]): list[str]&lt;br/&gt;+ documents_take(node: Node, files: list[str], edit: Callable): bool&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=cdd_guidance/practices/ddd;" vertex="1" parent="1">
-          <mxGeometry x="330" y="350" width="400" height="158" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Ddd&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ formats_type: type&lt;br/&gt;+ reading_type: type&lt;br/&gt;+ extends: str&lt;br/&gt;+ shows_every_fidelity: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ Ddd(fidelity: str = &amp;#x27;bounded_context&amp;#x27;, format: str | None = None)&lt;br/&gt;&lt;/p&gt;" link="ddd-model.md#ddd--practiceguidance" id="cdd-guidance-practices-ddd--ddd">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=cdd_guidance/practices/ddd;" vertex="1" parent="1">
+            <mxGeometry x="730" y="350" width="400" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;DddReading&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ reads_after: tuple[type[PracticeGuidance], ...]&lt;br/&gt;+ class_types: tuple[str, ...]&lt;br/&gt;+ root: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ own_graph_checks(): dict&lt;br/&gt;+ read_working_copy(): None&lt;br/&gt;+ documents_heading(node: Node, paths: list[str]): list[str]&lt;br/&gt;+ documents_take(node: Node, files: list[str], edit: Callable): bool&lt;br/&gt;+ sections_of(file: str): DescribedSections&lt;br/&gt;+ leaving_document(aggregates: list[Node], file: str): list[str]&lt;br/&gt;+ in_the_way(node: Node, file: str, edit: Callable): str&lt;br/&gt;&lt;/p&gt;" link="ddd-model.md#dddreading--practicereading" id="cdd-guidance-practices-ddd--dddreading">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=cdd_guidance/practices/ddd;" vertex="1" parent="1">
+            <mxGeometry x="330" y="350" width="400" height="206" as="geometry" />
+          </mxCell>
+        </UserObject>
         <mxCell id="2" value="«reads the graph with»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.0;exitY=0.4762;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0;entryY=0.4762;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="cdd-guidance-practices-ddd--ddd" target="cdd-guidance-practices-ddd--dddreading" parent="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>

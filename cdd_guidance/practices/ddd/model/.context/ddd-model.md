@@ -42,7 +42,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the context a place's labels name, opened the first time, in bounded_context_type
 + aggregate_at(path: str): Aggregate
 	// the aggregate a module path names, `Sales | custom/ShoppingCart`
-+ wire_events(entries: list[str]): None
++ wire_events(entries: list[str]): list[DomainEvent | None]
 	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
 + write_classes(model: CleanEngineeringModel, as_aggregate_view: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
@@ -411,6 +411,16 @@ A factory, a specification or a domain service as the document that describes th
 + renamed(name: str, naming: set[str]): None
 + removed(): None
 
+## WholeCard
+
+The card of a class or an event in the document that describes the domain, from its heading to the next one, with every word a person wrote in it (`whole_card.py`). An edit that takes the card out names those words in its answer, and one that moves it to another aggregate takes them along, so nothing a person wrote is lost without being told.
+
+------
++ words: list[str]
+----
++ written_plain(): None
++ words_put_back(): None
+
 ## EventUnlinkedInCode : ClassInCode
 
 The event an aggregate reacts to no more. It changes no code, so it is refused while that aggregate's code still reads the event's class, naming each file, since the code would react to the event and the document say it does not.
@@ -424,6 +434,7 @@ The event carrying the properties of its card and no other: a field for each, it
 The fields of an event's class on the lines that declare it, and the constructor that gives them (`payload_fields.py`). Its language's own writer says what a constructor that only stores the fields looks like, so one a person wrote more in is told apart and kept, and given the new fields by *PayloadConstructor*. Each line left for a person to look at is found once the class is written: a constructor that sets a new field nowhere, and a line that still names a field taken off.
 
 ------
++ is_given_other: bool
 ----
 + carrying(card: DomainClass): list[str]
 + left_alone_in(lines: list[str]): list[int]
