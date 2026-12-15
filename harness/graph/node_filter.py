@@ -8,6 +8,7 @@ import posixpath
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, TypedDict
 
+from harness.annotations.name import Name
 from harness.graph.explorer import FilteredNode, answered_rules
 from harness.graph.node_metric import MEASURED_FACTS, METRICS_GROUP
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -26,7 +27,8 @@ class FilterRequest(TypedDict, total=False):
     rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the format groups a view chose (``formats``, such as
     ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
     practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
-    name."""
+    name. A practice and a node type may be written in any case: ``BDD`` or ``Clean Engineering``, ``description`` or
+    ``ooad-class``."""
 
     practices: list[str]
     practice: str
@@ -148,8 +150,14 @@ class Filter:
     def __init__(self, graph: Graph, request: FilterRequest | None = None) -> None:
         request = request or {}
         self.graph = graph
-        self.practices = self._listed(request, "practices", "practice")
+        # A practice and a node type are named by their words, as a chat writes them: "BDD" or "Clean Engineering" is the
+        # practice keyed bdd or clean_engineering, and "description" or "ooad-class" the type Description or OoadClass
+        # (card 43239d6315c9: return_nodes found nothing for practice "BDD" and type "description").
+        self.practices = [Name(practice).snake for practice in self._listed(request, "practices", "practice")]
         self.node_types = self._listed(request, "types", "type")
+        self._node_type_words = {Name(node_type).snake for node_type in self.node_types}
+        # Whether each node type the graph holds is chosen, worked out once for this request, since every node asks.
+        self._type_chosen: dict[str, bool] = {}
         self.name = request.get("name") or ""
         self.paths = self._listed(request, "paths", "path")
         # The paths as a node names its file, made once: a page listing every file of a repository names thousands, and
@@ -192,7 +200,7 @@ class Filter:
             return False
         if self.name and node.name != self.name:
             return False
-        if self.node_types and node.type not in self.node_types:
+        if self.node_types and not self._of_chosen_type(node.type):
             return False
         if self.practices and node.practice.key not in self.practices:
             return False
@@ -203,6 +211,13 @@ class Filter:
         if self.areas and not self._in_areas(node):
             return False
         return not self.paths or self._listed_or_below_listed(node)
+
+    def _of_chosen_type(self, node_type: str) -> bool:
+        """Whether node_type is one the request chose, named in any case: Description, description or ooad-class."""
+        chosen = self._type_chosen.get(node_type)
+        if chosen is None:
+            chosen = self._type_chosen[node_type] = Name(node_type).snake in self._node_type_words
+        return chosen
 
     def _in_areas(self, node: Node) -> bool:
         """Whether node sits at the path of a node an area names, or under one: a session's areas name an epic, a
