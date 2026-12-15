@@ -19,6 +19,8 @@ from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
 
 # A class's head, `export default abstract class Name`, with the export it is written under, if any.
+# The types an operation names after its own name, `get<T extends Entry<T>>(`, whose angles may hold others two deep.
+_GENERIC = r"(?:<(?:[^<>()]|<(?:[^<>()]|<[^<>()]*+>)*+>)*+>\s*)?"
 _CLASS_RE = re.compile(
     r"(?P<exported>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?P<name>\w+)",
 )
@@ -28,7 +30,7 @@ _CLASS_RE = re.compile(
 # spaces, and a pattern free to cross lines rescans every blank line below each line start, growing with the square of
 # the body.
 _BODILESS_RE = re.compile(
-    r"^[ \t]*(?:(?:public|protected|private|static|abstract|readonly)\s+)*(?:[\w<>\[\],.?]+\s+)?(\w+)\s*\(([^)]*)\)[ \t]*(?::[ \t]*([^;{=\n]+?))?[ \t]*;[ \t]*$",
+    r"^[ \t]*(?:(?:public|protected|private|static|abstract|readonly)\s+)*(?:[\w<>\[\],.?]+\s+)?(\w+)\s*" + _GENERIC + r"\(([^)]*)\)[ \t]*(?::[ \t]*([^;{=\n]+?))?[ \t]*;[ \t]*$",
     re.M,
 )
 _NOT_MEMBERS = frozenset({"if", "for", "while", "switch", "catch", "return", "super", "this"})
@@ -42,7 +44,7 @@ _METHOD_RE = re.compile(
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:[\w<>\[\],\s?]+\s+)?"
-    r"(\w+)\s*" + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
+    r"(\w+)\s*" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
 )
 _CTOR_RE = re.compile(r"constructor\s*" + _PARAMETERS + r"\s*\{")
 # A TypeScript constructor parameter declared with an access modifier, `private readonly page: BoardPage`, declares a
@@ -52,11 +54,11 @@ _PARAMETER_PROPERTY_RE = re.compile(
     re.S,
 )
 _TOP_FN_RE = re.compile(
-    r"(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(([^)]*)\)\s*(?::\s*[^{]+)?\s*\{",
+    r"(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
 )
 # A function a file defines as a top-level constant: `export const ticketOn = (page: BoardPage, name: string): TicketClient => …`.
 _TOP_ARROW_RE = re.compile(
-    r"^(?:export\s+)?const\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?\(([^)]*)\)\s*(?::\s*([^=\n]+?))?\s*=>\s*",
+    r"^(?:export\s+)?const\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^=\n]+?))?\s*=>\s*",
     re.M,
 )
 # A field a constructor function assigns on the object it builds: `this.stages = stages`.
@@ -264,7 +266,8 @@ class CFamilyParse:
 
     def _function_operation(self, match: re.Match) -> Operation | None:
         """The top-level `function` declared at match; None when its braces never close."""
-        body, body_start = self._brace_body(self._text, match.end() - 1)
+        _return_type, opening = self._return_type_of(match, self._text)
+        body, body_start = self._brace_body(self._text, opening)
         if body is None:
             return None
         operation = self._declared_operation(match.group(1), match.group(2) or "", at=match.start(2))
@@ -311,7 +314,7 @@ class CFamilyParse:
         operations: list[Operation] = []
         position = 0
         while (match := _METHOD_RE.search(self._class_body, position)) is not None:
-            return_type, opening = self._return_type_of(match)
+            return_type, opening = self._return_type_of(match, self._class_body)
             method_body, body_start = self._method_body(match, opening)
             if method_body is None:
                 position = match.end(1)
@@ -321,8 +324,8 @@ class CFamilyParse:
             operations.append(self._method(match, method_body, return_type, opening))
         return operations
 
-    def _return_type_of(self, match: re.Match) -> tuple[str, int]:
-        """The return type the header match writes and where the method's body opens. A return type that writes an
+    def _return_type_of(self, match: re.Match, text: str) -> tuple[str, int]:
+        """The return type the header match writes in text and where the operation's body opens. A return type that writes an
         object of named fields, `{ page: BoardPage }` or inside a generic, `Promise<{ page: BoardPage }>`, holds braces
         of its own, so the body opens at the first brace after every bracket of the type is closed, not at the type's
         own brace."""
@@ -333,10 +336,10 @@ class CFamilyParse:
         if angles <= 0 and written.strip():
             return written.strip(), opening
         braces = 0
-        for index in range(opening, len(self._class_body)):
-            character = self._class_body[index]
+        for index in range(opening, len(text)):
+            character = text[index]
             if character == "{" and angles == 0 and braces == 0 and index > opening:
-                return (written + self._class_body[match.end() - 1 : index]).strip(), index
+                return (written + text[match.end() - 1 : index]).strip(), index
             angles += {"<": 1, ">": -1}.get(character, 0)
             braces += {"{": 1, "}": -1}.get(character, 0)
         return written.strip(), opening
