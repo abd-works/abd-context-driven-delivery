@@ -50,6 +50,9 @@ from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noq
 from cdd_guidance.practices.stories.model.term_links import TermLinks  # noqa: E402
 from cdd_guidance.practices.stories.model.story_tree import StepId  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture  # noqa: E402
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap  # noqa: E402
+from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap  # noqa: E402
+from harness.whiteboard import UnreadableBoard  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -437,6 +440,18 @@ def _sliced_project() -> StoryMapProject:
     """A project holding the checkout-flow story map and its thin slice beside it."""
     project = StoryMapProject.fresh()
     project.write(THIN_SLICE_FILE, THIN_SLICE)
+    return project
+
+
+def _project_with_board(board: str) -> StoryMapProject:
+    """A project holding the checkout-flow story map, its whiteboard chosen and holding the text board."""
+    project = StoryMapProject.fresh()
+    project.choose("claude_artifact", True)
+    project.write(".context/story-map.whiteboard", board)
+    graph = ToolCall({}, project.root).session.graph
+    graph.render_stamps.stamp(project.root / ".context/story-map.whiteboard", board)
+    for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
+        graph.changes.passed(chosen, graph.changes.last_position)
     return project
 
 
@@ -4247,3 +4262,32 @@ with description("a story map edited through its tools") as self:
 
         with it("should write a cell whose column header is a link"):
             expect(self.rows[2][1]).to(equal("| *two books* | full | `shelf.md` | `gone` |"))
+
+    with context("whose whiteboard holds no epic, only a person's note, with a story's actor changed"):
+        with before.all:
+            self.note = {"type": "note", "text": "Ask Ann", "x": 5, "y": 6, "w": 70, "h": 80}
+            self.project = _project_with_board(json.dumps({"order": ["note"], "elements": {"note": self.note}}))
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should draw the whole map on the board"):
+            read = WhiteboardStoryMap().parse(json.dumps(self.board))
+            written = MarkdownStoryMap().parse(self.project.text(".context/story-map.md"))
+            expect([story.name for story in read.descendants.stories()]).to(equal([story.name for story in written.descendants.stories()]))
+
+        with it("should keep the person's note where it stood"):
+            expect(self.board["elements"].get("note")).to(equal(self.note))
+
+    with context("whose whiteboard is a file no board can be read from, with a story's actor changed"):
+        with before.all:
+            self.project, self.said = _project_with_board('{"elements": {'), ""
+            try:
+                self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            except UnreadableBoard as unreadable:
+                self.said = str(unreadable)
+
+        with it("should say the board cannot be read"):
+            expect(self.said).to(contain("Not a whiteboard file"))
+
+        with it("should write nothing in the file"):
+            expect(self.project.text(".context/story-map.whiteboard")).to(equal('{"elements": {'))

@@ -255,16 +255,18 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         # An estimate taken out leaves no element to draw, and the save would put its old one back.
         for element_id in (element_id for epic in drawn.drawn_epics for element_id in epic.elements_taken_off() if element_id in held.boxes):
             RewrittenLines.note(element_id)
-        return StoryMapDrawnAgain(drawn, held).text()
+        return StoryMapDrawnAgain(drawn, held).text() if held.cells else drawn.drawn_keeping(frozenset())[0]
 
     previous = ""
     """The board this map is drawn over, as it stood; empty for none."""
 
     @classmethod
     def held_in(cls, text: str) -> HeldStoryMap:
-        """The story map the board text holds, as a render drawn over it finds it."""
+        """The story map the board text holds, as a render drawn over it finds it; no cell for a board with no epic, such
+        as one a person emptied, which is drawn on as a new board is, its other elements kept."""
         board = Whiteboard.from_text(text)
-        cells = {str(shape.id): cell for shape in board.holding({"epic"}, "story-map epic").shapes if (cell := _BoardCell(shape)).role}
+        cells = {str(shape.id): cell for shape in board.shapes if (cell := _BoardCell(shape)).role}
+        cells = cells if any(cell.role == "epic" for cell in cells.values()) else {}
         boxes = {str(element.id): element.place for element in board.elements if element.place is not None and not isinstance(element, Section)}
         return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()))
 
