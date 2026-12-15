@@ -47,11 +47,14 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 + Graph(practices: Iterable[PracticeGuidance] | None = None)
 ------
 + waiting: FilesWaiting
++ << composition >> file_texts: FileTexts
++ << composition >> render_stamps: RenderStamps
 + synch_turn(): Iterator
 + text_read(path: Path): str | None
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
++ load_practice_roots(call: ToolCall | None = None): GraphLoaded
 
 // Keeping Changes
 + << composition >> changes: ChangeLog
@@ -250,10 +253,10 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 + from_line(line: str): NodeChange
 	// a line that does not parse is refused with the log file and the position before it, never skipped
 + replay_on(graph: Graph): PersistentNode
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).replay(change)
 + write_on(graph: Graph, format: str): None
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).write_in(format, change)
 
 ## ChangeLog

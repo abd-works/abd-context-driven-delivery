@@ -10,56 +10,6 @@ A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning clas
 
 ---
 
-## Graph
-
-The toolset the graph tools run on. A session holds one (`Session.graph`), with the session's practices in it; each project's cdd runtime also holds one for calls that work in no session. Annotated `@language_adapter(language="typescript")`, so the explorer app calls the same operations through the generated `GraphClientGenerated`. Each of its jobs is a part it makes once and keeps; its MCP operations are the one entry and hand each job to its part. It extends *GraphExplorer*, the `@hosted_only` class whose queries are published under the toolset name `graph` too. The call a tool answers stops here: a tool says whether its build runs apart, in a worker process (`call.request.answers_a_chat`), and hands its reads that word.
-------
-+ practices: GraphPractices
-	// the practices it holds, those a load reads, and those open now
-+ scope: LoadScope
-	// the folder and files of the load or refresh it last made; each read makes its own
-+ build: GraphBuild
-	// loads, refreshes, and rule runs, in the process that holds the graph (CDR 0008)
-+ schema_edges: SchemaEdges
-+ applied_patterns: PatternOverlays
-+ overlays: list[str]
-	// pattern overlay roots, each a folder holding practices/; setting them holds the pattern each one is and asks it for its GraphOverlay
-+ folder: str
-	// the loaded folder; graph.json lives in its .context
-+ << composition >> file_texts: FileTexts
-	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
-+ << composition >> format_settings: FormatSettings
-	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
-+ << composition >> render_stamps: RenderStamps
-	// (CDR 0006) all it keeps of each drawing its nodes' edits drew; synch takes each one changed by hand as it is first
-----
-+ Graph(practices=None)
-	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
-+ reads: GraphReads
-	// what the graph reads and when, each read run alone; every load tool hands its call to it in one line
-+ for_call(call): Graph
-	// the call's session's graph, so every graph tool a call in that session makes runs on it
-+ node(node_id): Node | None
-+ link(kind, parent, child, display="direct"): None
-	// -> record(EdgeType.from_kind(kind, display), parent, child)
-+ record(edge_type, parent, child): None
-	// on practices.part_of(parent.practice)
-+ edges_from(kind, parent): list[Edge]
-+ direct_parent(child): Node | None
-+ load_working_copy(folder, practices, database=None, overlays=None, force=False, call=None): GraphLoaded
-	// @mcp. holding reads.changing, chooses the scope, the practices' roots, and the overlays, then -> reads.load(force, apart)
-+ load_practice_roots(call=None): GraphLoaded
-	// @mcp. -> reads.practice_roots(apart)
-+ load_files(folder, practices, files, overlays=None, call=None): GraphLoaded
-	// @mcp, /load-files. holding reads.changing, scope = LoadScope.of_paths(folder, files), then -> reads.edited_files(apart); never touches the saved graph
-+ refresh(paths, call=None): GraphLoaded
-	// @mcp. -> reads.refresh(paths, apart)
-+ save_json(): GraphSaved
-	// @mcp. -> saved_file.save(SavedGraph.from_graph(self)); practices already saved and not loaded now stay
-+ saved_file: SavedGraphFile
-+ set_overlays(overlays, call=None): AppliedOverlays
-	// @mcp. -> AppliedOverlays(reads.apply_overlays(overlays, apart)), which names the overlays now applied
-
 ## GraphExplorer
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name
@@ -106,37 +56,6 @@ a refresh, and a write alone (`changing`), since calls in one session can arrive
 	// refresh, and write the nodes read from paths at checked, as one change
 + apply_overlays(overlays): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
-
-## GraphPractices (graph_practices.py)
-------
-+ held: dict[str, PracticeGuidance]
-	// every practice the graph holds that reads into it, read or not
-+ sharing: dict[str, PracticeGuidance]
-	// every practice that shares the reading of the practice it builds on (its class a subclass of that one's), such as Agent BDD; no load, close, or save names it
-+ opened: dict[str, PracticeGuidance]
-	// the practices open in the graph, which hold its nodes
-+ chosen: list[PracticeGuidance]
-	// the practices the next load reads, each on the root its part keeps
-----
-+ named(key), of(kind), loaded(kind), part_of(practice)
-	// of opens the practice of that class; loaded answers it only when open; part_of refuses a practice another graph holds
-+ choose(roots), roots_by_key, open_chosen(), reopen(saved), restore(saved), hold(saved)
-	// restore: the saved overlays, then hold(saved)
-+ rebuild_trees()
-
-## LoadScope (load_scope.py)
-------
-+ folder: Path | None
-+ named: list[Path] | None
-	// every file a load of edited files or a refresh names, gone or not; None for the whole folder
-+ edited_files: list[Path] | None
-	// the named files that are there to read
-----
-+ of_paths(folder, paths, skipped=()): LoadScope
-+ refreshing(paths): LoadScope
-	// skips the folders no practice reads, keeps a gone file so its nodes drop
-+ source_files(root, suffixes): list[Path]
-+ folders: list[Path] | None
 
 ## GraphBuild (graph_build.py)
 ------
