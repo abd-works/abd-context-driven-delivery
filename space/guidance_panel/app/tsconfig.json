@@ -16,6 +16,9 @@
       "@cdd/*": [
         "../../../.claude/language-adapters/typescript/*"
       ],
+      "@comment-box/*": [
+        "../../../harness/chat/app/comment-box/*"
+      ],
       "@graph-app/*": [
         "./knowledge-graph/*"
       ],
@@ -39,6 +42,12 @@
       ],
       "@monaco-editor/react": [
         "./node_modules/@monaco-editor/react"
+      ],
+      "react-dom": [
+        "./node_modules/@types/react-dom"
+      ],
+      "monaco-editor": [
+        "./node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts"
       ]
     }
   },
@@ -46,6 +55,10 @@
     "*.ts",
     "*.tsx",
     "knowledge-graph",
+    "file-explorer",
+    "content-viewer",
+    "shared",
+    "server",
     "../../../harness/panes/app",
     "../../session/app",
     "../../../cdd_guidance/practices/stories/client"

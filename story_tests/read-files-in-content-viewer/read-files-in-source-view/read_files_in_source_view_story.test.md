@@ -133,7 +133,7 @@ Found on 2026-11-19 (exploratory testing, pixel-03): the source view is as tall 
 
 #### Scenario: Render a markdown file as the page it describes
 
-Requested 2026-11-19: scenarios, story maps and domain models are read as pages, and their text is a press away. Markdown is rendered with the `marked` and `DOMPurify` the page already loads with Monaco, so nothing the file holds runs a script. Only the page draws it: `harness/files_app/app/files/file-rendering.spec.ts`.
+Requested 2026-11-19: scenarios, story maps and domain models are read as pages, and their text is a press away. Markdown is rendered with the `marked` and `DOMPurify` the page already loads with Monaco, so nothing the file holds runs a script. Only the page draws it: `space/guidance_panel/app/content-viewer/file-rendering.spec.ts`.
 
 *Given* checkout-flow's session holds *README.md*, which starts *# Checkout*
 *When* the Person views *README.md*
@@ -156,7 +156,7 @@ Requested 2026-11-19: scenarios, story maps and domain models are read as pages,
 
 #### Scenario: Walk a generated UX mockup in its frame
 
-Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-08): a UX mockup is runnable greybox, so the Files app shows it as a person can walk it. Every HTML page runs its own scripts in a frame of its own, which gives it no origin, so nothing it runs reaches the Files app; the Files server serves the scripts it names from its own folder of the project, under a key the server made for the project, and the Story Demo scripts of the CDD install it names from */practices/ux/story-demo* (`harness/files_app/app/page-files.ts`, `files/page-frames.ts`).
+Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-08): a UX mockup is runnable greybox, so the Files app shows it as a person can walk it. Every HTML page runs its own scripts in a frame of its own, which gives it no origin, so nothing it runs reaches the Files app; the Files server serves the scripts it names from its own folder of the project, under a key the server made for the project, and the Story Demo scripts of the CDD install it names from */practices/ux/story-demo* (`space/guidance_panel/app/server/page-files.ts`, `files/page-frames.ts`).
 
 *Given* checkout-flow's session holds *ordering.html*, a mockup the UX mockup fidelity wrote, with its Catalog, Cart and Cart - Saved screens, its Browse button going to the Cart, and its story module *stories/place_order.js* beside it, whose story lists the Product *Tiny Tales*
 *When* the Person views *ordering.html*
@@ -171,7 +171,7 @@ Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-0
 
 #### Scenario: Show text in angle brackets that is no HTML tag
 
-Round 3 of exploratory testing (r3-pixel-01): a class model writes a class's stereotypes and what a collection holds in angle brackets, and the page dropped them as HTML tags it did not know. Only the page draws it: `harness/files_app/app/files/file-rendering.spec.ts`.
+Round 3 of exploratory testing (r3-pixel-01): a class model writes a class's stereotypes and what a collection holds in angle brackets, and the page dropped them as HTML tags it did not know. Only the page draws it: `space/guidance_panel/app/content-viewer/file-rendering.spec.ts`.
 
 *Given* checkout-flow's session holds *domain-model.md*, with the heading *#### Cart <<Aggregate Root>> <<Entity>>* and the line *+ carts: Collection<Cart>*
 *When* the Person views *domain-model.md*
@@ -212,7 +212,7 @@ Requested by the person on 2026-11-16: the source view is as tall as its file, s
 
 *Given* checkout-flow's session holds *order.py*, whose line 14 is wider than the source view
 *When* the Person scrolls sideways over the source view, or scrolls with shift held
-*Then* the [source view](../../../space/guidance_panel/app/knowledge-graph/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
+*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
 *And* the wheel without shift still scrolls the page up and down
 
 #### Scenario: Wrap long lines in the source view
@@ -221,12 +221,12 @@ Requested by the person on 2026-11-16.
 
 *Given* the Files app shows *order.py* with its long lines unwrapped
 *When* the Person turns on Wrap lines
-*Then* the [source view](../../../space/guidance_panel/app/knowledge-graph/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
+*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
 *And* the Files app keeps Wrap lines on for the next file the Person opens
 
 #### Scenario: Show the source view in Cursor's default colours with an orange cursor
 
-Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then, on seeing it, "ugly", "use default Cursor coloring", and orange only for the selected node's line, the line number and the cursor. The code takes Cursor's default looks, Cursor Dark and Cursor Light (Cursor's theme-cursor extension); abd.works orange (`harness/catalog_generator/templates/commons/site.css`) marks only the cursor, the current line number and the selected node's line. Only the page draws it: `harness/files_app/app/files/files-theme.spec.ts`.
+Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then, on seeing it, "ugly", "use default Cursor coloring", and orange only for the selected node's line, the line number and the cursor. The code takes Cursor's default looks, Cursor Dark and Cursor Light (Cursor's theme-cursor extension); abd.works orange (`harness/catalog_generator/templates/commons/site.css`) marks only the cursor, the current line number and the selected node's line. Only the page draws it: `space/guidance_panel/app/shared/files/files-theme.spec.ts`.
 
 *Given* the Files app shows *order.py* in its dark look
 *When* the Person views *order.py*

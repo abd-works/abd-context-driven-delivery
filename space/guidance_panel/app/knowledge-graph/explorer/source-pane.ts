@@ -3,9 +3,9 @@ import type { Held } from './held';
 import type { NodeSourceData } from '@cdd/harness/graph/graph';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures, graphs } from '../graph/graph-page';
-import type { ExplorerTrees } from '../graph/explorer-trees';
-import { ruleHits, selectionForRule, type GraphSelection, type ViolationFocus } from '../graph/graph-selection';
-import type { SourceRule } from '../source/SourceView';
+import type { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ruleHits, selectionForRule, type GraphSelection, type ViolationFocus } from '../../shared/graph/graph-selection';
+import type { SourceRule } from '../../shared/source/SourceView';
 
 interface SourcePaneState {
   selectedId: Held<string>;

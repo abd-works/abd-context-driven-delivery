@@ -5,8 +5,8 @@ import type { LoadStatus } from './load-status';
 import { normalizeInventoryBundle } from './inventory-bundle';
 import { overlayId } from '../labels/overlay-labels';
 import type { ExplorerFilter } from './explorer-filter';
-import { chosen } from '../filter/filter-selection';
-import type { FilterSelection } from '../filter/filter-selection';
+import { chosen } from '../../shared/filter/filter-selection';
+import type { FilterSelection } from '../../shared/filter/filter-selection';
 
 interface OverlaysState {
   available: Held<string[]>;

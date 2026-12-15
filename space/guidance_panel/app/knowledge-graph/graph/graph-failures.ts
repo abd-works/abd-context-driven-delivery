@@ -3,7 +3,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 
-import { NOT_SENT, SENT_TO_CHAT, type FixAsked, type FixOutcome } from '../source/violation-prompt';
+import { NOT_SENT, SENT_TO_CHAT, type FixAsked, type FixOutcome } from '../../shared/source/violation-prompt';
 
 // How long a failure stays on the page as a toast.
 export const TOAST_MILLISECONDS = 8_000;

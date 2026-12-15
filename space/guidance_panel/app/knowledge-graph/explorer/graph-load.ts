@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
-import type { FilterSelection } from '../filter/filter-selection';
+import type { FilterSelection } from '../../shared/filter/filter-selection';
 import type { ExplorerFilter } from './explorer-filter';
 import type { Overlays } from './overlays';
 import { normalizeInventoryBundle } from './inventory-bundle';

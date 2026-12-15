@@ -5,7 +5,7 @@ import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 
 import { serveLaneHome, servePort } from '../../../space/guidance_panel/app/serve-port'
 
-import { DrawioViewer } from './drawio-viewer'
+import { DrawioViewer } from '../../../space/guidance_panel/app/server/drawio-viewer'
 import { createFilesApp } from './files-server'
 // The app's port, written once for this server and for the Python that reports it to a chat.
 import ports from './ports.json'

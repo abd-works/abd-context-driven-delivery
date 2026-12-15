@@ -1,6 +1,6 @@
 import { PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared'
 
-import { API_ROOT, FILES_HEADER } from './files-paths'
+import { API_ROOT, FILES_HEADER } from '../../../../space/guidance_panel/app/shared/files/files-paths'
 
 export class FilesCallFailure extends Error {
   constructor(message: string) {

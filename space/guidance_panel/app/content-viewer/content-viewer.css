@@ -1,0 +1,115 @@
+/* The Content Viewer pane. */
+.files-ui .open-file { min-width: 0; }
+.files-ui .more-file { margin-top: var(--space-md); }
+.files-ui .open-file-head { display: flex; align-items: center; gap: var(--space-2xs); width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; font-family: var(--font-mono); font-size: var(--text-sm); color: var(--muted); margin-bottom: var(--space-2xs); padding: 0; }
+.files-ui .open-file-head:hover { color: var(--text); }
+.files-ui .open-files-bar { display: flex; gap: var(--space-2xs); margin-bottom: var(--space-2xs); }
+/* The open file and the file a link opened beside it, side by side: each pane as tall as the window and scrolling on
+   its own, so reading one keeps the other where it is. */
+.files-ui .file-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); min-width: 0; }
+.files-ui .file-pane { position: sticky; top: var(--space-md); max-height: calc(100vh - 6rem); overflow: auto; min-width: 0; padding-right: var(--space-2xs); }
+.files-ui .file-pane + .file-pane { border-left: 1px solid var(--border); padding-left: var(--space-md); }
+.files-ui .file-pane-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-2xs) 0; background: var(--bg, var(--surface)); border-bottom: 1px solid var(--border); margin-bottom: var(--space-xs); }
+.files-ui .file-pane-head .source-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-ui .file-pane-close { flex: none; border-color: transparent; background: transparent; font-size: var(--text-md, 1rem); line-height: 1; padding: 0 var(--space-2xs); }
+.files-ui .file-pane-close:hover { color: var(--warning); border-color: var(--border); }
+.files-ui .open-diagram { display: flex; flex-direction: column; height: calc(100vh - 7rem); }
+.files-ui .drawio-frame { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.files-ui .comment-toolbar { display: flex; gap: var(--space-xs); align-items: center; margin-bottom: var(--space-xs); }
+.files-ui .files-hint { color: var(--muted); font-size: var(--text-xs); }
+.files-ui .file-source { position: relative; min-width: 0; }
+.files-ui .file-source-bar { display: flex; justify-content: flex-end; gap: var(--space-xs); margin-bottom: var(--space-2xs); }
+.files-ui .file-render-toggle { display: inline-flex; margin-right: auto; }
+.files-ui .file-render-toggle button { font-size: var(--text-xs); }
+.files-ui .file-render-toggle button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.files-ui .file-render-toggle button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; }
+.files-ui .file-render-toggle button.is-on { border-color: var(--accent); color: var(--accent); }
+.files-ui .file-rendered { min-width: 0; overflow-x: auto; }
+.files-ui .file-rendered .markdown-page { max-width: 60rem; line-height: 1.55; }
+.files-ui .file-rendered .markdown-page table { border-collapse: collapse; margin: var(--space-xs) 0; }
+.files-ui .file-rendered .markdown-page th,
+.files-ui .file-rendered .markdown-page td { border: 1px solid var(--border); padding: var(--space-2xs) var(--space-xs); text-align: left; vertical-align: top; }
+.files-ui .file-rendered .markdown-page pre,
+.files-ui .file-rendered.rendered-json pre { font-family: var(--font-mono); font-size: var(--text-xs); padding: var(--space-xs); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-x: auto; }
+.files-ui .file-rendered .markdown-page code { font-family: var(--font-mono); }
+.files-ui .file-rendered .markdown-page img,
+.files-ui .file-rendered.rendered-svg svg { max-width: 100%; height: auto; }
+/* A rendered page's facts, callouts and tree levels. Its front matter shows small above the page. A line that holds
+   callouts ends in a mark naming them; open, what they name shows under the line, shaded once, a callout inside
+   another one shade deeper, as in the source view. */
+.files-ui .file-rendered .markdown-page .front-matter { margin-bottom: var(--space-xs); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); }
+.files-ui .file-rendered .markdown-page .indented[data-indent='1'] { margin-left: 1ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='2'] { margin-left: 2ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='3'] { margin-left: 3ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='4'] { margin-left: 4ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='6'] { margin-left: 6ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='8'] { margin-left: 8ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='10'] { margin-left: 10ch; }
+.files-ui .file-rendered .markdown-page .indented[data-indent='12'] { margin-left: 12ch; }
+.files-ui .file-rendered .markdown-page .indented > pre { margin: var(--space-2xs) 0; }
+.files-ui .file-rendered .rendered-callout-mark { margin-left: var(--space-xs); padding: 0 var(--space-2xs); border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: var(--text-xs); font-style: italic; font-weight: 400; cursor: pointer; white-space: normal; }
+.files-ui .file-rendered .rendered-callout-mark::before { content: '\25B8\00A0'; color: var(--accent); font-style: normal; }
+.files-ui .file-rendered .rendered-callout-mark.is-open::before { content: '\25BE\00A0'; }
+.files-ui .file-rendered .rendered-callout-mark:hover { color: var(--accent); }
+.files-ui .file-rendered .rendered-callout-mark.callout-missing,
+.files-ui .file-rendered .rendered-callout-mark.callout-missing::before { color: var(--warning); }
+.files-ui .file-rendered .rendered-callout-block { display: block; margin: var(--space-2xs) 0 var(--space-xs); font-size: 0.9rem; font-weight: 400; font-style: normal; text-align: left; white-space: normal; }
+.files-ui .file-rendered .callout-section { margin-left: 1rem; padding: var(--space-2xs) var(--space-xs); border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); overflow-x: auto; }
+.files-ui .file-rendered .callout-section + .callout-section { margin-top: var(--space-2xs); }
+.files-ui .file-rendered .callout-section.callout-missing { border-left-color: var(--warning); color: var(--warning); font-style: italic; }
+.files-ui .file-rendered .callout-go-to { display: block; margin-bottom: var(--space-2xs); padding: 0; border: none; background: transparent; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); cursor: pointer; }
+.files-ui .file-rendered .callout-go-to:hover { color: var(--accent); text-decoration: underline; }
+.files-ui .file-rendered .callout-code { font-family: var(--font-mono); font-size: var(--text-xs); }
+.files-ui .file-rendered .callout-code .callout-text { white-space: pre; min-height: 1.4em; line-height: 1.4; }
+.files-ui .file-rendered .callout-section .markdown-page { max-width: none; }
+.files-ui .file-rendered .callout-section .markdown-page > :first-child { margin-top: 0; }
+.files-ui iframe.file-rendered.rendered-html { width: 100%; height: 80vh; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #ffffff; }
+.files-ui .file-wrap { font-size: var(--text-xs); }
+.files-ui .file-wrap.is-on { border-color: var(--accent); color: var(--accent); }
+/* Monaco's gutter marks: a dot beside a comment's first line, by its state. */
+.files-ui .source-snippet .file-comment-marker { cursor: pointer; }
+.files-ui .source-snippet .file-comment-marker::after { content: ''; display: block; width: 10px; height: 10px; margin: 5px auto; border-radius: 50%; background: var(--warning); }
+.files-ui .source-snippet .file-comment-marker.is-sent::after { background: var(--select); }
+.files-ui .source-snippet .file-comment-marker.is-processed::after { background: var(--success); }
+.files-ui .source-snippet .file-violation { background: color-mix(in srgb, var(--error) 8%, transparent); }
+.files-ui .source-snippet .file-change { width: 3px !important; margin-left: 3px; }
+/* The nodes selected in the graph view: one orange line beside their lines (files/file-marks.ts), the text unshaded,
+   in place of the source view's own shaded selected lines. */
+.files-ui .file-source .source-snippet .selected-lines { background-color: transparent; box-shadow: none; }
+.files-ui .source-snippet .file-selected-range { width: 3px !important; margin-left: 0; background: var(--accent); }
+/* The code in Cursor's default looks (files/files-theme.ts): the editor shows its theme's own background, which
+   Monaco sets as --vscode-editor-background, not the page's raised colour the shared source view paints it with. */
+.files-ui .file-source .source-snippet,
+.files-ui .file-source .source-snippet .monaco-editor,
+.files-ui .file-source .source-snippet .monaco-editor-background,
+.files-ui .file-source .source-snippet .margin { background: var(--vscode-editor-background) !important; }
+.files-ui .source-snippet .file-change.is-changed { background: var(--select); }
+.files-ui .source-snippet .file-change.is-added { background: var(--success); }
+.files-ui .source-snippet .file-change.is-removed { border-top: 3px solid var(--error); }
+/* Comments on a rendered markdown page (files/rendered-comments.ts): the page keeps a gutter on its left, where a dot by
+   each comment's first line shows its state, as the source view's gutter does; the right-click menu opens where the
+   person pressed. */
+.files-ui .file-rendered .markdown-page.is-commentable { position: relative; padding-left: 18px; }
+.files-ui .file-rendered .rendered-comment-marker { position: absolute; left: 2px; width: 10px; height: 10px; margin-top: 0.4em; padding: 0; border: none; border-radius: 50%; background: var(--warning); cursor: pointer; }
+.files-ui .file-rendered .rendered-comment-marker.is-sent { background: var(--select); }
+.files-ui .file-rendered .rendered-comment-marker.is-processed { background: var(--success); }
+.files-ui .file-source .rendered-comment-menu { right: auto; }
+/* The pane in the guidance page: the open file as tall as the pane, which scrolls it; a file a link opened beside it
+   scrolls on its own. */
+.content-viewer .file-pane-head { background: var(--surface); }
+.files-ui.content-viewer { position: static; height: 100%; max-height: none; overflow: auto; padding: var(--space-xs) var(--space-md) var(--space-md); background: var(--surface); color: var(--text); font-size: var(--text-sm); }
+.content-viewer .file-panes { height: 100%; }
+.content-viewer .file-panes > .file-pane { position: static; max-height: none; }
+.content-viewer-path { padding-bottom: var(--space-2xs); margin-bottom: var(--space-xs); border-bottom: 1px solid var(--border); color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.content-viewer :is(.comment-toolbar, .open-files-bar) button { padding: 1px 0; margin-right: var(--space-xs); border-color: transparent; background: transparent; color: var(--select); font-size: var(--text-xs); }
+.content-viewer :is(.comment-toolbar, .open-files-bar) button:disabled { color: var(--muted); }
+.content-viewer .open-diagram { height: 100%; }
+.content-viewer .comment-toolbar { flex-wrap: wrap; gap: 0 var(--space-xs); margin-bottom: var(--space-2xs); }
+.content-viewer .comment-toolbar button { white-space: nowrap; }
+.content-viewer :is(.file-render-toggle button, .file-wrap) { padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.content-viewer .file-render-toggle button { margin-right: var(--space-2xs); }
+.content-viewer :is(.file-render-toggle button.is-on, .file-wrap.is-on) { border-color: transparent transparent var(--accent); border-bottom-width: 2px; color: var(--text); font-weight: 600; }
+/* The source fills the pane: the pane already says the file's name and draws the only frame. */
+.content-viewer .panel { padding: 0; border: 0; background: transparent; }
+.content-viewer .panel::before { content: none; }
+.content-viewer .panel .source-path { display: none; }

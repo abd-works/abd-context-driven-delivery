@@ -15,12 +15,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@cdd': resolved('../../../.claude/language-adapters/typescript'),
-      '@source-view': resolved('../../../space/guidance_panel/app/knowledge-graph/source'),
       '@comment-box': resolved('../../chat/app/comment-box'),
-      '@graph-app': resolved('../../../space/guidance_panel/app/knowledge-graph'),
       '@session-practices': resolved('../../../space/session/practices/app'),
       react: resolved('./node_modules/react'),
       'react-dom': resolved('./node_modules/react-dom'),
+      dompurify: resolved('./node_modules/dompurify'),
+      marked: resolved('./node_modules/marked'),
       '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
       'monaco-editor': resolved('./node_modules/monaco-editor'),
     },

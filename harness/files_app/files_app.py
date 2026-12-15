@@ -8,10 +8,11 @@ from harness.apps.app import LANGUAGE_ADAPTER_FOLDER, App, AppPackage, AppPage, 
 from harness.installation.app_ports import AppPorts
 
 FILES_APP_FOLDER = Path(__file__).resolve().parent / "app"
-# The page builds in the Graph app's code it imports (@graph-app, @source-view: the source view, the node filter, the
-# kind marks, and the sync with the other windows) and the chat app's comment box (@comment-box), so a change there
-# builds the Files app again.
-GRAPH_APP_FOLDER = Path(__file__).resolve().parents[2] / "space" / "guidance_panel" / "app" / "knowledge-graph"
+# The page builds in the master app's code it imports (the File Explorer, the Content Viewer, what they share with the
+# Knowledge Graph, and what serves them) and the chat app's comment box (@comment-box), so a change there builds the
+# Files app again.
+MASTER_APP_FOLDER = Path(__file__).resolve().parents[2] / "space" / "guidance_panel" / "app"
+MASTER_APP_IMPORTS = tuple(MASTER_APP_FOLDER / folder for folder in ("file-explorer", "content-viewer", "shared", "server"))
 COMMENT_BOX_FOLDER = Path(__file__).resolve().parents[1] / "chat" / "app" / "comment-box"
 
 # The Files app's ports, as ``app/ports.json`` gives them: ``files``, the ports its server listens on. Its server reads
@@ -19,4 +20,4 @@ COMMENT_BOX_FOLDER = Path(__file__).resolve().parents[1] / "chat" / "app" / "com
 FILES_APP_PORTS = AppPorts(FILES_APP_FOLDER / "ports.json")
 
 FILES_SERVER = AppServer(NodeScript(FILES_APP_FOLDER, "serve.ts"), FILES_APP_PORTS.of("files"))
-FILES_APP = App("Files", AppPackage(FILES_APP_FOLDER, (LANGUAGE_ADAPTER_FOLDER, GRAPH_APP_FOLDER, COMMENT_BOX_FOLDER)), AppPage(FILES_SERVER)).register()
+FILES_APP = App("Files", AppPackage(FILES_APP_FOLDER, (LANGUAGE_ADAPTER_FOLDER, *MASTER_APP_IMPORTS, COMMENT_BOX_FOLDER)), AppPage(FILES_SERVER)).register()

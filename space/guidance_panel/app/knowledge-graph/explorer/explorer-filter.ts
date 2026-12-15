@@ -1,10 +1,10 @@
 import { useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import type { FilterChoicesData } from '@cdd/harness/graph/graph';
-import { NO_CHOICES, NO_FILTER, chosen, nodeFilter, type FilterSelection } from '../filter/filter-selection';
+import { NO_CHOICES, NO_FILTER, chosen, nodeFilter, type FilterSelection } from '../../shared/filter/filter-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures, graphs } from '../graph/graph-page';
-import { ExplorerTrees } from '../graph/explorer-trees';
+import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import type { LoadStatus } from './load-status';
 
 

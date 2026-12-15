@@ -21,7 +21,7 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](../../inte
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `harness/files_app/app/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
+> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
 
 ## Examples
 
@@ -64,7 +64,7 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](../../inte
 
 #### Scenario: A code file opens with its classes open and their members folded
 
-Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." The page folds the members the session's folds give it (`session.file` folds): `harness/files_app/app/files/source-of-file.spec.ts`.
+Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." The page folds the members the session's folds give it (`session.file` folds): `space/guidance_panel/app/shared/files/source-of-file.spec.ts`.
 
 *Given* no node is selected, and ticket.py holds the class Ticket with its operations activate and close  
 *When* the Person views ticket.py  
@@ -76,7 +76,7 @@ Requested 2026-11-16 by the person: "Default on open for code is classes opened 
 
 #### Scenario: Selecting a step in a Python story test unfolds its function
 
-Requested 2026-11-16 by the person: "when selecting a step in code mode expand the step if it's a function". A step spans its decorator and the function under it, and only the folds around its first line opened, so the function stayed folded under its decorator. Only the page folds: `harness/files_app/app/files/source-folding.spec.ts`.
+Requested 2026-11-16 by the person: "when selecting a step in code mode expand the step if it's a function". A step spans its decorator and the function under it, and only the folds around its first line opened, so the function stayed folded under its decorator. Only the page folds: `space/guidance_panel/app/shared/files/source-folding.spec.ts`.
 
 *Given* Delete Ticket's Python shared story test is open in the code view, its scenario's step functions folded  
 *When* the Person selects the step given a ticket on the board, its decorator `@s.given("a ticket on the board")` on line 9 and its function `def _(world):` on line 10  
@@ -107,7 +107,7 @@ Requested by the person on 2026-11-16.
 
 #### Scenario: A selected node is marked by one orange line beside its lines
 
-Requested 2026-11-16 by the person: "The selected node on text viewer - make it a single orange range line to the side; no shading of text required." Only the page marks lines: `harness/files_app/app/files/file-marks.spec.ts`.
+Requested 2026-11-16 by the person: "The selected node on text viewer - make it a single orange range line to the side; no shading of text required." Only the page marks lines: `space/guidance_panel/app/content-viewer/file-marks.spec.ts`.
 
 *Given* ticket.py is open at its first line  
 *When* the Person selects Ticket.close, which covers lines 538 to 560  
@@ -120,7 +120,7 @@ Changed by the person on 2026-11-16 ("native expand collapse for class functions
 
 #### Scenario: Fold the file's class, its operations and their blocks
 
-Inherited from the graph's Unfold Calls And Classes In Source: the Files app reuses the graph explorer's source view (`space/guidance_panel/app/knowledge-graph/source/SourceView.tsx`).
+Inherited from the graph's Unfold Calls And Classes In Source: the Files app reuses the graph explorer's source view (`space/guidance_panel/app/shared/source/SourceView.tsx`).
 
 *Given* checkout-flow's session holds *order.py*, its class *Order* on lines 5 to 41, its operation *place* on lines 12 to 14, and the *if* on line 13
 *When* the Person views *order.py*
@@ -147,7 +147,7 @@ Requested by the person on 2026-11-18: "Code folds is a separate toggle." Change
 
 ## Story: Fold With Keyboard Shortcuts
 
-Requested by the person on 2026-11-16: "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc." The project's keys sit in `.context/files-app-keybindings.json`, written as VS Code's and Cursor's keybindings.json writes them. Only the page binds keys: `harness/files_app/app/files/files-fold-keys.spec.ts`.
+Requested by the person on 2026-11-16: "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc." The project's keys sit in `.context/files-app-keybindings.json`, written as VS Code's and Cursor's keybindings.json writes them. Only the page binds keys: `space/guidance_panel/app/shared/files/files-fold-keys.spec.ts`.
 
 Changed 2026-11-16 by the person: "Expand/collapse folds keyboard shortcuts use Cursor defaults." Cursor ships VS Code's fold keys with its chord leader moved off Ctrl+K, which Cursor keeps for inline edit, to Ctrl+M on Windows and Linux (Cmd+R on a Mac): Ctrl+Shift+[ and ] fold and unfold the region, Ctrl+M Ctrl+0 folds all, Ctrl+M Ctrl+J unfolds all, Ctrl+M Ctrl+[ and ] fold and unfold recursively, Ctrl+M Ctrl+L toggles a fold, Ctrl+M Ctrl+1 to 7 fold that level. These are the keys a project with no keybindings file gets.
 

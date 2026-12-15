@@ -2,11 +2,16 @@ import { useEffect, useReducer, type ReactNode } from 'react';
 import { PanesView } from '@panes-app/panes-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
 
+import { ContentViewerPane } from './content-viewer/content-viewer-pane';
+import { FileExplorerPane } from './file-explorer/file-explorer-pane';
 import { GuidancePanelView } from './guidance-panel-view';
 import { FailureToasts } from './knowledge-graph/graph/FailureToasts';
 import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';
 import { failures, panel } from './page';
+import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
+import { useSessionFiles } from './session-files';
+import type { FilesPage } from './shared/files/files-page';
 import './guidance-page.css';
 
 const UNCAUGHT = 'An uncaught failure in the guidance page';
@@ -27,10 +32,11 @@ export function GuidancePage() {
   useUncaughtFailures();
   // While another session opens no UI is drawn, so each leaves the session before on the checkout it worked in.
   const session = panel.opening ? null : panel.session;
+  const files = useSessionFiles(panel);
   return (
     <div className="guidance-page">
       <GuidancePanelView panel={panel} />
-      <PanesView panes={panel.panes} uis={session ? paneUis(session.root, session.name, panel.practicesOn) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+      <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
       <FailureToasts failures={failures} />
     </div>
   );
@@ -38,13 +44,17 @@ export function GuidancePage() {
 
 // The UI of each pane the app has, by the pane's kind, on the session open in the page. A UI is made anew for another
 // session, so nothing of the session before stays in it.
-function paneUis(root: string, session: string, practicesOn: string | null): Record<string, ReactNode> {
+function paneUis(session: string, practicesOn: string | null, files: FilesPage): Record<string, ReactNode> {
+  const bounded = (title: string, ui: ReactNode) => (
+    <PaneErrorBoundary key={session} title={title} failed={failures.fail}>
+      {ui}
+    </PaneErrorBoundary>
+  );
+  const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
-    'knowledge-graph': (
-      <PaneErrorBoundary key={`${root}:${session}`} title="Knowledge Graph" failed={failures.fail}>
-        <KnowledgeGraphPane practicesOn={practicesOn} />
-      </PaneErrorBoundary>
-    ),
+    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} />),
+    'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
+    'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
   };
 }
 

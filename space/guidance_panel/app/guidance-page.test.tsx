@@ -23,6 +23,8 @@ vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
 const REPOSITORY = 'C:/dev/abd-cdd';
 const WORKTREE = 'C:/dev/abd-c-graph-fixes';
 const PANES: [string, string][] = [['kanban', 'CDD Kanban'], ['story-ui', 'Story UI'], ['knowledge-graph', 'Knowledge Graph'], ['file-explorer', 'File Explorer'], ['content-viewer', 'Content Viewer'], ['story-explorer', 'Story Explorer']];
+// The panes whose UI is in this application.
+const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer'];
 const PRACTICES: [string, string][] = [['stories', 'Stories'], ['clean_engineering', 'Clean Eng'], ['ux', 'UX'], ['ddd', 'DDD'], ['bdd', 'BDD']];
 
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
@@ -37,11 +39,16 @@ const selection = (version: number, on: string[]): GuidanceSelectionData => ({
   commands: {},
 });
 
+// The files under each session's workpath, and what one of them says.
+const listed = (path: string) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed: true, is_session_work: true, hidden_by_formats: [] });
+const FILES: Record<string, ReturnType<typeof listed>[]> = { main: [listed('docs/shipping.md')], 'graph-fixes': [listed('docs/cart.md'), listed('docs/order.md')] };
+const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [] });
+
 // The server as the page meets it: abd-cdd with main in the repository and graph-fixes in a checkout of its own.
 class GuidancePageServer {
   sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE) };
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
-  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: kind === 'knowledge-graph', is_on: kind === 'knowledge-graph' }));
+  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind) }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null }[] = [];
   // What a test holds back until it lets it answer, by path, and what it makes fail.
@@ -70,6 +77,13 @@ class GuidancePageServer {
     if (name?.[2] === 'toggle-guidance') return { ...selection(99, ['stories', 'clean_engineering', 'ux']) };
     // The waiting read of the selection answers only once something changes it, which no test here does.
     if (name?.[2] === 'guidance-selection-after') return new Promise(() => undefined);
+    if (path.startsWith('/windows/')) return path.endsWith('/since') ? [] : { is_on: true, parent: '', version: 1, windows: [] };
+    if (name?.[2] === 'show') return this.sessions[name[1]];
+    if (name?.[2] === 'all-files') return FILES[name[1]];
+    if (name?.[2] === 'file') return opened(String(body.path));
+    if (name?.[2] === 'graph-members') return [];
+    const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
+    if (ticket) return FILES[ticket[1]];
     return {};
   }
 }
@@ -152,10 +166,68 @@ describe('the guidance page opened on the session graph-fixes', () => {
   });
 });
 
-describe('the guidance page with its one pane turned off', () => {
+describe('the guidance page with the File Explorer and the Content Viewer on', () => {
+  const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+  const viewer = () => screen.getByRole('region', { name: 'Content Viewer' });
+  const asked = (ending: string) => server.calls.filter(({ path }) => path.endsWith(ending));
+  const press = async (path: string) => userEvent.click(await within(explorer()).findByTitle(path));
+
+  async function openAsList() {
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+  }
+
+  it("should list the session's files in the File Explorer and open none", async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    expect([within(explorer()).queryByTitle('docs/order.md') !== null, within(viewer()).getByText('Choose a file.').textContent, asked('/file')]).toEqual([true, 'Choose a file.', []]);
+  });
+
+  it('should open a file pressed in the File Explorer in the Content Viewer', async () => {
+    await openAsList();
+    await press('docs/cart.md');
+    expect(await within(viewer()).findByRole('heading', { name: 'What docs/cart.md says' })).toBeTruthy();
+    expect(within(explorer()).queryByRole('heading', { name: 'What docs/cart.md says' })).toBeNull();
+  });
+
+  it('should open a file pressed while the Content Viewer is off once it is turned on', async () => {
+    await openAsList();
+    await userEvent.click(paneSwitch('Content Viewer'));
+    await press('docs/order.md');
+    expect(asked('/file')).toEqual([]);
+    await userEvent.click(paneSwitch('Content Viewer'));
+    expect(await within(viewer()).findByRole('heading', { name: 'What docs/order.md says' })).toBeTruthy();
+  });
+
+  it('should list the files again for a practice turned on in the panel', async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    const before = asked('/files-under-workpath').length;
+    await userEvent.click(await screen.findByRole('button', { name: 'UX' }));
+    await waitFor(() => expect(asked('/files-under-workpath').length).toBeGreaterThan(before));
+  });
+
+  it('should wait for one change of the selection, not one for each pane', async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    expect(asked('/guidance-selection-after').length).toBe(1);
+  });
+
+  it("should list main's files, and none of graph-fixes', once main is open", async () => {
+    await openAsList();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'File Explorer' })).not.toBeNull());
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+    await within(explorer()).findByTitle('docs/shipping.md');
+    expect(within(explorer()).queryByTitle('docs/cart.md')).toBeNull();
+  });
+});
+
+describe('the guidance page with every pane turned off', () => {
   it('should keep the panel and say every pane is off', async () => {
     await openPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Turn off Knowledge Graph' }));
+    for (const title of ['Knowledge Graph', 'File Explorer', 'Content Viewer']) await userEvent.click(await screen.findByRole('button', { name: `Turn off ${title}` }));
     await screen.findByText('Every pane is off. Turn one on in the guidance panel above.');
     expect([within(panel()).getByText('abd-cdd').textContent, pressed('Panes')]).toEqual(['abd-cdd', []]);
   });

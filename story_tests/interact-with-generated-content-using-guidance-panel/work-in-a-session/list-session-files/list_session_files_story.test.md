@@ -64,7 +64,7 @@ Requested (the person, 2026-11-15): two buttons. All session files lists every f
 
 #### Scenario: List the files again on each press
 
-Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once as the page opened, so a file renamed on disk kept its old name in the list until the page was loaded again. Acceptance tests: `harness/files_app/app/files/files-page.spec.ts`; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
+Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once as the page opened, so a file renamed on disk kept its old name in the list until the page was loaded again. Acceptance tests: `space/guidance_panel/app/shared/files/files-page.spec.ts`; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
 *Given* the file bar lists *src/order.py*, and *order.py* was renamed *basket.py* on disk since the page opened
 *When* the Person lists All session files again

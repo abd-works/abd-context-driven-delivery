@@ -3,7 +3,7 @@ import { chatOfPage } from '@cdd/cdd-shared';
 import { GraphClient } from './GraphClient';
 import { pageApi } from '../../page-api';
 import { GraphFailures } from './graph-failures';
-import { WindowSync } from '../sync/window-sync';
+import { WindowSync } from '../../shared/sync/window-sync';
 
 // The page's one way to its server, and the one place its failures go: to a toast and to the chat that opened it.
 export const api = pageApi;

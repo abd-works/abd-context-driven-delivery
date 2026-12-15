@@ -52,7 +52,7 @@ window.addEventListener('message', async event => {{
 </script></body></html>"""
 
 
-# The Files server's route a diagram's link to a file is sent to (DRAWIO_LINK in harness/files_app/app/files/files-paths.ts).
+# The Files server's route a diagram's link to a file is sent to (DRAWIO_LINK in space/guidance_panel/app/shared/files/files-paths.ts).
 LINK_ROUTE = "/api/drawio/link"
 # A link= attribute of a draw.io cell, its value as the XML file writes it.
 LINK_ATTRIBUTE = re.compile(r'(\blink=")([^"]*)(")')

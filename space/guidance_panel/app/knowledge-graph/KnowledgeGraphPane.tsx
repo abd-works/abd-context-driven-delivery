@@ -13,8 +13,8 @@ import { NodeGraphViews } from './graph/node-graph-views';
 import { NodeEditorView } from './graph/node-editor-view';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { SiteNav } from './SiteNav';
-import { SourceView } from './source/SourceView';
-import { WindowSyncBar } from './sync/WindowSyncBar';
+import { SourceView } from '../shared/source/SourceView';
+import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { api, failures, sync } from './graph/graph-page';
 
 // The node views each practice registers, so the explorer draws and edits a node with its practice's generated parts.

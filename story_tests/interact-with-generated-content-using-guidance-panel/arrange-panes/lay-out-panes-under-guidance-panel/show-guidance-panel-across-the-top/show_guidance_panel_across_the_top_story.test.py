@@ -7,7 +7,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import be_empty, equal, expect
 
-from guidance_page_project import GRAPH_FIXES, KNOWLEDGE_GRAPH, PRACTICES_ON, REPO, GuidancePageProject
+from guidance_page_project import GRAPH_FIXES, PRACTICES_ON, REPO, GuidancePageProject
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Lay Out Panes Under Guidance Panel
@@ -23,8 +23,10 @@ with story("Show Guidance Panel Across The Top"):
         with and_("that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled"):
             self.open_on = self.page.worktree
         with and_("every pane is off"):
-            # Pane.turn_on(False), the only pane the master app has the UI of
-            self.page.ask(self.open_on, "pane.turn_on", {"pane": KNOWLEDGE_GRAPH, "is_on": False})
+            # Pane.turn_on(False), each pane the master app has the UI of
+            for pane in self.page.ask(self.open_on, "pane-layout.show")["panes"]:
+                if pane["is_on"]:
+                    self.page.ask(self.open_on, "pane.turn_on", {"pane": pane["kind"], "is_on": False})
         with when("the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)"):
             # GuidancePanel.open -> Sessions.show, PaneLayout.show, then Session.guidance_selection of the open session
             self.shown = self.page.ask(self.open_on, "sessions.show")["open_session"]

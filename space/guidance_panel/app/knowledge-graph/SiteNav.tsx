@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useReducer } from 'react';
+
+import { look } from '../page-look';
 import wordmarkBlack from './brand/abd.works.wordmark.black.svg?url';
 import wordmarkWhite from './brand/abd.works.wordmark.white.svg?url';
 
@@ -9,9 +11,9 @@ type SiteNavProps = {
 
 // The page's header: the brand, the theme a person reads it in, and the button that reloads the graph from its files.
 export function SiteNav({ canReload, onReload }: SiteNavProps) {
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? '');
-  const engineering = theme === 'engineering';
-  const choose = (next: '' | 'engineering') => setTheme(applyTheme(next));
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => look.onChanged(redraw), []);
+  const engineering = look.worn === 'engineering';
   return (
     <header className="site-nav">
       <div className="nav-brand">
@@ -22,11 +24,11 @@ export function SiteNav({ canReload, onReload }: SiteNavProps) {
       </div>
       <div className="nav-actions">
         <div className="mode-toggle" role="group" aria-label="Theme">
-          <button type="button" className={engineering ? '' : 'is-active'} onClick={() => choose('')}>
+          <button type="button" className={engineering ? '' : 'is-active'} onClick={() => look.wear('light')}>
             <span className="mode-label">Executive</span>
             <span className="mode-icon" aria-hidden="true">☀</span>
           </button>
-          <button type="button" className={engineering ? 'is-active' : ''} onClick={() => choose('engineering')}>
+          <button type="button" className={engineering ? 'is-active' : ''} onClick={() => look.wear('engineering')}>
             <span className="mode-label">Engineering</span>
             <span className="mode-icon" aria-hidden="true">☾</span>
           </button>
@@ -37,15 +39,4 @@ export function SiteNav({ canReload, onReload }: SiteNavProps) {
       </div>
     </header>
   );
-}
-
-// Show the page in theme next, and keep it for the next visit.
-function applyTheme(next: '' | 'engineering'): string {
-  if (next) {
-    document.documentElement.dataset.theme = next;
-  } else {
-    delete document.documentElement.dataset.theme;
-  }
-  window.localStorage.setItem('kg-theme', next);
-  return next;
 }

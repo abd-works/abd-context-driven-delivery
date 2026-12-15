@@ -20,8 +20,8 @@ _PANES = (
     ("kanban", "CDD Kanban", False),
     ("story-ui", "Story UI", False),
     ("knowledge-graph", "Knowledge Graph", True),
-    ("file-explorer", "File Explorer", False),
-    ("content-viewer", "Content Viewer", False),
+    ("file-explorer", "File Explorer", True),
+    ("content-viewer", "Content Viewer", True),
     ("story-explorer", "Story Explorer", False),
 )
 

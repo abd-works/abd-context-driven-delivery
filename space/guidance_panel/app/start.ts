@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 
 import ports from './ports.json';
 import { serveLaneHome, servePort } from './serve-port';
+import { servedByWeb } from './server/served-by-web';
 
 // `npm start`, and what the chat that opens the Graph app runs: the explorer's two servers in this one process. Vite
 // serves the page on the app's ports and passes /api to the web server, so the app answers only while both run. Both
@@ -26,6 +27,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const vite = await createServer({
   configFile: path.join(here, 'vite.config.ts'),
   root: here,
-  server: { port: page, proxy: { '/api': `http://localhost:${web}` } },
+  server: { port: page, proxy: servedByWeb(web) },
 });
 await vite.listen();

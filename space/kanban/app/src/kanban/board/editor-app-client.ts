@@ -8,7 +8,7 @@ const GRAPH_APP = 'Graph'
 const KANBAN_APP = 'Kanban'
 const FILES_APP = 'Files'
 
-// The words the Files app's link names what it shows with (harness/files_app/app/files/files-paths.ts).
+// The words the Files app's link names what it shows with (space/guidance_panel/app/shared/files/files-paths.ts).
 const FILES_QUERY = 'files'
 const FIDELITY_QUERY = 'fidelity'
 const SESSION_FOLDER_QUERY = 'session-folder'

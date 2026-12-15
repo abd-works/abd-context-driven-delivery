@@ -1,6 +1,6 @@
 """The Files app in a real browser, on its real server, talking to a real cdd server about a real git project: what
 the browser tier of the Files app's story tests (`*.story.ui_e2e_spec.py`, each in its story's folder under
-story_tests) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
+story_tests) runs on. The twins of the Files app's unit specs (``space/guidance_panel/app/shared/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
 ``file-bar.spec.ts``), which stub the session's answers and the editor: here the page is built from this checkout's
 source, served by the Files server (``harness/files_app/app/spec-files-server.ts``, as ``serve.ts`` serves it), and drives Monaco in
 Chromium, while the session's files, graph and members come from a cdd server of the spec's own.

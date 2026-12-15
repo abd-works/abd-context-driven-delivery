@@ -21,7 +21,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `harness/files_app/app/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
+> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
 
 ## Examples
 
@@ -52,10 +52,10 @@ section: body
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md`, See Edge Callouts Beside Node Content (partly built, checked 2026-12-06) | Built: callouts drawn beside a file's content from the session (`harness/files_app/app/files/file-callouts.spec.ts`); missing: edge callouts as their own kind |
+| `.context/story-map.md`, See Edge Callouts Beside Node Content (partly built, checked 2026-12-06) | Built: callouts drawn beside a file's content from the session (`space/guidance_panel/app/shared/files/file-callouts.spec.ts`); missing: edge callouts as their own kind |
 | `space/session/files/.context/files-model.md`, FileGeneratedFromGraph and NodeCallout | One NodeCallout for each edge from a node written on the file's lines, any kind and any practice; its label is the edge's kind; `missing` says what the edge names that is not there |
 | `harness/content_viewer/.context/content-viewer-model.md`, NodeCalloutView | Every callout drawn the same way: the edge's kind and the node's name as its label, what is missing said in place |
-| `space/guidance_panel/app/knowledge-graph/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
+| `space/guidance_panel/app/shared/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
 
 #### Scenario: Label each edge of a node beside its line
 

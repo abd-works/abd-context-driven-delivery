@@ -12,9 +12,10 @@ import { join } from 'node:path'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { DrawioViewer } from './drawio-viewer'
-import { API_ROOT, FILES_HEADER, PAGE_FILES } from './files/files-paths'
-import { ProjectFolderMissingError, connectionOf, createFilesApp } from './files-server'
+import { DrawioViewer } from '../../../space/guidance_panel/app/server/drawio-viewer'
+import { API_ROOT, FILES_HEADER, PAGE_FILES } from '../../../space/guidance_panel/app/shared/files/files-paths'
+import { ProjectFolderMissingError, connectionOf } from '../../../space/guidance_panel/app/server/files-routes'
+import { createFilesApp } from './files-server'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its Files tab stays open.
 const THERE = tmpdir()

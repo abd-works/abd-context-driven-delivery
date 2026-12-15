@@ -13,9 +13,7 @@
     "baseUrl": ".",
     "paths": {
       "@cdd/*": ["../../../.claude/language-adapters/typescript/*"],
-      "@source-view/*": ["../../../space/guidance_panel/app/knowledge-graph/source/*"],
       "@comment-box/*": ["../../chat/app/comment-box/*"],
-      "@graph-app/*": ["../../../space/guidance_panel/app/knowledge-graph/*"],
       "@session-practices/*": ["../../../space/session/practices/app/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],

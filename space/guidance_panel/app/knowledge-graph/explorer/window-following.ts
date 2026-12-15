@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-import type { FilterSelection } from '../filter/filter-selection';
-import type { GraphSelection } from '../graph/graph-selection';
+import type { FilterSelection } from '../../shared/filter/filter-selection';
+import type { GraphSelection } from '../../shared/graph/graph-selection';
 import { sync } from '../graph/graph-page';
-import type { SyncedSelection } from '../sync/window-sync';
+import type { SyncedSelection } from '../../shared/sync/window-sync';
 import type { ExplorerFilter } from './explorer-filter';
 import type { SourcePane } from './source-pane';
 

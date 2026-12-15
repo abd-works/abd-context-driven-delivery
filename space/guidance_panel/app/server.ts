@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection';
 import { CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
@@ -17,28 +17,38 @@ import { scenarioRoutes } from '@cdd/practices/stories/model/scenario';
 import { stepRoutes } from '@cdd/practices/stories/model/step';
 import { storyMapRoutes } from '@cdd/practices/stories/model/story-map';
 import { storyRoutes } from '@cdd/practices/stories/model/story';
-import { sessionRoutes } from '@cdd/space/session/session';
 import { sessionsRoutes } from '@cdd/space/session/sessions';
 import ports from './ports.json';
+import { DrawioViewer } from './server/drawio-viewer';
+import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
+import { PageFiles } from './server/page-files';
+import { isFromThisMachine } from './server/this-machine';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = process.env.PYTHON || 'python';
 const API_ROOT = '/api';
 const BAD_REQUEST = 400;
+const FORBIDDEN = 403;
 const FAILED = 500;
 // The chat route the page needs: sending the chat that opened it (?chat=) each failure the page meets.
 const CHAT_ROUTES = ['/chat/:chat/send'];
-// What the guidance panel reads and changes: the sessions a person can open, and the open one's guidance selection.
-const SESSION_ROUTES = ['/sessions/show', '/sessions/open', '/session/:session/guidance-selection', '/session/:session/guidance-selection-after', '/session/:session/toggle-guidance'];
+// What the guidance panel reads and changes of the sessions a person can open; the open one's own routes are the files'.
+const SESSIONS_ROUTES = ['/sessions/show', '/sessions/open'];
+// A read of a file (session.file) sends the path of every file the File Explorer lists, which for a session working on a
+// whole repository runs well past Express's default 100 KB; under that limit Express refuses the read with 413.
+const REPOSITORY_PATHS_BODY_LIMIT = '50mb';
+// This file sits three folders below the repository's root, which the draw.io viewer runs from.
+const repository = path.resolve(here, '..', '..', '..');
 
 // One cdd server holds the graph. A route reaches it on the connection of the project the page names (?project=, sent
 // as the project header), so the call works in the session open in that project, the one the board shows as active;
 // a page naming none works on the project the explorer was started on (GRAPH_PROJECT, set by scripts/start.py).
 const projects = new ProjectConnections(new CddConnection(process.env.GRAPH_PROJECT));
 
-const textOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure));
+const REFUSALS = [CddRequestError, ProjectFolderMissingError];
 
-// What a person pastes to an agent: the operation, the folder it ran on, and what cdd answered.
+// What a person pastes to an agent of a graph operation that failed: the operation, the folder it ran on, and what cdd
+// answered. Any other failure is said in cdd's own words, since the page that shows it says what it was doing.
 function diagnosis(route: CddRoute, request: Request, failure: unknown): string {
   const body = (request.body ?? {}) as Record<string, unknown>;
   const operation = route.path.split('/').pop()?.replace(/-/g, '_') ?? route.path;
@@ -48,10 +58,11 @@ function diagnosis(route: CddRoute, request: Request, failure: unknown): string 
 
 async function answer(route: CddRoute, request: Request, response: Response): Promise<void> {
   try {
-    response.json((await route.run(projects.of(request), request)) ?? null);
+    response.json((await route.run(connectionOf(projects, request), request)) ?? null);
   } catch (failure) {
-    const status = failure instanceof CddRequestError ? BAD_REQUEST : FAILED;
-    response.status(status).json({ error: textOf(failure), diagnosis: diagnosis(route, request, failure) });
+    const status = REFUSALS.some((refusal) => failure instanceof refusal) ? BAD_REQUEST : FAILED;
+    const isOfGraph = graphRoutes.some((each) => each.path === route.path);
+    response.status(status).json({ error: textOf(failure), ...(isOfGraph ? { diagnosis: diagnosis(route, request, failure) } : {}) });
   }
 }
 
@@ -62,8 +73,17 @@ function chooseFolder(title: string): Promise<string> {
   });
 }
 
+// This server can delete a session's files and put words into a live chat, so only this machine's own page may reach it. A
+// page of another site can post only a body that is no JSON without asking first, which this server never allows.
+function onlyThisMachinesPage(request: Request, response: Response, next: NextFunction): void {
+  const isForeignPost = request.method === 'POST' && !request.is('application/json');
+  if (isFromThisMachine(request) && !isForeignPost) return next();
+  response.status(FORBIDDEN).json({ error: 'Refused: this server answers only its own page on this machine.' });
+}
+
 const app = express();
-app.use(express.json());
+app.use(onlyThisMachinesPage);
+app.use(express.json({ limit: REPOSITORY_PATHS_BODY_LIMIT }));
 
 // A failure answering a request the request can no longer be told of, as when the answer was half sent, is written
 // to stderr whole, so it is seen where the server runs.
@@ -73,8 +93,8 @@ function unanswered(route: string, failure: unknown): void {
 
 // The Stories nodes' own routes, so the explorer edits a story map node through its generated client.
 const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes];
-const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...[...sessionsRoutes, ...sessionRoutes].filter((route) => SESSION_ROUTES.includes(route.path))];
-const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
+const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));
@@ -91,6 +111,7 @@ app.post(`${API_ROOT}/explorer/choose-folder`, async (request, response) => {
 
 const explorerUi = process.env.EXPLORER_UI_URL || `http://localhost:${ports.app[0]}`;
 const port = Number(process.env.PORT || ports.web[0]);
+serveFiles(app, { projects, drawio: new DrawioViewer(repository, python), opener: explorerUi, pageFiles: new PageFiles(express.static) });
 
 app.get('/', (_request, response) => {
   response.redirect(302, explorerUi);

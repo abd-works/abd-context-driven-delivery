@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Held } from './held';
-import { LOADING_GRAPH } from '../graph/query-progress';
+import { LOADING_GRAPH } from '../../shared/graph/query-progress';
 import type { CddProgress } from '@cdd/cdd-shared';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures, graphs } from '../graph/graph-page';

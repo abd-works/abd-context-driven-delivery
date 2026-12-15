@@ -13,6 +13,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
 
 KNOWLEDGE_GRAPH = "knowledge-graph"
+# The panes whose UI the master app has, which are on until somebody turns one off.
+IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer"]
 
 
 def shown_on(project: Path) -> list[str]:
@@ -37,7 +39,7 @@ with description("the panes of a guidance page") as self:
 
     with context("that nobody has turned on or off"):
         with it("should have each pane on whose UI the master app has"):
-            expect(shown_on(self.repo)).to(equal([KNOWLEDGE_GRAPH]))
+            expect(shown_on(self.repo)).to(equal(IN_APP))
 
     with context("with the Knowledge Graph turned off"):
         with before.each:
@@ -47,23 +49,23 @@ with description("the panes of a guidance page") as self:
             expect(self.turned.is_on).to(be_false)
 
         with it("should keep it off for the next page opened"):
-            expect(shown_on(self.repo)).to(equal([]))
+            expect(shown_on(self.repo)).to(equal(IN_APP[1:]))
 
         with it("should keep it off in another worktree of the repository"):
             worktree = Path(SPEC_FOLDERS.made()).resolve() / "graph-fixes"
             self.git.add_worktree("graph-fixes", worktree)
-            expect(shown_on(worktree)).to(equal([]))
+            expect(shown_on(worktree)).to(equal(IN_APP[1:]))
             shutil.rmtree(worktree.parent, ignore_errors=True)
 
         with it("should leave another repository's panes as they were"):
             other = Path(SPEC_FOLDERS.made()).resolve()
             MockGit(other).make_clone()
-            expect(shown_on(other)).to(equal([KNOWLEDGE_GRAPH]))
+            expect(shown_on(other)).to(equal(IN_APP))
             shutil.rmtree(other, ignore_errors=True)
 
         with it("should show it again once it is turned on"):
             Pane.load(KNOWLEDGE_GRAPH, project=self.repo).turn_on(True)
-            expect(shown_on(self.repo)).to(equal([KNOWLEDGE_GRAPH]))
+            expect(shown_on(self.repo)).to(equal(IN_APP))
 
     with context("with a pane whose UI is not in the master app yet"):
         with before.each:

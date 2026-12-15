@@ -5,6 +5,8 @@ import type { ViteDevServer } from 'vite';
 import { defineConfig, type Plugin } from 'vitest/config';
 // The app's ports, written once for this config, the web server, and the Python that reports and starts the app.
 import ports from './ports.json';
+import { servedByWeb } from './server/served-by-web';
+import { isFromThisMachine } from './server/this-machine';
 
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -12,6 +14,7 @@ const resolved = (path: string): string => fileURLToPath(new URL(path, import.me
 // panes beside their own classes, so they take React and Monaco from here.
 const aliases = {
   '@cdd': resolved('../../../.claude/language-adapters/typescript'),
+  '@comment-box': resolved('../../../harness/chat/app/comment-box'),
   '@graph-app': resolved('./knowledge-graph'),
   '@panes-app': resolved('../../../harness/panes/app'),
   '@session-app': resolved('../../session/app'),
@@ -46,8 +49,22 @@ function ping(): Plugin {
   };
 }
 
+// The page reaches a server that changes this person's files and chats, so only this machine is answered.
+function onlyThisMachine(): Plugin {
+  return {
+    name: 'cdd-only-this-machine',
+    configureServer(server) {
+      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        if (isFromThisMachine(req)) return next();
+        res.statusCode = 403;
+        res.end('Refused: the guidance page answers only this machine.');
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), ping()],
+  plugins: [onlyThisMachine(), react(), ping()],
   resolve: { alias: aliases },
   test: {
     environment: 'jsdom',
@@ -57,8 +74,6 @@ export default defineConfig({
   server: {
     host: '::',
     port: ports.app[0],
-    proxy: {
-      '/api': `http://localhost:${ports.web[0]}`,
-    },
+    proxy: servedByWeb(ports.web[0]),
   },
 });

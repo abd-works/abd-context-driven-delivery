@@ -25,7 +25,8 @@ with description("Story: Show Guidance Panel Across The Top") as self:
         with before.all:
             # Given every pane is off, turned off on an earlier page
             earlier = self.stack.open()
-            earlier.get_by_label("Turn off Knowledge Graph").click()
+            for pane in ("Knowledge Graph", "File Explorer", "Content Viewer"):
+                earlier.get_by_label(f"Turn off {pane}").click()
             earlier.locator(".panes-none").wait_for()
             earlier.close()
             # When the Person opens the guidance page

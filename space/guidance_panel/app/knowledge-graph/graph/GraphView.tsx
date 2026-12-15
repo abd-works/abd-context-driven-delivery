@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { KindMark } from '../labels/kind-mark';
+import { KindMark } from '../../shared/labels/kind-mark';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
-import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
-import { NOT_CHECKED_YET, UNCHECKED, ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
+import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-trees';
+import { NOT_CHECKED_YET, UNCHECKED, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
-import { LoadProgressView } from './LoadProgressView';
+import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeGraphView, nodeDragging, type NodeEditing } from './node-graph-view';
 
 type GraphViewProps = {

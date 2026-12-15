@@ -8,8 +8,8 @@ import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DrawioViewer } from './drawio-viewer'
-import { DRAWIO_PORT } from './files/files-paths'
+import { DrawioViewer } from '../../../space/guidance_panel/app/server/drawio-viewer'
+import { DRAWIO_PORT } from '../../../space/guidance_panel/app/shared/files/files-paths'
 import { createFilesApp } from './files-server'
 
 const HOST = '127.0.0.1'
