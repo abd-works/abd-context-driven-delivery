@@ -749,6 +749,7 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 
 + ClassCard(body_lines: list[str], writes_constructor: bool = True)
 ------
++ description_length: int
 ----
 + read_into(oclass: OoadClass): None
 + lines_of(oclass: OoadClass, properties: list[Property] | None = None): list[str]
@@ -756,6 +757,14 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 + operation_lines(oclass): list[str]
 + property_in(line): Property | None
 + operation_in(line): Operation | None
+
+## ClassCardLines : HeadingNodeLines
+
+The lines a class card is written on in a model document: its heading and the lines under it, as HeadingNodeLines takes them, whose description is the whole part of the card its read takes as the class's description (ClassCard.description_length), paragraphs and `- ` bullets with the lines under them. MarkdownOoadClass makes its heading lines with it (heading_lines_class), so ooad-class.edit_description writes over every line a read gives the description from.
+
+------
+----
++ described(description: str): None
 
 ## SketchFence (markdown/class_card.py)
 

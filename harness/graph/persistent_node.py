@@ -860,6 +860,9 @@ class PersistentNode(ModelNode):
 
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
     description_fact = ""
+    # The lines a markdown file heads one node of its kind on; a kind whose description a read takes otherwise than as
+    # the paragraphs under its heading, such as a class card's, says how.
+    heading_lines_class: type[HeadingNodeLines] = HeadingNodeLines
 
     def _own_heading_lines(self, edit: str) -> HeadingNodeLines:
         """Its heading and the lines under it in the markdown file its tools named it by: the file it was read from, or
@@ -873,7 +876,7 @@ class PersistentNode(ModelNode):
             raise OwnLinesNotWritten(self, edit)
         if not self._has_lines(place):
             raise OwnLinesNotWritten(self, edit, 0)
-        lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
+        lines = self.heading_lines_class(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
             raise OwnLinesNotWritten(self, edit)
         return lines

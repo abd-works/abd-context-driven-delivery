@@ -13,7 +13,7 @@ import json
 import time
 
 from expects import contain, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -209,6 +209,13 @@ with description("a class with a card, while a spec beside its code has a privat
 # the card's whole paragraph over the docstring of Ticket in space/kanban/ticket.py. The card's description and the
 # code's docstring are two texts, each written for its own reader.
 _DOCUMENTED_CODE = {_CODE: 'class Queue:\n    """Hold the cards a chat queued."""\n\n    def show(self) -> "Queue":\n        return self\n'}
+# Card 0b5d20ce528c: a card may write its description as `- ` bullets, each with its `  - ->` calls under it, as
+# harness/files_app/.context/files-app-model.md does; the card's read takes them all as the description, so an edit of
+# the description writes over them all.
+_BULLETED_MODEL = {_MODEL: (
+    "# tools\n\n## Queue\n\n- The work a chat has queued.\n- `show()` shows it to the person.\n  - -> Chat.show\n\n------\n----\n+ show(): Queue\n\n"
+    "## GivenAnswer\n\n- An answer waiting to be sent.\n- **Invariant:** sent once.\n  - -> Chat.send\n"
+)}
 
 
 with description("a class's description, written on its card and as its code's docstring, with both active"):
@@ -242,6 +249,18 @@ with description("a class's description, written on its card and as its code's d
 
         with it("should leave the card's description as it was"):
             expect(self.project.text(_MODEL)).to(contain("## Queue\n\nThe work a chat has queued.\n"))
+
+    with context("that is written as bullets on the card"):
+        with before.all:
+            self.project = _ToolsProject(files=_BULLETED_MODEL)
+            self.project.call("ooad-class.edit_description", file=_MODEL, read_path=_QUEUE, description="Every card a chat queued, in order.")
+            self.project.call("ooad-class.edit_description", file=_MODEL, read_path=_GIVEN_ANSWER, description="An answer to send.")
+
+        with it("should write the description in place of every bullet, the card's members as they were"):
+            expect(self.project.text(_MODEL)).to(contain("## Queue\n\nEvery card a chat queued, in order.\n\n------\n----\n+ show(): Queue\n\n## GivenAnswer\n"))
+
+        with it("should write the description in place of every bullet of a card that writes nothing else"):
+            expect(self.project.text(_MODEL)).to(equal("# tools\n\n## Queue\n\nEvery card a chat queued, in order.\n\n------\n----\n+ show(): Queue\n\n## GivenAnswer\n\nAn answer to send.\n"))
 
 
 with description("a class added just after a class card of a module's model markdown"):

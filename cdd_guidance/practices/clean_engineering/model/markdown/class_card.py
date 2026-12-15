@@ -31,6 +31,7 @@ from cdd_guidance.practices.clean_engineering.model.field_types import Relations
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code import parse_arrow_line
+from harness.graph.heading_node_lines import HeadingNodeLines, without_blank_end
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -123,6 +124,22 @@ class ClassCard:
         self._divides_no_operations = divides_no_operations
 
     ## reading
+
+    @property
+    def description_length(self) -> int:
+        """How many of the card's first lines its description is written on, as ``read_into`` reads its intent: every
+        line, paragraphs and `- ` bullets with the lines under them, up to the first that writes anything else, a
+        member's signature, a note, a ``------`` or ``----``, the **Invariants** list or a dependency; the blank lines
+        before that line counted, so what follows starts on it."""
+        for index, line in enumerate(self._lines):
+            if self._ends_description(line.strip()):
+                return index
+        return len(self._lines)
+
+    def _ends_description(self, stripped: str) -> bool:
+        """Whether a card's line, stripped, writes something other than its description."""
+        return bool(_SIGNATURE.match(stripped) or stripped.startswith(NOTE) or re.fullmatch(r"-{4,}", stripped)
+                    or stripped.lower().startswith(INVARIANTS_LIST.lower()) or Relationship.read_line(stripped))
 
     def read_into(self, oclass: OoadClass) -> None:
         """Read the card onto oclass: its intent, its constructor, its properties and operations, the dependencies it
@@ -301,6 +318,22 @@ class ClassCard:
         private ones."""
         return [operation for operation in oclass.operations
                 if not (_builds(oclass, operation) or (is_interface_name(oclass.name) and operation.name.startswith("_")))]
+
+
+class ClassCardLines(HeadingNodeLines):
+    """The lines a class card is written on in a model document: its heading and the lines under it, as
+    *HeadingNodeLines* takes them, whose description is the whole part of the card its read takes as the class's
+    description (``ClassCard.description_length``), paragraphs and `- ` bullets with the lines under them, so an edit
+    of the description writes over every line a read gives it from, never only the paragraphs before the first bullet."""
+
+    def described(self, description: str) -> None:
+        """Write description in place of the card's description, every line after it as it was, such as the card's
+        members; no paragraph for an empty description."""
+        heading, *under = self.text
+        rest = under[ClassCard(under).description_length:]
+        paragraph = ["", *description.strip().splitlines()] if description.strip() else []
+        ending = [""] * (len(under) - len(without_blank_end(under)))
+        self.write_over([heading, *paragraph, *(["", *rest] if rest else ending)])
 
 
 def _operation_lines(operation: Operation) -> List[str]:

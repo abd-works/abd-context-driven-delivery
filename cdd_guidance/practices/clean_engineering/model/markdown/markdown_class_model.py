@@ -47,7 +47,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, member_declared
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, ClassCardLines, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
@@ -131,8 +131,9 @@ class ClassHeading:
 
 class MarkdownOoadClass(OoadClass):
 
-    # Its own lines in a class model document are its card.
+    # Its own lines in a class model document are its card, whose description is every line its read takes as one.
     span_is_card = True
+    heading_lines_class = ClassCardLines
     graph_facts = (*OoadClass.graph_facts, "members_above_divider")
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
