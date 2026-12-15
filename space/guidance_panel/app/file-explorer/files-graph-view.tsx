@@ -2,7 +2,6 @@ import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
-import { ConnectorFilterView } from '../shared/filter/connector-filter-view'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
@@ -169,13 +168,13 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
 }
 
 
-// The graph view's connectors, behind one Filters button, with Fix all beside it for every broken rule the view shows.
-function GraphFilterView({ page }: { page: FilesPage }) {
+// Fix all above the trees, for every broken rule the graph view shows.
+function GraphFixAllView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
+  if (!graph.trees?.length) return null
   return (
     <div className="graph-filter-bar">
-      {graph.trees?.length ? <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat that opened the page" testId="graph-fix-all" fix={() => page.graph.fix()} /> : null}
-      <ConnectorFilterView storedAs="cdd-files-graph-filters-shown" offered={graph.offeredConnectors} chosen={graph.connectors} onChoose={connectors => page.graph.chooseConnectors(connectors)} />
+      <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat that opened the page" testId="graph-fix-all" fix={() => page.graph.fix()} />
     </div>
   )
 }
@@ -200,13 +199,13 @@ function GraphProblemView({ page, problem }: { page: FilesPage; problem: string 
   )
 }
 
-// The file bar's graph view: its connectors, closed until a person opens them, then the practice trees of the session's
-// graph holding only the nodes of the files the bar lists that the filter keeps, each collapsed until a person opens it.
+// The file bar's graph view: Fix all, then the practice trees of the session's graph holding only the nodes of the files
+// the bar lists, each collapsed until a person opens it.
 export function FilesGraphView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
   return (
     <>
-      <GraphFilterView page={page} />
+      <GraphFixAllView page={page} />
       <GraphTreesView page={page} graph={graph} />
     </>
   )

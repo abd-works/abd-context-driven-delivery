@@ -103,8 +103,8 @@ export function FileSourceView({
   const [chosenRule, setChosenRule] = useState('')
   const [wrap, toggleWrap] = useWrap(fail)
   const source = useMemo(() => sourceOf(file, members), [file, members])
-  // The file's callouts as the session answered them for the file view's filters; the page reads the file again when a
-  // practice, a format or a connector changes.
+  // The file's callouts as the session answered them for its guidance selection; the page reads the file again when the
+  // selection changes.
   const callouts = useMemo(() => calloutsOf(file), [file])
   const rules = useMemo(() => rulesOf(file), [file])
   const unfolded = useMemo(() => unfoldedAround(file, openAround), [file, openAround])

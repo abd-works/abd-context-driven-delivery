@@ -1,8 +1,0 @@
-/* The Filters button of a graph view and the connectors behind it. */
-.connector-filter { font-size: var(--text-sm); }
-.connector-filter button { border: none; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
-.connector-filter button:hover, .connector-filter-toggle[aria-expanded='true'] { color: var(--text); }
-.connector-filter .connector-filter-toggle { display: inline-flex; align-items: center; gap: var(--space-2xs); padding: var(--space-2xs) 0; font-weight: 500; }
-.connector-filter-toggle > span { width: var(--space-md); font-size: var(--text-xs); text-align: center; }
-.connector-filter-list { display: grid; grid-template-columns: 1fr auto auto; max-width: 22rem; padding-bottom: var(--space-xs); color: var(--muted); font-size: var(--text-xs); }
-.connector-filter-list select { grid-column: 1 / -1; min-height: 5rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--text-xs); }

@@ -3,7 +3,6 @@ import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
 import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
-import { connectorFilter } from '../filter/connector-filter'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
@@ -32,14 +31,10 @@ export function treesAnswered(answer: unknown): { trees: ExplorerEntryData[]; re
   return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause: typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '' }
 }
 
-// The connectors graph_filter_choices offers: none answered offers none, and anything without its list of them is that
-// tool's failure, so the filter never draws a list it was not given.
-export function connectorsAnswered(answer: unknown): string[] {
-  if (answer === null || answer === undefined) return []
-  const { relationships } = (typeof answer === 'object' ? answer : {}) as { relationships?: unknown }
-  if (Array.isArray(relationships)) return relationships as string[]
-  throw new Error(`session.graph_filter_choices answered no connectors: ${saidBy(answer)}`)
-}
+// The node filter the graph view reads the session's graph with: none of its own, since the files listed and the
+// session's guidance selection decide what it holds (the person, 2026-12-15: "you can kill this we dont need connectors
+// any more").
+const NO_NODE_FILTER: Record<string, unknown> = {}
 
 // The lines a section fold-out names, in the file it names, as a range of that file.
 const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' }) as RangeData
@@ -56,8 +51,7 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
 // it is filtered as the file list is, read again whenever the bar lists other files, showing the cdd server's progress
-// while it reads. The connectors chosen in it narrow the
-// nodes of the files listed and never widen the list, and a change of either reads the graph again with both. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
+// while it reads. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat that opened the page. Everything it shows is the session's answer, held in the store.
 export class FilesGraph {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
@@ -81,15 +75,9 @@ export class FilesGraph {
     return this.fileBar.entries.filter(entry => entry.exists).map(entry => entry.path)
   }
 
-  // The node filter as the session's graph takes it, for the connectors the person chose.
-  private get nodeFilter(): Record<string, unknown> {
-    return connectorFilter(this.store.state.graph.connectors)
-  }
-
-  // What the graph is read for: the files listed, the node filter, the session's areas and patterns, so a change of any reads it
-  // again.
+  // What the graph is read for: the files listed, the session's areas and patterns, so a change of any reads it again.
   private get readKey(): string {
-    return `${this.paths.join('\n')}\n${JSON.stringify(this.nodeFilter)}\n${this.areaChanges}\n${this.patterns}`
+    return `${this.paths.join('\n')}\n${this.areaChanges}\n${this.patterns}`
   }
 
   // The page changed the session's areas: the trees are read again at once while the bar shows them, else when it next does.
@@ -109,7 +97,7 @@ export class FilesGraph {
     return this.store.subscribe(readWhenStale)
   }
 
-  // Reads the trees, then the connectors the filter offers, following the cdd server's progress until the trees arrive.
+  // Reads the trees, following the cdd server's progress until they arrive.
   // A read that fails, or answers anything other than what the tool returns, is shown and told; trees that arrived stay.
   async read(): Promise<void> {
     const paths = this.paths
@@ -117,26 +105,13 @@ export class FilesGraph {
     this.store.change(({ graph }) => ({ graph: { ...graph, readFor, isReading: true, log: [], problem: '' } }))
     void this.followProgress(readFor)
     try {
-      const { trees, rebuiltBecause } = treesAnswered(await this.session.graphTrees(paths, this.nodeFilter))
+      const { trees, rebuiltBecause } = treesAnswered(await this.session.graphTrees(paths, NO_NODE_FILTER))
       this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, trees, branches: {}, isReading: false } } : {}))
       if (rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${rebuiltBecause}`)
       await this.readOpenBranches(readFor)
     } catch (failure) {
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: [], isReading: false, problem: `The graph did not read: ${reasonOf(failure)}` } }))
       this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
-      return
-    }
-    await this.readConnectors(readFor)
-  }
-
-  // The connectors the filter offers for the graph read. A read that fails offers none, and is told to the page.
-  private async readConnectors(readFor: string): Promise<void> {
-    try {
-      const offeredConnectors = connectorsAnswered(await this.session.graphFilterChoices([], []))
-      this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, offeredConnectors } } : {}))
-    } catch (failure) {
-      this.store.change(({ graph }) => ({ graph: { ...graph, offeredConnectors: [] } }))
-      this.notices.fail(`The Files app did not read the graph's connectors: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_filter_choices', { kind: 'graph_view' })
     }
   }
 
@@ -150,11 +125,6 @@ export class FilesGraph {
       if (newest && isUnderWay()) this.store.change(({ graph }) => (graph.log.at(-1) === newest ? {} : { graph: { ...graph, log: [...graph.log, newest] } }))
       await pause(PROGRESS_EVERY)
     }
-  }
-
-  // Narrows the graph's nodes to those the connectors join; the graph is read again with them.
-  chooseConnectors(connectors: string[]): void {
-    this.store.change(({ graph }) => ({ graph: { ...graph, connectors } }))
   }
 
   // The patterns laid over the session's graph changed: the trees are read again at once while the bar shows them, else
@@ -205,12 +175,11 @@ export class FilesGraph {
     return this.nodes().markedHere.includes(entry.node.node_id)
   }
 
-  // Reads each node the person has open again, for the files and node filter the trees were just read for: a branch
+  // Reads each node the person has open again, for the files the trees were just read for: a branch
   // read for the old list holds the old list's nodes, so an open node would go on showing them.
   private async readOpenBranches(readFor: string): Promise<void> {
     const paths = this.paths
-    const filter = this.nodeFilter
-    const read = await Promise.all(this.store.state.graph.openNodes.map(async nodeId => [nodeId, await this.session.graphBranch(nodeId, paths, filter)] as const))
+    const read = await Promise.all(this.store.state.graph.openNodes.map(async nodeId => [nodeId, await this.session.graphBranch(nodeId, paths, NO_NODE_FILTER)] as const))
     const branches = Object.fromEntries(read.filter((each): each is readonly [string, ExplorerEntryData] => each[1] !== null))
     this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, branches: { ...graph.branches, ...branches } } } : {}))
   }
@@ -221,7 +190,7 @@ export class FilesGraph {
     this.store.change(({ graph }) => ({ graph: { ...graph, openNodes: isOpen ? graph.openNodes.filter(id => id !== entry.node.node_id) : [...graph.openNodes, entry.node.node_id] } }))
     if (isOpen || !entry.children_left_out || this.store.state.graph.branches[entry.node.node_id]) return
     try {
-      const branch = await this.session.graphBranch(entry.node.node_id, this.paths, this.nodeFilter)
+      const branch = await this.session.graphBranch(entry.node.node_id, this.paths, NO_NODE_FILTER)
       if (branch) this.store.change(({ graph }) => ({ graph: { ...graph, branches: { ...graph.branches, [entry.node.node_id]: branch } } }))
     } catch (failure) {
       this.notices.fail(`The Files app did not open ${entry.node.name} in the graph: ${reasonOf(failure)}`, 'Opening a node in the graph view, calling session.graph_branch', { kind: 'graph_view' })
@@ -250,7 +219,7 @@ export class FilesGraph {
       return NOT_SENT
     }
     try {
-      const prompt = await this.session.graphFixPrompt(this.paths, this.nodeFilter, rule, nodeId)
+      const prompt = await this.session.graphFixPrompt(this.paths, NO_NODE_FILTER, rule, nodeId)
       if (!prompt) {
         this.notices.fail(rule ? `The graph view no longer shows ${rule} broken there: read the files again if it should be.` : 'The graph view shows no broken rule to fix.', context)
         return NOT_SENT

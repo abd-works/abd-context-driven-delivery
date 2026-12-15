@@ -90,8 +90,6 @@ class FakeFilesServer implements CddApi {
   // run the call answers: a failure's text, an error, or nothing, rather than what the tool returns.
   treesAnswer: unknown = undefined
   membersAnswer: unknown = undefined
-  choicesAnswer: unknown = undefined
-  isChoicesAnswered = false
   // Why graph_trees says the session's graph was read whole again before it kept the trees; empty when it was not.
   rebuiltBecause = ''
   // What graph_fix_prompt answers: the fix Python writes, or none when the view no longer shows the rule broken.
@@ -143,9 +141,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
     if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
-    if (path.endsWith('/graph-filter-choices') && this.isChoicesAnswered) return this.choicesAnswer as Result
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
-    if (path.endsWith('/graph-filter-choices')) return { node_types: [], offered_node_types: ['OoadClass', 'Operation'], relationships: ['owns', 'invokes'], rules: [] } as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path === '/graph/source') await this.heldSources.get(String(body.node_id))
     if (path === '/graph/source') return this.source(this.node(String(body.node_id))) as Result
@@ -376,43 +372,8 @@ describe('Filter Graph Like The File List', () => {
   })
 })
 
-describe('Filter Graph By Connector', () => {
+describe('Read The Graph Again For Its Patterns', () => {
   describe("with checkout-flow's graph shown", () => {
-    async function narrowedToInvokes() {
-      const shown = await showingGraph()
-      shown.page.graph.chooseConnectors(['invokes'])
-      await settled()
-      return shown
-    }
-
-    it('should offer the connectors the graph holds once it is read', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      expect(page.state.graph.offeredConnectors).toContain('invokes')
-    })
-
-    it('should read the graph again for the files listed, narrowed to the connectors chosen', async () => {
-      const { server, stop } = await narrowedToInvokes()
-      stop()
-      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE, BOARD_CODE], node_filter: { relationships: ['invokes'] } })
-    })
-
-    it('should open a node with the same connectors', async () => {
-      const { page, server, stop } = await narrowedToInvokes()
-      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-      await page.graph.toggle(entryNamed(page, 'Ticket'))
-      stop()
-      expect(server.posted('/graph-branch').at(-1)?.body.node_filter).toEqual({ relationships: ['invokes'] })
-    })
-
-    it('should keep the connectors when the file list changes to the changed files', async () => {
-      const { page, server, stop } = await narrowedToInvokes()
-      page.showScope('session')
-      await settled()
-      stop()
-      expect(server.posted('/graph-trees').at(-1)?.body).toEqual({ paths: [STORY_MAP, TICKET_CODE], node_filter: { relationships: ['invokes'] } })
-    })
-
     it('should read the graph again once another pattern is laid over it', async () => {
       const { page, server, stop } = await showingGraph()
       const before = server.posted('/graph-trees').length
@@ -436,64 +397,6 @@ describe('Read Open Nodes Again For A Switched Scope', () => {
       stop()
       const readForChanged = server.posted('/graph-branch').filter(post => (post.body.paths as string[]).join() === [STORY_MAP, TICKET_CODE].join())
       expect(readForChanged.map(post => post.body.node_id)).toContain(ticket)
-    })
-  })
-})
-
-describe('Collapse The Graph Node Filter', () => {
-  beforeEach(() => window.localStorage.clear())
-
-  const shownView = (page: FilesPage) => render(createElement(FilesGraphView, { page }))
-  const filtersToggle = (view: ReturnType<typeof render>) => view.getByRole('button', { name: 'Filters' })
-  const nodeFilterShown = (view: ReturnType<typeof render>) => view.queryByRole('group', { name: 'Connectors' }) !== null
-
-  describe('with the Person never having opened the filters in this browser', () => {
-    it('should show one closed Filters toggle above the trees', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      const view = shownView(page)
-      expect(filtersToggle(view).getAttribute('aria-expanded')).toBe('false')
-      view.unmount()
-    })
-
-    it('should not show the connectors', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      const view = shownView(page)
-      expect(nodeFilterShown(view)).toBe(false)
-      view.unmount()
-    })
-  })
-
-  describe('with the Person pressing Filters', () => {
-    it('should show the node filter above the trees', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      const view = shownView(page)
-      fireEvent.click(filtersToggle(view))
-      expect(nodeFilterShown(view)).toBe(true)
-      view.unmount()
-    })
-
-    it('should open the next graph view in this browser with the node filter shown', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      const first = shownView(page)
-      fireEvent.click(filtersToggle(first))
-      first.unmount()
-      const next = shownView(page)
-      expect(nodeFilterShown(next)).toBe(true)
-      next.unmount()
-    })
-
-    it('should close the node filter again once the Person presses Filters a second time', async () => {
-      const { page, stop } = await showingGraph()
-      stop()
-      const view = shownView(page)
-      fireEvent.click(filtersToggle(view))
-      fireEvent.click(filtersToggle(view))
-      expect(nodeFilterShown(view)).toBe(false)
-      view.unmount()
     })
   })
 })
@@ -834,42 +737,6 @@ describe('Show A Graph Read That Failed', () => {
     })
   })
 
-  for (const [said, answer] of [
-    ["a failure's text", "ToolNotEnrolled: session.graph_filter_choices"],
-    ['an error', { error: 'ToolNotEnrolled: session.graph_filter_choices' }],
-    ['nothing', undefined],
-    ['choices without connectors', { node_types: [], offered_node_types: [], rules: [] }],
-  ] as const) {
-    describe(`with session.graph_filter_choices answering ${said}`, () => {
-      async function shownWithChoices() {
-        const server = new FakeFilesServer()
-        server.isChoicesAnswered = true
-        server.choicesAnswer = answer
-        return showingGraph(server)
-      }
-
-      it('should draw the graph view with its node filter offering nothing', async () => {
-        const { page, stop } = await shownWithChoices()
-        stop()
-        expect(drawn(page)).not.toThrow()
-        expect(page.state.graph.offeredConnectors).toEqual([])
-      })
-
-      it('should keep the trees it read', async () => {
-        const { page, stop } = await shownWithChoices()
-        stop()
-        expect(treeNames(page)).toEqual(['Stories', 'Clean Engineering'])
-      })
-
-      if (answer !== undefined) {
-        it('should tell the failure, naming session.graph_filter_choices', async () => {
-          const { page, stop } = await shownWithChoices()
-          stop()
-          expect(page.state.toasts.some(toast => toast.includes('session.graph_filter_choices'))).toBe(true)
-        })
-      }
-    })
-  }
 })
 
 describe("Open A Relationship's Member In Its Own File", () => {

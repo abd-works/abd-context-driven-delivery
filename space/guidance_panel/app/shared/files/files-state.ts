@@ -25,12 +25,9 @@ export type LinkedFileState = { path: string; anchor: string; lines: { start: nu
 // The graph view of the file bar: the practice trees of the session's graph holding only the nodes of the files the bar
 // lists, read for those files (readFor names them), the branches a person opened and the entries read below them, the
 // lines asked for in the whole files open (selected), the cdd server's progress reports while a read is under way, and whether it failed.
-// The connectors a person chose, of those the graph offers, narrow the nodes of the files listed.
 export type FilesGraphState = {
   trees: ExplorerEntryData[] | null
   readFor: string
-  connectors: string[]
-  offeredConnectors: string[]
   branches: Record<string, ExplorerEntryData>
   openNodes: string[]
   selected: SelectedNode[]
@@ -39,7 +36,7 @@ export type FilesGraphState = {
   problem: string
 }
 
-export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', connectors: [], offeredConnectors: [], branches: {}, openNodes: [], selected: [], log: [], isReading: false, problem: '' }
+export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', branches: {}, openNodes: [], selected: [], log: [], isReading: false, problem: '' }
 
 // Which files the page lists: every file in the session's folders, every file the selection lists, or the session's own work.
 export type FilesScope = 'everything' | 'all' | 'session'
