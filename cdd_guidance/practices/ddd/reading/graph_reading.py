@@ -32,6 +32,7 @@ from harness.markdown.format import Format
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
+from harness.graph.rendered_over import RenderedOver
 from harness.graph.kept_scans import KeptScans
 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDELITY, MODEL_FIDELITY
@@ -532,6 +533,27 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         files += [document.relative for document in self.domain_documents.held]
         documents = [document for file in dict.fromkeys(files) if file and (document := self.domain_documents.of(file)) is not None]
         return [document.relative for document in documents if all(path in _written_sections(document) for path in paths)]
+
+    def documents_take(self, node: Node, files: list[str], edit: "Callable[[DescribedSections], None]") -> bool:
+        """Whether each of files, documents that head node (``documents_heading``), takes edit as ``document_edited``
+        writes it: the edit made on a copy of each document's map, and each line it changes found where the render
+        places it, writing no line, so an edit of several documents is checked in every one before any is written. An
+        edit a document refuses raises its refusal here, before any line is written."""
+        for file in files:
+            lines, before, edited = self._document_edit(node, file, edit)
+            if not _written_over(before, lines.text, edited.lines):
+                return False
+        return True
+
+    def _document_edit(self, node: Node, file: str, edit: "Callable[[DescribedSections], None]") -> "tuple[NodeLines, list[str], DescribedSections]":
+        """edit made on the map DDD's markdown format reads from file, with nothing written: the document's lines, the
+        map's render before the edit, and the map edited."""
+        texts = self.graph.file_texts
+        lines = NodeLines(node, texts, Location(file, 1, max(1, len(texts.of(self.root / file)))))
+        edited = DescribedSections(file, "\n".join(lines.text))
+        before = edited.lines
+        edit(edited)
+        return lines, before, edited
 
 
 class _DomainClasses:
@@ -1834,3 +1856,15 @@ class _DocumentClasses:
             return []
         line = self._document.line_anchored(link.group("anchor"))
         return [block for block in self._blocks if line is not None and any((place.file, place.line) == (self._relative, line) for place in block.places.values())]
+
+
+def _written_over(before: list[str], held: list[str], after: list[str]) -> bool:
+    """Whether after, a document rendered once edited, is written over held, the document as its file holds it, which
+    rendered as before, the way *NodeLines* ``rendered_over`` writes it: one stretch of lines moved, then each other line
+    changed found where the render places it; nothing is written."""
+    rendered = RenderedOver(before, held)
+    moved = rendered.moved(after)
+    if moved is None:
+        return rendered.changes(after) is not None
+    before = rendered.moved_before(moved)
+    return before == after or RenderedOver(before, RenderedOver(held, held).moved_before(moved)).changes(after) is not None

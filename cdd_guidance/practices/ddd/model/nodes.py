@@ -347,13 +347,20 @@ class SectionNode(DomainNode):
     def rename(self, name: str) -> SectionNode:
         """Rename this context or aggregate as any node is renamed (``PersistentNode.rename``), then in each other
         document that still heads it by its old name, such as the bounded-context map beside the domain model, which a
-        read joins to the same node; answer it. A document whose changed line cannot be found refuses the rename
-        (*OwnLinesNotWritten*)."""
+        read joins to the same node; answer it. A document whose changed line cannot be found refuses the rename before
+        any document or the graph is changed (*OwnLinesNotWritten*)."""
         node = self._graph_node
         reading, path = node.practice.reading, node.path
+
+        def edit(sections: DescribedSections) -> None:
+            sections.headed_at(path).name = name
+
+        others = [file for file in reading.documents_heading(node, [path]) if file != Path(self.change_file).as_posix()]
+        if not reading.documents_take(node, others, edit):
+            raise OwnLinesNotWritten(self, "rename")
         renamed = PersistentNode.rename(self, name)
-        for file in reading.documents_heading(node, [path]):
-            if not reading.document_edited(node, file, lambda sections: setattr(sections.headed_at(path), "name", name)):
+        for file in others:
+            if not reading.document_edited(node, file, edit):
                 raise OwnLinesNotWritten(self, "rename")
         return renamed
 
@@ -373,7 +380,8 @@ class Aggregate(SectionNode, Module):
         """Move this aggregate to just before other under the same parent, with every node headed under it, in each
         document that heads them both, such as the domain model and the bounded-context map, and answer it; one no
         document heads moves as any node does (``PersistentNode.moved_before``). Other under another parent, or headed
-        under another context in one of the documents, is refused (*OwnLinesNotWritten*)."""
+        under another section in one of the documents, is refused before any document or the graph is changed
+        (*OwnLinesNotWritten*): every document is checked to take the move before any is written (``documents_take``)."""
         node, before = self._graph_node, other._graph_node
         reading = node.practice.reading
         files = reading.documents_heading(node, [node.path, before.path])
@@ -393,6 +401,8 @@ class Aggregate(SectionNode, Module):
         def taken() -> None:
             MovedInGraph(reading.in_graph, node.source.file).made(node.path, before.path)
 
+        if not reading.documents_take(node, files, edit):
+            raise OwnLinesNotWritten(self, "move_before")
         for at, file in enumerate(files):
             if not reading.document_edited(node, file, edit, taken if at == 0 else None):
                 raise OwnLinesNotWritten(self, "move_before")
