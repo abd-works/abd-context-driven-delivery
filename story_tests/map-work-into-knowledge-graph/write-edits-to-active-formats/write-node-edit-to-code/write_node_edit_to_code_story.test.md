@@ -159,8 +159,8 @@ node.persist(change)
   -> log.passed("python", change.position)
 ```
 
-*Then* `ordering/order/order.py` declares the {node} under the decorators `{decorators}`, every other line as it was, as the python format's adapter renders the edited class  
-  *And* `.context/domain-model.md` writes `{heading}` as the {node}'s card heading  
+*Then* `ordering/order/order.py` declares the {node} under {decorators}, every other line as it was, as the python format's adapter renders the edited class  
+  *And* `.context/domain-model.md` writes the {node}'s card with {heading}  
   *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++  
   *And* the knowledge graph holds the class, and the building block it is, as a fresh read of `ordering/order/order.py` does
 
@@ -168,9 +168,9 @@ node.persist(change)
 
 | edit | node | named | was | decorators | heading |
 |------|------|-------|-----|------------|---------|
-| makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
-| makes a domain service of | repository *OrderRepository* | `.context/domain-model.md` | `@repository` | `@domain_service` | `#### OrderRepository <<Domain Service>>` |
-| makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
+| makes an entity of | value object *OrderLine* | .context/domain-model.md | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+| makes a domain service of | repository *OrderRepository* | .context/domain-model.md | `@repository` | the decorator `@domain_service` | `#### OrderRepository <<Domain Service>>` as its heading |
+| makes an entity of | value object *OrderLine* | ordering/order/order.py | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
 
 #### Scenario Outline: A tactical building block code declares is edited by rendering its declaration through the code format's adapter
 

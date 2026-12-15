@@ -377,7 +377,7 @@ with story("Write Node Edit To Code"):
         with and_("the domain model's section names the new name"):
             expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([("### Order", "### Purchase")]))
 
-    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | .context/domain-model.md | @value_object | @entity | #### OrderLine <<Entity>>"):
+    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | .context/domain-model.md | @value_object | the decorator @entity, its identity orderLineId: OrderLineId first among its properties | #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
             self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
         with and_("ordering/order/order.py declares the value object OrderLine under the decorators @value_object, and .context/domain-model.md holds its card"):
@@ -386,17 +386,18 @@ with story("Write Node Edit To Code"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.rendered -> DomainClass.span_read / PythonClass.span_read
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=['Entity'])
-        with then("ordering/order/order.py declares the value object OrderLine under the decorators @entity, every other line as it was, as the python format's adapter renders the edited class"):
+        with then("ordering/order/order.py declares the value object OrderLine under the decorator @entity, its identity orderLineId: OrderLineId first among its properties, every other line as it was, as the python format's adapter renders the edited class"):
             code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
-            expect(code).to(equal(AGGREGATE_CODE_TEXT.replace('@value_object\nclass OrderLine:', '@entity\nclass OrderLine:')))
-        with and_(".context/domain-model.md writes #### OrderLine <<Entity>> as the value object OrderLine's card heading"):
-            expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([('#### OrderLine <<Value Object>>', '#### OrderLine <<Entity>>')]))
+            expect(code).to(equal(AGGREGATE_CODE_TEXT.replace('@value_object\nclass OrderLine:', '@entity\nclass OrderLine:').replace('    title: Title\n', '    orderLineId: OrderLineId\n    title: Title\n')))
+        with and_(".context/domain-model.md writes the value object OrderLine's card with #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
+            card = (self.project.root / DOMAIN_MODEL).read_text(encoding="utf-8")
+            expect(card).to(equal(DOMAIN_MODEL_TEXT.replace('#### OrderLine <<Value Object>>\n', '#### OrderLine <<Entity>>\n').replace('+ title: Title\n', '+ orderLineId: OrderLineId\n+ title: Title\n')))
         with and_("the python format has passed the edit in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
         with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
             expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
 
-    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes a domain service of | repository OrderRepository | .context/domain-model.md | @repository | @domain_service | #### OrderRepository <<Domain Service>>"):
+    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes a domain service of | repository OrderRepository | .context/domain-model.md | @repository | the decorator @domain_service | #### OrderRepository <<Domain Service>> as its heading"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
             self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
         with and_("ordering/order/order.py declares the repository OrderRepository under the decorators @repository, and .context/domain-model.md holds its card"):
@@ -405,17 +406,17 @@ with story("Write Node Edit To Code"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.rendered -> DomainClass.span_read / PythonClass.span_read
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", stereotypes=['Domain Service'])
-        with then("ordering/order/order.py declares the repository OrderRepository under the decorators @domain_service, every other line as it was, as the python format's adapter renders the edited class"):
+        with then("ordering/order/order.py declares the repository OrderRepository under the decorator @domain_service, every other line as it was, as the python format's adapter renders the edited class"):
             code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
             expect(code).to(equal(AGGREGATE_CODE_TEXT.replace('@repository\nclass OrderRepository:', '@domain_service\nclass OrderRepository:')))
-        with and_(".context/domain-model.md writes #### OrderRepository <<Domain Service>> as the repository OrderRepository's card heading"):
+        with and_(".context/domain-model.md writes the repository OrderRepository's card with #### OrderRepository <<Domain Service>> as its heading"):
             expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([('#### OrderRepository <<Repository>>', '#### OrderRepository <<Domain Service>>')]))
         with and_("the python format has passed the edit in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
         with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
             expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
 
-    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | ordering/order/order.py | @value_object | @entity | #### OrderLine <<Entity>>"):
+    with scenario("A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter | makes an entity of | value object OrderLine | ordering/order/order.py | @value_object | the decorator @entity, its identity orderLineId: OrderLineId first among its properties | #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
         with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
             self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
         with and_("ordering/order/order.py declares the value object OrderLine under the decorators @value_object, and .context/domain-model.md holds its card"):
@@ -424,11 +425,12 @@ with story("Write Node Edit To Code"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.rendered -> DomainClass.span_read / PythonClass.span_read
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("domain-class.set_stereotypes", file=AGGREGATE_CODE, read_path="ordering/order/order-line", stereotypes=['Entity'])
-        with then("ordering/order/order.py declares the value object OrderLine under the decorators @entity, every other line as it was, as the python format's adapter renders the edited class"):
+        with then("ordering/order/order.py declares the value object OrderLine under the decorator @entity, its identity orderLineId: OrderLineId first among its properties, every other line as it was, as the python format's adapter renders the edited class"):
             code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
-            expect(code).to(equal(AGGREGATE_CODE_TEXT.replace('@value_object\nclass OrderLine:', '@entity\nclass OrderLine:')))
-        with and_(".context/domain-model.md writes #### OrderLine <<Entity>> as the value object OrderLine's card heading"):
-            expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([('#### OrderLine <<Value Object>>', '#### OrderLine <<Entity>>')]))
+            expect(code).to(equal(AGGREGATE_CODE_TEXT.replace('@value_object\nclass OrderLine:', '@entity\nclass OrderLine:').replace('    title: Title\n', '    orderLineId: OrderLineId\n    title: Title\n')))
+        with and_(".context/domain-model.md writes the value object OrderLine's card with #### OrderLine <<Entity>> as its heading and + orderLineId: OrderLineId as its first property"):
+            card = (self.project.root / DOMAIN_MODEL).read_text(encoding="utf-8")
+            expect(card).to(equal(DOMAIN_MODEL_TEXT.replace('#### OrderLine <<Value Object>>\n', '#### OrderLine <<Entity>>\n').replace('+ title: Title\n', '+ orderLineId: OrderLineId\n+ title: Title\n')))
         with and_("the python format has passed the edit in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
         with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):

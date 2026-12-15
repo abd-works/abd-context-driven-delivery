@@ -96,6 +96,14 @@ with description("a building block code declares and the domain model draws"):
                 expect(shop.text(DOCUMENT)).to(contain("#### OrderLine <<Entity>>"))
                 expect(shop.drift()).to(be_empty)
 
+        with it("should become an entity known by an identity called after it in both files, and a value object with none again"):
+            for shop in edited_from_each("domain-class.set_stereotypes", _LINE, stereotypes=["Entity"]):
+                expect(shop.text(DOCUMENT)).to(contain("#### OrderLine <<Entity>>\n\n------\n+ orderLineId: OrderLineId\n+ title: Title"))
+                expect(shop.text(CODE)).to(contain("@entity\nclass OrderLine:\n    \"\"\"Module: Ordering | custom · Order\"\"\"\n\n    orderLineId: OrderLineId\n    title: Title"))
+                shop.edited("domain-class.set_stereotypes", DOCUMENT, _LINE, stereotypes=["Value Object"])
+                expect((shop.text(DOCUMENT), shop.text(CODE))).to(equal((BOOKSHOP, ORDER_PY)))
+                expect(shop.drift()).to(be_empty)
+
         with it("should refuse an entity added beside it, naming the card that writes a new class in code"):
             for file in (CODE, DOCUMENT):
                 shop = _Bookshop()
