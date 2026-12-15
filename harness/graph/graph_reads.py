@@ -1203,9 +1203,10 @@ class GraphReads:
         every file took this repository four minutes, while every call beside it waited (card 23b4b00b0916)."""
         with self.taken():
             self._made_current_by_names(None, None)
+            read_before = [file for file in named if self.has_read(file)] if self._rules_made_otherwise() else []
             self.open_files(named)
             self.open_files(UsesAround(self._graph, named).files)
-            self._read_around([], paths, practices)
+            self._read_around([self._graph.manifest.file_key.name_of(file) for file in read_before], paths, practices)
             if checked is not None:
                 CheckedFiles(paths, checked).write(self._graph)
             return len(self.waiting_among(GraphSources(self._graph).files))
@@ -1235,6 +1236,13 @@ class GraphReads:
             nodes = frozenset(node.node_id for node in practice.reading.in_graph.nodes() if node.node_id in nodes_not_run and kept.reads(node)) if nodes_not_run else frozenset()
             if checks or nodes:
                 self._rules_batch_run(RulesBatchNotYetRun("batch", key, nodes=nodes, checks=checks))
+
+    def _rules_made_otherwise(self) -> bool:
+        """Whether the rules of a practice the graph holds are made otherwise now than when they last ran, such as by a
+        limit the project's configuration changed: what a file read before measured was measured for the old rules, so
+        a check reads the files it names again (``_forget_rules_run_by_other_than`` forgets the measures)."""
+        code = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
+        return any(RulesNotRun(practice.reading.in_graph.root).made_by != code for practice in self._graph.practices.opened.values())
 
     def _forget_rules_run_by_other_than(self, code: str) -> None:
         """Have every rule of each practice whose results another code made run again, on what it reads now: what is left

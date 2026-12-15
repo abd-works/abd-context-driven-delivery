@@ -107,6 +107,8 @@ class WholeCheck:
         # What the checks of an earlier server found, for the files no check of this one judged, with the overlays it was
         # read for (*KeptFindings*).
         self._kept: tuple[list[str], KeptFindings] | None = None
+        # What the rules of each practice were made by at the last check, with the project's choices (``_rules_made_by``).
+        self._made_by: dict[str, str] | None = None
 
     @property
     def graph(self) -> Graph | None:
@@ -146,6 +148,7 @@ class WholeCheck:
         whose findings no longer stand, and keep what they found. A file whose findings stand, as one an earlier server
         checked and nobody changed since, is not read: what it found is written at checked beside what was read."""
         self._graph = graph = self._graph or self._opened()
+        self._held_to_rules_made_now()
         keys = [key for key in graph.practices.held if practices is None or key in practices]
         under = self._files_under(paths, keys)
         named = [file for file, reading in under.items() if not self._found_stands(reading, file)]
@@ -163,6 +166,15 @@ class WholeCheck:
             if checked is not None:
                 self._write_kept(checked, [file for file in under if not graph.reads.has_read(file)], checked_keys)
         return left
+
+    def _held_to_rules_made_now(self) -> None:
+        """Let go of what the checks found, this server's and an earlier one's, once the rules are made otherwise than at
+        the last check, such as by a limit the project's configuration changed: a file no one changed since then is no
+        longer judged as it was, so the check reads it again rather than report what the old rules found."""
+        made_by = self._rules_made_by()
+        if self._made_by is not None and made_by != self._made_by:
+            self._judged, self._kept = {}, None
+        self._made_by = made_by
 
     def _changed_around(self, standing: list[Path], practices: list[str]) -> list[Path]:
         """Each of standing, files whose findings stand on their own text, that a file the rules of practices read and
