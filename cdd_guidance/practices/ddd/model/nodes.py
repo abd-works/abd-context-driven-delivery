@@ -72,8 +72,8 @@ _PATH = "/"
 # The context classes with no place gather in.
 _DEFAULT_CONTEXT = "Domain"
 # The building blocks the tactics fidelity designs, which the aggregate view, the model fidelity's drawing, leaves out
-# unless code already declares them (aggregate-view-only): a factory.
-_DESIGNED_AT_TACTICS = ("Factory",)
+# unless code already declares them (aggregate-view-only): a factory and a specification.
+_DESIGNED_AT_TACTICS = ("Factory", "Specification")
 # How an arc's target line starts across contexts, and how it names the identity it holds its target by.
 _ARROWS = ("→", "->")
 _HELD_BY = "(by"
@@ -393,7 +393,7 @@ class Aggregate(SectionNode, Module):
         "new_value_object": "It is refused in an aggregate whose classes code declares, since no tool writes its class in code yet.",
         "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
         "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out.",
-        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out.",
+        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out; an entity inside another aggregate is refused, since that aggregate is entered only by its root.",
         "new_domain_service": "Works_on lists the path of each aggregate it works on.",
         "new_domain_event": "It is a fact in the past tense, such as `OrderPlaced`, which this aggregate publishes; payload declares each property it carries, such as `orderId: OrderId`.",
         "link": "It is an integration from this aggregate to one of another bounded context, written under `Integrations:`; context-mapping.edit_field then writes its pattern and what crosses.",
@@ -526,13 +526,14 @@ class Aggregate(SectionNode, Module):
         return [self._linkable(add, links, path) for path in named]
 
     def _linkable(self, add: NodeAdd, links: Any, path: str) -> Any:
-        """The node at path the new block add names may be linked to; refused when there is none (*LinkNotWritable*)."""
+        """The node at path the new block add names may be linked to; refused when there is none, or when the relation
+        refuses it to a block of this aggregate, such as an entity inside another aggregate (*LinkNotWritable*)."""
         wanted = add.parent.schema.linked_types(add.kind, links.relation)
         target = add.parent.practice.reading.in_graph.node_at_path(LinkText(path).path)
         if target is None or set(wanted).isdisjoint(target.schema.types_it_is(target.type)):
             found = "no node is there" if target is None else f"it is a {target.type_label}"
             raise LinkNotWritable(self, links.relation, path, f"{add.name} {links.relation} a {' or a '.join(wanted)}, and {found}")
-        if links.relation == "worksOn" and (why := links.refused_for(target, target)):
+        if why := links.refused_in(self._graph_node, target):
             raise LinkNotWritable(self, links.relation, path, why)
         return target
 

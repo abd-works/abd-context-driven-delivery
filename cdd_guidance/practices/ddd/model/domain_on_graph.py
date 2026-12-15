@@ -3,6 +3,8 @@ into a knowledge graph of its own."""
 
 from __future__ import annotations
 
+import html
+import time
 from typing import Any
 
 from harness.graph.declared_kinds_spec_support import FileOnGraph
@@ -180,3 +182,41 @@ class DomainOnGraph(FileOnGraph):
     def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> None:
         getattr(self.tools_of(path), tool)(*arguments, **named)
 
+
+
+class AggregateViewDrawn:
+    """The aggregate view of a shop's domain model, the model fidelity's drawing, in draw.io and on a whiteboard, drawn
+    from the model its graph holds."""
+
+    def __init__(self, shop: DomainOnGraph) -> None:
+        from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
+        from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+
+        drawn = GraphDomainMap(shop.practice.reading).drawn([shop.root / DOCUMENT])
+        # A card's label is escaped twice in the drawing's XML; read as its text.
+        self.drawio = html.unescape(html.unescape(DrawIOBoundedContextMap().render(drawn)))
+        self.whiteboard = WhiteboardBoundedContextMap().render(drawn)
+
+
+class EditedShop:
+    """The bookshop once one tool edited the node at path, with how long the edit took and its aggregate view drawn
+    again from the model the graph then holds."""
+
+    def __init__(self, path: str, tool: str, *arguments: Any) -> None:
+        self.shop = DomainOnGraph()
+        started = time.perf_counter()
+        self.shop.edited(path, tool, *arguments)
+        self.took = time.perf_counter() - started
+        self.drawn = AggregateViewDrawn(self.shop)
+
+
+def refusal_of(shop: DomainOnGraph, path: str, tool: str, *arguments: Any) -> str:
+    """What the edit answers as its refusal, once the document is checked to hold no line it wrote; empty when the edit
+    was not refused."""
+    before = shop.text
+    try:
+        shop.edited(path, tool, *arguments)
+    except ValueError as refused:
+        return str(refused) if shop.text == before else f"refused, but wrote: {shop.text}"
+    return ""

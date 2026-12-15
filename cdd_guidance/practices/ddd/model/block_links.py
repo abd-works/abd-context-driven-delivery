@@ -79,7 +79,24 @@ class BlockLinks(WrittenLinks):
 
     def refused_for(self, block: Node, target: Node) -> str:
         """Why block cannot be linked to target, a node of a type the schema allows; empty when it can."""
+        return self.refused_in(block.practice.reading.in_graph.edge_index.direct_parent(block), target)
+
+    def refused_in(self, aggregate: Node, target: Node) -> str:
+        """Why a block of aggregate, one it holds or one being added to it, cannot be linked to target, a node of a type
+        the schema allows; empty when it can."""
         return ""
+
+
+def entered_only_by_root(aggregate: Node, target: Node) -> str:
+    """Why a block of aggregate cannot reach target: an entity inside another aggregate, which is entered only by its
+    root, named; empty for a root, a value object, which is copied, not reached, and anything of aggregate itself
+    (``members-composed-by-root``)."""
+    index = target.practice.reading.in_graph.edge_index
+    other = index.direct_parent(target)
+    if other is aggregate or target.type != "Entity":
+        return ""
+    root = next((each for each in index.direct_children(other) if each.type == "EntityRoot"), None)
+    return f"{target.name} is inside {other.path}, which is entered only by its root" + (f", {root.path}" if root is not None else "")
 
 
 class AssociatedEntities(BlockLinks):
@@ -93,14 +110,12 @@ class AssociatedEntities(BlockLinks):
         return " ".join(each.type_hint or "" for each in card.properties if isinstance(each, Property) and getattr(each, "stereotype", "") == _ASSOCIATION)
 
     def refused_for(self, block: Node, target: Node) -> str:
-        index = block.practice.reading.in_graph.edge_index
-        own, other = index.direct_parent(block), index.direct_parent(target)
         if target is block:
             return "an entity associates with another, never with itself"
-        if own is other or target.type == "EntityRoot":
-            return ""
-        root = next((each for each in index.direct_children(other) if each.type == "EntityRoot"), None)
-        return f"{target.name} is inside {other.path}, which is entered only by its root" + (f", {root.path}" if root is not None else "")
+        return super().refused_for(block, target)
+
+    def refused_in(self, aggregate: Node, target: Node) -> str:
+        return entered_only_by_root(aggregate, target)
 
     def changed_on(self, read: Any, change: LinkChange) -> None:
         named = [each for each in read.properties if change.out and re.search(rf"\b{re.escape(change.out)}\b", each.type_hint or "")]
@@ -149,10 +164,9 @@ class KeptRoot(AnsweredRoot):
     def __init__(self) -> None:
         super().__init__("accesses", "+ load({variable}Id: {root}Id): {root}")
 
-    def refused_for(self, block: Node, target: Node) -> str:
-        index = block.practice.reading.in_graph.edge_index
-        own, other = index.direct_parent(block), index.direct_parent(target)
-        return "" if other is own else f"a repository keeps the root of its own aggregate, {own.path}; move the repository to {other.path} instead"
+    def refused_in(self, aggregate: Node, target: Node) -> str:
+        other = target.practice.reading.in_graph.edge_index.direct_parent(target)
+        return "" if other is aggregate else f"a repository keeps the root of its own aggregate, {aggregate.path}; move the repository to {other.path} instead"
 
 
 class TakenObjects(BlockLinks):
@@ -190,6 +204,17 @@ class TakenObjects(BlockLinks):
             operation.parameters = [*operation.parameters, *added.parameters]
 
 
+class JudgedObject(TakenObjects):
+    """The one entity or value object a specification judges, handed to its ``isSatisfiedBy``; an entity inside another
+    aggregate is reached only by its root, so it is refused."""
+
+    def __init__(self) -> None:
+        super().__init__("judges", "+ isSatisfiedBy({parameters}): boolean", holds_one=True)
+
+    def refused_in(self, aggregate: Node, target: Node) -> str:
+        return entered_only_by_root(aggregate, target)
+
+
 class WorkedOnAggregates(TakenObjects):
     """The aggregates a domain service works on, each handed to its operation by its root."""
 
@@ -200,7 +225,7 @@ class WorkedOnAggregates(TakenObjects):
         root = next((edge.child for edge in target.practice.reading.in_graph.edge_index.from_parent("root", target)), None)
         return root.name if root is not None else target.name
 
-    def refused_for(self, block: Node, target: Node) -> str:
+    def refused_in(self, aggregate: Node, target: Node) -> str:
         roots = target.practice.reading.in_graph.edge_index.from_parent("root", target)
         return "" if roots else f"{target.path} states no root yet, and a service is handed an aggregate by its root; add it with aggregate.new_entity_root"
 
@@ -209,7 +234,7 @@ class WorkedOnAggregates(TakenObjects):
 LINKS_OF_KIND: dict[str, BlockLinks] = {
     "Repository": KeptRoot(),
     "Factory": AnsweredRoot("creates", "+ create(): {root}"),
-    "Specification": TakenObjects("judges", "+ isSatisfiedBy({parameters}): boolean", holds_one=True),
+    "Specification": JudgedObject(),
     "DomainService": WorkedOnAggregates(),
 }
 ASSOCIATED_ENTITIES = AssociatedEntities()
