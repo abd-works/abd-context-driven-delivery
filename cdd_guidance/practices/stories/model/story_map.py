@@ -31,7 +31,7 @@ from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
-from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
+from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
@@ -3312,6 +3312,13 @@ class StoryMap(StoryNode, FormatAdapter):
         """Each scenario a write of a story's missing scenarios (``Story.write_missing_scenarios``) left out of its story
         tests, with the test in another language its ``Test:`` line names; empty on every other answer."""
         return self.opened.scenarios_left
+
+    def for_chat(self, call: ToolCall) -> object:
+        """The node the call edited, as every edit sends a chat, with what the edit left out for the person to act on
+        (``text_left``, ``scenarios_left``), which only the map says: a chat sent the story alone was never told of it."""
+        edited = super().for_chat(call)
+        left = {name: text for name, text in (("text_left", self.text_left), ("scenarios_left", self.scenarios_left)) if text}
+        return {**data_of(edited), **left} if left and edited is not self else edited
 
     @mcp
     @agent_tool

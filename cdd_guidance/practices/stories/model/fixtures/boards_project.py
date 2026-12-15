@@ -102,7 +102,10 @@ class BoardsProject:
         other formats made after its answer, before this returns."""
         call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
-            answer = json.loads(json.dumps(self.server.answer(tool, call), default=data_of))
+            answered = self.server.answer(tool, call)
+            answer = json.loads(json.dumps(answered, default=data_of))
+            # What the cdd server sends the chat in the answer's place (``McpHost.answer_for_chat``).
+            self.sent = json.loads(json.dumps(answered.for_chat(call), default=data_of)) if hasattr(answered, "for_chat") else answer
         WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
         return answer
 

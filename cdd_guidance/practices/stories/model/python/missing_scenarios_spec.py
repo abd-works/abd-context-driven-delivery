@@ -59,6 +59,9 @@ with description("a story whose scenarios file holds scenarios its story test ne
         with it("should leave out the one whose test line names a test in another language, and say so"):
             expect(self.answer["scenarios_left"]).to(contain("Fade the board out", "app/src/board/fade.spec.ts"))
 
+        with it("should say so to the chat, which is sent the story in place of the whole map"):
+            expect((self.project.sent["name"], self.project.sent.get("scenarios_left", ""))).to(equal(("Close Any Board", self.answer["scenarios_left"])))
+
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
 
