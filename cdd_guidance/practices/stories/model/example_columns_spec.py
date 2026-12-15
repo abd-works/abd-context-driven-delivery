@@ -237,3 +237,15 @@ with description("the columns of an examples table a story's scenarios share") a
         with it("should find that line in each story test"):
             expect(self.carried).to(equal([1] * 3))
             expect([failed for failed in self.failed if failed]).to(be_empty)
+
+    with context("edited twice, where a story test has no comment above its story"):
+        with before.all:
+            files = {file: FILES[file].replace("/**\n * Story: Add Book To Cart\n * Actor: Customer\n */\n", "") for file in (TYPESCRIPT, JAVASCRIPT)}
+            self.edited = Edited("story.new_column", STORY, files=files, name="shelf", table="books")
+            self.once = [self.edited.shop.text(file) for file in TESTS]
+            self.edited.shop.answer("story.rename_column", file=SCENARIOS, read_path=STORY, column="shelf", name="place")
+            self.twice = [self.edited.shop.text(file) for file in TESTS]
+
+        with it("should carry the examples on one line in each story test, as they are now"):
+            expect([text.count("background-examples:") for text in self.twice]).to(equal([1] * 3))
+            expect(self.twice).to(equal([text.replace('"shelf"', '"place"') for text in self.once]))

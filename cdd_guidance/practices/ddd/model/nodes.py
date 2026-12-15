@@ -48,6 +48,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, Agg
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.event_edits import refused_when_twice
+from cdd_guidance.practices.ddd.model.event_list import EventList
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
@@ -363,10 +364,10 @@ class SectionNode(DomainNode):
     def _aggregate_at(self, path: str) -> Any:
         """The graph's aggregate at path, a path or a link to one, described in the same document; refused when none is
         there."""
-        found = self._graph_node.practice.reading.in_graph.node_at_path(LinkText(path).path)
-        if found is None or found.type != "Aggregate":
-            raise LinkNotWritable(self, "dependencies", path, "no aggregate is there")
-        return found
+        links, named = Aggregate.editable_links["mappedTo"], LinkText(path).path
+        if why := links.refused_for_type(self, "Aggregate", named):
+            raise LinkNotWritable(self, "dependencies", path, why)
+        return links.target_for_type(self, "Aggregate", named)
 
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
@@ -735,12 +736,9 @@ class Aggregate(SectionNode, Module):
     def _linkable(self, add: NodeAdd, links: Any, path: str) -> Any:
         """The node at path the new block add names may be linked to; refused when there is none, or when the relation
         refuses it to a block of this aggregate, such as an entity inside another aggregate (*LinkNotWritable*)."""
-        wanted = add.parent.schema.linked_types(add.kind, links.relation)
-        target = add.parent.practice.reading.in_graph.node_at_path(LinkText(path).path)
-        if target is None or set(wanted).isdisjoint(target.schema.types_it_is(target.type)):
-            found = "no node is there" if target is None else f"it is a {target.type_label}"
-            raise LinkNotWritable(self, links.relation, path, f"{add.name} {links.relation} a {' or a '.join(wanted)}, and {found}")
-        if why := links.refused_in(self._graph_node, target):
+        named = LinkText(path).path
+        target = links.target_for_type(self, add.kind, named)
+        if why := links.refused_for_type(self, add.kind, named) or links.refused_in(self._graph_node, target):
             raise LinkNotWritable(self, links.relation, path, why)
         return target
 
@@ -757,8 +755,8 @@ class Aggregate(SectionNode, Module):
         for target in targets:
             if why := links.refused(self, target.path):
                 raise LinkNotWritable(self, "mappedTo", target.path, why)
-        gone = [each for each in links.aggregates_of(self) if each not in targets]
-        new = [each for each in targets if each not in links.aggregates_of(self)]
+        gone = [each for each in links.led_to(self._graph_node) if each not in targets]
+        new = [each for each in targets if each not in links.led_to(self._graph_node)]
 
         def edit(sections: DescribedSections, line: int) -> None:
             described = sections.aggregate(line)
@@ -775,7 +773,7 @@ class Aggregate(SectionNode, Module):
         LinkEdit.from_arguments(self, edit, arguments).checked()
         links = self.editable_links[arguments["relation"]]
         taken_out, put_in = (arguments.get(name, "") for name in LINK_EDITS[edit])
-        out = next((each for each in links.aggregates_of(self) if taken_out and each.path == LinkText(taken_out).path), None)
+        out = next((each for each in links.led_to(self._graph_node) if taken_out and each.path == LinkText(taken_out).path), None)
         target = links.target_of(self, LinkText(put_in).path) if put_in else None
 
         def edited(sections: DescribedSections, line: int) -> None:
@@ -797,6 +795,10 @@ class Aggregate(SectionNode, Module):
         """Draw card just before before, one of this aggregate's cards, else last."""
         at = next((index for index, each in enumerate(self.classes) if each is before), len(self.classes))
         self.classes.insert(at, card)
+
+    def events_listed(self, part: str) -> EventList:
+        """Its list of part, the events it emits or those it reacts to; begun when its text writes none."""
+        return self.event_lists.setdefault(part, EventList.begun(part))
 
     def publish(self, name: str) -> None:
         """Publish the event called name."""
@@ -857,6 +859,8 @@ class Aggregate(SectionNode, Module):
         self.group: str | None = None
         # The events the aggregate reacts to, which another aggregate's root emits.
         self.consumed_events: list[str] = []
+        # The lists its text writes of the events it emits and reacts to, by which of the two, with a person's words.
+        self.event_lists: dict[str, EventList] = {}
         # The path of each of its building blocks that code declares, which the knowledge graph gives a map drawn from
         # it (*GraphDomainMap*); the aggregate view draws a block designed at tactics only when code declares it.
         self.coded_blocks: set[str] = set()
@@ -1023,6 +1027,7 @@ class Aggregate(SectionNode, Module):
         self.description = self.description or earlier.description
         self.group = self.group or earlier.group
         self.consumed_events = self.consumed_events or list(earlier.consumed_events)
+        self.event_lists = self.event_lists or earlier.event_lists
         self._take_root_words_from(earlier)
         held = SamePlaces(earlier.classes)
         for place, card in enumerate(self.classes):

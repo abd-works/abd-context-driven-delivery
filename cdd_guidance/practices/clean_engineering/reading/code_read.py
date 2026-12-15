@@ -23,6 +23,7 @@ from harness.graph.location import Location
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.format import Format
 from harness.graph.schema_conformance import EXEMPT_FACT
+from harness.process.whole_path import whole_path
 from harness.whiteboard import UnreadableBoard
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -104,15 +105,19 @@ class CodeRead:
     that do not parse, with the reason. Made for each read, so nothing one read finds stays on the practice for the
     next. It holds the folders the read takes and the class nodes it adds."""
 
-    def __init__(self, reading: "GraphReading") -> None:
+    def __init__(self, reading: "GraphReading", parsed: "dict[Path, Module | None] | None" = None) -> None:
+        """parsed, when given, is what each file parsed into at the reads before this one of a graph that is made again at
+        each (*CodeApart*), which this one keeps what it parses in; such a graph holds no documentation, and the imports
+        of no file left out."""
         self._reading = reading
         self._root = Path(reading.in_graph.source_root)
+        self._is_apart = parsed is not None
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
         # A file a call names in a folder no scan enters, such as a whiteboard in a `.context`, is no code a whole read reads.
         self._files = [file for file in reading.scope.source_files(self._root, reading.practice.formats.suffixes) if _is_scanned(file.parent, self._root)]
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
-        self._tried: dict[Path, Module | None] = {}
+        self._tried: dict[Path, Module | None] = {} if parsed is None else parsed
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
         # Each file whose parse this read decides, by parsing it or by what was kept for it, so it is kept as one that
@@ -125,8 +130,9 @@ class CodeRead:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
         describes, then link the types and the folders."""
         self._parse()
-        self._record_public_sources()
-        OutsideScope(self._reading, self._files).keep_imports()
+        if not self._is_apart:
+            self._record_public_sources()
+            OutsideScope(self._reading, self._files).keep_imports()
         classes = ClassNodes(self._reading)
         self._folders.add()
         for file, module in self._modules.items():
@@ -154,7 +160,7 @@ class CodeRead:
 
     def _module_of(self, file: Path) -> Module | None:
         """The file's module, parsed once in this read; none for a file that does not parse."""
-        resolved = file.resolve()
+        resolved = whole_path(file)
         self._decided.add(file)
         if resolved not in self._tried:
             self._tried[resolved] = self._parsed(file, resolved)
@@ -196,7 +202,7 @@ class CodeRead:
         """The file's text, a byte-order mark read as its start and not as text; none for a file the disk cannot give,
         which is kept with the reason."""
         try:
-            return text_at(file, encoding=SOURCE_ENCODING)
+            return text_at(file, encoding=SOURCE_ENCODING, errors="strict")
         except (OSError, UnicodeDecodeError) as error:
             self._unreadable[file] = f"cannot be read: {error}"
             return None
@@ -209,7 +215,7 @@ class CodeRead:
         has not read is not read now either, and the folder counts it as not read yet (``PUBLIC_SOURCES_NOT_READ``)."""
         for folder, directory, paths in self._folders.public_files():
             # Each file by its whole path, the folder's worked out once for the files listed in it (card 2f5349326f11).
-            whole, before = directory.resolve(), self._folders.public_sources_read_before(folder, directory)
+            whole, before = whole_path(directory), self._folders.public_sources_read_before(folder, directory)
             read = {path.name: self._public_source_read(path, whole / path.name, before.get(path.name)) for path in paths if self._is_read(whole / path.name, before.get(path.name))}
             folder.source_facts.take_public_sources([source[SOURCE_NOTES] for source in read.values()])
             folder.set_fact(PUBLIC_SOURCES_READ, {name: source for name, source in read.items() if source[SOURCE_DIGEST]})
@@ -242,7 +248,7 @@ class CodeRead:
         text = self._text_of(path)
         if text is None:
             return ""
-        self._parsed_texts[path.resolve()] = text_digest(text).hex()
+        self._parsed_texts[whole_path(path)] = text_digest(text).hex()
         self._note_unclosed(path, text)
         try:
             return self._reading.practice.formats.for_file(path).documentation_in(text)
@@ -255,7 +261,7 @@ def _digest_of(file: Path) -> str | None:
     """The digest of the text the file holds now, as a folder's node keeps it; none for a file the disk cannot give as
     text."""
     try:
-        return text_digest(text_at(file, encoding=SOURCE_ENCODING)).hex()
+        return text_digest(text_at(file, encoding=SOURCE_ENCODING, errors="strict")).hex()
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -287,9 +293,10 @@ class OutsideScope:
     """The source files an edited-file scope leaves out, in folders the practice holds nothing read from: the classes
     their production files import, each with the module it comes from.
 
-    The scope's own files are parsed. The imports of the other files come from their text, so reading the files the scope leaves out stays cheap. A refresh holds every other folder as it was read, its
-    classes parsed and its imports on its module, so it reads none of them again: a text match would name more than the
-    parse did, and a refresh would then link and check what a fresh build does not. A whole load leaves nothing out.
+    The scope's own files are parsed. The imports of the other files come from their text, so reading the files the
+    scope leaves out stays cheap. A refresh holds every other folder as it was read, its classes parsed and its imports
+    on its module, so it reads none of them again: a text match would name more than the parse did, and a refresh would
+    then link and check what a fresh build does not. A whole load leaves nothing out.
     """
 
     def __init__(self, reading: "GraphReading", parsed: list[Path]) -> None:
@@ -312,7 +319,7 @@ class OutsideScope:
         for index, file in enumerate(files, start=1):
             report_progress(f"clean_engineering · imports outside the scope · {index}/{len(files)} · {file.name}")
             try:
-                text = text_at(file, encoding=SOURCE_ENCODING)
+                text = text_at(file, encoding=SOURCE_ENCODING, errors="strict")
             except (OSError, UnicodeDecodeError):
                 continue
             relative = file.relative_to(self._root).as_posix()

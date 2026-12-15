@@ -8,7 +8,7 @@ fidelity's drawing, unless code already declares it (``aggregate-view-only``).""
 from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOTH_FILES, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, BOTH_FILES, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -133,7 +133,24 @@ with description("the specifications of an aggregate") as self:
         with it("should answer within the target of one node edit"):
             expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
 
-    with context("that would judge nothing, more than one, or what it may not reach"):
+    with context("with what a specification judges taken off it, which its schema lets it go without"):
+        with before.all:
+            self.edited = EditedShop("ordering/order/big-order", "unlink", "judges", "ordering/order/order")
+
+        with after.all:
+            self.edited.shop.removed()
+
+        with it("should write its isSatisfiedBy operation taking nothing"):
+            expect(self.edited.shop.text).to(equal(BOOKSHOP.replace("isSatisfiedBy(order: Order)", "isSatisfiedBy()")))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+        with it("should have that operation take the domain object it is linked to again"):
+            self.edited.shop.edited("ordering/order/big-order", "link", "judges", "ordering/order/order")
+            expect((self.edited.shop.text, self.edited.shop.held)).to(equal((BOOKSHOP, self.edited.shop.read_afresh)))
+
+    with context("that would judge more than one, or what it may not reach"):
         with before.all:
             self.shop = DomainOnGraph()
             # A specification of the basket, which the examples below try to have judge an entity inside the order.
@@ -141,9 +158,6 @@ with description("the specifications of an aggregate") as self:
 
         with after.all:
             self.shop.removed()
-
-        with it("should refuse taking off what it judges, writing no line"):
-            expect(refusal_of(self.shop, "ordering/order/big-order", "unlink", "judges", "ordering/order/order")).to(contain("judges one node"))
 
         with it("should refuse a second domain object to judge, writing no line"):
             expect(refusal_of(self.shop, "ordering/order/big-order", "link", "judges", "ordering/order/payment")).to(contain("judges leads to [Order](#ordering/order/order) already"))

@@ -56,6 +56,24 @@ with description("the import of a class moved to another module"):
             equal([line.replace("shop.ledger import Ledger", "desk.ledger import Ledger") for line in _IMPORTED_THRICE])
         )
 
+    with context("beside words a person wrote there"):
+        with it("should keep the comment after the import, and a statement on its line"):
+            for beside in ("  # mine", "; opened = 1  # mine"):
+                expect(PythonImports([f"from shop.ledger import Ledger{beside}", "", "kept = Ledger()"], "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:2]).to(
+                    equal([f"from desk.ledger import Ledger{beside}", ""])
+                )
+
+        with it("should keep the comments inside an import written over several lines"):
+            lines = ["from shop.ledger import (", "    Journal,  # old", "    Ledger,  # mine", ")", "", "kept = Ledger()"]
+            expect(PythonImports(lines, "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:3]).to(
+                equal(["from shop.ledger import Journal", "from desk.ledger import Ledger  # old  # mine", ""])
+            )
+
+        with it("should keep the comment on a line of its own where the import goes"):
+            expect(PythonImports(["from shop.ledger import Ledger  # mine", "", "kept = 1"], "desk/ledger.py").with_name_moved("Ledger", "shop.ledger", "")).to(
+                equal(["# mine", "", "kept = 1"])
+            )
+
     with it("should import it beside a star import of the old module, which no longer gives it"):
         expect(PythonImports(["from shop.ledger import *", "", "kept = Ledger()"], "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:2]).to(
             equal(["from shop.ledger import *", "from desk.ledger import Ledger"])

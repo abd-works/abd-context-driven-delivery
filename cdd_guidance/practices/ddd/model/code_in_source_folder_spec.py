@@ -5,7 +5,7 @@ of one opened by names, and a rename of its root, as that first call, reaches th
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_PY, CONTEXT_FILES, DomainOnGraph, DomainOpenedByNames
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_PY, BOTH_FILES, CONTEXT_FILES, DomainOnGraph, DomainOpenedByNames, refusal_of
 
 _AGGREGATE, _ROOT = "ordering/basket", "ordering/basket/basket"
 _EDITS = {"renamed": (_AGGREGATE, "rename", "Parcel"), "moved": (_AGGREGATE, "move_under", "catalogue"), "its root renamed": (_ROOT, "rename", "Hamper")}
@@ -22,13 +22,14 @@ _OF_TYPESCRIPT = {
     "src/desk.ts": 'import { Basket } from "ordering/basket/basket";\n\nexport const desk = Basket;\n',
     "tests/basket.test.ts": 'import { Basket } from "ordering/basket/basket";\n\nexport const tried = Basket;\n',
 }
+# Each bounded context's own file, in the source folder its code is in.
+_CONTEXTS = {f"src/{file}": text.replace("](../../", "](../../../") for file, text in CONTEXT_FILES.items()}
 _CONFIG = '{"compilerOptions": {"baseUrl": "src"}}\n'
 
 
 def _files_after(kind: type, files: dict[str, str], language: str, edit: tuple) -> dict[str, str]:
     """Each code file of the bookshop whose code is files, once edit is made, by its path."""
-    contexts = {f"src/{file}": text.replace("](../../", "](../../../") for file, text in CONTEXT_FILES.items()}
-    shop = kind(context_files=contexts, other_code=files, formats={"model": ["markdown"], "tactics": [language]})
+    shop = kind(context_files=_CONTEXTS, other_code=files, formats={"model": ["markdown"], "tactics": [language]})
     if language == "typescript":
         (shop.root / "tsconfig.json").write_text(_CONFIG, encoding="utf-8")
     shop.edited(*edit)
@@ -89,3 +90,17 @@ with description("an aggregate whose code is in a source folder") as self:
 
         with it("should refuse a rename of it, naming the import that may read either"):
             expect(self.refused).to(contain("tests/test_basket.py imports ordering.basket, which more than one folder of the project holds, src/ordering/basket among them"))
+
+    with context("whose root a file names beside another import"):
+        with before.all:
+            self.shop = DomainOnGraph(context_files=_CONTEXTS, formats=BOTH_FILES, other_code={**_OF_PYTHON, "src/desk.py": "from crates import Hamper\nfrom ordering.basket.basket import Basket\n\nDESK = (Basket, Hamper)\n"})
+            before_it = self.shop.texts()
+            self.refused = refusal_of(self.shop, _ROOT, "rename", "Hamper")
+            self.is_as_it_was = self.shop.texts() == before_it
+            self.shop.removed()
+
+        with it("should refuse its root the name of that import, naming the file and the line"):
+            expect(self.refused).to(contain("src/desk.py line 1"))
+
+        with it("should write no line where it is refused"):
+            expect(self.is_as_it_was).to(equal(True))

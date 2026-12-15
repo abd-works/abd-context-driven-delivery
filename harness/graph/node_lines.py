@@ -12,6 +12,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.rendered_over import RenderedOver
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -272,7 +273,7 @@ class NodeLines:
             self._moved(line_after, last)
         self._file_read_again()
         if graph is not None:
-            graph.build.changed_by([self._path.resolve()], since)
+            graph.build.changed_by([whole_path(self._path)], since)
 
     def _moved(self, line_after: Callable[[int], int], last: int) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
@@ -312,8 +313,8 @@ class NodeLines:
         a path from that root names this file in each of them: the same folder, however each root spells it."""
         graph = self._node.practice.reading.graph
         others = [] if graph is None else [practice.reading.in_graph for practice in graph.practices.opened.values() if practice is not self._node.practice]
-        root = Path(self._in_graph.source_root).resolve()
-        return [self._in_graph, *(nodes for nodes in others if nodes is not None and Path(nodes.source_root).resolve() == root)]
+        root = whole_path(self._in_graph.source_root)
+        return [self._in_graph, *(nodes for nodes in others if nodes is not None and whole_path(nodes.source_root) == root)]
 
     def _move_source(self, node: Node, line_after: Callable[[int], int], last: int) -> None:
         """node's source moved as line_after moves a line, when it is read from this file, ending no further than last,

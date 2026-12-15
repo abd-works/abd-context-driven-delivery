@@ -5,12 +5,12 @@ kept whose target was read again links to the target's new File node, and a file
 links to it."""
 
 import shutil
-import sys
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph import document_links
 from harness.graph.document_links import DocumentLinks
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -62,22 +62,21 @@ class _ResolvesOf:
     def __init__(self, path: Path) -> None:
         self.resolved = 0
         self._path = path.resolve()
-        self._kept = Path.resolve
+        self._kept = document_links.whole_path
 
     def __enter__(self) -> "_ResolvesOf":
         counted, kept = self, self._kept
 
-        def counting(path, *arguments, **named):
-            found = kept(path, *arguments, **named)
-            if found == counted._path and sys._getframe(1).f_code.co_filename.endswith("document_links.py"):
-                counted.resolved += 1
+        def counting(path):
+            found = kept(path)
+            counted.resolved += found == counted._path
             return found
 
-        Path.resolve = counting
+        document_links.whole_path = counting
         return self
 
     def __exit__(self, *_failure) -> None:
-        Path.resolve = self._kept
+        document_links.whole_path = self._kept
 
 
 class _LinksFollowed:

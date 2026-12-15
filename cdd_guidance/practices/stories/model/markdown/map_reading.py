@@ -8,15 +8,15 @@ story it is in) and names on each node the line of the file it was read on, so t
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Set, Tuple
 
-from harness.graph.heading_node_lines import without_blank_end
+from harness.graph.heading_node_lines import MARKED_LEVELS, without_blank_end
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.markdown import heading_anchor
 
 
-from cdd_guidance.practices.stories.model.estimate_line import estimate_line, estimate_on
+from cdd_guidance.practices.stories.model.estimate_line import counts_stories, estimate_line, estimate_on
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
 from cdd_guidance.practices.stories.model.markdown.markup import strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN
@@ -70,6 +70,44 @@ def closes_estimates(line: str) -> bool:
     """Whether line ends the lines an epic's estimate may be written on: a section of the person's own, at any level, or
     a rule. What is under it is no part of the epic or story above."""
     return not heads_outline(line) and bool(_HEADING.match(line) or _DOCUMENT_SECTION.match(line))
+
+
+def outline_level(line: str) -> int:
+    """How high the epic or story heading line stands: its count of heading marks, or, for an outline written as
+    indented lines, below every marked heading by its indent."""
+    found = _OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line)
+    return len(found.group("marks")) if found.group("marks") else MARKED_LEVELS + 1 + len(found.group("indent"))
+
+
+def estimate_places(lines: Sequence[str]) -> Dict[int, int]:
+    """The line each epic's estimate is written on among lines, a story map's, by the line that heads the epic, both
+    counted from 0, for a read and an edit alike: an ``* approx`` line under the epic's own heading, or the last one after
+    its last story, the one that counts stories (``counts_stories``) before one that does not; none in a section of the
+    person's own. Such a line under an earlier story, or one of two under the last, is the person's own bullet."""
+    under: Dict[int, List[int]] = {}
+    holders: List[Tuple[int, int]] = []
+    is_under_story, is_own_section = False, False
+    last: Dict[int, List[int]] = {}
+    for at, line in enumerate(lines):
+        if heads_outline(line):
+            level, is_own_section, is_under_story = outline_level(line), False, not heads_epic(line)
+            while holders and holders[-1][0] >= level:
+                holders.pop()
+            if is_under_story and holders:
+                last[holders[-1][1]] = []
+            elif not is_under_story:
+                holders.append((level, at))
+                under[at], last[at] = [], []
+            continue
+        is_own_section = is_own_section or closes_estimates(line)
+        if holders and not is_own_section and estimate_on(line):
+            (last if is_under_story else under)[holders[-1][1]].append(at)
+    found: Dict[int, int] = {}
+    for heading, held in under.items():
+        written = [*held, *last[heading][-1:]]
+        if written:
+            found[heading] = next((at for at in written if counts_stories(estimate_on(lines[at]))), written[0])
+    return found
 
 
 def is_outline(lines: List[str]) -> bool:
@@ -426,13 +464,17 @@ class OutlineMapReading(MapReading):
         super().__init__(adapter, file)
         self.story = None
         self.described = self.story_map
-        # Whether this line is in a section of the person's own, under which no estimate is written (``closes_estimates``).
-        self.in_own_section = False
+        # The lines that write an epic's estimate, counted from 0 (``estimate_places``).
+        self._estimates: Set[int] = set()
+        # The line being read, counted from 0.
+        self._at = 0
 
     def read(self, lines: List[str]) -> "MarkdownStoryMap":
         """The story map the lines write, every line kept by the node it is under, blank lines too."""
         self.story_map.outline = OutlineLines()
+        self._estimates = set(estimate_places(lines).values())
         for number, line in enumerate(lines, start=1):
+            self._at = number - 1
             self._take(number, line)
             self._read_line()
         if self.described is not self.story_map:
@@ -450,7 +492,9 @@ class OutlineMapReading(MapReading):
         holder = self.adapter.epic_class("", 0)
         self.epic = holder
         self.story_map.outline = OutlineLines()
+        self._estimates = set(estimate_places(lines).values())
         for number, line in enumerate(lines, start=1):
+            self._at = number - 1
             self._take(number, line)
             self._read_line()
         read = next(iter([*holder.epics, *holder.stories, *self.story_map.epics]), None)
@@ -461,7 +505,6 @@ class OutlineMapReading(MapReading):
 
     def _read_line(self) -> None:
         under = self.described
-        self.in_own_section = not heads_outline(self.raw) and (self.in_own_section or closes_estimates(self.raw))
         if (self._accept_epic() or self._accept_story()) and self.described is not under:
             self.described.outline = OutlineLines(self.line)
         elif self.described is under:
@@ -538,12 +581,11 @@ class OutlineMapReading(MapReading):
         return strip_backticks(actor), strip_backticks(name)
 
     def _accept_estimate(self) -> bool:
-        """Whether this line writes the estimate of the epic it is under, which then takes it: the first line of it or
-        of its stories, up to its first sub-epic, that does, in no section of the person's own."""
-        holder, estimate = self._estimate_holder, estimate_on(self.raw)
-        if not estimate or holder is None or holder.estimate or self.in_own_section:
+        """Whether this line writes the estimate of the epic it is under (``estimate_places``), which then takes it."""
+        holder = self._estimate_holder
+        if holder is None or self._at not in self._estimates:
             return False
-        holder.estimate = estimate
+        holder.estimate = estimate_on(self.raw)
         return True
 
     @property

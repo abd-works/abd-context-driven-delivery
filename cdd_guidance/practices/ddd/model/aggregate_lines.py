@@ -6,11 +6,10 @@ both read and write them through *AggregateLines*."""
 from __future__ import annotations
 
 from cdd_guidance.practices.ddd.model.building_blocks import plain_name
+from cdd_guidance.practices.ddd.model.event_list import CONSUMES, EMITS, INTEGRATIONS, EventList, part_opened
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, Integration
 
 _INTEGRATIONS = "Integrations:"
-_EMITS = "emits events:"
-_CONSUMES = "consumes events:"
 
 
 class AggregateLines:
@@ -27,21 +26,22 @@ class AggregateLines:
         root_line = ""
         described: list[str] = []
         members: list[str] = []
-        emitted: list[str] = []
         index = 0
         while index < len(lines):
-            line = lines[index].strip().lower()
-            if line.startswith(_INTEGRATIONS.lower()):
+            part = part_opened(lines[index])
+            if part == INTEGRATIONS:
                 index = self._read_integrations(lines, index)
-            elif line.startswith((_EMITS, _CONSUMES)):
-                index = self._read_events(lines, index, emitted)
+            elif part:
+                index = aggregate.event_lists.setdefault(part, EventList(lines[index].rstrip())).read(lines, index)
             else:
                 root_line = self._read_own_line(lines[index], members, described) or root_line
                 index += 1
         aggregate.names_root = bool(root_line or members) or any(plain_name(line) == aggregate.name for line in lines if line.strip())
         root_name, _, root_says = root_line.partition(" - ")
         aggregate.description = "\n".join(described)
-        aggregate.open_root(plain_name(root_name) or aggregate.name, members, emitted)
+        listed = {part: each.names for part, each in aggregate.event_lists.items()}
+        aggregate.consumed_events = listed.get(CONSUMES, [])
+        aggregate.open_root(plain_name(root_name) or aggregate.name, members, listed.get(EMITS, []))
         aggregate.root.intent = root_says.strip()
         aggregate.take_root_card()
         aggregate.load_root()
@@ -63,16 +63,6 @@ class AggregateLines:
         root named alone."""
         line = raw.strip()
         return bool(line) and not raw.startswith((" ", "\t")) and bool(line.strip("-")) and plain_name(line) != self._aggregate.name
-
-    def _read_events(self, lines: list[str], index: int, emitted: list[str]) -> int:
-        """The `- Event` lines under an `emits events:` or `consumes events:` line; those it emits go to emitted.
-        Returns the line after them."""
-        emits = lines[index].strip().lower().startswith("emits")
-        index += 1
-        while index < len(lines) and lines[index].strip().startswith("-"):
-            (emitted if emits else self._aggregate.consumed_events).append(plain_name(lines[index].strip()[1:]))
-            index += 1
-        return index
 
     def _read_integrations(self, lines: list[str], index: int) -> int:
         # The arcs are the lines indented under `Integrations:`; the first line back at its indent ends them.
@@ -98,15 +88,19 @@ class AggregateLines:
         """The events its root emits under `emits events:`; none when it emits none. Of a document read for an edit, one
         the event map alone names is left there, so the edit writes no list the person did not."""
         aggregate = self._aggregate
-        return _listed(_EMITS, [event.name for event in aggregate.events if event.is_listed or not aggregate.keeps_order])
+        return self._listed(EMITS, [event.name for event in aggregate.events if event.is_listed or not aggregate.keeps_order])
 
     def consumed_lines(self) -> list[str]:
         """The events it reacts to under `consumes events:`; none when it reacts to none."""
-        return _listed(_CONSUMES, self._aggregate.consumed_events)
+        return self._listed(CONSUMES, self._aggregate.consumed_events)
 
-
-def _listed(heading: str, names: list[str]) -> list[str]:
-    return [heading, *(f"  - {name}" for name in names)] if names else []
+    def _listed(self, part: str, names: list[str]) -> list[str]:
+        """The list of names the aggregate writes for part, over the one its text wrote (*EventList*); set where that one
+        was for an edit of the text, and from the margin for a whole render."""
+        aggregate = self._aggregate
+        lines = (aggregate.event_lists.get(part) or EventList.begun(part)).lines(names)
+        inset = 0 if aggregate.keeps_order or not lines else _indent(lines[0])
+        return [line[min(inset, _indent(line)):] for line in lines]
 
 
 def _indent(raw: str) -> int:

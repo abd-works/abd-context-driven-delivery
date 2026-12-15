@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING
 from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.markdown.markdown import MarkdownLink, MarkdownText
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -175,7 +176,7 @@ class DocumentLinks:
         for practice in self._practices:
             paths.update(self._whole_path(node.source.root, node.source.file) for node in practice.reading.in_graph.nodes_read_now(FILE_NODE_TYPE))
         named = (Path(file) for file in self._graph.scope.named or [])
-        return paths | {file if file in paths else file.resolve() for file in named}
+        return paths | {file if file in paths else whole_path(file) for file in named}
 
     def _held_in(self, file_node: Node) -> list[Node]:
         """The nodes file_node's file was read into."""
@@ -201,7 +202,7 @@ class DocumentLinks:
         """The whole path of file, named from root, resolved once a link pass."""
         key = (root, file)
         if key not in self._whole_paths:
-            self._whole_paths[key] = Path(root, file).resolve()
+            self._whole_paths[key] = whole_path(Path(root, file))
         return self._whole_paths[key]
 
     def _changed_names(self) -> set[str]:
@@ -233,13 +234,13 @@ class DocumentLinks:
 def _named_from(node: Node, target: Node) -> str:
     """target's file, named from the root node's file is named from."""
     path = _path_of(target)
-    root = Path(node.source.root).resolve()
+    root = whole_path(node.source.root)
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else target.source.file
 
 
 def _path_of(node: Node) -> Path:
     """The whole path of the file a File node stands for."""
-    return Path(node.source.root, node.source.file).resolve()
+    return whole_path(Path(node.source.root, node.source.file))
 
 
 def _names_any(text: str, names: set[str]) -> bool:

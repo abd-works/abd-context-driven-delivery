@@ -10,18 +10,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, lines_under, operation_line
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, member_lines_under, operation_line
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model import Operation
 
 CARD = "#### "
-# A building block's card writes no constructor line: its members start at the properties.
-_MEMBERS = ClassCard([], writes_constructor=False)
-# The same card for a block with no operations whose document writes no ``----`` above them, as the template writes a
-# value object.
-_MEMBERS_UNDIVIDED = ClassCard([], writes_constructor=False, divides_no_operations=False)
 
 
 def cards_of(section: list[str]) -> list[DomainClass]:
@@ -80,7 +75,9 @@ class CardSection:
     def lines(self) -> list[str]:
         card = self._card
         heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{card.heading}"
-        members = _MEMBERS if card.divides_no_operations else _MEMBERS_UNDIVIDED
+        # A building block's card writes no constructor line: its members start at the properties. One with no operations
+        # whose document writes no ``----`` above them, as the template writes a value object, writes none.
+        members = ClassCard([], writes_constructor=False, divides_no_operations=card.divides_no_operations, keeps_order=card.keeps_constructors)
         about = [*card.intent.splitlines(), ""] if card.intent else []
         return [heading, "", *about, *self._with_constructors(members.lines_of(card, card.plain_properties)), ""]
 
@@ -111,4 +108,4 @@ class CardSection:
 
 def _lines_of(operation: Operation) -> list[str]:
     """operation's line on a card, with the calls and the invariants under it."""
-    return [operation_line(operation), *lines_under(operation.callees, operation.invariant_lines())]
+    return [operation_line(operation), *member_lines_under(operation)]

@@ -15,7 +15,6 @@ if str(_REPO) not in sys.path:
 from harness.graph.graph import Graph  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.bdd.model.graph_reading import NOT_UTF8_FACT  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _BOOK = """\
@@ -367,16 +366,16 @@ with description("a spec saved with a byte that is not UTF-8, read into the grap
 
     with context("that is read beside the code it drives"):
         with before.all:
-            self.beside_code = Graph()
+            self.beside_code, self.told = Graph(), []
+            self.beside_code.failures_told.not_utf8 = self.told.extend
             self.beside_code.load_files(str(self.folder), ["bdd", "clean_engineering"], ["cafe_spec.py"])
 
         with it("should still read its describe tree"):
             names = [node.name for node in self.beside_code.practices.named("bdd").reading.in_graph.nodes("Observation")]
             expect(names).to(equal(["should list a dish"]))
 
-        with it("should record on the spec that its file is not UTF-8, naming the file and the byte"):
-            spec = next(iter(self.beside_code.practices.named("bdd").reading.in_graph.nodes("Spec")))
-            expect(spec.get_fact(NOT_UTF8_FACT)).to(contain("cafe_spec.py", "byte 0xe9 at position 5"))
+        with it("should tell that its file is not UTF-8, naming the file and the byte"):
+            expect(self.told).to(equal([f"{self.folder / 'cafe_spec.py'} is not UTF-8: byte 0xe9 at position 5 starts no UTF-8 character. Save it as UTF-8."]))
 
 
 with description("a spec kept in a .context folder, named in a read of files"):

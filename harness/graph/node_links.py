@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.moved_in_graph import MovedInGraph
     from harness.graph.persistent_node import PersistentNode
+    from harness.graph.schema_rules import PracticeSchema
 
 # A link a format writes to a node: its words, and the node's path after ``#``.
 _WRITTEN = re.compile(r"^\[(?P<words>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
@@ -68,6 +69,16 @@ class LinkNotWritable(ValueError):
         self.link = link
 
 
+class LinkRequired(ValueError):
+    """An edit takes out the last link of a relation the schema requires its node to have
+    (``PracticeSchema.requires``); the refusal gives the call that leads it elsewhere instead."""
+
+    def __init__(self, node: PersistentNode, relation: str, link: str, why: str) -> None:
+        super().__init__(f"cannot unlink {type(node).__name__} {node.name!r} from {link!r} by {relation}: {why}")
+        self.relation = relation
+        self.link = link
+
+
 class WrittenLinks:
     """*WrittenLinks* is how a kind of node's formats write its links of relation: the fact that holds them, in their
     order, as each format writes it, and back, the relation each linked node records the node by, when the practice's
@@ -109,6 +120,11 @@ class WrittenLinks:
         """The node at path the relation may lead to from node, of a practice the graph has open; none when none is."""
         return next((found for found in self._nodes_at(node, path) if self._leads_to(node, found)), None)
 
+    def target_for_type(self, holder: PersistentNode, node_type: str, path: str) -> Node | None:
+        """The node at path the relation may lead to from a node of node_type, one holder is being given or holds, so it
+        need not be on the graph yet; none when none is."""
+        return next((found for found in self._nodes_at(holder, path) if self._leads_from(holder, node_type, found)), None)
+
     def text_of(self, target: Node) -> str:
         """The link to target, as the formats write one."""
         return f"[{target.name}](#{target.path})"
@@ -116,14 +132,22 @@ class WrittenLinks:
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot be linked to the node at path; empty when it can. A graph that has no practice open that holds
         a node of a type the relation leads to cannot tell, so it refuses none, as a read of the link joins none."""
-        if self.target_of(node, path) is not None or not self._is_read(node):
+        return "" if self.target_of(node, path) is not None else self._refused_by_type(node, node._graph_node.type, path)
+
+    def refused_for_type(self, holder: PersistentNode, node_type: str, path: str) -> str:
+        """Why a node of node_type, one holder is being given or holds (``target_for_type``), cannot be linked to the node
+        at path, as ``refused`` says it of one on the graph; empty when it can."""
+        return "" if self.target_for_type(holder, node_type, path) is not None else self._refused_by_type(holder, node_type, path)
+
+    def _refused_by_type(self, node: PersistentNode, node_type: str, path: str) -> str:
+        """Why the relation cannot lead a node of node_type to what is at path: nothing, or a node of another type."""
+        if not self._is_read(node, node_type):
             return ""
         found = self._nodes_at(node, path)
         if not found:
             return f"no node is at {path!r}"
-        kind = node._graph_node
-        allowed = " or a ".join(NODE_TYPE_TABLES.label_of(node_type) for node_type in self._types(node)) or "node of no type"
-        return f"the {kind.practice.key} schema links {self.relation} to a {allowed}, and {path} is a {found[0].type_label}"
+        schema = node._graph_node.schema
+        return f"the {schema.key} schema links {self.relation} to a {self._types_said(schema, node_type)}, and {path} is a {found[0].type_label}"
 
     def refused_as_second(self, node: PersistentNode, path: str) -> str:
         """Why a link to the node at path cannot be written beside those node writes: its schema lets the relation lead
@@ -131,18 +155,48 @@ class WrittenLinks:
         held = self.held_by(node)
         if not held or path in [LinkText(link).path for link in held] or not self.leads_to_one(node._graph_node):
             return ""
-        call = {"file": node.file, "read_path": node.read_path, "relation": self.relation, "old": LinkText(held[0]).path, "new": path}
         return (
             f"its {self.relation} leads to {', '.join(held)} already, and the {node._graph_node.practice.key} schema lets it lead to one node; "
-            f"to put this one in its place, relink it: {published_tool(type(node), 'relink')} {json.dumps(call, ensure_ascii=False)}"
+            f"to put this one in its place, relink it: {self._relink_call(node, LinkText(held[0]).path, path)}"
         )
 
-    def _types(self, node: PersistentNode) -> tuple[str, ...]:
+    def refused_as_last(self, node: PersistentNode, path: str) -> str:
+        """Why the link to the node at path cannot be taken out: the schema requires the relation of node
+        (``PracticeSchema.requires``), and no other node is left that it leads to; it gives the call that leads it to
+        another instead. Empty when it can."""
         kind = node._graph_node
-        return kind.schema.linked_types(kind.type, self.relation)
+        if not kind.schema.requires(kind, self.relation) or any(left.path != path for left in self.led_to(kind)):
+            return ""
+        other = f"another {self._types_said(kind.schema, kind.type)}"
+        return (
+            f"it is the last, and the {kind.practice.key} schema requires one; to lead it to {other}, relink it: "
+            f"{self._relink_call(node, path, f'<the path of {other}>')}"
+        )
+
+    def led_to(self, node: Node) -> list[Node]:
+        """Each node the relation leads node, one of the knowledge graph, to."""
+        return [edge.child for edge in node.practice.reading.in_graph.edge_index.from_parent(self.relation, node)]
+
+    def _relink_call(self, node: PersistentNode, old: str, new: str) -> str:
+        """The call that has the relation lead node to the one at new in the place of the one at old."""
+        call = {"file": node.change_file, "read_path": node._graph_node.path, "relation": self.relation, "old": old, "new": new}
+        return f"{published_tool(type(node), 'relink')} {json.dumps(call, ensure_ascii=False)}"
+
+    def types_for(self, schema: PracticeSchema, node_type: str) -> tuple[str, ...]:
+        """The types the relation may lead a node of node_type to, as schema, its practice's, says
+        (``PracticeSchema.linked_types``); links the schema does not write on that type name them themselves."""
+        return schema.linked_types(node_type, self.relation)
+
+    def _types_said(self, schema: PracticeSchema, node_type: str) -> str:
+        """The types the relation may lead a node of node_type to, said for a person."""
+        labels = dict.fromkeys(NODE_TYPE_TABLES.label_of(named) for named in self.types_for(schema, node_type))
+        return " or a ".join(labels) or "node of no type"
 
     def _leads_to(self, node: PersistentNode, found: Node) -> bool:
-        return not set(self._types(node)).isdisjoint(found.schema.types_it_is(found.type))
+        return self._leads_from(node, node._graph_node.type, found)
+
+    def _leads_from(self, node: PersistentNode, node_type: str, found: Node) -> bool:
+        return found.is_one_of(self.types_for(node._graph_node.schema, node_type))
 
     def _nodes_at(self, node: PersistentNode, path: str) -> list[Node]:
         """The node each open practice of the graph holds at path, once the graph has read what holds it: a graph opened by
@@ -159,10 +213,20 @@ class WrittenLinks:
     def _held_at(self, opened: list[Any], path: str) -> list[Node]:
         return [found for found in (practice.reading.in_graph.node_at_path(path) for practice in opened) if found is not None]
 
-    def _is_read(self, node: PersistentNode) -> bool:
-        """Whether the graph has a practice open that holds nodes of a type the relation leads to."""
-        types = set(self._types(node))
+    def _is_read(self, node: PersistentNode, node_type: str) -> bool:
+        """Whether the graph has a practice open that holds nodes of a type the relation leads a node of node_type to."""
+        types = set(self.types_for(node._graph_node.schema, node_type))
         return any(types & practice.reading.in_graph.rule_run.schema.types for practice in node.persisted_on.practices.opened.values())
+
+
+class JoinedLinks(WrittenLinks):
+    """*JoinedLinks* are links a node's file writes in words of its own, such as a link to a heading of another document or
+    a member's type, so no fact holds them by the paths they lead to: the node holds those the knowledge graph joins it to
+    by the relation, as a read of its file joined them."""
+
+    def held_by(self, node: PersistentNode) -> list[str]:
+        """A link to each node the graph joins node to by the relation, in their order."""
+        return [self.text_of(target) for target in self.led_to(node._graph_node)]
 
 
 def links_relinked(links: list[str], path: str, put_in: str) -> list[str]:
@@ -195,20 +259,34 @@ class LinkEdit:
         return cls(node, arguments["relation"], arguments.get(taken_out, ""), arguments.get(put_in, ""))
 
     def checked(self) -> LinkEdit:
-        """This edit, refused when its kind does not write the relation as links (*RelationNotEditable*), it writes no
-        link the edit takes out (*LinkNotHeld*), or the one it puts in leads where the relation cannot
-        (*LinkNotWritable*)."""
+        """This edit, refused when its kind does not write the relation as links (*RelationNotEditable*), the schema gives
+        the node's type no link of it (*LinkNotWritable*), it writes no
+        link the edit takes out (*LinkNotHeld*), it leaves the node with none of a relation the schema requires
+        (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
         if self._relation not in self._node.editable_links:
             raise RelationNotEditable(self._node, self._relation)
+        if why := self._refused_of_type():
+            raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
         if self._taken_out and self._path_out not in self._paths(self._links.held_by(self._node)):
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
         path = self._put_in.path
+        if self._taken_out and not path and (why := self._links.refused_as_last(self._node, self._path_out)):
+            raise LinkRequired(self._node, self._relation, self._taken_out, why)
         why = self._links.refused(self._node, path) if path else ""
         if not why and path and not self._taken_out:
             why = self._links.refused_as_second(self._node, path)
         if why:
             raise LinkNotWritable(self._node, self._relation, self._put_in.written, why)
         return self
+
+    def _refused_of_type(self) -> str:
+        """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of
+        node too, as DDD's kind edits those of every building block; empty when one does."""
+        kind, editable = self._node._graph_node, self._node.editable_links
+        held = [relation for relation, links in editable.items() if links.types_for(kind.schema, kind.type)]
+        if self._relation in held:
+            return ""
+        return f"the {kind.practice.key} schema gives a {kind.type_label} no {self._relation}; it gives it {' and '.join(held) or 'no link'}"
 
     def made_on(self, links: list[str]) -> list[str]:
         """links, those a source writes, as the edit leaves them."""

@@ -9,6 +9,7 @@ from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
+from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import edit_whole
 from harness.graph.write_failures import FailedWrite, HandEdit
@@ -171,7 +172,7 @@ class NodeBatch:
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
-        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph):
+        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph), SearchedTexts():
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
                 with self._graph.file_texts.held(taken.wrote) as writes:

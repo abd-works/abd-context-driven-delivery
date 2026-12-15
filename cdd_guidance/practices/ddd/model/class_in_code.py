@@ -46,6 +46,11 @@ class ClassInCode:
         self._format = self._class.lines_format if self._class is not None else ""
 
     @property
+    def declared_class(self) -> OoadClass | None:
+        """The class code declares the block as; none when no code does."""
+        return self._class
+
+    @property
     def files(self) -> list[str]:
         """Each code file the edit may write, by its path from the project."""
         return []

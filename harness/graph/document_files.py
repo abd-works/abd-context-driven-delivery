@@ -18,6 +18,7 @@ from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import EdgeIndex, EdgeType
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.markdown.markdown import HeadingSection, MarkdownText
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge, EdgeFacts
@@ -51,7 +52,7 @@ class DocumentFiles:
 
     def target(self, path: Path) -> Node | None:
         """The File node of the file at path, as file_node answers it, without linking it: a link reaches it."""
-        path = path.resolve()
+        path = whole_path(path)
         held = self._held(path)
         if held is not None:
             return held
@@ -107,9 +108,9 @@ class DocumentFiles:
         for practice in self._graph.practices.opened.values():
             in_graph = practice.reading.in_graph
             root = in_graph.source_root_path
-            if root is None or not path.is_relative_to(root.resolve()):
+            if root is None or not path.is_relative_to(whole_path(root)):
                 continue
-            held = in_graph.file_node(path.relative_to(root.resolve()).as_posix())
+            held = in_graph.file_node(path.relative_to(whole_path(root)).as_posix())
             if held is not None:
                 return held
         return None
@@ -119,7 +120,7 @@ class DocumentFiles:
         from harness.graph.graph import Node, Source
 
         folder = self._graph.scope.folder
-        root = folder.resolve() if folder is not None and path.is_relative_to(folder.resolve()) else path.parent
+        root = whole_path(folder) if folder is not None and path.is_relative_to(whole_path(folder)) else path.parent
         relative = path.relative_to(root).as_posix()
         self._read.read(str(path), path)
         return Node(None, {"type": FILE_NODE_TYPE, "node_id": f"documents:{FILE_NODE_TYPE}:{relative}", "name": path.name}, Source.whole_file(relative, str(root)))

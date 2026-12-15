@@ -232,6 +232,23 @@ class PracticeSchema:
             for field, references in kind.required_relationships.items()
         ]
 
+    @property
+    def requirements_due(self) -> list[RequiredRelationship]:
+        """Those of ``requirements`` a node must have while the practice works at the fidelity it does now."""
+        stage = self.current_stage
+        return [requirement for requirement in self.requirements if requirement.required_at(stage)]
+
+    def requires(self, node: Node, relation: str) -> bool:
+        """Whether node, one of the practice's, must lead to another by relation now, as the rule conforms-to-schema asks it
+        of every node: a schema requires it of node's type, it is due at this fidelity, and node is held to it. An edit that
+        would leave node without it asks here, so no edit writes what the rule then reports."""
+        return any(each.field == relation and each.owns(node) and each.is_asked_of(node) for each in self.requirements_due)
+
+    def leads(self, node_type: str, relation: str, target: Node) -> bool:
+        """Whether relation may lead a node of node_type to target: target is of one of its types (``linked_types``), or of
+        one that is one of them."""
+        return target.is_one_of(self.linked_types(node_type, relation))
+
     @cached_property
     def limits(self) -> list[SingleRelationship]:
         """Every relationship the practice's schema and each applied pattern's schema for it let lead a node of one of

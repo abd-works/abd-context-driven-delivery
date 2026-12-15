@@ -198,6 +198,8 @@ class Operation(InvariantHolder, OoadNode):
         self.is_setter = False
         # A class card may mark it private by its `-` alone: `- words(): int` for the code's `_words`.
         self.is_private_by_mark = False
+        # The mark of each invariant and call its card writes under it, in order, which an edit of the card keeps.
+        self.marks_under: List[str] = []
         self.is_static = False
         # Declared private with the language's own keyword, such as TypeScript's `private`; a name starting with `_`
         # says the same in every language.

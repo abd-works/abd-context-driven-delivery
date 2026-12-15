@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from harness.graph.node_links import LinkText, WrittenLinks
+from harness.graph.node_links import JoinedLinks, LinkText
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -14,19 +14,13 @@ if TYPE_CHECKING:
     from harness.graph.persistent_node import PersistentNode
 
 
-class ScreenLinks(WrittenLinks):
+class ScreenLinks(JoinedLinks):
     """*ScreenLinks* are the references of one relation, held in attribute as the screens themselves: the one screen, or
     none, where the UX schema lets the relation lead to one, and a list of them where it leads to many."""
 
     def __init__(self, relation: str, attribute: str) -> None:
         super().__init__(relation, "")
         self.attribute = attribute
-
-    def held_by(self, node: PersistentNode) -> list[str]:
-        """The link to each screen node refers to, in their order."""
-        graph_node = node._graph_node
-        edges = graph_node.practice.reading.in_graph.edge_index.from_parent(self.relation, graph_node)
-        return [self.text_of(edge.child) for edge in edges]
 
     def written_in(self, read: Any) -> list[str]:
         """The link to each screen read refers to, a record read alone, which names a screen by its path on the map."""

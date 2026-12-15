@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from harness.graph.skipped_folders import SKIPPED_FOLDERS, scanned_files
+from harness.process.whole_path import whole_path
 
 # A refresh reads files a practice keeps in `.context` (model documents, bounded contexts, story maps); every other
 # skipped folder, such as a session's reports in `.sessions`, holds nothing a practice reads.
@@ -43,10 +44,10 @@ class LoadScope:
     def of_paths(cls, folder: Path, paths: Iterable[str], skipped: frozenset[str] = frozenset()) -> LoadScope:
         """The files at paths under folder, each absolute or from folder: a folder stands for the source files under
         it, and a path outside folder, or inside a folder named in skipped, is left out."""
-        root = folder.resolve()
+        root = whole_path(folder)
         named: list[Path] = []
         for item in paths or []:
-            path = (Path(item) if Path(item).is_absolute() else folder / item).resolve()
+            path = whole_path(Path(item) if Path(item).is_absolute() else folder / item)
             if path != root and root not in path.parents:
                 continue
             if skipped.intersection(path.relative_to(root).parts):
@@ -54,7 +55,7 @@ class LoadScope:
             # A folder is named as well as its files, so a refresh drops the nodes of a file no longer under it.
             named.append(path)
             if path.is_dir():
-                named.extend(file.resolve() for file in scanned_files(path))
+                named.extend(whole_path(file) for file in scanned_files(path))
         return cls(folder, named)
 
     def refreshing(self, paths: Iterable[str]) -> LoadScope:
@@ -89,7 +90,7 @@ class LoadScope:
         """The folders a whole read under root walks: root itself, when the scope keeps to no folder or to root or a
         folder above it, else each folder the scope keeps to that lies under root, leaving out one inside another, so no
         file is walked twice."""
-        top = Path(root).resolve()
+        top = whole_path(root)
         if lies_under(top, self.under):
             return [root]
         inside = [folder for folder in self.under if lies_under(folder, [top])]
@@ -102,5 +103,5 @@ class LoadScope:
         whole folder is read."""
         if self.named is None or self.folder is None:
             return None
-        folder = self.folder.resolve()
+        folder = whole_path(self.folder)
         return sorted({parent for path in self.named for parent in path.parents if parent != folder and folder in parent.parents and parent.is_dir()})

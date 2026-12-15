@@ -31,6 +31,7 @@ from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 from harness.whiteboard import Whiteboard
 
 if TYPE_CHECKING:
@@ -502,4 +503,4 @@ def _saying_ids_only(only: bool) -> Iterator[None]:
 
 
 def _relative(path: Path, root: Path) -> str:
-    return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    return whole_path(path).relative_to(whole_path(root)).as_posix()

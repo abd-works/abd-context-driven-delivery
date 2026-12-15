@@ -18,6 +18,7 @@ from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
+from harness.markdown.relative_links import relative_links_moved
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
@@ -28,6 +29,9 @@ from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
 from cdd_guidance.practices.stories.model.opened_sections import OpenedSections
 from cdd_guidance.practices.stories.model.own_story_test import OwnStoryTest
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
+from cdd_guidance.practices.stories.model.scenario_moved_in_graph import ScenarioMovedInGraph
+from cdd_guidance.practices.stories.model.scenario_moved_in_code import ScenarioMovedInCode, ScenarioPlaces, story_test_kind
+from cdd_guidance.practices.stories.model.outline_runs import OutlineRuns
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
@@ -39,7 +43,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -56,6 +60,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
     from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
+    from cdd_guidance.practices.stories.model.markdown.scenario_moved import ScenarioMoved
     from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
     from cdd_guidance.practices.stories.model.story_map import Increment, StoryMap, StoryNode
     from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
@@ -304,6 +309,14 @@ class OpenedStoryMap(OpenedSections):
             if held is not None:
                 raise StoryMapEditRefused(part, "edit_description", f"its description holds the heading '{held}', which {(place or node.source).file} would read as more than its description; write it as text, or as a heading below the node's own")
 
+    def part_elsewhere(self, path: str) -> StoryNode | None:
+        """The story or scenario at path on the map of another file the knowledge graph reads it from; none when it
+        reads none there."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        markdown = Format("markdown").extension
+        held = [node.source.file for node in self._practice.reading.in_graph.nodes_at_path(path) if node.source is not None and node.source.file.endswith(markdown) and node.source.file != self._file_in_graph]
+        return OpenedStoryMap(root / held[0], self._session).shown().part_with(path) if held else None
+
     def files_holding(self, read_path: str, kind: type[StoryNode]) -> list[str]:
         """Each file but this one, named from the project, that the knowledge graph read a node of kind at read_path
         from: the file a tool names that node by."""
@@ -377,6 +390,101 @@ class OpenedStoryMap(OpenedSections):
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path), kind=kind))
         folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
+
+    def save_scenario_moved(self, scenario: StoryNode, story: StoryNode, before: StoryNode | None) -> StoryMap:
+        """Save the move of scenario, of this file, to story, a story of this map or of another opened file, just before
+        before, one of its scenarios, or last when none: its section taken out of this file and put where story's
+        scenarios are written (*ScenarioMoved*), in a scenarios file of story's own when none writes story yet, each
+        link it holds reaching what it reached, and the knowledge graph taking the move in place
+        (*ScenarioMovedInGraph*); answer this map as it then holds it, ``text_left`` naming what the story it left
+        writes for all of its scenarios, which the scenario no longer starts from. Refused (``_refused_off_own_lines``)
+        when the graph holds no node of scenario read from this file."""
+        # The scenarios file's module imports the story map's, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.scenario_moved import ScenarioMoved
+
+        nodes = self._scenario_nodes_here(scenario)
+        in_graph, texts = self._practice.reading.in_graph, self._session.graph.file_texts
+        left, root = nodes[0].source.file, Path(in_graph.source_root)
+        new_path = f"{story.read_path}/{scenario.read_path.rpartition('/')[2]}"
+        place = self._place_for_scenario(story, before)
+        own = root / place.file if place is not None else self._session.paths.path_named(self.story_file_of(story.name, story.parent))
+        if place is None and long_path(own).exists():
+            raise StoryMapEditRefused(self._model, "move_under", f"{own} is already there and heads no story {story.name}: the scenario {scenario.name} has nowhere to go")
+        for file in {root / left, *([own] if place is not None else [])}:
+            if texts.changed_since_kept(file):
+                raise StoryMapEditRefused(self._model, "save", f"{file} changed by hand since the graph read it, so {scenario.name} stays where it is: send the edit again once graph.synch has read it")
+        self.text_left = self._left_with_its_story(scenario) if scenario.parent.read_path != story.read_path else ""
+        into = self._named_in_graph(own.resolve())
+        moved = ScenarioMoved("".join(texts.of(root / left)), nodes[0].source.start_line)
+        made = ScenarioMovedInGraph(in_graph, self._practice, nodes[0], new_path, (left, into))
+        files = {root / left: moved.left}
+        put_in = moved.left if into == left else "" if place is None else "".join(texts.of(own))
+        line = place.line if place is not None else 0
+        line = moved.line_left_of(line) if into == left else line
+        named = lambda text: self._links_of_moved(text, (left, into), (scenario.read_path, new_path))  # noqa: E731 - the links of one section
+        if place is None:
+            files[own] = self._first_scenarios_file_of(story, scenario, moved, named)
+        else:
+            files[own] = moved.put_before(put_in, line, named) if before is not None else moved.put_last_in(put_in, line, named)
+        for file, text in files.items():
+            long_path(file.parent).mkdir(parents=True, exist_ok=True)
+            texts.write(file, text.splitlines(keepends=True))
+        read_own = None if place is not None else lambda: self._session.session_graph.read_again([own])
+        self._session.session_graph.changed_in_place(list(files), lambda: made.made(read_own), [self._practice.key])
+        # What is left is said by the answer of this move alone, so the map is not kept for the next call.
+        return self._made_from_graph() if self.text_left else self._shown_as_held()
+
+    def _place_for_scenario(self, story: StoryNode, before: StoryNode | None) -> Location | None:
+        """Where a scenarios file heads before, or story when there is none, the file that writes its last scenario
+        first; none when no scenarios file heads story."""
+        in_graph, markdown = self._practice.reading.in_graph, Format("markdown").extension
+        if before is not None:
+            node = next(node for node in in_graph.nodes_at_path(before.read_path) if node.source is not None and node.source.file.endswith(markdown))
+            return Location(node.source.file, node.source.start_line, node.source.start_line)
+        stories = [node for node in in_graph.nodes_at_path(story.read_path) if node.type == "Story"]
+        # A scenarios file of its sub-epic that writes no heading of the story is told as heading it on the sub-epic's line.
+        headed = [(file, line) for node in stories for file, line in node.get_fact("headed_in") or [] if file.endswith(markdown) and line and self._heads_a_story(file, line)]
+        holding = [edge.child.source.file for node in stories for edge in in_graph.edge_index.from_parent("scenarios", node) if edge.child.source is not None]
+        headed.sort(key=lambda each: -(len(holding) - holding[::-1].index(each[0])) if each[0] in holding else 0)
+        return Location(headed[0][0], headed[0][1], headed[0][1]) if headed else None
+
+    def _heads_a_story(self, file: str, line: int) -> bool:
+        # The scenarios file's module imports the story map's, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.scenario_file import heading_of
+
+        lines = self._session.graph.file_texts.of(self._root_of_files / file)
+        return line <= len(lines) and heading_of(lines[line - 1].rstrip("\r\n"))[0] == "story"
+
+    def _links_of_moved(self, text: str, files: tuple[str, str], paths: tuple[str, str]) -> str:
+        """text, a scenario's section moved from the first of files into the second, each relative link in it reaching
+        what it reached, and each link to a part of the scenario naming the path it has now, the second of paths."""
+        folders = [file.rpartition("/")[0] for file in files]
+        text, _rewritten = relative_links_moved(text, *folders, folders[0], folders[0])
+        return re.sub(rf"\(#{re.escape(paths[0])}(?=[/)])", lambda _: f"(#{paths[1]}", text)
+
+    def _first_scenarios_file_of(self, story: StoryNode, scenario: StoryNode, moved: ScenarioMoved, named: Callable[[str], str]) -> str:
+        """The text of story's own scenarios file with scenario, as its section is written, its only scenario."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
+        from cdd_guidance.practices.stories.model.markdown.scenario_file import heading_of
+
+        written = MarkdownStory.copy_of(story)
+        written.scenarios = [type(written).scenario_class(scenario.name, 1)]
+        text = written.scenarios_text()
+        line = next(at for at, line in enumerate(text.splitlines(), start=1) if heading_of(line)[0] == "scenario")
+        return moved.put_over(text, line, named)
+
+    def _left_with_its_story(self, scenario: StoryNode) -> str:
+        """What the story scenario leaves writes for every one of its scenarios, and scenario starts from or runs
+        through: its Background and, for an outline with no examples of its own, its Examples table."""
+        story, own = scenario.parent, scenario.own_backgrounds()
+        # A map shown from the graph holds the shared Background on the story; a map read from a file, on each scenario.
+        shared = [background for background in (*story.backgrounds, *scenario.backgrounds) if not any(background is each for each in own)]
+        givens = list(dict.fromkeys(line.text for background in shared for step in background.steps for line in (step, *step.ands)))
+        left = [f"the Background of {story.name}, which says {' and '.join(map(repr, givens))}"] if givens else []
+        if scenario.is_outline and not any(example.scope is scenario for example in scenario.examples.values()):
+            left.append(f"the Examples table of {story.name}, which the steps of {scenario.name} name columns of")
+        return f"{scenario.name} no longer has {' nor '.join(left)}: write there what it still needs" if left else ""
 
     def _is_step_left_here(self, part: StoryNode) -> bool:
         """Whether part is a step a scenario of this file opened a line with until it left its scenario's steps."""
@@ -888,6 +996,84 @@ class OpenedStoryMap(OpenedSections):
         for file in naming:
             self._story_parted_from(file, story, new_path, format)
         return bool(shared or naming)
+
+    def scenario_moved_in_code(self, scenario: str, paths: tuple[str, str], before: str, format: str) -> None:
+        """Move the block of the scenario called scenario, held at the first of paths before a move and at the second now, and the block of
+        each row of an outline a story test writes as a scenario, in each story test of format that writes one: into the
+        story the second path names, just before the scenario at before there, or the first after it that the story test
+        writes, or last (*ScenarioMovedInCode*); then have the knowledge graph read those story tests again. A block that
+        stands in that story already is moved there. Each story test is written or none is: refused (*StoryTestLeft*)
+        when a block cannot move with the code in it."""
+        texts, root = self._session.graph.file_texts, self._root_of_files
+        old_story, new_story = (path.rpartition("/")[0] for path in paths)
+        held = self._scenario_places(scenario, paths, format)
+        changed = [file for file in dict.fromkeys(file for file, _ in held) if texts.changed_since_kept(root / file)]
+        into = {place.file: place.line for _, place in self.code_places_of(new_story, format)}
+        if changed := [*changed, *(file for file in into if texts.changed_since_kept(root / file))]:
+            self.story_tests_read_again(changed)
+            held, into = self._scenario_places(scenario, paths, format), {place.file: place.line for _, place in self.code_places_of(new_story, format)}
+        if old_story != new_story:
+            held = [(file, line) for file, line in held if not self._stands_in(file, line, into.get(file, 0), format)]
+        if not held:
+            return
+        self._refuse_named_elsewhere(scenario, held, format)
+        following = self._first_written_from(new_story, before, format) if before else {}
+        story = self._practice.reading.in_graph.node_at_path(new_story)
+        moved = ScenarioMovedInCode(ScenarioPlaces(held, into, following), lambda file: "".join(texts.of(root / file)), lambda file: self._story_test_for_move(story.path, file, format))
+        try:
+            written = moved.written()
+        except StoryTestLeft as left:
+            raise StoryTestLeft(left.reason, left.line, left.call, left.file or held[0][0]) from left
+        for file, text in written.items():
+            long_path((root / file).parent).mkdir(parents=True, exist_ok=True)
+            texts.write(root / file, text.splitlines(keepends=True))
+        texts.write_held()
+        self.story_tests_read_again(written)
+
+    def _scenario_places(self, scenario: str, paths: tuple[str, str], format: str) -> list[tuple[str, int]]:
+        """Each story test of format and line that writes scenario, or a row of it, at either of paths."""
+        rows = [node.path for path in paths for node in OutlineRuns(self._session.graph, self._practice.key, format, path.rpartition("/")[0]).of(scenario)]
+        places = [place for path in dict.fromkeys([*paths, *rows]) for _, place in self.code_places_of(path, format)]
+        return sorted({(place.file, place.line) for place in places})
+
+    def _stands_in(self, file: str, line: int, story: int, format: str) -> bool:
+        """Whether the block on line of file stands in the story whose block opens on line story there."""
+        stories = [place.line for node in self._practice.reading.in_graph.nodes("Story") for _, place in self.code_places_of(node.path, format) if place.file == file and place.line < line]
+        return bool(story) and max(stories, default=0) == story
+
+    def _refuse_named_elsewhere(self, scenario: str, held: list[tuple[str, int]], format: str) -> None:
+        """Refuse the move of a scenario a browser or a shared story test writes, whose other files run it by its story's
+        name (*StoryTestLeft*)."""
+        for file, line in held:
+            if SCREEN_SPEC_STEM in file or SHARED_STORY_FILE in file.rpartition("/")[2]:
+                raise StoryTestLeft(f"stands in a story test other files run or a browser walks by its story's name, so {scenario} stays there: move it by hand, then call graph.synch", line, "".join(self._session.graph.file_texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
+
+    def _first_written_from(self, story: str, before: str, format: str) -> dict[str, int]:
+        """In each story test of format, the line of the first scenario of the story at story, from the one at before on,
+        that it writes."""
+        in_graph = self._practice.reading.in_graph
+        node = next((each for each in in_graph.nodes_at_path(story) if each.type == "Story"), None)
+        paths = [edge.child.path for edge in in_graph.edge_index.from_parent("scenarios", node)] if node is not None else []
+        found: dict[str, int] = {}
+        for path in paths[paths.index(before):] if before in paths else []:
+            for _, place in self.code_places_of(path, format):
+                found.setdefault(place.file, place.line)
+        return found
+
+    def _story_test_for_move(self, path: str, like: str, format: str) -> tuple[str, str]:
+        """The story test of format to make for the story at path, of the kind like is, and its text with none of the
+        story's scenarios. Refused (*StoryTestLeft*) when a file is there already."""
+        opened = self.part_elsewhere(path) or self.shown().part_with(path)
+        if not opened.scenarios and self._is_headed_here(path):
+            opened = self.shown().part_with(path)
+        made, text = opened.story_map.opened._own_story_test(opened, format).written({scenario.name for scenario in opened.scenarios})
+        named = f"{made.rpartition('/')[0]}/{Name(opened.name).snake}{story_test_kind(like)}"
+        if long_path(self._root_of_files / named).exists():
+            raise StoryTestLeft(f"{named} is there already and writes no story called {opened.name}: write the story in it, or move what it holds, then call graph.synch", file=like)
+        return named, text
+
+    def _is_headed_here(self, path: str) -> bool:
+        return any(part.read_path == path for part in self.shown().written_parts)
 
     def _story_parted_from(self, shared: Path, story: StoryNode, new_path: str, format: str) -> None:
         """Move story's scenarios out of shared, a story test of format that names the story in each of them, into a

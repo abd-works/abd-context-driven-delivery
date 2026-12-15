@@ -34,11 +34,10 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.edited_nodes import EditedNodes, EditedNodesDocument
-from harness.graph.file_lines import BuildReads, FileNotUtf8, bytes_at, long_path
+from harness.graph.file_lines import BuildReads
 from harness.graph.files_touched import FilesTouched
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
-from harness.graph.graph_sources import GraphSources
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.idle_worker import IdleWorkerStop
 from harness.graph.json_parts import JsonParts
@@ -1041,6 +1040,8 @@ class GraphBuild:
 
     def __init__(self, graph: Graph) -> None:
         self.graph = graph
+        # What was last told of each file read with bytes that are not UTF-8, by its path (``_tell_not_utf8``).
+        self._not_utf8_told: dict[str, str] = {}
         # The worker that carries out this graph's builds apart, kept between them so it holds the graph it built.
         self._worker = KeptWorkerProcess(_WORKER_MODULE)
         weakref.finalize(self, self._worker.stop)
@@ -1438,8 +1439,9 @@ class GraphBuild:
         return files
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
-        with self.graph.files_waiting.read_here(is_heard=self.graph.files_waiting.graph is self.graph), BuildReads():
+        with self.graph.files_waiting.read_here(is_heard=self.graph.files_waiting.graph is self.graph), BuildReads() as reads:
             self._build(task, state)
+        self._tell_not_utf8(reads)
 
     def carry_out(self, order: BuildOrder) -> SavedGraph:
         """Carry order out on the graph, from the graph the order sent, as a worker process does for a graph the cdd
@@ -1460,8 +1462,17 @@ class GraphBuild:
         """Carry order out on what the graph holds, save it and write the checked files' nodes when the order says. The
         worker writes both, so the server never serialises the graph it built a second time."""
         self._take_up(order)
-        with BuildReads():
+        with BuildReads() as reads:
             self._build(order.task, None)
+        self._tell_not_utf8(reads)
+
+    def _tell_not_utf8(self, reads: BuildReads) -> None:
+        """Tell the graph's chat of each file reads met with bytes that are not UTF-8, by its name and once for the bytes
+        it holds: it is read with those bytes replaced, beside every other file, and nothing else would say so."""
+        new = [str(each) for path, each in reads.not_utf8.items() if self._not_utf8_told.get(path) != str(each)]
+        self._not_utf8_told |= {path: str(each) for path, each in reads.not_utf8.items()}
+        if new:
+            self.graph.failures_told.not_utf8(new)
 
     def _take_up(self, order: BuildOrder) -> None:
         """Have the graph build what order names: its scope, practices, patterns and manifest. It places no explorer
@@ -1491,21 +1502,9 @@ class GraphBuild:
             self._carry_out(task)
             self._warming = False
             self._finish(task)
-        except UnicodeDecodeError as undecoded:
-            file = self._file_holding(undecoded.object)
-            if file is None:
-                raise
-            raise FileNotUtf8(file, undecoded) from undecoded
         finally:
             self._warming = self._checking = False
             self._reach_let_go()
-
-    def _file_holding(self, content: bytes) -> Path | None:
-        """The file this build read whose bytes are content, which a practice could not read as UTF-8: the failure
-        Python raises names no file, and each practice reads its files itself. None when no file holds them."""
-        named = self.graph.scope.edited_files
-        files = GraphSources(self.graph).files if named is None else named
-        return next((file for file in files if long_path(file).is_file() and bytes_at(file) == content), None)
 
     def _reach_let_go(self) -> None:
         """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps

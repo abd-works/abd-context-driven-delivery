@@ -92,6 +92,8 @@ class Property(InvariantHolder, OoadNode):
         self.invariants: List[Invariant] = []
         # A derived property can ask collaborators for its value, written under it as `-> Sessions.saved`.
         self.callees: List[str] = []
+        # The mark of each note and call written under it, in order, which an edit of its card keeps.
+        self.marks_under: List[str] = []
         # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none for the
         # class's identity, written before the first concept. The concept sets it as it groups the property.
         self.concept: Concept | None = None

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.written_in_every import written_in_every
 
 if TYPE_CHECKING:
@@ -134,9 +135,15 @@ class StepChangesWaiting:
         places = [(holder, file) for holder in holders for file in self._files_of(holder)]
         if not places or not all(self._lined_up(self._steps_in(*each)) for each in places):
             return []
-        # Each read from its file as the one before left it, since a file may write several of an outline's examples.
-        if not written_in_every(self._graph, lambda: all([self._write(self._steps_in(*each)) for each in places])):
-            raise StepChangeNotWritten(self._change, self._format)
+        left = []
+
+        def write() -> bool:
+            # Each read from its file as the one before left it, since a file may write several of an outline's examples.
+            left.extend(file for holder, file in places if not self._is_taken(self._steps_in(holder, file)))
+            return not left
+
+        if not written_in_every(self._graph, write):
+            raise StepChangeNotWritten(self._change, self._format, left[0])
         files = sorted({file for _, file in places})
         root = Path(self._graph.practices.named(self._change.practice).reading.in_graph.source_root)
         self._graph.reads.refresh([str(root / file) for file in files], apart=False, checks=False)
@@ -192,6 +199,16 @@ class StepChangesWaiting:
         log = self._graph.changes
         return any(log.holds(each, change.position) for each in self._graph.active_fidelity_formats if each.practice == change.practice and each.format == self._format)
 
+    def _is_taken(self, steps: _StepsInTest) -> bool:
+        """Write the change on steps; whether their story test took it. One that says why it did not (*StoryTestLeft*)
+        is told in its own words."""
+        try:
+            return self._write(steps)
+        except StoryTestLeft:
+            raise
+        except OwnLinesNotWritten:
+            return False
+
     def _write(self, steps: _StepsInTest) -> bool:
         """Write the change on the lines of the step it was made on; whether it was. A step a later change removed
         needs nothing it says written."""
@@ -222,10 +239,11 @@ class StepChangesWaiting:
 
 
 class StepChangeNotWritten(OwnLinesNotWritten):
-    """A change of a step whose place a story test holds, which the format's kind of step did not write there."""
+    """A change of a step, or a step added, which file, a story test that writes the scenario, did not take."""
 
-    def __init__(self, change: NodeChange, format: str) -> None:
-        Exception.__init__(self, f"the story tests in {format} write the step at {change.node_path}, but its {change.operation} could not be written on its lines")
+    def __init__(self, change: NodeChange, format: str, file: str) -> None:
+        Exception.__init__(self, f"{format} cannot write the {change.operation} at {change.node_path} on the lines of {file}; write it there yourself, then call graph.synch")
+        self.file = file
 
 
 def _is_step_change(change: NodeChange) -> bool:

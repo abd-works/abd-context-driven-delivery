@@ -6,12 +6,14 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterator
+from functools import cached_property
 from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ImportedName, ValueRead
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_of
 from cdd_guidance.practices.clean_engineering.model.python.python_locals import PythonLocals, Way
+from cdd_guidance.practices.clean_engineering.model.python.typing_names import TypingNames
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.source_code import ImportRoots
 
@@ -34,6 +36,7 @@ class PythonNames(CodeNames):
         self._copied_at: dict[CodePlace, ast.expr] = {}
         # What is worked out of the file's locals, once for each part of it, and its lines each way they are written.
         self._parts: dict[int, ast.Module] = {}
+        self._members: dict[str, list[ast.Attribute]] = {}
         self._locals: dict[tuple, PythonLocals] = {}
         self._written_ways: dict[tuple, list[str]] = {}
         try:
@@ -42,7 +45,23 @@ class PythonNames(CodeNames):
             raise UnreadableSource(f"{file} is not valid Python at line {error.lineno}, so the names it writes cannot be changed: {error.msg}") from error
 
     def members_named(self, name: str) -> set[CodePlace]:
-        return {self._end_named(node) for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == name}
+        return {self._end_named(node) for node in self._reads_of(name)}
+
+    def names_typing(self, place: CodePlace, member: str) -> set[str]:
+        return {name for node in self._reads_of(member) if self._end_named(node) == place for name in self._typing.of(node.value)}
+
+    def _reads_of(self, member: str) -> list[ast.Attribute]:
+        """Each use of a member called member on an object."""
+        if member not in self._members:
+            self._members[member] = [node for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == member]
+        return self._members[member]
+
+    def names_given(self, classes: set[str]) -> set[str]:
+        return self._typing.naming(classes)
+
+    @cached_property
+    def _typing(self) -> TypingNames:
+        return TypingNames(self._nodes[0])
 
     def _called(self, class_name: str, files: set[str]) -> tuple[set[str], set[CodePlace]]:
         """Each name the file calls the class one of files declares or passes on as class_name by, and where it reaches
@@ -124,7 +143,7 @@ class PythonNames(CodeNames):
         return _COMMENT.sub("", self._lines[line - 1])
 
     def values_at(self, place: CodePlace, member: str, scope: range, is_read_apart: bool) -> list[ValueRead] | None:
-        named = next((node for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == member and self._end_named(node) == place), None)
+        named = next((node for node in self._reads_of(member) if self._end_named(node) == place), None)
         return self._values(named.value if named is not None else None, place, member, is_read_apart)
 
     def values_of(self, copied: CopiedObject, member: str, is_read_apart: bool) -> list[ValueRead] | None:

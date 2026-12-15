@@ -31,6 +31,7 @@ from harness.graph.skipped_folders import skips_folder
 from harness.graph.schema_conformance import EXEMPT_FACT
 
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURED_FACTS, MEASURES_TAKEN_FACT, CheckedCodeMeasures
@@ -179,7 +180,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         held_for = session if session is not None else self.in_graph.source_root_path if self.in_graph is not None else None
         if self._chosen_tools is None or self._chosen_tools[0] != held_for:
             folder = session.checkout.root if session is not None else held_for
-            self._chosen_tools = (held_for, ChosenTools.of_project(Path(folder).resolve()) if folder else ChosenTools(None))
+            self._chosen_tools = (held_for, ChosenTools.of_project(whole_path(folder)) if folder else ChosenTools(None))
         return self._chosen_tools[1]
 
     metric_node_types = tuple(node_type for node_types in NODE_TYPES.values() for node_type in node_types)
@@ -283,7 +284,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         its card's new line while the graph still said it held the old text, and the next edit of the card looked for
         that line in the old text and was refused (card 9e638dacde0f). Any other refresh reads no other file."""
         changed = self.model_documents.changed_above([path for path in files if not path.name.endswith(MODEL_DOCUMENT_ENDING)])
-        documents = self.in_graph.loading.from_root([*(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING)), *changed])
+        documents = self.in_graph.loading.from_root([*(whole_path(path) for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING)), *changed])
         if not documents:
             return []
         reads = {relative: self.model_documents.card_reads_now(relative) for relative in documents}
@@ -428,12 +429,12 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     def code_of_cards(self, folder: Path, parts: set[str]) -> list[Path]:
         """Each code file under folder the graph has not read yet that declares a class at one of parts, the last part
         of the path of a class a model document of folder cards; only the text of each is searched."""
-        under, reads = folder.resolve(), self.graph.reads
+        under, reads = whole_path(folder), self.graph.reads
         files = [path for path in GraphSources(self.graph).files_of([self.practice.key]) if path.suffix in self.practice.formats.suffixes and path.is_relative_to(under)]
         return declaring([path for path in files if not reads.has_read(path)], parts)
 
     def _folder_files(self, folder: Node) -> FolderFiles:
-        return FolderFiles((Path(self.in_graph.source_root) / folder.source.file).resolve(), self.practice.formats.suffixes)
+        return FolderFiles(whole_path(Path(self.in_graph.source_root) / folder.source.file), self.practice.formats.suffixes)
 
     def read_names(self) -> None:
         """Add each folder of code as its module or package, under the folder around it, with its card; no source file is
@@ -512,6 +513,8 @@ class CodeIndex:
         # The code files' texts, for a reading of no graph, and the classes a file's text imports, kept from one read to
         # the next: a refresh asks them of every file the graph holds, and a file is read again only when it changed since.
         self._own_kept_files = KeptCodeFiles()
+        # Whether a package's `__init__.py` that no read took still passes on what it imports (*CodeApart*).
+        self.follows_files_not_read = False
         self._kept_imports = KeptReads(self._imports_read)
         # What each file declares at its top, and the names it imports from outside the code, kept by its path from one
         # read to the next while its text stays the same: each after-edit check worked them out again for every test
@@ -622,6 +625,11 @@ class CodeIndex:
                 folder.set_fact("imported_classes_by_file", {**kept, relative: sorted(references)})
                 self._imports = None
                 self._files.pop(relative, None)
+
+    def follows_imports_of(self, relative: str) -> bool:
+        """Whether an import is followed through the file at relative to the class it passes on: one the read keeps the
+        imports of, or, for a graph of some files alone, any, as its text writes them."""
+        return self.follows_files_not_read or self.has_imports(relative)
 
     def has_imports(self, relative: str) -> bool:
         """Whether the read keeps the imports of the file at relative, as it does for each production file it read."""
@@ -963,8 +971,8 @@ class ModelDocuments:
 
     def changed_above(self, files: list[Path]) -> list[Path]:
         """Each model document of a folder that holds one of files, however deep, that changed since the graph read it."""
-        root = self._root.resolve()
-        folders = {folder for file in files for folder in Path(file).resolve().parents if folder.is_relative_to(root)}
+        root = whole_path(self._root)
+        folders = {folder for file in files for folder in whole_path(file).parents if folder.is_relative_to(root)}
         documents = (document for folder in folders for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))
         return [document for document in self._reading.changed_since_read(documents) if not self._read_by_another_practice(document)]
 

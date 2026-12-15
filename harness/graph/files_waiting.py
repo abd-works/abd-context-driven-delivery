@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from harness.git.git_facts import GitFolder
 from harness.graph.edit_in_log import LOSSLESS, EditInLog, same_text, with_endings_of
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import bytes_on_disk, long_path
 from harness.graph.file_texts import FilesNoted, WritesWaiting
 from harness.graph.graph_manifest import hash_of
 from harness.graph.join_checked import JoinChecked
@@ -21,6 +21,7 @@ from harness.graph.text_join import JoinedText
 from harness.graph.write_failures import CodeFilesInConflict, FileWaits, OldNameLeft
 from harness.markdown.format import Format
 from harness.process.texts_waiting import TextsWaiting
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -87,9 +88,11 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
     ## what the files are read and written as
 
     def text_of(self, path: Path) -> str | None:
-        edits = self._waiting_at(path)
-        if edits:
-            return edits[-1].text_left(self._named(path)) if long_path(path).is_file() else None
+        if self._holds_any:
+            with self.graph.changes.held_still():
+                edits = self._waiting_at(path)
+                if edits:
+                    return edits[-1].text_left(self._named(path)) if long_path(path).is_file() else None
         if self._as_read and self.graph.changes.edit_made_here is not None and (text := self._as_read.get(self._named(path))) is not None:
             return text
         held = getattr(self._opening, "held", None)
@@ -212,14 +215,16 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         return [self._failure(file, edits[-1]) for file, edits in self._files.items()]
 
     def joined_since(self, edit: EditInLog) -> list[Path]:
-        """Write each file edit changed that was changed outside too, where the two texts join; answer those files."""
+        """Write each file edit changed that was changed outside too, where the two texts join; answer those files. One
+        that waits on for edit alone is told with the edit's others (``tell_those_of``), so not here too."""
         files = [file for file, why in edit.waits.items() if why == CHANGED_OUTSIDE or why.startswith(_TOGETHER)]
-        return self.tried(files) if files else []
+        return self.tried(files, told_later=[edit]) if files else []
 
-    def tried(self, files: list[str] | None = None) -> list[Path]:
+    def tried(self, files: list[str] | None = None, told_later: list[EditInLog] | None = None) -> list[Path]:
         """Write each file that waits, or each of files, that can be written now; answer those whose text is another for
         the graph than it was: one joined with what was written there outside, and one of an edit of another branch once
-        that branch is checked out or left."""
+        that branch is checked out or left. Tell the chat of each that waits for another reason than before, but not of
+        one that waits for the edits told_later alone."""
         if not self._holds_any:
             return []
         branch, changed, told = self.branch, [], []
@@ -244,7 +249,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
                 self.graph.changes.waits(edit, file, why)
                 # One that waits for what was changed outside is told once, whatever keeps the two from being joined now;
                 # one that waits for another file of its edit is told with that one.
-                if not (why.startswith(_OUTSIDE) and before.startswith(_OUTSIDE)) and not why.startswith(_TOGETHER):
+                if edits != told_later and not (why.startswith(_OUTSIDE) and before.startswith(_OUTSIDE)) and not why.startswith(_TOGETHER):
                     told.append((file, edit))
         for file, edit in told:
             self._tell(file, edit)
@@ -285,7 +290,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
     @property
     def branch(self) -> str:
         """The branch checked out where the graph's folder is; empty for a folder in no checkout."""
-        folder = Path(self.graph.scope.folder or ".").resolve()
+        folder = whole_path(self.graph.scope.folder or ".")
         if self._git is None or self._git[0] != folder:
             top = next((each for each in (folder, *folder.parents) if (each / ".git").exists()), None)
             self._git = folder, GitFolder(top) if top is not None else None
@@ -385,10 +390,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         return [edit for edit in self.graph.changes.waiting_at(file) if (edit.id, file) not in self._away]
 
     def _named(self, path: Path) -> str:
-        return self.graph.file_in_log(Path(path).resolve())
+        return self.graph.file_in_log(whole_path(path))
 
     def _on_disk(self, file: str) -> Path:
-        return Path(os.path.normpath(Path(self.graph.scope.folder) / file)).resolve()
+        return whole_path(os.path.normpath(Path(self.graph.scope.folder) / file))
 
 
 def _is_code(file: str) -> bool:
@@ -418,6 +423,6 @@ def joined_or_why(path: Path, beginning: str | None, tools: str | None, now: str
 def text_on_disk(path: Path) -> str | None:
     """The text the file at path holds on disk; None for one that is not there."""
     try:
-        return long_path(path).read_bytes().decode("utf-8", LOSSLESS)
+        return bytes_on_disk(path).decode("utf-8", LOSSLESS)
     except FileNotFoundError:
         return None

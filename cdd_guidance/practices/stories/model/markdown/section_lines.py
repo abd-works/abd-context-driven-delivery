@@ -10,9 +10,9 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 from harness.annotations.name import Name
 from harness.graph.node_links import LinkText
 
-from cdd_guidance.practices.stories.model.estimate_line import estimate_line, estimate_on
+from cdd_guidance.practices.stories.model.estimate_line import as_estimate, counts_stories, estimate_line, estimate_on
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
-from cdd_guidance.practices.stories.model.markdown.map_reading import closes_estimates, heads_epic, heads_outline
+from cdd_guidance.practices.stories.model.markdown.map_reading import closes_estimates, estimate_places, heads_epic, heads_outline
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_parts import ExamplesTable
@@ -662,14 +662,17 @@ class SectionLines:
 
 
 class EpicLines:
-    """*EpicLines* are the lines of a story map, and the one an epic's estimate is written on among them: its ``* approx
-    ...`` line, as a read of the map finds it (*OutlineMapReading*), from the epic's heading, at line heading counted from
-    1, to the next epic's or to a section of the person's own (``closes_estimates``)."""
+    """*EpicLines* are the lines of a story map, and the one an epic's estimate is written on among them, as a read
+    of the map finds it (``estimate_places``), the epic headed at line heading, counted from 1. A line the edit wrote
+    over or took out that may have been a person's own bullet, since it counts no stories, is kept (``taken``), for the
+    edit's answer to say."""
 
     def __init__(self, text: str, heading: int) -> None:
         self._ending = "\r\n" if "\r\n" in text else "\n"
         self.lines = text.splitlines()
         self.heading = heading - 1
+        # The line number and text of each line the edit took out.
+        self.taken: List[tuple] = []
 
     @property
     def text(self) -> str:
@@ -679,8 +682,11 @@ class EpicLines:
         """Write estimate over the epic's estimate line, else on a line of its own after what is said under its heading;
         take the line out when estimate is empty."""
         end = next((at for at in range(self.heading + 1, len(self.lines)) if heads_epic(self.lines[at]) or closes_estimates(self.lines[at])), len(self.lines))
-        written = next((at for at in range(self.heading + 1, end) if estimate_on(self.lines[at])), None)
+        written = estimate_places(self.lines).get(self.heading)
         if written is not None:
+            held = estimate_on(self.lines[written])
+            if not counts_stories(held) and held != as_estimate(estimate):
+                self.taken.append((written + 1, self.lines[written]))
             self.lines[written:written + 1] = [estimate_line(estimate)] if estimate else []
             if not estimate and not self.lines[written - 1].strip() and written < len(self.lines) and not self.lines[written].strip():
                 del self.lines[written]

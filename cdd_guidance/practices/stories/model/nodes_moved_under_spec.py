@@ -6,28 +6,13 @@ import json
 from expects import be_empty, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, EPIC, FILES, JAVASCRIPT, MAP, OTHER_STORY, PYTHON, SCENARIOS, STORY, TYPESCRIPT, WHITEBOARD, Shop
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, EPIC, FILES, JAVASCRIPT, MAP, OTHER_STORY, PYTHON, SCENARIOS, STORY, TYPESCRIPT, WHITEBOARD
+from cdd_guidance.practices.stories.model.fixtures.moved_in_bookshop import Moved
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 NO_STORIES = f"{EPIC}/return-books"
 ONE_STORY = f"{EPIC}/check-out"
 PARTED = {MAP: FILES[MAP].replace("### (S) Customer --> Add Book To Cart\n### (S) Customer --> Change Quantity\n### (S)", "### (S) Customer --> Add Book To Cart\n\n### (S) Customer --> Change Quantity\n\n### (S)")}
-
-
-class Moved:
-    """A Bookshop, the knowledge graph of which is read, after the node at path was moved under parent."""
-
-    def __init__(self, path: str, parent: str, files: dict = {}, tool: str = "story.move_under") -> None:
-        self.shop = Shop({**FILES, **files})
-        self.shop.said_by_the_graph()
-        self.answer = self.shop.answer(tool, file=MAP, read_path=path, parent={"file": MAP, "read_path": parent})
-        self.failed = [failed for format in ("drawio", "claude_artifact", "python", "typescript", "javascript") if (failed := self.shop.graph.changes.failure_of(format))]
-        self.said = self.shop.said_by_the_graph()
-        self.read_again = Shop.read_again_from(self.shop).said_by_the_graph()
-
-    @property
-    def map(self) -> str:
-        return self.shop.text(MAP)
 
 
 with description("a story moved under another epic") as self:

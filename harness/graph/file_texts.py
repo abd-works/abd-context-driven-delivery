@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 from harness.graph.edit_in_log import LOSSLESS, same_text, with_endings_of
-from harness.graph.file_lines import bytes_at, long_path
+from harness.graph.file_lines import SearchedTexts, bytes_at, bytes_on_disk, long_path
 from harness.process.file_swap import FileSwap, take_away
+from harness.process.texts_waiting import text_waiting
+from harness.process.whole_path import whole_path
 
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
@@ -26,8 +28,8 @@ _CLOCK_TICK_NS = 100_000_000
 
 
 class _KeptStamp(NamedTuple):
-    """A file's modification time and size as kept, and whether it was taken within a clock tick of that time, so
-    another save may share it. One value, so the two never disagree."""
+    """A file's modification time and size as kept, and whether it is unsure that the file still holds the
+    text kept beside it (``FileTexts._kept_stamp``). One value, so the two never disagree."""
 
     modified_ns: int
     size: int
@@ -146,7 +148,7 @@ class FileTexts:
         """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
         has read it again; a file that is not there holds none. Refused when the file changed by hand and the graph has
         not read it since."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         if self._held is not None and resolved in self._held.before:
             self._drawn_now(self._held, resolved)
             return list(self._lines[resolved])
@@ -155,26 +157,26 @@ class FileTexts:
             return list(self._lines[resolved])
         lines = _read(resolved) if stamp is not None else []
         if stamp is not None and lines == self._lines.get(resolved):
-            self._kept_stamp(resolved, stamp)
+            self._kept_stamp(resolved, stamp, is_disks=text_waiting(resolved) is None)
             return list(lines)
         if stamp is not None and not self._as_read(resolved):
             if self._waiting.edited_as_read(resolved, self._kept_text(resolved)):
                 return self.of(path)
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
         self._lines[resolved] = lines
-        self._kept_stamp(resolved, stamp)
+        self._kept_stamp(resolved, stamp, is_disks=text_waiting(resolved) is None)
         return list(lines)
 
     def kept(self, path: Path) -> list[str]:
         """The file's lines as ``of`` gives them, but as they stood before a drawing that waits (``write_drawn``), which
         it does not ask for: enough to tell what kind of document the file holds."""
-        held, resolved = self._held, Path(path).resolve()
+        held, resolved = self._held, whole_path(path)
         return list(self._lines[resolved]) if held is not None and resolved in held.drawn else self.of(path)
 
     def forget(self, path: Path) -> None:
         """Keep no text of the file at path, so the next time it is asked for it is read: one that came to wait, or waits
         no more, with nothing written on disk."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         self._lines.pop(resolved, None)
         self._stamps.pop(resolved, None)
 
@@ -220,7 +222,7 @@ class FileTexts:
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
         changed since its text was kept. While writes are held, the file is written once they are (``held``)."""
-        resolved, held = Path(path).resolve(), self._held
+        resolved, held = whole_path(path), self._held
         if held is None:
             self._written_once(resolved, lines)
             return
@@ -236,7 +238,7 @@ class FileTexts:
         first: for a file that is read from disk right after, such as one of a folder that moves. A text made_from the
         file as it is on disk now, whoever wrote it, is written over that; else a change by hand refuses it."""
         self.write_held()
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         if made_from is not None and _stamp(resolved) is not None and _whole(resolved) == made_from:
             self._lines[resolved] = made_from.splitlines(keepends=True)
             self._kept_stamp(resolved, _stamp(resolved))
@@ -246,13 +248,13 @@ class FileTexts:
         """Move the file at old to new at once, holding text there when it is given, else its bytes as they are: new is
         written first, so the words of the file are in one of the two at every moment."""
         self.write_held()
-        self._written_once(Path(new).resolve(), (_whole(Path(old).resolve()) if text is None else text).splitlines(keepends=True))
+        self._written_once(whole_path(new), (_whole(whole_path(old)) if text is None else text).splitlines(keepends=True))
         self.take_away(old)
 
     def take_away(self, path: Path) -> None:
         """Take the file at path off the disk at once, with the write of it still held, and keep it as gone, so one added
         there later is not refused as written over a person's own removal of it; nothing when it is not there."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         self._note_before(resolved)
         if self._held is not None:
             for held in (self._held.before, self._held.drawn):
@@ -273,7 +275,7 @@ class FileTexts:
         are held, drawn is asked once, when the file's text is next asked for or the held writes are written, however many
         edits had the file drawn again meanwhile: a batch of fifty edits of a UX map kept as the graph's slice drew the
         whole slice fifty times, 17.6 s, where it is drawn once (card 11111d3f4095)."""
-        resolved, held = Path(path).resolve(), self._held
+        resolved, held = whole_path(path), self._held
         if held is None:
             self._written_once(resolved, drawn())
             return
@@ -325,55 +327,59 @@ class FileTexts:
         self._refused_if_changed(resolved)
         self._note_before(resolved)
         text, before = "".join(lines), _whole(resolved) if _stamp(resolved) is not None else None
-        waits = self._waiting.is_waiting(resolved)
+        waits, is_disks = self._waiting.is_waiting(resolved), False
         self._about_to_write(resolved, before, text, _folder_missing(resolved) if before is None else None)
         if waits and not self._waiting.may_write(resolved):
             self._waiting.refused(resolved, "")
         elif before is None or self._putting_back == threading.get_ident() or not self._waiting.held_for_edit(resolved):
-            self._swapped_or_waiting(resolved, before, text, waits)
+            is_disks = self._swapped_or_waiting(resolved, before, text, waits)
         self._lines[resolved] = list(lines)
         self._note_wrote(resolved, text)
-        self._kept_stamp(resolved, _stamp(resolved))
+        self._kept_stamp(resolved, _stamp(resolved), is_disks)
         self._written(resolved)
 
-    def _swapped_or_waiting(self, resolved: Path, before: str | None, text: str, waits: bool) -> None:
-        """Swap text in as the file at resolved, tried once for one that waits already (waits), or have it wait."""
+    def _swapped_or_waiting(self, resolved: Path, before: str | None, text: str, waits: bool) -> bool:
+        """Swap text in as the file at resolved, tried once for one that waits already (waits), or have it wait; whether
+        the disk holds it."""
         try:
             self._swapped_in(resolved, text, tried_once=waits)
         except PermissionError as refused:
             if before is None or not self._waiting.refused(resolved, refused.strerror or str(refused)):
                 raise
-            return
+            return False
         if waits:
             self._waiting.wrote(resolved)
+        return True
 
     def _swapped_in(self, resolved: Path, text: str, tried_once: bool) -> None:
         swap = FileSwap(long_path(resolved), seconds=0) if tried_once else FileSwap(long_path(resolved))
         data = text.encode("utf-8", LOSSLESS)
-        if not tried_once or _stamp(resolved) is None or long_path(resolved).read_bytes() != data:
+        if not tried_once or _stamp(resolved) is None or bytes_on_disk(resolved) != data:
             swap.write_bytes(data)
+            SearchedTexts.wrote(resolved)
 
     def write_waiting(self, path: Path, text: str) -> None:
         """Write text, which the file at path waited for, now, tried once; fails as the system refuses it."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         self._swapped_in(resolved, text, tried_once=True)
         self._lines[resolved] = text.splitlines(keepends=True)
-        self._kept_stamp(resolved, _stamp(resolved))
+        self._kept_stamp(resolved, _stamp(resolved), is_disks=True)
         self._waiting.wrote(resolved)
         self._written(resolved)
 
     def write_for_edit(self, path: Path, text: str) -> None:
         """Write text, held for the end of the edit running now, at path; it waits when another program holds the file
         open, and the write fails for any other refusal of the system's."""
-        resolved = Path(path).resolve()
+        resolved, is_disks = whole_path(path), False
         try:
-            if long_path(resolved).read_bytes() != text.encode("utf-8", LOSSLESS):
+            if bytes_on_disk(resolved) != text.encode("utf-8", LOSSLESS):
                 self._swapped_in(resolved, text, tried_once=False)
         except PermissionError as refused:
             self._waiting.refused(resolved, refused.strerror or str(refused))
         else:
             self._waiting.wrote(resolved)
-        self._kept_stamp(resolved, _stamp(resolved))
+            self._lines[resolved], is_disks = text.splitlines(keepends=True), True
+        self._kept_stamp(resolved, _stamp(resolved), is_disks)
 
     ## what an edit wrote, and puts back when it fails
 
@@ -407,7 +413,7 @@ class FileTexts:
         line endings, which git may have changed, and before is written with those the file has then. A file that is gone
         holds nobody's words, and is written again. An edit that fails and one a server was killed in the middle of are
         both taken back here."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         if not self._is_held(resolved) and before is not None and self._waiting.is_unwritten(resolved):
             # Only the log holds the edit's text: nobody's words on disk are written over.
             self._about_to_write(resolved, "".join(self._lines.get(resolved, ())), before, None)
@@ -487,7 +493,7 @@ class FileTexts:
         """Whether the file at path no longer holds the text kept for it, as the graph read or last wrote it: another
         hand changed it, or it is gone. A file whose time or size changed is compared by its text, so one written again
         with the text kept has not changed. A file no text is kept of has not changed since."""
-        resolved = Path(path).resolve()
+        resolved = whole_path(path)
         if resolved not in self._stamps:
             return False
         stamp = _stamp(resolved)
@@ -496,7 +502,7 @@ class FileTexts:
         if stamp is None or _read(resolved) != self._lines[resolved]:
             return True
         # Written again with the text kept, as a format writing the same text does: not a hand edit.
-        self._kept_stamp(resolved, stamp)
+        self._kept_stamp(resolved, stamp, is_disks=text_waiting(resolved) is None)
         return False
 
     def _is_kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None) -> bool:
@@ -507,14 +513,21 @@ class FileTexts:
             return kept is None and stamp is None
         return (kept.modified_ns, kept.size) == stamp and not kept.unsure
 
-    def _kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None) -> None:
-        """Keep stamp as the file's time and size, unsure when the file's time is within a clock tick before now. A file
-        dated after now is trusted: an ordinary save is dated by the clock, so one made since carries another time. A
-        same-size save that sets the file's time back to that same future value goes unseen."""
+    def _kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None, is_disks: bool = False) -> None:
+        """Keep stamp as the file's time and size beside the text kept of it, which is sure only when is_disks says that
+        text is the one the disk holds: read from there just now, or just put there. Any other text is compared with the
+        file each time it is asked for: one the file waits for, one held for the end of an edit, the one the graph read
+        before somebody changed the file, or one a refused edit put back. Such a text kept with a sure stamp was taken
+        for the file's own once the edit was over, and the next write put it over what the person had written there (card
+        8821c7a75dd6); so a caller that says nothing keeps none.
+
+        It is unsure too when the file's time is within a clock tick before now. A file dated after now is trusted: an
+        ordinary save is dated by the clock, so one made since carries another time. A same-size save that sets the file's
+        time back to that same future value goes unseen."""
         if stamp is None:
             self._stamps[resolved] = None
             return
-        self._stamps[resolved] = _KeptStamp(stamp[0], stamp[1], 0 <= self._clock() - stamp[0] < _CLOCK_TICK_NS)
+        self._stamps[resolved] = _KeptStamp(stamp[0], stamp[1], not is_disks or 0 <= self._clock() - stamp[0] < _CLOCK_TICK_NS)
 
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it

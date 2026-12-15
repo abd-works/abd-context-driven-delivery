@@ -48,6 +48,7 @@ from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
 from harness.graph.files_of_edit import FilesOfEdit
+from harness.process.whole_path import whole_path
 from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
 from cdd_guidance.practices.ddd.reading.section_lines import SectionLines
 from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames, name_of_context
@@ -217,9 +218,9 @@ def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
     it: a large graph holds thousands of nodes, many to a file, and finding a path asks the file system."""
     whole: dict[Path, Path] = {}
 
-    def whole_path(path: Path) -> Path:
+    def found_once(path: Path) -> Path:
         if path not in whole:
-            whole[path] = path.resolve()
+            whole[path] = whole_path(path)
         return whole[path]
 
     def files_of(reading: PracticeReading | None) -> set[Path]:
@@ -227,7 +228,7 @@ def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
         if not root:
             return set()
         named = {node.source.file for node in reading.in_graph.nodes() if node.source is not None and node.source.file}
-        return {whole_path(Path(root) / file) for file in named}
+        return {found_once(Path(root) / file) for file in named}
 
     return [files_of(reading) for reading in readings]
 
@@ -331,6 +332,10 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         lines = NodeLines(self.in_graph.root, self.graph.file_texts, Location(file, 1, 1))
         lines.rewrite_file(links.sub(lambda found: changed[found.group()], self._text_of(file)))
         self.sections_read_again(file)
+
+    def lines_of(self, file: str) -> list[str]:
+        """The lines of file, by its path from the root, as an edit now leaves them."""
+        return self._text_of(file).splitlines()
 
     def _text_of(self, file: str) -> str:
         return "".join(self.graph.file_texts.of(self.root / file))
@@ -462,7 +467,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         named = Path(file)
         # A path that is already one of the files read is its own resolved path, so the disk is asked only for the rest:
         # a listing asks this of each of thousands of files.
-        resolved = named if named in code else named.resolve()
+        resolved = named if named in code else whole_path(named)
         return resolved in code and resolved not in own
 
     def claims_among(self, files: list[Path]) -> list[Path]:
@@ -473,7 +478,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         holds, in the folder of its code (``files_behind``). Nothing is decided from a file's text, and nothing is read
         for the answer: a listing names thousands of files, and reading them held the graph from the edits that wait on
         it, so a page filtering on DDD and the roots a ticket proposes say what the graph says now."""
-        resolved = [Path(file).resolve() for file in files]
+        resolved = [whole_path(file) for file in files]
         ddd, placed = self._read_files()[1], self._placed_files()
         known = [path in ddd or path in placed for path in resolved]
         unread = {path for path, kept in zip(resolved, known) if not kept and not self._has_read(path)}
@@ -503,7 +508,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if self._placed is not None:
             return self._placed
         root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
-        placed = {file.resolve() for file in self.files} if root is not None else set()
+        placed = {whole_path(file) for file in self.files} if root is not None else set()
         if self._settled:
             self._placed = placed
         return placed
@@ -598,7 +603,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         context = self.in_graph.edge_index.direct_parent(aggregate)
         beside = self.context_folder(context) if context is not None and context.type == "BoundedContext" else None
         named = [f"{beside}/{part}" for part in dict.fromkeys(part for name in names for part in (name.kebab, name.snake))] if beside is not None else []
-        folders = ((self.root / place).resolve() for place in (aggregate.source.file, aggregate.path, *named, *former))
+        folders = (whole_path(self.root / place) for place in (aggregate.source.file, aggregate.path, *named, *former))
         return next((folder for folder in folders if folder.is_dir()), None)
 
     def read_with(self, files: list[Path]) -> list[Path]:
@@ -610,13 +615,13 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         which takes each block's lines from the documents as they are now (card 9e638dacde0f)."""
         if self.in_graph is None:
             return []
-        root = self.root.resolve()
+        root = whole_path(self.root)
         changed = set(self._documents_changed(files)) - set(files)
         folders = {file.parent for file in files if file.is_relative_to(root) and Format.from_extension(file.suffix).is_code}
         if not folders:
             return sorted(changed)
         described = [each for each in self.in_graph.nodes("Aggregate") if each.source is not None and self.describes_the_domain(self.root / each.source.file)]
-        documents = {(self.root / each.source.file).resolve() for each in described if root / each.path in folders or self._code_folder(each) in folders}
+        documents = {whole_path(self.root / each.source.file) for each in described if root / each.path in folders or self._code_folder(each) in folders}
         return sorted(changed | documents - set(files))
 
     def _documents_changed(self, files: list[Path]) -> list[Path]:
@@ -724,10 +729,10 @@ class _DomainClasses:
         if self._classes is None:
             return None
         if self._folder_nodes is None:
-            root = Path(self._classes.source_root).resolve()
+            root = whole_path(self._classes.source_root)
             held = [node for kind in ("Package", "Module") for node in self._classes.nodes(kind)]
-            self._folder_nodes = {(root / node.source.file).resolve(): node for node in held if node.source is not None and node.source.file}
-        return self._folder_nodes.get(folder.resolve())
+            self._folder_nodes = {whole_path(root / node.source.file): node for node in held if node.source is not None and node.source.file}
+        return self._folder_nodes.get(whole_path(folder))
 
     def block_of(self, tactical: TacticalClass, in_domain: bool) -> tuple[TacticalClass, str] | None:
         """The class with the building-block kind it is: its stereotype's, or in a folder that holds a domain the one
@@ -1774,10 +1779,9 @@ class _DescribedDomain:
         links = LINKS_OF_KIND.get(block.type)
         if links is None or block.type == "Repository":
             return
-        allowed = block.schema.linked_types(block.type, links.relation)
         for named in classes.named_in(links.named_on(card), block):
             target = self._edges.direct_parent(named) if links.relation == "worksOn" and named.type == "EntityRoot" else named
-            if target is not None and target is not block and not set(allowed).isdisjoint(target.schema.types_it_is(target.type)):
+            if target is not None and target is not block and block.schema.leads(block.type, links.relation, target):
                 self._edges.relate(links.relation, block, target)
 
     def _read_integrations(self, document: _DomainDocument) -> None:
@@ -2008,15 +2012,25 @@ def _member_key(member: Property | Operation | Node) -> tuple[str, str]:
 
 def _facts_taken(node: Node, facts: dict) -> None:
     """Have node hold facts, those a read of its lines now gives it; the class a member names as its owner is kept as
-    the member keeps it (``keep_owner``)."""
+    the member keeps it (``keep_owner``). A fact the member was read with is given to the member itself, and one it
+    works out is kept beside it only while it works out another, so an edit put back leaves what the first read did."""
     for fact, value in facts.items():
-        if node.get_fact(fact) == value:
-            continue
         if fact == "owner" and hasattr(node, "_declared_by"):
             node._declared_by = value
+        elif _is_given(node, fact):
+            if getattr(node, fact, None) != value:
+                node.keep_fact(fact, value)
+        elif fact in node.graph_facts and getattr(node, fact, None) == value:
+            node.forget_fact(fact)
         else:
             node.set_fact(fact, value)
     node.forget_rules()
+
+
+def _is_given(node: Node, fact: str) -> bool:
+    """Whether fact is one node's parsed part was given, so it takes another; not one it works out from what it holds."""
+    held = getattr(type(node), fact, None)
+    return fact in node.graph_facts and not (isinstance(held, property) and held.fset is None)
 
 
 def _is_written_in(node: Node, file: str) -> bool:

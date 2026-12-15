@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import is_interface_name
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in, without_marks
@@ -159,12 +159,14 @@ class ClassCard:
     properties between ``------`` and ``----``, its operations below, each with the calls and notes written under it,
     the dependencies it names, and, under **Invariants**, the invariants no single member governs. A card that writes no constructor line (``writes_constructor``), as a DDD building
     block's, starts at ``------``. A card that divides only operations it has (``divides_no_operations`` false), as a
-    DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written."""
+    DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written. One
+    written for an edit of the card (``keeps_order``) writes the notes and calls under a member in the order they stand."""
 
-    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True) -> None:
+    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True, keeps_order: bool = False) -> None:
         self._lines = list(body_lines)
         self._writes_constructor = writes_constructor
         self._divides_no_operations = divides_no_operations
+        self._keeps_order = keeps_order
 
     ## reading
 
@@ -337,12 +339,15 @@ class ClassCard:
 
     def property_lines(self, properties: List[Property]) -> List[str]:
         """Each property's line, with the calls and notes under it."""
-        return [line for prop in properties for line in (property_line(prop), *lines_under(prop.callees, prop.notes()))]
+        return [line for prop in properties for line in (property_line(prop), *self._lines_under(prop))]
 
     def operation_lines(self, oclass: OoadClass) -> List[str]:
         """Each of oclass's operations but its constructor, with the calls and invariants under it; an interface's
         private operations are no part of it."""
-        return [line for operation in self._operations_of(oclass) for line in _operation_lines(operation)]
+        return [line for operation in self._operations_of(oclass) for line in (operation_line(operation), *self._lines_under(operation))]
+
+    def _lines_under(self, member: "Property | Operation") -> List[str]:
+        return member_lines_under(member) if self._keeps_order else member.card_notes
 
     def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
         """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
@@ -354,7 +359,7 @@ class ClassCard:
             if concept is not None or index:
                 lines.extend(["", NOTE if concept is None else f"{NOTE} {concept.name}"])
             lines.extend(self.property_lines([member for member in members if isinstance(member, Property)]))
-            lines.extend(line for member in members if isinstance(member, Operation) for line in _operation_lines(member))
+            lines.extend(line for member in members if isinstance(member, Operation) for line in (operation_line(member), *self._lines_under(member)))
         return lines
 
     def _operations_of(self, oclass: OoadClass) -> List[Operation]:
@@ -385,11 +390,6 @@ class ClassCardLines(HeadingNodeLines):
         start, end = self._span
         held, ending = self._file_lines, self._texts.new_line(self._path)
         self.rewrite_file("".join([*held[: start - 1], *(f"{line}{ending}" for line in lines), *held[end:]]))
-
-
-def _operation_lines(operation: Operation) -> List[str]:
-    """An operation's line, with the calls and invariants under it."""
-    return [operation_line(operation), *lines_under(operation.callees, operation.invariant_lines())]
 
 
 def _paragraphs(lines: List[str]) -> str:
@@ -434,9 +434,19 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
     return f"{oclass.name}({params})"
 
 
-def lines_under(callees: List[str], notes: List[str]) -> List[str]:
-    """The notes and calls written under a member, indented, notes first as the model files hold them."""
-    return [f"\t{NOTE} {note}" for note in notes] + [f"\t{CALL} {callee}" for callee in callees]
+def lines_under(callees: List[str], notes: List[str], order: Sequence[str] = ()) -> List[str]:
+    """The notes and calls written under a member, indented, notes first as the model files hold them; or in order, the
+    mark of each line a person wrote there, with any more after them."""
+    left = {NOTE: list(notes), CALL: list(callees)}
+    written = [f"\t{mark} {left[mark].pop(0)}" for mark in order if left[mark]]
+    return [*written, *(f"\t{mark} {each}" for mark, rest in left.items() for each in rest)]
+
+
+def member_lines_under(member: "Property | Operation") -> List[str]:
+    """The notes and calls under member, in the order its card writes them (``marks_under``), as an edit of the card
+    keeps them."""
+    notes = member.invariant_lines() if isinstance(member, Operation) else member.notes()
+    return lines_under(member.callees, notes, member.marks_under)
 
 
 def public_line(body: str) -> str:
@@ -475,8 +485,10 @@ def _note_on_property(prop: Optional[Property], stripped: str) -> None:
         return
     if stripped.startswith(NOTE):
         prop.take_note(stripped[2:])
+        prop.marks_under.append(NOTE)
     else:
         prop.callees.append(stripped[2:].strip())
+        prop.marks_under.append(CALL)
 
 
 def _note_on_operation(operation: Optional[Operation], stripped: str) -> None:
@@ -485,11 +497,13 @@ def _note_on_operation(operation: Optional[Operation], stripped: str) -> None:
         return
     if stripped.startswith(NOTE):
         operation.add_invariant(stripped[2:])
+        operation.marks_under.append(NOTE)
         return
     arrow = parse_arrow_line(stripped)
     callee = arrow[1] if arrow else stripped[2:].strip()
     if callee and callee not in operation.callees:
         operation.callees.append(callee)
+        operation.marks_under.append(CALL)
 
 
 def _split_once(separator: str, text: str) -> Tuple[str, str]:

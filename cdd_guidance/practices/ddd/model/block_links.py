@@ -9,7 +9,7 @@ import re
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from harness.annotations.name import Name
-from harness.graph.node_links import WrittenLinks
+from harness.graph.node_links import JoinedLinks
 
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from harness.graph.persistent_node import PersistentNode
 
 _ASSOCIATION = "association"
+# What an operation that answers nothing is declared to answer, on a card, in TypeScript and in Python.
+_NOTHING = ("void", "None")
 
 
 def variable_of(name: str) -> str:
@@ -32,6 +34,11 @@ def retyped(written: str, old: str, new: str) -> str:
     return re.sub(rf"\b{re.escape(old)}\b", new, written or "")
 
 
+def _names(written: str, name: str) -> bool:
+    """Whether written, a member's type, names the class called name."""
+    return re.search(rf"\b{re.escape(name)}\b", written or "") is not None
+
+
 class LinkChange(NamedTuple):
     """One edit of a block's links, by the names its members' types write: the class no longer named, and the one
     named in its place; either is empty when the edit only adds or only takes out. taken_by is the operation of the card
@@ -42,7 +49,7 @@ class LinkChange(NamedTuple):
     taken_by: str = ""
 
 
-class BlockLinks(WrittenLinks):
+class BlockLinks(JoinedLinks):
     """*BlockLinks* are a building block's links of relation to other nodes of its domain, each written as the type of
     one of the block's members. A relation to one node holds at most one link."""
 
@@ -66,7 +73,7 @@ class BlockLinks(WrittenLinks):
         """Whether read is already as change leaves it: no type that writes the relation's links names the class taken
         out, and one names the class put in."""
         named = self.named_on(read)
-        out, into = (bool(name) and re.search(rf"\b{re.escape(name)}\b", named) is not None for name in (change.out, change.into))
+        out, into = (bool(name) and _names(named, name) for name in (change.out, change.into))
         return not out and (into or not change.into)
 
     def handed(self, operation: Any, name: str) -> list[str]:
@@ -77,13 +84,6 @@ class BlockLinks(WrittenLinks):
     def taken_by(self, card: Any, name: str) -> str:
         """The operation of card that takes the class called name to write a link; empty for none."""
         return next((each.name for each in card.operations if self.handed(each, name)), "")
-
-    def linked(self, node: Node) -> list[Node]:
-        """Each node the graph links node to by the relation."""
-        return [edge.child for edge in node.practice.reading.in_graph.edge_index.from_parent(self.relation, node)]
-
-    def held_by(self, node: PersistentNode) -> list[str]:
-        return [self.text_of(target) for target in self.linked(node._graph_node)]
 
     def name_of(self, target: Node) -> str:
         """The class a member's type names to link the block to target."""
@@ -139,7 +139,7 @@ class AssociatedEntities(BlockLinks):
         return entered_only_by_root(aggregate, target)
 
     def changed_on(self, read: Any, change: LinkChange) -> None:
-        named = [each for each in read.properties if change.out and re.search(rf"\b{re.escape(change.out)}\b", each.type_hint or "")]
+        named = [each for each in read.properties if change.out and _names(each.type_hint, change.out)]
         if not change.into:
             read.properties = [each for each in read.properties if not any(each is held for held in named)]
         elif named:
@@ -160,8 +160,10 @@ class OperationLinks(BlockLinks):
 
 
 class AnsweredRoot(OperationLinks):
-    """The one root a repository keeps or a factory creates, which an operation of it answers. Its operation is added
-    with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``."""
+    """The one root a repository keeps or a factory creates, which an operation of it answers. The operation that answers
+    it is added with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``,
+    unless the block has one of that name that answers nothing yet. With its link taken out, the operation stays and
+    answers nothing, ``void`` on a card and in TypeScript, ``None`` in Python."""
 
     def named_on(self, card: Any) -> str:
         return " ".join(each.return_type or "" for each in card.operations)
@@ -172,21 +174,52 @@ class AnsweredRoot(OperationLinks):
 
     def changed_on(self, read: Any, change: LinkChange) -> None:
         if not change.out:
-            read.member_put_on(read.member_of(self.declared(change.into)))
+            self._answered(read, read.member_of(self.declared(change.into)), change)
             return
         for operation in read.operations:
-            operation.return_type = retyped(operation.return_type, change.out, change.into)
+            if _names(operation.return_type, change.out):
+                answers = retyped(operation.return_type, change.out, change.into) if change.into else read.member_of(f"+ {operation.name}(): void").return_type
+                operation.return_type = answers
+        if not change.into:
+            return
         for each in [*read.properties, *(parameter for operation in read.operations for parameter in operation.parameters)]:
             for out, into in ((change.out, change.into), (f"{change.out}Id", f"{change.into}Id")):
                 each.type_hint = retyped(getattr(each, "type_hint", ""), out, into)
                 each.name = {variable_of(out): variable_of(into), f"{variable_of(out)}s": f"{variable_of(into)}s"}.get(each.name, each.name)
 
 
+    def taken_by(self, card: Any, name: str) -> str:
+        """The operation of card that answers the class called name."""
+        return next((each.name for each in card.operations if name and _names(each.return_type, name)), "")
+
+    def _answered(self, read: Any, added: Any, change: LinkChange) -> None:
+        """Have read answer the root put in: the operation its card answers it by, the one called as added is, or the one
+        operation the block has (``_only_operation``), when it answers nothing yet; added itself when read has none."""
+        named = [each for name in (change.taken_by, added.name) for each in read.operations if name and is_one_name(each.name, name)]
+        called = [*named, *self._only_operation(read)]
+        silent = next((each for each in called if not each.return_type or each.return_type in _NOTHING), None)
+        if silent is not None:
+            silent.return_type = added.return_type
+        else:
+            read.member_put_on(added)
+
+
+    def _only_operation(self, read: Any) -> list[Any]:
+        """The one operation read offers, which creates what a factory creates whatever it is called; none when it offers
+        another number of them."""
+        public = [each for each in read.operations if not read.is_constructor(each) and not each.is_private and not each.name.startswith(("_", "#"))]
+        return public if len(public) == 1 else []
+
+
 class KeptRoot(AnsweredRoot):
-    """The root a repository keeps: the root of the aggregate it is in, which no second repository keeps."""
+    """The root a repository keeps: the root of the aggregate it is in, which no second repository keeps. Its one
+    operation may be the one that saves the root, so only one called as it loads answers it."""
 
     def __init__(self) -> None:
         super().__init__("accesses", "+ load({variable}Id: {root}Id): {root}")
+
+    def _only_operation(self, read: Any) -> list[Any]:
+        return []
 
     def refused_in(self, aggregate: Node, target: Node) -> str:
         other = target.practice.reading.in_graph.edge_index.direct_parent(target)
@@ -209,7 +242,7 @@ class TakenObjects(OperationLinks):
         return [each.name for each in self._handed(operation, name)]
 
     def _handed(self, operation: Any, name: str) -> list[Any]:
-        return [each for each in operation.parameters if re.search(rf"\b{re.escape(name)}\b", each.type_hint or "")] if name else []
+        return [each for each in operation.parameters if _names(each.type_hint, name)] if name else []
 
     def changed_on(self, read: Any, change: LinkChange) -> None:
         if change.out:

@@ -8,13 +8,13 @@ from __future__ import annotations
 import re
 from functools import cached_property
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Iterable, Iterator
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator
 
-from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
+from cdd_guidance.practices.clean_engineering.model.code_names import TYPED, WORD, CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
-from harness.graph.file_lines import text_at
+from harness.graph.file_lines import searched_text
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_sources import GraphSources
 from harness.graph.skipped_folders import WALKS, scanned_files
@@ -22,6 +22,7 @@ from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.member_callers import MemberCallers
+    from cdd_guidance.practices.clean_engineering.reading.code_apart import CodeApart, CodeHeld
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
     from harness.graph.edge import Edge
     from harness.graph.graph import Node
@@ -35,9 +36,6 @@ _TEST_FILE = re.compile(r"(?:_spec|[._](?:spec|test))$")
 # The line above a card's members, and a member's line.
 _SECTIONS = re.compile(r"-{6}\s*$")
 _LISTED = re.compile(r"\s*[+#~]\s*(?:<<[^>]*>>\s*)?(?P<name>[\w$]+)\s*[:(]")
-_WORD = re.compile(r"[A-Za-z_$][\w$]*")
-# Where code says what a name is: `name: hint`, `name = what it is given`, `name(...) -> what it answers`.
-_TYPED = re.compile(r"\b(?P<name>[A-Za-z_$][\w$]*)(?=[?!]?\s*(?::(?!:)\s*(?P<hint>[^\n,)=]+(?:\[[^\]\n]*\])?)|=(?![=>])\s*(?P<given>[^\n]+)|\((?:[^()]|\([^()]*\))*\)\s*(?:->|:)\s*(?P<answered>[^\n{]+)))")
 _IS_A = "isA"
 # The kinds of edge a read of a member's own declaration records from it: its parameters, and the classes its types name.
 _DECLARED = frozenset({"hasParameter", "hasType", "returns"})
@@ -97,6 +95,8 @@ class ClassReferences:
         self._texts = persisted_on.file_texts
         # The text of each file an edit searches, read once for it, and the importers it finds, by what it asks.
         self._searched: dict[Path, str] = {}
+        # What each file's code names, by the file, as long as its lines stay as they were read.
+        self._names_read: dict[Path, CodeNames] = {}
         self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
 
     @property
@@ -251,25 +251,34 @@ class ClassReferences:
 
     def files_naming_member(self, name: str, declaring: "Iterable[Node]") -> list[Path]:
         """Each file of the class's languages whose text names a member called name on an object, and those that declare
-        the class, whose text an edit before this one may not have written yet, or one of declaring. A graph opened by names reads them
-        first, so only the files that may hold a caller are read."""
+        the class, whose text an edit before this one may not have written yet, or one of declaring."""
         named = re.compile(rf"\.\s*{re.escape(name)}(?![\w$])")
         own = {*(self._root / self._places[format].file for format in self.code_formats), *(self._root / each.source.file for each in declaring)}
-        files = [path for path in self._code_files if path in own or named.search(self.text_of(path))]
-        self.read(files)
-        return files
+        return [path for path in self._code_files if path in own or named.search(self.text_of(path))]
 
-    def files_giving_argument(self, name: str) -> None:
-        """Have a graph opened by names read each file that may give a field called name its value by name: one that
-        writes `name=` and names the class or one extending it, at any depth, or copies an object."""
-        extending = [self._node.name]
-        for each in extending:
-            for path in self._unread_naming(re.compile(rf"\bclass\s+\w+\s*\([^)]*\b{re.escape(each)}\b")):
-                extending += [found for found in re.findall(rf"\bclass\s+(\w+)\s*\([^)]*\b{re.escape(each)}\b", self.text_of(path)) if found not in extending]
-        built = re.compile(rf"\b(?:{'|'.join(map(re.escape, extending))}|_?replace)\b")
-        giving = self._unread_naming(re.compile(rf"\b{re.escape(name)}\s*=(?!=)"))
-        declaring = self._unread_naming(re.compile(rf"\bclass\s+(?:{'|'.join(map(re.escape, extending[1:]))})\b")) if extending[1:] else []
-        self.read([*declaring, *(path for path in giving if built.search(self.text_of(path)))])
+    def files_giving_argument(self, field: str, classes: set[str]) -> list[Path]:
+        """Each file that may give field, of one of classes, its value by name: one that writes `name=` and names one of
+        the classes, or copies an object with other values (`replace(line, price=3)`)."""
+        giving = re.compile(rf"\b{re.escape(field)}\s*=(?!=)")
+        built = re.compile(rf"\b(?:{'|'.join(map(re.escape, sorted(classes)))}|_replace|(?:dataclasses|copy)\b[^\n]*\breplace)\b|\b(?:dataclasses|copy)\.replace\b")
+        return [path for path in self._code_files if giving.search(text := self.text_of(path)) and built.search(text)]
+
+    def files_naming_class(self, name: str) -> dict[Path, set[int]]:
+        """Each file whose text names a class called name, with no line of it."""
+        named = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
+        return {path: set() for path in self._code_files if named.search(self.text_of(path))}
+
+    @property
+    def code(self) -> "CodeApart | CodeHeld":
+        """The code to ask whose member a line names: the graph's, or, of a graph opened by names, which holds only the
+        files its calls opened, a graph of its own that reads the files asked of it."""
+        # Reading code imports this practice's model, so it is imported once the model is.
+        from cdd_guidance.practices.clean_engineering.reading.code_apart import CodeApart, CodeHeld
+
+        if self.is_opened_by_names and self._clean_engineering is not None:
+            self._persisted_on.file_texts.write_held()
+            return CodeApart(self._clean_engineering.reading, self.nodes_of)
+        return CodeHeld(self.code_index, self.nodes_of)
 
     def read(self, files: Iterable[Path]) -> bool:
         """Have a graph opened by names read each of files it has not read; whether there was one."""
@@ -277,18 +286,22 @@ class ClassReferences:
         self._persisted_on.reads.open_files(unread)
         return any(not self._is_unread(path) for path in unread)
 
-    def files_followed(self, file: Path, names: set[str]) -> list[Path]:
+    def files_followed(self, file: Path, names: set[str], has_read: "Callable[[Path], bool] | None" = None) -> list[Path]:
         """Each file not read yet that file, one of the code, imports one of names from, which may pass it on from
         another (`from shop import Order`), or the type of one, as its code says it: in a type hint, in what the name
-        is given, or in what an operation of that name answers."""
+        is given, or in what an operation of that name answers. has_read says which files are read, the graph's own unless
+        another reads them (``code``)."""
         if not self._persisted_on.reads.opened_by_names:
             return []
-        typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in _TYPED.finditer(self.text_of(file)) if found.group("name") in names)
-        words = {*names, *(word for said in typed for word in _WORD.findall(said))}
-        references = ScriptImports(self.text_of(file)).class_references(file, self._root)
+        typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in TYPED.finditer(self.text_of(file)) if found.group("name") in names)
+        words = {*names, *(word for said in typed for word in WORD.findall(said))}
+        imports = ScriptImports(self.text_of(file))
+        # What one imported under another name is called where it is declared.
+        words |= {imported.name for name, imported in imports.renamed_on_import(file, self._root).items() if name in words}
+        references = imports.class_references(file, self._root)
         relative = self.relative(file)
         found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in self.import_roots.files_of(reference, relative)]
-        return [path for path in dict.fromkeys(found) if path.is_file() and self._is_unread(path)]
+        return [path for path in dict.fromkeys(found) if path.is_file() and (self._is_unread(path) if has_read is None else not has_read(path))]
 
     def edges_to(self, member: "Node") -> "Iterator[Edge]":
         """Each edge of a graph's, from any practice, that reaches member."""
@@ -301,7 +314,7 @@ class ClassReferences:
 
     def extended_by(self, declared: "Node") -> "list[Node]":
         """The classes declared, a class of the code, extends."""
-        return [edge.child for edge in self._persisted_on.edges.from_parent("baseClass", declared)]
+        return [edge.child for edge in declared.graph.edges.from_parent("baseClass", declared)]
 
     def files_meaning(self, old: str, named: dict[Path, set[int]]) -> set[Path]:
         """Each code file in which old means the class: the one that declares it, each that imports it from there, and
@@ -339,7 +352,7 @@ class ClassReferences:
 
     def importers_of(self, name: str, declared: str) -> tuple[list[str], set[str]]:
         """Each file whose imports bring in the class the file declared declares as name, and those passing it on."""
-        return self._importers(name, declared, {})
+        return self._importers(name, declared, self.files_naming_class(name) if self.is_opened_by_names else {})
 
     ## the class's other cards
 
@@ -450,7 +463,7 @@ class ClassReferences:
         code: list[Path] = []
         for document in documents:
             lines = self.document_lines(document)
-            carded = {word for at in (line for each, line in headed if each == document) for word in _WORD.findall(lines[at - 1])[:1]}
+            carded = {word for at in (line for each, line in headed if each == document) for word in WORD.findall(lines[at - 1])[:1]}
             code += self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
         self.read([*documents, *code])
 
@@ -484,7 +497,7 @@ class ClassReferences:
 
     def text_of(self, path: Path) -> str:
         if path not in self._searched:
-            self._searched[path] = text_at(path, errors="replace")
+            self._searched[path] = searched_text(path)
         return self._searched[path]
 
     def has_read(self, path: Path) -> bool:
@@ -546,8 +559,11 @@ class ClassReferences:
         """The names file's code writes, as its language reads them."""
         from cdd_guidance.practices.clean_engineering.model.python.python_names import PythonNames
 
-        read = PythonNames if file.suffix == ".py" else CodeNames
-        return read(self.lines_now(file), self.relative(file), self._root, self.import_roots)
+        lines, kept = self.lines_now(file), self._names_read.get(file)
+        if kept is None or kept.lines != lines:
+            read = PythonNames if file.suffix == ".py" else CodeNames
+            kept = self._names_read[file] = read(lines, self.relative(file), self._root, self.import_roots)
+        return kept
 
     def lines_now(self, file: Path) -> list[str]:
         """The lines of file, read again by the graph when a hand, or another chat, changed it since: a file that only

@@ -28,6 +28,7 @@ from harness.graph.skipped_folders import skips_folder
 from harness.markdown.format import Format
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.process.whole_path import whole_path
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -151,7 +152,7 @@ class UxReading(PracticeReading):
         format = Format.from_extension(file.suffix)
         if self.in_graph is None or not format.is_drawing_board_or_page:
             return False
-        root, resolved = self.root.resolve(), file.resolve()
+        root, resolved = whole_path(self.root), whole_path(file)
         if root not in resolved.parents:
             return False
         if file.suffix.lower() not in map_files.suffixes:
@@ -386,7 +387,7 @@ class _UxMapFiles:
 
     def slices(self) -> list[tuple[str, str]]:
         """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
-        root = self._reading.root.resolve()
+        root = whole_path(self._reading.root)
         found = []
         for path in self._candidates(root):
             if path.name not in _SLICE_FILE_NAMES:
@@ -400,7 +401,7 @@ class _UxMapFiles:
         return found
 
     def found(self) -> Iterator[_UxMapFile]:
-        root = self._reading.root.resolve()
+        root = whole_path(self._reading.root)
         for path in self._candidates(root):
             format = self.format_of(path)
             if format is not None:
@@ -414,7 +415,7 @@ class _UxMapFiles:
     def map_file_reading(self, path: Path, text: str) -> _UxMapFile | None:
         """The UX map file at path, named from the root, read as text; none for a text no format reads as a map."""
         reader = self._reader_of(path, text)
-        return None if reader is None else _UxMapFile(os.path.relpath(path.resolve(), self._reading.root.resolve()).replace("\\", "/"), text, reader)
+        return None if reader is None else _UxMapFile(os.path.relpath(whole_path(path), whole_path(self._reading.root)).replace("\\", "/"), text, reader)
 
     def _candidates(self, root: Path) -> list[Path]:
         """Each file under root, or under the folders the reading takes files from, with an ending some format reads,
@@ -423,7 +424,7 @@ class _UxMapFiles:
         scope = self._reading.scope
         edited = scope.edited_files
         if edited is not None:
-            named = (path.resolve() for path in edited)
+            named = (whole_path(path) for path in edited)
             return sorted(path for path in named if path.suffix.lower() in suffixes and root in path.parents)
         found: set[Path] = set()
         for top in scope.roots(root):
@@ -860,7 +861,7 @@ class _InteractionPairLinks(_ServedStoryLinks):
     def link(self) -> None:
         if self._story_tree is None:
             return
-        root = Path(self._story_tree.stories.in_graph.source_root).resolve()
+        root = whole_path(self._story_tree.stories.in_graph.source_root)
         read_again = {file.relative_to(root).as_posix() for file in self._graph.scope.named or [] if file.is_relative_to(root)}
         for interaction in self._reading.in_graph.nodes("Interaction"):
             written = interaction.get_fact("step_pair") or {}

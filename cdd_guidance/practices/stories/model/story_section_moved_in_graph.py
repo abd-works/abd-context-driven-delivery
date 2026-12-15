@@ -21,6 +21,43 @@ _HEADED_IN_FACT = "headed_in"
 _FRONT_MATTER_FACT = "front_matter"
 
 
+class WrittenElsewhere:
+    """*WrittenElsewhere* is where the nodes of a section moved from left, a scenarios file, to into, another or the same
+    one, both named from the source root, are written besides, such as in their story tests, which the section's nodes,
+    read again from into, keep."""
+
+    def __init__(self, nodes: PracticeNodes, left: str, into: str) -> None:
+        self._nodes = nodes
+        self._left, self._into = left, into
+
+    def of(self, parts: list[Node]) -> dict[str, dict]:
+        """By its path, where each of parts and each node under them read from left is written besides left, such
+        as a scenario's block in a story test, as the graph holds it before they are dropped."""
+        found: dict[str, dict] = {}
+        pending = list(parts)
+        while pending:
+            node = pending.pop()
+            places = {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] != self._left}
+            # A second story test of a format that writes the node too, beside the one place kept for each format.
+            again = [place for place in node.data.get(_HEADED_IN_FACT) or [] if place[0] != self._left]
+            held = found.setdefault(node.path, {}) if places or again else {}
+            if places:
+                held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
+            if again:
+                held[_HEADED_IN_FACT] = again
+            pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._left)
+        return found
+
+    def kept(self, elsewhere: dict[str, dict]) -> None:
+        """Give each node read from into the places its node read from left was written at besides left, at its
+        path, so a story test that writes a scenario or step keeps being written there."""
+        for path, places in elsewhere.items():
+            for node in self._nodes.nodes_at_path(path):
+                if node.source is not None and node.source.file == self._into:
+                    node.data.update({**places, WRITTEN_IN_FACT: {**(node.data.get(WRITTEN_IN_FACT) or {}), **places.get(WRITTEN_IN_FACT, {})}})
+                    node.files_changed()
+
+
 class StorySectionMovedInGraph:
     """*StorySectionMovedInGraph* is the move of the story held at story_path from shared, the scenarios file it shared,
     to own, its own scenarios file headed at own_line, both named from the practice's source root, made on the Stories
@@ -34,6 +71,7 @@ class StorySectionMovedInGraph:
         self._story_path = story_path
         self._shared, self._own, self._own_line = files
         self._examples = examples
+        self._elsewhere = WrittenElsewhere(nodes, self._shared, self._own)
 
     def made(self) -> bool:
         """Make the move; whether the graph held the story and took every scenario own writes."""
@@ -42,7 +80,7 @@ class StorySectionMovedInGraph:
             return False
         left = StoryMovedInGraph(self._nodes, self._shared)
         gone = {id(node): node for node in [*self._parts_read_from_shared(story), *self._examples_read_from_shared()]}
-        elsewhere = self._written_elsewhere(list(gone.values()))
+        elsewhere = self._elsewhere.of(list(gone.values()))
         for node in gone.values():
             if self._held_by_another(node, story, gone):
                 self._nodes.edge_index.drop(lambda edge, node=node: edge.parent is story and edge.child is node)
@@ -52,35 +90,8 @@ class StorySectionMovedInGraph:
         self._epic_headed_in_own()
         self._front_matter_given(story)
         recorded = self._recorded_from_own(story)
-        self._kept_written_elsewhere(elsewhere)
+        self._elsewhere.kept(elsewhere)
         return recorded
-
-    def _written_elsewhere(self, parts: list[Node]) -> dict[str, dict]:
-        """By its path, where each of parts and each node under them read from shared is written besides shared, such
-        as a scenario's block in a story test, as the graph holds it before they are dropped."""
-        found: dict[str, dict] = {}
-        pending = list(parts)
-        while pending:
-            node = pending.pop()
-            places = {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] != self._shared}
-            # A second story test of a format that writes the node too, beside the one place kept for each format.
-            again = [place for place in node.data.get(_HEADED_IN_FACT) or [] if place[0] != self._shared]
-            held = found.setdefault(node.path, {}) if places or again else {}
-            if places:
-                held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
-            if again:
-                held[_HEADED_IN_FACT] = again
-            pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._shared)
-        return found
-
-    def _kept_written_elsewhere(self, elsewhere: dict[str, dict]) -> None:
-        """Give each node read from own the places its node read from shared was written at besides shared, at its
-        path, so a story test that writes a scenario or step keeps being written there."""
-        for path, places in elsewhere.items():
-            for node in self._nodes.nodes_at_path(path):
-                if node.source is not None and node.source.file == self._own:
-                    node.data.update({**places, WRITTEN_IN_FACT: {**(node.data.get(WRITTEN_IN_FACT) or {}), **places.get(WRITTEN_IN_FACT, {})}})
-                    node.files_changed()
 
     def _parts_read_from_shared(self, story: Node) -> list[Node]:
         """Each node story holds directly that was read from shared: its scenarios, its Background and its examples."""

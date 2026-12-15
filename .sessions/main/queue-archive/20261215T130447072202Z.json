@@ -1,0 +1,53 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T13:04:47.072202+00:00",
+  "prompts": [
+    {
+      "id": "593fe059c14b",
+      "text": "Split from 69309861adf2. A domain event is published by exactly one root, past tense, carries a named payload, reacted to by any aggregates (use the producer and reactions nodes.py keeps). Add, rename, remove; set publisher; add and remove a consumer and a payload property. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Done before the third judging: the event tools and the six faults found at 1cdac4468 (bcefb67d1, 0ef5692a8, 9422000c2, 4cec250df). A move to another aggregate stays Python only, by the lead's decision. The judge at fe1a698e8 does not pass it; the faults found are the next three steps, after step 2 of 73f62b9364a9",
+          "state": "done"
+        },
+        {
+          "text": "An event class with no decorator, a plain @dataclass, one based on DomainEvent or a TypeScript interface: set_payload writes a second class, rename and remove change the document only, nothing is told (fault 1; probes judge4/p b8, b9, b10, b18). The cause is shared with services: do it with step 3 of 73f62b9364a9. Failing examples from templates/py/tactics.py and templates/ts/tactics.ts themselves, each also as the first call of a fresh server; give both templates their decorators, so they follow our own rule",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ]
+          }
+        },
+        {
+          "text": "The payload in code (ddd/model/event_in_code.py, event_edits.py): `order_id` in Python and `orderId` on the card are one name, where the language writes them differently, so no second parameter (fault 2, probe b7); a property taken off leaves an `__init__` with no field lines too, or the answer says it stays (fault 3); Python names a type no file declares in imports_missing, as TypeScript does (fault 5, probe b21; ddd/model/types_to_import.py); a private field with a getter gets no second property (7); one property named twice is refused (8). Failing examples first",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ]
+          }
+        },
+        {
+          "text": "The document as templates/tactics.md writes it (faults 4 and 6): 4104093ea and 52661ba58. *EventMapSection* (ddd/model/markdown/event_map.py) keeps the event map in the shape the person wrote, the template's table among them; an edit changes only the cells it is about. A line that names its aggregate in words is not followed, since the graph joins by links only: an edit it would leave untrue is refused with the file, the line and the line to write in its place. A document with `emits events:` lists and no map takes new, rename, remove, move and aggregate.rename; the first domain-event.link begins the map; unlink there is refused with the cause. The template's table links its aggregates. The safety check: d05f22da2, *CodeKept* (ddd/model/code_kept.py): an edit that would leave code its language cannot read, or lose a word of a person's it does not change, is refused with every file as it was. A TypeScript or JavaScript file is checked by its brackets alone. d94d0f44e: the tools of an event only a second domain model draws edit it there. Model cards: eaf080605. Known: an event moved to another publisher keeps the table's Operation cell as it was. Examples: event_map_in_document_spec.py, card_constructor_spec.py, code_kept_spec.py, second_document_blocks_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge, fourth look, at f86876038: on the shapes the practice's own templates use, and on a project opened by names only, does every event edit leave the domain model, the code and the graph as a fresh read gives them, or every file as it was with the reason told? Fixed before this look, each with a failing example first: (1) a renamed or removed event leaves no box in draw.io or on the whiteboard, (2) set_payload on a decorated JavaScript event, (3) rename in a second model document, (5) the advice for plain JavaScript is the comment <<Domain Event>>: 417b53984. (4) a class or an event whose card has lines after its members is taken out whole, each word named in words_taken_out, and a moved event takes them along: ac021390e. (6) a regular expression or a nested template string hides no class: 881835ab0. (7) the missing lines of the model documents: f86876038. (8) in a project with src/, aggregate.rename and move_under as the first call left every importer broken, and a Python file that moved imported src.ordering...: cde13e4b5, merged with the module tools' import rewriting in 237ed259d; an import two folders hold alike is refused by its name. Examples: events_drawn_spec.py, whole_card_spec.py, script_prose_spec.py, code_in_source_folder_spec.py, second_document_blocks_spec.py, event_payload_set_by_constructor_spec.py, unmarked_class_spec.py. Known: an event moved to another publisher keeps the table's Operation cell; a context whose only aggregate is removed keeps its empty frame in both drawings; aggregate.new_domain_event with file= a second document, for an aggregate first described elsewhere, is refused though that document heads it",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Domain event tools"
+    }
+  ]
+}

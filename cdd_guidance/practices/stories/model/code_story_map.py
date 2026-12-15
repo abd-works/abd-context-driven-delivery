@@ -43,7 +43,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StoryType,
     actors_in,
 )
-from cdd_guidance.practices.stories.model.story_map_files import source_at
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, source_at
 from cdd_guidance.practices.stories.model.reshaped_story_file import ReshapedStoryFile
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.stories.model.story_recording import StorySources
@@ -662,9 +662,10 @@ class EpicFolders:
         person's notes where a story's test is to be, makes none.
 
         A story test that holds one story, in a folder named as the file is, is that story's own file, as the
-        acceptance tests fidelity declares it: the folders above the story's are its epic and sub-epics. Any other
-        file, a shared story file and a screen spec among them, is one sub-epic's: a parent folder with the same slug as the file, or as the epic its header names, is that sub-epic,
-        so the file is not a second level, and a file in its own top folder is the epic itself.
+        acceptance tests fidelity declares it: the folders above the story's are its epic and sub-epics. So is a screen
+        spec in such a folder that holds the story with others beside it. Any other file, a shared story file among them,
+        is one sub-epic's: a parent folder with the same slug as the file, or as the epic its header names, is that
+        sub-epic, so the file is not a second level, and a file in its own top folder is the epic itself.
         """
         parts = self._under_tests_root(path.strip("/").replace("\\", "/").split("/"))
         stem_slug = self._stem_slug(parts[-1]) if parts is not None and len(parts) >= 2 else ""
@@ -682,7 +683,8 @@ class EpicFolders:
         epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
-        if parts[-1].endswith(self._map.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(story_file.stories, folders, stem_slug):
+        own = SCREEN_SPEC_STEM in parts[-1] or parts[-1].endswith(self._map.story_file_suffixes[0])
+        if own and epic_slug != stem_slug and self._is_a_story_s_own(story_file, folders, stem_slug):
             slugs = folders[:-1]
         else:
             slugs = self._epic_slugs(folders, stem_slug, epic_slug or stem_slug)
@@ -691,12 +693,14 @@ class EpicFolders:
             holder.name = epic_name
         return holder
 
-    def _is_a_story_s_own(self, stories: list, folders: List[str], stem_slug: str) -> bool:
-        """Whether a story test is one story's own: it holds that story alone, named as the file is, in a folder of
-        the same name under at least one epic's folder."""
-        if len(stories) != 1 or len(folders) < 2 or folders[-1] != stem_slug:
+    def _is_a_story_s_own(self, story_file: StoryFile, folders: List[str], stem_slug: str) -> bool:
+        """Whether a story test is one story's own: it holds that story, named as the file is, in a folder of the same
+        name under at least one epic's folder. A browser story test may hold others beside it, of the same sub-epic; any
+        other story test holds that story alone."""
+        stories = [Name(story.name).title_slug or "unnamed" for story in story_file.stories]
+        if len(folders) < 2 or folders[-1] != stem_slug or stem_slug not in stories:
             return False
-        return (Name(stories[0].name).title_slug or "unnamed") == stem_slug
+        return len(stories) == 1 or SCREEN_SPEC_STEM in story_file.path
 
     def _take_stories(self, holder: Epic, story_file: StoryFile) -> None:
         """The file's stories onto the epic that holds them, each with where it is, the code it was written with, and

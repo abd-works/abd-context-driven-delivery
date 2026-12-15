@@ -57,6 +57,10 @@ class LinksFollowed:
         # The paths of the map's parts as read, each worked out once in this pass and kept by the part's id.
         known: Dict[int, str] = {}
         self._before: List[_HeldPath] = [self._held_at(part, known) for part in story_map.written_parts if part.read_path]
+        # The new path of each part an edit moves to another scenarios file's map (``leaving``), by its old one.
+        self._gone_to: Dict[str, str] = {}
+        # The name of the part that held it and of the one that holds it now, by the old path of the part that left.
+        self._held_by: Dict[str, Tuple[str, str]] = {}
 
     @property
     def _stories_nodes(self):
@@ -73,8 +77,18 @@ class LinksFollowed:
             shared += 1
         return _HeldPath(part, part.read_path, len(on_map) - shared, part.name)
 
+    def leaving(self, old: str, new: str, held_by: Tuple[str, str]) -> "LinksFollowed":
+        """Itself, the part at old, and each under it, followed to new, its path on the map of the file the edit moves it
+        into, where this map no longer holds it; a link's label names the part that holds it now in place of the one that
+        did (held_by)."""
+        self._held_by = {old: held_by}
+        self._gone_to = {part.old: f"{new}{part.old[len(old):]}" for part in self._before if f"{part.old}/".startswith(f"{old}/")}
+        return self
+
     def moves(self) -> Dict[str, str]:
         """The new path of each part whose path the edit changed, by its old path; a part the edit removed has none."""
+        if self._gone_to:
+            return {old: new for old, new in self._gone_to.items() if new != old}
         held = {id(part) for part in self._story_map.written_parts}
         moved: Dict[str, str] = {}
         # The parts' paths on the edited map, each worked out once in this pass: the edit is made, so none moves now.
@@ -119,7 +133,7 @@ class LinksFollowed:
         if self._session is None:
             return save()
         moved = self.moves()
-        links = _LinksRewritten(moved, self.renames(moved))
+        links = _LinksRewritten(moved, self.renames(moved), self._held_by)
         linking = self._nodes_linking(moved)
         saved = save()
         rewritten = [path for path in linking if self._rewritten(path, links)]
@@ -196,11 +210,14 @@ class LinksFollowed:
 
 class _LinksRewritten:
     """The links an edit changes: each to a path it moved names the new path (``_followed``), and its label gives each
-    node it renamed its new name, at the level of the label that names that node."""
+    node it renamed its new name, at the level of the label that names that node, and the node that holds a moved one
+    now in place of the one that did (held_by)."""
 
-    def __init__(self, moved: Dict[str, str], renamed: Dict[str, Tuple[str, str]]) -> None:
+    def __init__(self, moved: Dict[str, str], renamed: Dict[str, Tuple[str, str]], held_by: Dict[str, Tuple[str, str]]) -> None:
         self._moved = moved
-        self._renamed = renamed
+        # Each node whose name a label changes: the path its links are at or under, how many levels above it the name
+        # stands in the label, and the name before and now.
+        self._renamed = [(path, 0, *names) for path, names in renamed.items()] + [(path, 1, *names) for path, names in held_by.items()]
 
     def followed_in(self, nodes: List["Node"]) -> bool:
         """Have each of nodes name, in its facts and its name, the new path and name of each node its links name, as
@@ -247,10 +264,10 @@ class _LinksRewritten:
         parts = _LABEL_SEPARATOR.split(label)
         names = parts[::2]
         depth = len(path.split("/"))
-        for old_path, (old, new) in self._renamed.items():
+        for old_path, above, old, new in self._renamed:
             if path != old_path and not path.startswith(f"{old_path}/"):
                 continue
-            at = len(names) - 1 - (depth - len(old_path.split("/")))
+            at = len(names) - 1 - (depth - len(old_path.split("/"))) - above
             if at >= 0:
                 names[at] = _renamed_name(names[at], old, new)
         parts[::2] = names

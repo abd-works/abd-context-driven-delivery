@@ -6,20 +6,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT
+from cdd_guidance.practices.ddd.model.event_list import part_opened
 from harness.graph.heading_node_lines import HeadingNodeLines
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
-# Lines that end a card's section and return to the aggregate's own lines: its arcs and its events.
-LEAVES_CARD = ("integrations:", "emits events:", "consumes events:")
 # A repository inside its root's card stands one level below the root's `####` heading.
 _IN_ROOT_LEVEL = 5
 
 
 def leaves_card(line: str) -> bool:
-    """Whether line, written at the start of a line, ends the card above it and returns to its aggregate's own lines."""
-    return not line.startswith((" ", "\t")) and line.strip().lower().startswith(LEAVES_CARD)
+    """Whether line, written at the start of a line, ends the card above it and returns to its aggregate's own lines: its
+    arcs or its events."""
+    return not line.startswith((" ", "\t")) and part_opened(line) != ""
 
 
 def opens_in_root(line: str) -> bool:

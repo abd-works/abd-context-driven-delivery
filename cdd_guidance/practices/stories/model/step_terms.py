@@ -8,7 +8,9 @@ import re
 from harness.graph.node_links import LinkText
 
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
-_MARKED = re.compile(r"\+\+\[[^\]]*\]\([^)]*\)\+\+|\[[^\]]*\]\([^)]*\)")
+# What a term is not looked for in: a link, words in code marks, such as a file's name, and the column of its row an
+# outline's step names, ``<kind>`` or ``{kind}``.
+_MARKED = re.compile(r"\+\+\[[^\]]*\]\([^)]*\)\+\+|\[[^\]]*\]\([^)]*\)|`[^`]*`|<[^<>]*>|\{[^{}]*\}")
 
 
 class TermNotInStep(ValueError):
@@ -37,13 +39,13 @@ class StepTerms:
         return f"{self.words[:at]}**{self.words[at:last]}**{self.words[last:]}"
 
     def linked(self, term: str, target: str) -> str:
-        """Its words with term, where they say it first outside a link, underlined and linked to target; as they are when
+        """Its words with term, where they say it first outside a link (``_said_at``), underlined and linked to target; as they are when
         they link target already."""
         if f"]({target})" in self.words:
             return self.words
         at = self._said_at(term)
         if at is None:
-            raise TermNotInStep(f"its words do not say {term} outside a link: give the words they say, as [words](#path)")
+            raise TermNotInStep(f"its words do not say {term} outside a link, code marks and a column's name: give the words they say, as [words](#path)")
         first, last = at, at + len(term)
         said = self.words[first:last]
         # The marks already around the term underline it; the link is written with its own.
@@ -66,7 +68,8 @@ class StepTerms:
         return link.sub(lambda found: f"[{named.words or found.group('words')}]({new})", self.words)
 
     def _said_at(self, term: str) -> int | None:
-        """Where its words first say term, as a whole word, outside a link; none when they do not."""
+        """Where its words first say term, as a whole word, outside a link, code marks and the name of a column; none when they
+        do not."""
         within = [found.span() for found in _MARKED.finditer(self.words)]
         said = re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
         return next((found.start() for found in said.finditer(self.words) if not any(first <= found.start() < last for first, last in within)), None)
