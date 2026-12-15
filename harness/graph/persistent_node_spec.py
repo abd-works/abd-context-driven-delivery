@@ -103,6 +103,9 @@ class _Reads:
         finally:
             self.held = held
 
+    def unchanging_after_answer(self, practices):
+        return self.unchanging(practices)
+
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
         self.refreshed.append(paths)
         self.on_refresh()

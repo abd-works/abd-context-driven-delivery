@@ -1100,6 +1100,22 @@ class GraphReads:
                     yield
                 return
 
+    @contextmanager
+    def unchanging_after_answer(self, practices: list[str] | None) -> Iterator[None]:
+        """``unchanging``, for the thread writing drawings after edits' answers, which holds the Change Log's turn as
+        it writes each (*WritesAfterAnswer*): while another call holds the graph's reads it waits for them with the turn
+        let go, so the edits behind it take the turn meanwhile. Holding the turn, it kept a batch of 12 edits waiting
+        about 19 s while a put-off after-edit check held the reads (card 9eb5fa46b8a1). The reads are taken while the
+        turn is held, as an edit takes them, so a free moment taken by an edit is waited for again."""
+        while not self.changing.take_if_free():
+            with self._graph.changes.turn_let_go(), self.changing:
+                pass
+        try:
+            with self.unchanging(practices):
+                yield
+        finally:
+            self.changing.release()
+
     def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change

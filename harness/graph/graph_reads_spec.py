@@ -1380,6 +1380,81 @@ with description("a graph's save once a restart's catch-up has read every file")
             expect(self.graph.reads.saving.is_waiting).to(equal(False))
 
 
+class ReadsHeld:
+    """Another call holding a graph's reads on a thread of its own, as a put-off after-edit check does, until let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._holding = threading.Event()
+        self._let_go = threading.Event()
+        self._thread = threading.Thread(target=self._held, args=(graph,), daemon=True)
+        self._thread.start()
+        self._holding.wait(10)
+
+    def _held(self, graph: Graph) -> None:
+        changing = graph.reads.changing
+        with changing:
+            self._holding.set()
+            self._let_go.wait(10)
+
+    def released(self) -> None:
+        self._let_go.set()
+        self._thread.join(10)
+
+
+class DrawingAfterAnswer:
+    """The thread that writes drawings after edits' answers, holding the change log's turn while it writes one, as
+    *WritesAfterAnswer* does, its write waiting for the graph's reads."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.written = threading.Event()
+        self._thread = threading.Thread(target=self._drawn, args=(graph,), daemon=True)
+        self._thread.start()
+
+    def _drawn(self, graph: Graph) -> None:
+        turns, reads = graph.changes.taking_turns, graph.reads
+        with turns:
+            with reads.unchanging_after_answer(["clean_engineering"]):
+                self.written.set()
+
+    def ended(self) -> None:
+        self._thread.join(10)
+
+
+def edit_took_turn(graph: Graph, seconds: float) -> bool:
+    """Whether an edit on another thread took the change log's turn within seconds."""
+    taken = threading.Event()
+
+    def take() -> None:
+        turns = graph.changes.taking_turns
+        with turns:
+            taken.set()
+
+    threading.Thread(target=take, daemon=True).start()
+    return taken.wait(seconds)
+
+
+# Card 9eb5fa46b8a1: a 12-edit batch waited for the change log's turn while the thread writing drawings after edits'
+# answers held it, itself waiting about 19 s for the graph's reads a put-off after-edit check held (server 14300).
+with description("a drawing written after an edit's answer, holding the change log's turn, while another call holds the graph's reads") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="drawing-beside-check-"))
+        graph = shop(self.folder)
+        check = ReadsHeld(graph)
+        self.drawing = DrawingAfterAnswer(graph)
+        self.edit_took_turn = edit_took_turn(graph, 2)
+        check.released()
+        self.drawing.ended()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should let an edit take the change log's turn while it waits"):
+        expect(self.edit_took_turn).to(equal(True))
+
+    with it("should be written once the reads are let go"):
+        expect(self.drawing.written.is_set()).to(equal(True))
+
+
 class KeptWorkerAnswering:
     """The graph's kept worker carrying out each order at once, answering the graph as the server holds it."""
     is_alive = True

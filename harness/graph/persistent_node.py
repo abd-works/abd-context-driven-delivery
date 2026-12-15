@@ -41,7 +41,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
@@ -1422,8 +1422,11 @@ class PersistentNode(ModelNode):
         (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through *WriteFailuresTold* (card
         875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed write: the change waits in the
         log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb)."""
+        reads = self.persisted_on.reads
+        # The thread drawing after answers waits for the reads with the Change Log's turn let go, so edits go on.
+        unchanging = reads.unchanging_after_answer if WritesAfterAnswer.draws_after_answers() else reads.unchanging
         try:
-            with self.persisted_on.reads.unchanging([self.practice_key]):
+            with unchanging([self.practice_key]):
                 self._written_after_answer(change, call, drawings)
         except GraphLetGo:
             raise
