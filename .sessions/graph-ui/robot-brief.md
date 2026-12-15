@@ -6,6 +6,7 @@ What the robots of this session's run follow.
 
 - Build the guidance panel's first increment, the stories in `.sessions/main/brief-guidance-panel-increment-1.md`, in `C:\dev\abd-cdd-graph-ui` on branch `graph-ui`. Where that brief and a card differ, follow the card, because it holds the person's later decisions.
 - One master app in `space/guidance_panel/app` shows every UI as a panel, each in its own folder, with shared code in a folder no UI owns and no iframes (the person, 2026-12-14).
+- Reproduce and check every fault the person reports on the page they use, `localhost:5273` on this repository, not only on the sample. On 2026-12-15 a robot passed the callouts on the sample and said the real story map had no links; the person's screenshot showed a link on the real story map with no callout ("where the F are the callouts").
 - Follow the `cdd_architecture` and `performance` overlays. Every choice goes one way: view, generated client, MCP tool, one Python operation, `session.json`.
 
 ## Visual review after every story card
@@ -45,3 +46,7 @@ When the person sends work back, or finds something missing or wrong in it, fix 
 ## Fixes go together, on one card, with one robot
 
 When the person sends several fixes, put them all on one card and give it to one robot, because fixes to one page change the same code and two robots overwrite or wait for each other. Make every fix with a unit test that failed before it, commit each, and go straight to the next. Walk the browser once, when all of them are in, since the browser is the slow part. A second robot works beside it only on something that changes other code and needs no browser, such as slow Python calls (the person, 2026-12-15).
+
+## Stories to test in every report
+
+End every report of finished or fixed work with "Stories to test": each story by its name on the story map, what to do on the page to test it, and whether it is live on the page yet or waits for an install or restart. The person, 2026-12-15: "please list the stories to test ALWAYS do this".
