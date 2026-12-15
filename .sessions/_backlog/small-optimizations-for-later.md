@@ -99,3 +99,8 @@ The person, 2026-12-15, of "the prose around the nodes, which no node tool holds
 - Server: when the worktree the dev server served is gone, that server stays running with its graph in memory until the next install (`ServerLanes.other_lane_answering`).
 - Server: a check of a folder with more than 20 files reads every changed file, for minutes.
 - Tests just over 100 ms: three examples of `ux/model/claude_design/project_story_canvas_spec.py` (111 to 150 ms), one of `scenario_node_lines` (102 ms), single examples of `practice_session_output_spec`, `change_log_spec`, `session_spec` and `generate_spec` (116 to 134 ms).
+- Formats: a format with no file yet, switched on in a session with a long change log, is written change by change, about 1 second each, and the first edit after a restart waits for all of them. Only JavaScript for Stories in session main is in that state, and nobody uses it. The story map is made again from the graph for each change (`StoryMap.load` in `Graph._found_for`).
+- Formats: a class renamed through its Python file while markdown is off keeps waiting once markdown is on again, though both files hold the new name. `graph.discard` with `format="markdown"` clears it.
+- Stories: a story is refused a rename when a file of it has a path of 260 characters or more (`story_folder_moved.py`, line 76). Four story tests are that long. Nothing is written.
+- Stories: a format switched off before 15 December has no note of where it stopped, so edits missed while it was off are passed over without a word. No file holds an old name because of it today.
+- Graph: the first edit of each story takes about 3 s, most of it linking its tests' steps to the code they call (`CodeFile.reach_of`).
