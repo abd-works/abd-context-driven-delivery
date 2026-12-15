@@ -88,7 +88,7 @@ with description("a whole check of a graph opened by names") as self:
         expect([each.name for each in kept.iterdir() if each.is_file()]).to(be_empty)
 
     with it("should answer a caller that shows what the whole working copy finds broken"):
-        expect(broken_rules(self.shop.names.reads.checked_whole())).to(contain(TOO_MANY_PARAMETERS))
+        expect(broken_rules(self.shop.names.reads.whole_check.held(False))).to(contain(TOO_MANY_PARAMETERS))
 
     with it("should hold the same graph for the next whole check"):
         expect(self.shop.whole()).to(be(self.whole))

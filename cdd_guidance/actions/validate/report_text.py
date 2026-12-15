@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.violation import Violation
 from harness.graph.schema_conformance import FRAMEWORK_RULES
+from harness.graph.whole_check import files_left_said
 from harness.guidance.guidance import Guidance
 from harness.guidance.rule import Rule
 
@@ -137,7 +138,7 @@ class ReportText:
         if unread:
             lines.append(self._unread_line(unread))
         if self._checked.files_left:
-            lines.append(self._files_left_line(self._checked.files_left))
+            lines.append(f"**Not a check of everything:** {files_left_said(self._checked.files_left)}")
         if self._checked.outside_areas:
             lines.append(self._outside_areas_line(self._checked.outside_areas))
         lines.extend([f"**AI rules in scope:** {len(self._rules_in_scope())}", ""])
@@ -165,12 +166,6 @@ class ReportText:
         violation as those files passing the graph rules."""
         named = ", ".join(f"`{path}`" for path in unread)
         return f"**No graph rule ran on:** {named}. The graph read no node from them, so only the AI rules judge them."
-
-    @staticmethod
-    def _files_left_line(left: int) -> str:
-        """That the report is of the files named alone: how many other changed files it left out."""
-        files = "1 other file changed and was" if left == 1 else f"{left} other files changed and were"
-        return f"**Not a check of everything:** {files} not checked. None of them uses what the checked files declare, or declares what they use."
 
     def _outside_areas_line(self, fidelities: list[FidelityGuidance]) -> str:
         """That nothing was checked of fidelities, so nobody reads a report with no violation as their files passing."""
