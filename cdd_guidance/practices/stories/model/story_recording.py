@@ -470,13 +470,15 @@ class StoryRecording:
             _hold(node, node.stories, [part for part in parts if part.type == "Story"])
 
     def _files_read_again(self) -> set[str]:
-        """The files the refresh under way reads, each named from the folder the graph reads."""
+        """The files the refresh under way reads, and those it names that are gone, each named from the folder the graph
+        reads: a gone file gives no story anything now, so a story headed in a scenarios file renamed or deleted by hand
+        takes its parts again from the files read (card 55f0218e9885)."""
         root = self._in_graph.source_root
-        edited = self.graph.scope.edited_files if self.graph is not None else None
-        if not root or not edited:
+        named = self.graph.scope.named if self.graph is not None else None
+        if not root or not named:
             return set()
         base = Path(root).resolve()
-        return {path.resolve().relative_to(base).as_posix() for path in edited if base in path.resolve().parents}
+        return {path.resolve().relative_to(base).as_posix() for path in named if base in path.resolve().parents}
 
     def announce(self, story: "Story") -> None:
         self.story_at += 1
