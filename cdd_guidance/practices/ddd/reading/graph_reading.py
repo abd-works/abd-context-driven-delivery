@@ -606,16 +606,28 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         folder holds one of files and that only the document holds yet, as a graph opened by names holds it before its
         code is read. Read together, the document's cards join the blocks the code declares, as a read of the whole
         working copy joins them; an aggregate its folder already holds names none, so a refresh of known code reads no
-        document."""
+        document that stands as the graph read it. One that changed since is read with every refresh that reaches DDD,
+        which takes each block's lines from the documents as they are now (card 9e638dacde0f)."""
         if self.in_graph is None:
             return []
         root = self.root.resolve()
+        changed = set(self._documents_changed(files)) - set(files)
         folders = {file.parent for file in files if file.is_relative_to(root) and Format.from_extension(file.suffix).is_code}
         if not folders:
-            return []
+            return sorted(changed)
         described = [each for each in self.in_graph.nodes("Aggregate") if each.source is not None and self.describes_the_domain(self.root / each.source.file)]
         documents = {(self.root / each.source.file).resolve() for each in described if root / each.path in folders or self._code_folder(each) in folders}
-        return sorted(documents - set(files))
+        return sorted(changed | documents - set(files))
+
+    def _documents_changed(self, files: list[Path]) -> list[Path]:
+        """Each document that describes the domain and changed since the graph read it, when a refresh of files reaches
+        this practice, itself or through the classes it reads."""
+        extended = self.practice.working_set.extended
+        manifest = self.graph.manifest
+        if manifest is None or not (self.may_read(files) or extended is not None and extended.reading.may_read(files)):
+            return []
+        kept = (manifest.project / name for name in manifest.file_key.paths if name.endswith(".md") and f"{_CONTEXT_FOLDER}/" in name)
+        return self.changed_since_read(path for path in kept if self.describes_the_domain(path) and self.reads(path))
 
     def read_working_copy(self) -> None:
         """Read the practice's folder; a folder not written yet, such as a session's code root, holds no contexts.

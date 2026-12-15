@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 import importlib
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
@@ -334,8 +334,16 @@ class PracticeReading:
     def read_with(self, files: list[Path]) -> list[Path]:
         """The other files a refresh of files reads again with them, because this practice reads them as one: a story
         map and the story tests that give its stories their scenarios, say. A refresh drops their nodes too and reads
-        them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
+        them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none. One
+        whose read of files takes lines from a document too, as a class takes its card's place, names that document once
+        it changed (``changed_since_read``): a document read and not named leaves the graph holding its new lines and its
+        old text."""
         return []
+
+    def changed_since_read(self, documents: Iterable[Path]) -> list[Path]:
+        """Those of documents the graph has read whose files hold another text now, or are gone, in order."""
+        manifest = self.graph.manifest if self.graph is not None else None
+        return sorted({path for path in documents if manifest.file_key.changed_since_read(path)}) if manifest is not None else []
 
     @property
     def folders_read(self) -> list[Path]:
