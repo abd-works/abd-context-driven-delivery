@@ -659,6 +659,23 @@
     "stages": [
       "discovery"
     ],
-    "version": 4
+    "version": 5
+  },
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": true
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": false
+    }
   }
 }
