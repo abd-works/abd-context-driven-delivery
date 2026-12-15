@@ -66,7 +66,7 @@ section: body
 
 #### Scenario: Move a ticket into Hardening
 
-> Walked by hand on 2026-11-24 (Flow A), on a board of the throwaway project board-sandbox served by the dev lane at f65c11a24; the screens are in [walks/hardening/](walks/hardening/). Not yet captured in a browser story test.
+> Walked by hand on 2026-11-24 (Flow A), on a board of the throwaway project board-sandbox served by the dev lane at f65c11a24; the screens are in [walks/hardening/](walks/hardening). Not yet captured in a browser story test.
 
 > Evidence: a board served by a cdd server that has no Hardening stage, such as a stable lane older than the stage, draws no Hardening column and shows a ticket whose session log moved it into Hardening In progress in Discovery.
 
