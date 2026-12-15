@@ -5,7 +5,7 @@ line as a person wrote it, and leaves the knowledge graph holding what a read of
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FILES, FactsEdited, refusal_of, refused_with
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
@@ -120,6 +120,52 @@ with description("the facts of a class's card and its code"):
         with it("should leave the graph holding what a read of the files gives"):
             expect(self.edited.held).to(equal(self.edited.read_afresh))
 
+# A file whose class Counter another file can extend, and one that reaches desk/desk.py back through it, as it loads.
+_COUNTER = "class Counter:\n    def counted(self) -> int:\n        return 0\n"
+_COUNTER_LOADING_DESK = {**FILES, "desk/lines.py": "import desk.desk\n", "shop/counter.py": f"from desk.lines import desk\n\n\n{_COUNTER}"}
+_COUNTER_NAMING_DESK = {**FILES, "shop/counter.py": f"from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from desk.desk import Desk\n\n\n{_COUNTER}"}
+_RUNNER = "desk/runner"
+
+with description("the bases of a class whose code does not import them"):
+    with context("declared in a file that names this one only in its type annotations"):
+        with before.all:
+            self.edited = FactsEdited((Fact("a base", _RUNNER, "set_bases", {"bases": ["Counter"]}, {DESK: "from shop.counter import Counter\n\n\nclass Desk:"}),), {"desk": DESK}, _COUNTER_NAMING_DESK)
+
+        with it("should be imported"):
+            expect(self.edited.unwritten).to(equal({}))
+
+    with context("declared in a file that loads this one first, through another"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("set_bases", _RUNNER, DESK, _COUNTER_LOADING_DESK, bases=["Counter"])
+
+        with it("should be refused, naming each file on the way round, with every file as it was"):
+            expect((str(self.refused), self.is_as_it_was)).to(equal((
+                "Runner cannot be given the base Counter: shop/counter.py, which declares it, loads desk/desk.py (shop/counter.py, desk/lines.py, desk/desk.py), so neither file would load once desk/desk.py imports it", True)))
+
+    with context("given to a class whose file was left half written by hand"):
+        with before.all:
+            broken = {DESK: f"{FILES[DESK]}\n\ndef opened(:\n"}
+            self.refused, self.is_as_it_was = refused_with("set_bases", _RUNNER, DESK, _COUNTER_NAMING_DESK, broken, bases=["Counter"])
+
+        with it("should be refused, naming the file and the line"):
+            expect((type(self.refused).__name__, str(self.refused), self.is_as_it_was)).to(equal(("UnreadableSource", f"{DESK} is not valid Python at line {len(FILES[DESK].splitlines()) + 3}: invalid syntax", True)))
+
+with description("a member added to a class"):
+    with context("whose card lists it and whose code does not declare it"):
+        with before.all:
+            self.edited = FactsEdited((Fact("a member of the card", _RUNNER, "new_member", {"declaration": "stop(): None"}, {DESK: "    def stop(self) -> None:\n        raise NotImplementedError\n"}),), {"desk": DESK})
+
+        with it("should be declared in the code"):
+            expect(self.edited.unwritten).to(equal({}))
+
+    with context("that declares it already"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("new_member", _DESK, DESK, declaration="take(count: int): None")
+
+        with it("should be refused, naming the line that declares it, with every file as it was"):
+            line = FILES[DESK].splitlines().index("    async def take(self, amount: int, *, loud: bool = False) -> None:") + 1
+            expect((str(self.refused), self.is_as_it_was)).to(equal((f"Desk already holds take, at {DESK}:{line}, so nothing was written: declare it again with edit_member", True)))
+
 with description("an edit of a member a class cannot take"):
     with before.all:
         self.refused = {
@@ -127,6 +173,9 @@ with description("an edit of a member a class cannot take"):
             "a member declared under another's name": refusal_of("edit_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", declaration="reopen(): None"),
             "a property moved before an operation": refusal_of("move_member_before", _LEDGER, LEDGER, member=f"{_LEDGER}/total", other=f"{_LEDGER}/close"),
             "a member handed to no class": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", to="shop/nothing"),
+            "a member its card lists already": refusal_of("new_member", _DESK, DESK_CARD, declaration="count(): int"),
+            "a field only its constructor assigns": refusal_of("new_member", _DESK, DESK, {**FILES, DESK: FILES[DESK].replace("        self.lines = lines\n", "        self.lines = lines\n        self.opened = False\n")}, declaration="opened: bool"),
+            "a constructor added to a class with one": refusal_of("new_member", _DESK, DESK, declaration="Desk(count: int)"),
             "a setter added": refusal_of("new_member", _DESK, DESK, declaration="{setter} taken(amount: int): None"),
             "a field added as a class method": refusal_of("new_member", _DESK, DESK_CARD, declaration="opened: int {classmethod}"),
             "a property added with parameters": refusal_of("new_member", _DESK, DESK, declaration="first(at: int): Line {property}"),
@@ -135,4 +184,5 @@ with description("an edit of a member a class cannot take"):
 
     with it("should be refused by name, with every file as it was"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, unwritten, unwritten, unwritten, moved]))
+        held = ("MemberAlreadyHeld", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, moved]))

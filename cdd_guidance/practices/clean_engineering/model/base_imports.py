@@ -19,11 +19,12 @@ _CLASS_TYPE = "OoadClass"
 
 
 class BaseNotImportable(LookupError):
-    """A base was given whose name the graph reads a class of from more than one file of the project, so no one import
-    can be written for it; nothing is written. It names the base and each file, so the caller can name the base again."""
+    """A base was given that the class's code cannot import: the graph reads a class of its name from more than one file
+    of the project, or the file that declares it loads the class's own; nothing is written. It names the base and each
+    file, so the caller can name another base or move one of the classes."""
 
-    def __init__(self, oclass: "OoadClass", base: str, files: list[str]) -> None:
-        super().__init__(f"{oclass.name} cannot be given the base {base}: the project declares a class of that name in each of {', '.join(files)}, so no one import names it")
+    def __init__(self, oclass: "OoadClass", base: str, files: list[str], why: str) -> None:
+        super().__init__(f"{oclass.name} cannot be given the base {base}: {why}")
         self.base = base
         self.files = files
 
@@ -37,23 +38,32 @@ class BaseImports:
         self._format = format
         node = oclass._graph_node
         self._file = place.file if place is not None else node.source.file
-        self._path = Path(node.practice.reading.in_graph.source_root) / self._file
+        self._root = Path(node.practice.reading.in_graph.source_root)
+        self._path = self._root / self._file
         self._written = oclass._written_by(format)
 
     def modules_of(self, bases: list[str]) -> dict[str, str]:
         """The module each of bases the code has not yet is imported from, by its name (``needs_import``): the one file
         of the project other than this code the graph reads a class of that name from; none for a base no file declares,
-        such as a builtin, nor in a format whose code writes no import. Refused when a base is declared in several files
-        (*BaseNotImportable*)."""
+        such as a builtin, nor in a format whose code writes no import. Refused when a base is declared in several files,
+        or in one that loads this code as it is imported, so neither would load (*BaseNotImportable*)."""
         held = self._held()
         modules: dict[str, str] = {}
-        for name in [each for each in dict.fromkeys(_bare(base) for base in bases) if self._written.needs_import(held, each)]:
+        for name in [each for each in dict.fromkeys(_bare(base) for base in bases) if self._written.needs_import(held, each, self._file)]:
             files = self._files_declaring(name)
             if len(files) > 1:
-                raise BaseNotImportable(self._class, name, files)
+                raise BaseNotImportable(self._class, name, files, f"the project declares a class of that name in each of {', '.join(files)}, so no one import names it")
             if files:
+                self._loads_nothing_back(name, files[0])
                 modules[name] = self._written.import_module_of(files[0])
         return modules
+
+    def _loads_nothing_back(self, base: str, file: str) -> None:
+        """Refuse base when file, which declares it, loads this code as it is imported (*BaseNotImportable*)."""
+        loads = self._written.loads(self._root)
+        way = loads.way(file, self._file) if loads is not None else []
+        if way:
+            raise BaseNotImportable(self._class, base, way, f"{file}, which declares it, loads {self._file} ({', '.join(way)}), so neither file would load once {self._file} imports it")
 
     def written(self, modules: dict[str, str]) -> bool:
         """Write the import of each name of modules the code does not have yet, after its imports, every other line as
@@ -61,7 +71,7 @@ class BaseImports:
         if not modules:
             return True
         held = self._held()
-        lines = self._written.imports_put_in(held, modules)
+        lines = self._written.imports_put_in(held, modules, self._file)
         if lines != held:
             texts = self._class.persisted_on.file_texts
             ending = texts.new_line(self._path)

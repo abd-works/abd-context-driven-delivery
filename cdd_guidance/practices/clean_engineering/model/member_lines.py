@@ -172,6 +172,10 @@ class MemberLines:
         read declares on no line of its own."""
         return bool(self._assigning(name))
 
+    def assigned_at(self, name: str) -> int:
+        """The line, counted from the class's first, the constructor assigns the field called name on."""
+        return min(self._assigning(name))
+
     def assignment_taken_out(self, name: str) -> List[str]:
         """The class's lines without each statement of the constructor assigning the field called name, every other
         statement as it was, and `pass` where a Python constructor is left with none."""

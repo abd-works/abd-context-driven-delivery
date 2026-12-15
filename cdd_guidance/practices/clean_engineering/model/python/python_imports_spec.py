@@ -15,31 +15,31 @@ _RELATIVE = ["from .ledger import Journal as Book, Ledger", "", "", "def pages_o
 with description("an import put in a Python file"):
     with context("that has no import yet"):
         with it("should put the import after the doc comment and the future import"):
-            expect(PythonImports(_DOCUMENTED).with_import("harness.agent_tools.thread_waits", "WaitedLock")).to(
+            expect(PythonImports(_DOCUMENTED, "harness/graph/edit_turn.py").with_import("harness.agent_tools.thread_waits", "WaitedLock")).to(
                 equal([*_DOCUMENTED[:4], "from harness.agent_tools.thread_waits import WaitedLock", "", *_DOCUMENTED[4:]])
             )
 
     with context("that imports from the same top-level package already"):
         with it("should put the import just after the last, with no blank line between"):
-            expect(PythonImports(_IMPORTING).with_import("harness.agent_tools.thread_waits", "WaitedLock")).to(
+            expect(PythonImports(_IMPORTING, "harness/graph/edit_turn.py").with_import("harness.agent_tools.thread_waits", "WaitedLock")).to(
                 equal([*_IMPORTING[:3], "from harness.agent_tools.thread_waits import WaitedLock", *_IMPORTING[3:]])
             )
 
     with context("that imports the name already"):
         with it("should leave the file as it was"):
-            expect(PythonImports(_IMPORTING).with_import("harness.graph.file_lines", "long_path")).to(equal(_IMPORTING))
+            expect(PythonImports(_IMPORTING, "harness/graph/edit_turn.py").with_import("harness.graph.file_lines", "long_path")).to(equal(_IMPORTING))
 
 
 with description("the import of a class moved to another module"):
     with it("should import it from the new module just after the import that keeps the other names"):
-        expect(PythonImports(_RELATIVE, "shop.report").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:2]).to(
+        expect(PythonImports(_RELATIVE, "shop/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")[:2]).to(
             equal(["from .ledger import Journal as Book", "from desk.ledger import Ledger"])
         )
 
     with it("should read a relative import against the file's own module"):
-        expect(PythonImports(_RELATIVE, "desk.report").with_name_moved("Ledger", "shop.ledger", "desk.ledger")).to(equal(_RELATIVE))
+        expect(PythonImports(_RELATIVE, "desk/report.py").with_name_moved("Ledger", "shop.ledger", "desk.ledger")).to(equal(_RELATIVE))
 
     with it("should keep the name the import gives it"):
-        expect(PythonImports(_RELATIVE, "shop.report").with_name_moved("Journal", "shop.ledger", "shop.journal")[:2]).to(
+        expect(PythonImports(_RELATIVE, "shop/report.py").with_name_moved("Journal", "shop.ledger", "shop.journal")[:2]).to(
             equal(["from .ledger import Ledger", "from shop.journal import Journal as Book"])
         )

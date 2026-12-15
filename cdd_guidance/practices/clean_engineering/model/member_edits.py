@@ -112,6 +112,29 @@ class MemberEdits:
         place = node.places.get(format) if node is not None else None
         return type(self._class).from_graph_node(node, node.practice, place.file) if place is not None else None
 
+    def held_name(self, read: "OoadClass", declaration: str) -> str:
+        """The name read, the class as a format reads it, writes a member by that the graph would read as the one
+        declaration writes, such as `_tidy` for `tidy(): None`; empty when it writes none."""
+        local = Name(read.member_of(declaration).name).kebab
+        return next((name for name in sorted(self._class.names_written(read)) if Name(name).kebab == local), "")
+
+    def refused_if_held(self, read: "OoadClass", declaration: str, members: Optional[MemberLines] = None) -> None:
+        """Refuse the member declaration writes when read, the class as the file its tools name it by writes it, holds
+        it already (*MemberAlreadyHeld*), naming the line that does: the graph's line for the member in that file, or,
+        for a field only the constructor assigns, the one of members, the class's lines, that assigns it."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberAlreadyHeld
+
+        held = self.held_name(read, declaration)
+        if not held:
+            return
+        file = self._class.change_file
+        local = Name(held).kebab
+        lines = [place.line for each in self._members_of(self._node) if each.local_name == local for place in each.places.values() if place.file == file]
+        start = next((place.line for place in self._node.places.values() if place.file == file), self._node.source.start_line)
+        if not lines and members is not None and members.assigns(held):
+            lines = [start + members.assigned_at(held)]
+        raise MemberAlreadyHeld(self._class, held, f"{file}:{lines[0] if lines else start}")
+
     ## written in code
 
     def written_in_code(self, format: str, place: Optional["Location"], operation: str, arguments: dict[str, Any], logged: bool) -> bool:
@@ -125,6 +148,7 @@ class MemberEdits:
         if logged and self._class.span_holds_edit(members.read, operation, arguments):
             return True
         if operation == "new_member":
+            self.refused_if_held(members.read, arguments["declaration"], members)
             written = members.added(self._class.member_of(arguments["declaration"]), MemberDeclaration.read(arguments["declaration"]).kind)
         elif operation == "remove_member":
             written = self._taken_off(members, arguments)

@@ -87,10 +87,11 @@ class _Shop:
         WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
     def replayed(self, operation: str, member: str, **arguments: str) -> None:
-        """Keep operation's edit of member in the Change Log with no format having written it, then synch the graph."""
+        """Keep operation's edit of member, or of the class when none, in the Change Log with no format having written
+        it, then synch the graph."""
         kind = f"{MarkdownOoadClass.__module__}.{MarkdownOoadClass.__qualname__}"
-        said = {"member": f"{_LEDGER}/{member}", **arguments}
-        self.graph.changes.append(NodeChange(kind, _LEDGER, _MODEL, operation, said, node_name="Ledger", practice="clean_engineering", named_before={"member": member}))
+        said = {**({"member": f"{_LEDGER}/{member}"} if member else {}), **arguments}
+        self.graph.changes.append(NodeChange(kind, _LEDGER, _MODEL, operation, said, node_name="Ledger", practice="clean_engineering", named_before={"member": member} if member else {}))
         self.graph.synch(ToolCall({}, self.root))
 
     def waiting(self) -> list[tuple[str, str]]:
@@ -238,6 +239,20 @@ with description("a member edit replayed from the Change Log") as self:
 
         with it("should leave no change waiting for a format"):
             expect(self.shop.waiting()).to(be_empty)
+
+    with context("that added a member the card and the code both declare"):
+        with before.all:
+            self.shop = _Shop()
+            self.shop.replayed("new_member", "", declaration="record(entry: str): str")
+
+        with it("should leave no change waiting for a format"):
+            expect(self.shop.waiting()).to(be_empty)
+
+        with it("should tell no failed write"):
+            expect(self.shop.failures.told).to(be_empty)
+
+        with it("should leave the code as it was"):
+            expect(self.shop.text(_CODE)).to(equal(_CODE_TEXT))
 
 
 def _held(lines: list[str], operation: str, member: str, **arguments: str) -> bool:

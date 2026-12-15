@@ -14,17 +14,22 @@ import builtins
 from collections.abc import Iterator
 from pathlib import PurePosixPath
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+
 _FUTURE = "__future__"
 
 
 class PythonImports:
-    """The imports of a Python file whose lines are lines, each without its line ending, the module module, in dots, by
-    which a relative import of the file is read; none for a file whose module is not known."""
+    """The imports of file, a Python file by its path from the project, by which its relative imports are read, whose
+    lines are lines, each without its line ending; a file that is not valid Python is refused (*UnreadableSource*)."""
 
-    def __init__(self, lines: list[str], module: str = "") -> None:
+    def __init__(self, lines: list[str], file: str) -> None:
         self._lines = list(lines)
-        self._tree = ast.parse("\n".join(lines))
-        self._module = module
+        self._file = file
+        try:
+            self._tree = ast.parse("\n".join(lines))
+        except SyntaxError as error:
+            raise UnreadableSource(f"{file} is not valid Python at line {error.lineno}: {error.msg}") from error
 
     def has(self, name: str) -> bool:
         """Whether name can be read in the file without an import: a builtin, or a name the file imports, declares or
@@ -42,7 +47,7 @@ class PythonImports:
         first of all. As they are when every name is there."""
         lines = list(self._lines)
         for line in imports:
-            lines = PythonImports(lines, self._module)._with_line(line)
+            lines = PythonImports(lines, self._file)._with_line(line)
         return lines
 
     def _with_line(self, line: str) -> list[str]:
@@ -66,6 +71,22 @@ class PythonImports:
         doc = self._tree.body[0] if self._tree.body and _is_doc(self._tree.body[0]) else None
         at = doc.end_lineno if doc is not None else 0
         return [*self._lines[:at], *([""] if at else []), line, "", *self._lines[at:]]
+
+    def modules_loaded(self) -> Iterator[str]:
+        """Each module, in dots, an import of the file names that runs as the file is imported: one in no function, and
+        not under ``if TYPE_CHECKING:``. A `from` import names its module and, as each name may be one, each name of it."""
+        pending: list[ast.AST] = list(reversed(self._tree.body))
+        while pending:
+            statement = pending.pop()
+            if isinstance(statement, ast.Import):
+                yield from (alias.name for alias in statement.names)
+            elif isinstance(statement, ast.ImportFrom):
+                module = self._absolute(statement)
+                yield from (each for each in (module, *(f"{module}.{alias.name}" for alias in statement.names)) if each.strip("."))
+            elif isinstance(statement, ast.If) and _is_type_checking(statement.test):
+                pending.extend(reversed(statement.orelse))
+            elif not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                pending.extend(reversed(list(ast.iter_child_nodes(statement))))
 
     ## a class moved
 
@@ -120,7 +141,8 @@ class PythonImports:
         """The module a `from` import reads, a relative one read against the file's own module."""
         if not statement.level:
             return statement.module or ""
-        package = self._module.split(".")[: -statement.level] if self._module else []
+        package = list(PurePosixPath(self._file).parent.parts)
+        package = package[: len(package) - statement.level + 1]
         return ".".join([*package, *([statement.module] if statement.module else [])])
 
     def _has_future_annotations(self) -> bool:
@@ -159,6 +181,11 @@ class PythonImports:
         if end and end < len(self._lines) and not self._lines[end].strip():
             end += 1
         return end
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    """Whether test is `TYPE_CHECKING` or `typing.TYPE_CHECKING`, which is true for a type checker alone."""
+    return (test.id if isinstance(test, ast.Name) else getattr(test, "attr", "")) == "TYPE_CHECKING"
 
 
 def _is_doc(statement: ast.stmt) -> bool:

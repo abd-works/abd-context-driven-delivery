@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, List, Optional
 
@@ -76,6 +77,15 @@ class MemberNotOnClass(LookupError):
     def __init__(self, oclass: "OoadClass", member: str) -> None:
         super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
         self.oclass = oclass
+        self.member = member
+
+
+class MemberAlreadyHeld(ValueError):
+    """A member was added to a class that holds one of its name already, in the file that names the class; nothing is
+    written. It names the line that declares the member, so the caller can read it, and declare it again."""
+
+    def __init__(self, oclass: "OoadClass", member: str, at: str) -> None:
+        super().__init__(f"{oclass.name} already holds {member}, at {at}, so nothing was written: declare it again with edit_member")
         self.member = member
 
 
@@ -232,8 +242,8 @@ class OoadClass(OoadNode):
         declares the class declares the member too, its declaration rendered again by its language's adapter
         (``writes_edit_in``); a class its tools named by that code takes the member there, and the graph reads the
         class's members again from it. A class its tools named by a file that takes no member
-        (``takes_new_member``), or a declaration that writes no member, is refused before any line is written
-        (*OwnLinesNotWritten*, *NoMemberWritten*)."""
+        (``takes_new_member``), a declaration that writes no member, and one that file already declares are refused
+        before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*, *MemberAlreadyHeld*)."""
         if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
         self.member_of(declaration)
@@ -614,6 +624,7 @@ class OoadClass(OoadNode):
                 constructor.name = arguments["name"]
             read.name = arguments["name"]
         elif operation == "new_member":
+            self.member_edits.refused_if_held(read, arguments["declaration"])
             read.member_put_on(read.member_of(arguments["declaration"]))
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
@@ -632,19 +643,29 @@ class OoadClass(OoadNode):
 
     def span_holds_edit(self, read: PersistentNode, operation: str, arguments: dict) -> bool:
         """Whether read, this class as a format read it, is already as a member edit leaves it: it writes the member
-        taken off no longer, or the member renamed by its new name alone (``_names_written``). A member is found by the
+        added by any name the graph reads as its own, the member taken off no longer, or the member renamed by its new
+        name alone (``names_written``). A member is found by the
         local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member."""
+        if operation == "new_member":
+            return bool(self.member_edits.held_name(read, arguments["declaration"]))
         if operation not in ("remove_member", "rename_member"):
             return super().span_holds_edit(read, operation, arguments)
         named, renamed = arguments["named_before"]["member"], arguments.get("name")
-        written = self._names_written(read)
+        written = self.names_written(read)
         if Name(named).kebab in {Name(name).kebab for name in written if name != renamed}:
             return False
         return renamed is None or renamed in written or read.span_is_card
 
-    def _names_written(self, read: PersistentNode) -> set[str]:
+    def _own_span_holds(self, change: NodeChange) -> bool:
+        """Whether its own lines are already as change leaves them, as the base node reads them; a replay of a member
+        added, which names no part by its path, asks it too, so the replay of one already written refuses nothing."""
+        if change.operation == "new_member":
+            change = replace(change, named_before={"member": ""})
+        return super()._own_span_holds(change)
+
+    def names_written(self, read: PersistentNode) -> set[str]:
         """Each name read, this class as a format read it, writes a member by: its operations, the fields it declares or
         its constructor assigns (``held_fields``), and, once it writes a constructor, the class's name too, which a card
         calls the constructor by."""

@@ -36,6 +36,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
 )
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, module_of
+from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
@@ -234,24 +235,29 @@ class PythonClass(CodeClass):
         receiver = f"self, {parameters}" if parameters else "self"
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
-    def needs_import(self, lines: list[str], name: str) -> bool:
-        """Whether the Python file of lines reads name only once it imports it: no builtin, and nothing the file imports,
-        declares or assigns at its top level (*PythonImports*)."""
-        return not PythonImports(lines).has(name)
+    def needs_import(self, lines: list[str], name: str, file: str) -> bool:
+        """Whether file, of lines, reads name only once it imports it: no builtin, and nothing the file imports, declares
+        or assigns at its top level (*PythonImports*)."""
+        return not PythonImports(lines, file).has(name)
 
-    def imports_put_in(self, lines: list[str], modules: dict[str, str]) -> list[str]:
-        """lines with `from module import name` for each name of modules, after the file's imports (*PythonImports*)."""
+    def imports_put_in(self, lines: list[str], modules: dict[str, str], file: str) -> list[str]:
+        """lines, those of file, with `from module import name` for each name of modules, after the file's imports
+        (*PythonImports*)."""
         for name, module in modules.items():
-            lines = PythonImports(lines).with_import(module, name)
+            lines = PythonImports(lines, file).with_import(module, name)
         return list(lines)
+
+    def loads(self, root: Path) -> PythonLoads:
+        """The files of the project at root a Python file loads as it is imported."""
+        return PythonLoads(root)
 
     def import_module_of(self, file: str) -> str:
         """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``)."""
         return module_of(file)
 
-    def file_imports(self, lines: list[str], module: str) -> PythonImports | None:
-        """The imports of the Python file of lines, imported as module, by which its relative imports are read."""
-        return PythonImports(lines, module)
+    def file_imports(self, lines: list[str], file: str) -> PythonImports | None:
+        """The imports of file, a Python file of lines, by its path from the project."""
+        return PythonImports(lines, file)
 
 
 def _documentation_of(tree: ast.Module, text: str) -> str:

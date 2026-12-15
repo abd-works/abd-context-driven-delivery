@@ -37,6 +37,7 @@ from harness.guidance.practice_formats import Written
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
+    from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
     from harness.graph.file_texts import FileTexts
 
 
@@ -411,23 +412,28 @@ class CodeClass(OoadClass):
         """True for a ``(...)`` constructor, which leaves its parameters to the class's properties."""
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
 
-    def needs_import(self, lines: list[str], name: str) -> bool:
-        """Whether the code lines write needs an import to read name, such as a base given to the class (*BaseImports*);
+    def needs_import(self, lines: list[str], name: str, file: str) -> bool:
+        """Whether the code of file, of lines, needs an import to read name, such as a base given to the class (*BaseImports*);
         false in a language whose code writes no import yet."""
         return False
 
-    def imports_put_in(self, lines: list[str], modules: dict[str, str]) -> list[str]:
-        """lines, the code of a file, with an import of each name of modules from its module put in where the language
+    def imports_put_in(self, lines: list[str], modules: dict[str, str], file: str) -> list[str]:
+        """lines, the code of file, with an import of each name of modules from its module put in where the language
         writes imports; as they are in a language whose code writes no import yet."""
         return list(lines)
+
+    def loads(self, root: Path) -> PythonLoads | None:
+        """The files of the project at root a file of its language loads as it is imported, which an import put in must
+        not bring back to the file it is put in; none in a language whose code writes no import yet."""
+        return None
 
     def import_module_of(self, file: str) -> str:
         """The module a file of the project, by its path from the project, is imported as in its language; empty in a
         language whose code writes no import yet."""
         return ""
 
-    def file_imports(self, lines: list[str], module: str) -> PythonImports | None:
-        """The imports of the file of its language whose lines are lines, imported as module, which a class moved out
+    def file_imports(self, lines: list[str], file: str) -> PythonImports | None:
+        """The imports of file, of its language, by its path from the project, whose lines are lines, which a class moved out
         of it takes with it and moves (*ClassMove*); none in a language whose code writes no import yet, which refuses
         the move."""
         return None

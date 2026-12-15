@@ -6,8 +6,7 @@ renamed writes the new name, and the knowledge graph holds what a read of the fi
 from mamba import description, context, it, before
 from expects import equal, expect
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
 
 _LEDGER, _JOURNAL, _TILL = "shop/ledger", "shop/journal", "till/till"
 _CLERK, _REPORT = "desk/clerk.py", "desk/report.py"
@@ -69,21 +68,6 @@ def _of_other_files(held: list[tuple]) -> list[tuple]:
     return [each for each in held if each[2] not in (LEDGER, TILL)]
 
 
-def _refused_once_broken(named_by: str) -> tuple[str, bool]:
-    """The failure a rename of the class is refused with, named by the file named_by, once a file importing it was left
-    half written by hand, and whether every file is as it was."""
-    shop = ShopOnGraph(_FILES)
-    (shop.root / _REPORT).write_text(f"{_FILES[_REPORT]}def opened(:\n", encoding="utf-8", newline="\n")
-    before = {file: shop.text_of(file) for file in _FILES}
-    try:
-        shop.edited(OoadClass, _LEDGER, named_by, "rename", {"name": "Book"})
-    except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
-        return type(refused).__name__, before == {file: shop.text_of(file) for file in _FILES}
-    finally:
-        shop.removed()
-    return "", False
-
-
 with description("a class or a member renamed where other files name it"):
     with context("each renamed by its tool, named by the class's card"):
         with before.all:
@@ -107,7 +91,8 @@ with description("a class or a member renamed where other files name it"):
 
     with context("that the code cannot be followed to"):
         with before.all:
-            self.refused = [_refused_once_broken(file) for file in (SHOP_CARD, LEDGER)]
+            broken = {_REPORT: f"{_FILES[_REPORT]}def opened(:\n"}
+            self.refused = [refusal_of("rename", _LEDGER, file, _FILES, broken, name="Book") for file in (SHOP_CARD, LEDGER)]
 
         with it("should be refused by name, with every file as it was"):
             expect(self.refused).to(equal([("UnreadableSource", True)] * 2))

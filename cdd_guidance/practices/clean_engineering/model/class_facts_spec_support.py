@@ -320,14 +320,23 @@ or those given."""
         shop.removed()
 
 
-def refusal_of(tool: str, path: str, file: str, files: dict[str, str] = FILES, **arguments: Any) -> tuple[str, bool]:
+def refusal_of(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, **arguments: Any) -> tuple[str, bool]:
     """The name of the failure tool refuses arguments with, on the class at path of the example's files, or those
-    given, and whether each file is as it was."""
+    given, and whether each file is as it was (``refused_with``)."""
+    refused, is_as_it_was = refused_with(tool, path, file, files, by_hand, **arguments)
+    return (type(refused).__name__, is_as_it_was) if refused is not None else ("", False)
+
+
+def refused_with(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, **arguments: Any) -> tuple[Exception | None, bool]:
+    """The failure tool refuses arguments with, on the class at path of files, once each file of by_hand is written by
+    hand after the graph read them, and whether each file is as it was; no failure when the edit is made."""
     shop = ShopOnGraph(files)
+    for changed, text in (by_hand or {}).items():
+        (shop.root / changed).write_text(text, encoding="utf-8", newline="\n")
     try:
         shop.edited(OoadClass, path, file, tool, arguments)
     except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
-        return type(refused).__name__, all(shop.text_of(file) == text for file, text in files.items())
+        return refused, all(shop.text_of(file) == text for file, text in {**files, **(by_hand or {})}.items())
     finally:
         shop.removed()
-    return "", False
+    return None, False
