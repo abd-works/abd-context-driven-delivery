@@ -1417,6 +1417,7 @@ class HeapCollector:
     def __init__(self, young: int) -> None:
         self.young = young
         self.calls: list[str] = []
+        self.unfrozen = False
 
     def get_count(self) -> tuple[int, int, int]:
         return self.young, 0, 0
@@ -1430,9 +1431,15 @@ class HeapCollector:
 
     def unfreeze(self) -> None:
         self.calls.append("unfreeze")
+        self.unfrozen = True
 
     def collect(self, generation: int = 2) -> int:
-        self.calls.append("collect" if generation == 2 else f"collect {generation}")
+        # A whole walk ("collect") only once the frozen objects are given back; a collection of every generation that
+        # leaves them out walks only what is new (6c5ebda47), as settled_heap_spec notes it.
+        if generation != 2:
+            self.calls.append(f"collect {generation}")
+        else:
+            self.calls.append("collect" if self.unfrozen else "collect new")
         return 0
 
     def isenabled(self) -> bool:

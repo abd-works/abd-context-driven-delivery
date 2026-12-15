@@ -329,8 +329,10 @@ class Shop:
 
     def said_by_the_graph(self) -> list[str]:
         """Every Stories node the graph holds, by its path and line, with each fact the cases edit and the nodes each
-        relation they write leads it to."""
+        relation they write leads it to, once it has read every file of the shop: a session's graph opens by names, and
+        reads a story's files when the story is opened (card baf9af6cecfc)."""
         self.call("story-map.show", file=MAP)
+        self.graph.reads.open_files([self.root / file for file in FILES])
         stories = self.graph.practices.named("stories").reading.in_graph
         said = []
         for node in stories.nodes():

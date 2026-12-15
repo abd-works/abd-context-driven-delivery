@@ -333,7 +333,13 @@ class StoryNode(PersistentNode, ABC):
         """The node at read_path on the story map read from file now. A file that holds no such node is refused naming
         the files that do (*StoryNodeNotFound* ``held_in``): a scenario, its steps and its examples are written in its
         scenarios file, never on the story map that holds its story. The refusal also names each scenarios file of the
-        story read_path lies under that sits in a folder the story's path on the map does not lead to (``astray``)."""
+        story read_path lies under that sits in a folder the story's path on the map does not lead to (``astray``). On a
+        graph opened by names, the files behind the node and the nodes above it are read first (``GraphReads.open_path``),
+        since an edit of a story writes its scenarios file and story tests too."""
+        session = call.session
+        key = session.graph.practices.of(cls.practice_class).key
+        session.session_graph.current_of(key, [session.paths.path_named(file)], call)
+        session.graph.reads.open_path(key, read_path)
         shown = StoryMap.load(file, call=call)
         try:
             found = shown.part_with(read_path)

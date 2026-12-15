@@ -9,6 +9,7 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource
+from harness.graph.graph_reads import FILES_OPENED_AT_ONCE
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import long_call, mcp
 from space.session.files.file_range import Range
@@ -91,8 +92,10 @@ class SessionExplorer:
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 
     def _opened(self, paths: list[str]) -> list[Path]:
-        """The files at paths, each whole, that a view of them opens: the graph reads those it has not read yet."""
-        return self.paths.paths_named(paths)
+        """The files at paths a view of them opens, the first ``FILES_OPENED_AT_ONCE`` the graph has not read yet: the
+        graph reads them, and the rest stay not read yet until a view opens them."""
+        reads = self.graph.reads
+        return [path for path in self.paths.paths_named(paths) if path.is_file() and not reads.has_read(path)][:FILES_OPENED_AT_ONCE]
 
     @mcp
     @agent_tool

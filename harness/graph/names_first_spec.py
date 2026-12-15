@@ -112,6 +112,19 @@ with description("a node opened on a graph opened by names") as self:
         with it("should leave the code not read yet"):
             expect(self.shop.graph.reads.has_read("shop/cart.py")).to(be_false)
 
+    # An edit names its node by path, and writes the story's scenarios file too, so it opens what lies below every node
+    # on that path first; a step's path is held only once its story's scenarios file is read.
+    with context("that an edit names by the path of a step not read yet") as self:
+        with before.all:
+            self.edited = OpenedBookshop()
+            self.edited.graph.reads.open_path("stories", "sell-books/fill-cart/add-book-to-cart/add-one-book/step-1")
+
+        with after.all:
+            self.edited.removed()
+
+        with it("should hold the story's scenarios"):
+            expect(self.edited.names("stories", "Scenario")).to(equal(["Add one book"]))
+
     with context("that is a module") as self:
         with before.all:
             self.shop.opened("clean_engineering", "Module", "shop")

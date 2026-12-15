@@ -1369,13 +1369,15 @@ with description("a practice"):
             shutil.rmtree(self.repo, ignore_errors=True)
 
         # (S) Session --> Read Saved Graph When First Opened
-        with context("with a graph loaded and saved in its workpath"):
+        with context("with a class written in its workpath"):
             with before.each:
                 (self.work / "order.py").write_text("class Order:\n    def place(self) -> None:\n        pass\n", encoding="utf-8")
-                self.session.graph.load_working_copy(str(self.work), {"clean_engineering": str(self.work)})
 
-            with it("should hold the saved nodes when another process first opens the session"):
+            # A session's graph opens by names (card baf9af6cecfc): another process reads a class's file when it is
+            # opened, not from a saved graph.
+            with it("should hold the class once another process first opens the session and opens the class's file"):
                 reopened = Sessions(self.repo).current().graph
+                reopened.reads.open_files([self.work / "order.py"])
                 practice = reopened.practices.held["clean_engineering"]
                 expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Order"))
 
@@ -3149,17 +3151,17 @@ with description("a session whose graph two calls first ask for at once"):
         SPEC_RUN_HOME.ensure()
         self.repo = Path(SPEC_FOLDERS.made())
         session = Sessions(self.repo).current()
-        self.original = GraphReads.open_saved
+        self.original = GraphReads.open_names
         self.made: list[object] = []
         opened = self.original
 
-        def slow_open(reads, folder, seed=None):
-            # A slow read of the saved graph, so both calls are inside their first ask together.
+        def slow_open(reads, folder):
+            # A slow read of the names, so both calls are inside their first ask together.
             self.made.append(reads)
             time.sleep(0.2)
-            return opened(reads, folder, seed)
+            return opened(reads, folder)
 
-        GraphReads.open_saved = slow_open
+        GraphReads.open_names = slow_open
         gate = threading.Barrier(2)
         self.graphs: list[object] = []
 
@@ -3173,7 +3175,7 @@ with description("a session whose graph two calls first ask for at once"):
         for caller in callers:
             caller.join()
 
-        GraphReads.open_saved = self.original
+        GraphReads.open_names = self.original
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
