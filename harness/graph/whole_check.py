@@ -403,7 +403,6 @@ class WholeCheck:
             graph, self._graph, self._judged, self._kept = self._graph, None, {}, None
         if graph is None:
             return
-        graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
         graph.reads.let_go()

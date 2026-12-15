@@ -1090,13 +1090,10 @@ with description("the board tools") as self:
         # The listing kanban_tools_heavy_spec.py times on a few thousand files, here on ten (#116, card 153e13a46102).
         with context("with modules of code under its workpath"):
             with before.all:
-                self.listed, _, _, self.put_off = files_listed_under_workpath(WORKPATH_FILES_MODULES, WORKPATH_FILES_PER_MODULE)
+                self.listed, _, _ = files_listed_under_workpath(WORKPATH_FILES_MODULES, WORKPATH_FILES_PER_MODULE)
 
             with it("should list every file"):
                 expect(self.listed).to(be_above_or_equal(WORKPATH_FILES_MODULES * (2 * WORKPATH_FILES_PER_MODULE + 1)))
-
-            with it("should put off no read of the code the graph has not read, which would hold the graph from the edits that wait on it"):
-                expect(self.put_off).to(equal(0))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):

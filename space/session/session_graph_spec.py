@@ -766,31 +766,6 @@ with description("a session's graph"):
             with it("should let its practices go of it once the call ends"):
                 expect(self.held_once_read).to(be(False))
 
-        with context("while a catch-up reads the files changed since it was saved"):
-            with before.all:
-                graph = self.session.session_graph.graph
-                practice = graph.practices.held["clean_engineering"]
-                self.read_on = []
-
-                def read_put_off(reads, paths, checks):
-                    reads.changing.take()
-                    self.read_on.append((list(paths), practice.reading.graph is graph))
-                    reads.changing.release()
-
-                with patch.object(GraphReads, "read_put_off", read_put_off):
-                    forgetting = threading.Thread(target=self.session.session_graph.forget)
-                    graph.reads.changing.take()
-                    graph.reads.put_off.add([TICKET_FILE, BOARD_FILE], checks=False)
-                    _waited_until(lambda: graph.reads.changing.waiters)
-                    forgetting.start()
-                    _waited_until(lambda: graph.reads.put_off.waiting == [TICKET_FILE] or not forgetting.is_alive())
-                    graph.reads.changing.release()
-                    forgetting.join()
-                    graph.reads.put_off.wait_until_read()
-
-            with it("should finish the file it was reading on the graph, and read no other"):
-                expect(self.read_on).to(equal([([TICKET_FILE], True)]))
-
         with context("reached by a call once it is let go of"):
             with before.all:
                 self.let_go_graph = self.session.session_graph.graph
@@ -798,32 +773,6 @@ with description("a session's graph"):
 
             with it("should refuse the call, naming the graph let go of"):
                 expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))
-
-    # Card 7e9689727958: what the graph's reads in the background tell the chat once the disk refuses them for lack of
-    # space, as card 239bd14224e3 sent it, had no example of its own.
-    with context("whose reads in the background the disk refused for lack of space"):
-        with before.all:
-            home = ExampleHome()
-            session = _session_with_code()
-            chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
-            try:
-                with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
-                    Chat(chats_folder / "chat-asking").check_in(folder=str(session.checkout.root))
-                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(chat=ChatPointer("chat-asking")))):
-                        session.session_graph.no_space("The graph's reads in the background could not write graph.json: No space left on device.")
-                    self.sent = Chat(chats_folder / "chat-asking").messages()
-            finally:
-                shutil.rmtree(chats_folder, ignore_errors=True)
-                home.close()
-
-        with it("should send the chat whose call it answered a failure"):
-            expect([message.kind for message in self.sent]).to(equal(["failure"]))
-
-        with it("should say what the reads could not write"):
-            expect(json.loads(self.sent[0].text)["failure"]).to(contain("could not write graph.json"))
-
-        with it("should tell the person to free space, with nothing to call again"):
-            expect(json.loads(self.sent[0].text)["context"]).to(equal("Free space on the drive; nothing needs calling again."))
 
     # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
     # the chat the checkout was assigned to, or to the server's log alone.

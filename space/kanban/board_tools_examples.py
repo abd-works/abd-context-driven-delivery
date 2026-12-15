@@ -23,7 +23,6 @@ from space.kanban.progress_cache import PROGRESS_CACHES  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.apps.app import AppServer  # noqa: E402
-from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.files.working_copy_files import WORKING_COPY_FILES  # noqa: E402
 from space.session.sessions import SERVED_SESSIONS  # noqa: E402
@@ -237,10 +236,6 @@ class ProjectTools:
         """Have the graph of ticket's session read files, by their paths from the project."""
         SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.refresh([str(self.root / file) for file in files], apart=False, checks=False)
 
-    def put_off_reads(self, ticket: str) -> PutOffReads:
-        """The reads the graph of ticket's session put off until a call was answered."""
-        return SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.put_off
-
     def ticket(self, name: str, *log_lines: str, **fields) -> Path:
         folder = self.sessions / name
         folder.mkdir()
@@ -318,11 +313,11 @@ def sign_up(project: ProjectTools, *log_lines: str) -> None:
     project.ticket("sign-up", *log_lines, title="Sign up")
 
 
-def files_listed_under_workpath(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
+def files_listed_under_workpath(modules: int, parts_per_module: int) -> tuple[int, float, float]:
     """ticket.files_under_workpath asked twice from sign-up's chat, on a workpath holding modules folders of code, each with
-    parts_per_module parts, each part with its spec, and a module card: how many files the second listing named, the
-    seconds each listing took, and how many reads of code the graph put off."""
-    def listed(project: ProjectTools) -> tuple[int, float, float, int]:
+    parts_per_module parts, each part with its spec, and a module card: how many files the second listing named, and the
+    seconds each listing took."""
+    def listed(project: ProjectTools) -> tuple[int, float, float]:
         sign_up(project)
         for module in range(modules):
             folder = project.root / "src" / f"module_{module}"
@@ -331,16 +326,13 @@ def files_listed_under_workpath(modules: int, parts_per_module: int) -> tuple[in
             for number in range(parts_per_module):
                 (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
                 (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
-        # Listed as a chat's call, which the cdd server answers. A read the graph puts off, in a worker process, is stood
-        # in for, so only the listings are timed and no process starts.
-        with patch.object(PutOffReads, "_start", lambda reads: None):
-            started = time.perf_counter()
-            project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
-            first = time.perf_counter() - started
-            started = time.perf_counter()
-            entries = project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
-            again = time.perf_counter() - started
-            put_off = len(project.put_off_reads("sign-up").waiting)
-        return len(entries), first, again, put_off
+        # Listed as a chat's call, which the cdd server answers.
+        started = time.perf_counter()
+        project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
+        first = time.perf_counter() - started
+        started = time.perf_counter()
+        entries = project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
+        again = time.perf_counter() - started
+        return len(entries), first, again
 
     return ProjectTools.answer_of(listed)

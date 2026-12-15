@@ -12,7 +12,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import PracticeNodes
-from harness.graph.put_off_reads import PutOffReads
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.json_file import JsonFile
 from space.session import Sessions
@@ -158,15 +157,13 @@ def _class_of(name: str, uses: str = "") -> str:
 
 
 class _FilesParsed:
-    """The code files parsed while it is held in a chat's call, each by its name, with what the call leaves to be read after
-    its answer left unread."""
+    """The code files parsed while it is held in a chat's call, each by its name."""
 
     def __init__(self) -> None:
         self.names: list[str] = []
         parsed, names = CodeRead._parsed, self.names
         self._patches = [
             patch.object(CodeRead, "_parsed", lambda read, file, resolved: (names.append(file.name), parsed(read, file, resolved))[1]),
-            patch.object(PutOffReads, "_start", lambda put_off: None),
         ]
         self._answering = CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True)))
 

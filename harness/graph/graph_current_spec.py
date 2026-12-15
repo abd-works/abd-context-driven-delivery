@@ -353,23 +353,10 @@ with description("a graph made current before it is read"):
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                 self.graph.load_json(self.folder, None, ["stories"], [self.named])
                 self.read_before_answer = [run.named for run in self.build.runs]
-            self.graph.reads.put_off.wait_until_read()
 
-        with it("should read the file it names before it answers"):
-            expect("story_tests/sell_item_story.test.md" in self.read_before_answer[0]).to(equal(True))
-
-        with it("should not read the other changed file before it answers"):
-            expect(any("story_tests/return_item_story.test.md" in named for named in self.read_before_answer)).to(equal(False))
-
-        with it("should read the other changed file after it answers, with no rules"):
-            later = [(run.checks, "story_tests/return_item_story.test.md" in run.named) for run in self.build.runs[len(self.read_before_answer):]]
-            expect(later).to(equal([(False, True)]))
-
-        # Seen on main after the restart, 2026-12-11 (card 71a2fc920b2c): the read after the answer held the graph's
-        # reads through its whole worker build, so the next chat's node load waited for it as before.
-        with it("should let the graph's reads go while its worker reads the other changed file"):
-            later = [run.lets_reads_go for run in self.build.runs[len(self.read_before_answer):]]
-            expect(later).to(equal([True]))
+        with it("should read the file it names and the other changed file before it answers, so nothing it holds is left as saved"):
+            named = self.read_before_answer[0]
+            expect(["story_tests/sell_item_story.test.md" in named, "story_tests/return_item_story.test.md" in named]).to(equal([True, True]))
 
         with context("then a chat's view of the stories practice"):
 

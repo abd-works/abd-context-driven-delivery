@@ -19,7 +19,6 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrderNotWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.rules_not_run import RulesNotRun
-from harness.graph.write_failures import WriteFailuresLogged
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -128,7 +127,7 @@ def _refreshed_until_stopped(graph: Graph, file: Path) -> tuple[str, str]:
     return saved[0], "nothing"
 
 
-with description("a read of a graph run in the background, such as a catch-up after a restart"):
+with description("a read of a graph run in the background, such as the links an edit's read left made after it answers"):
 
     with before.each:
         self.graph = _graph()
@@ -206,24 +205,6 @@ with description("a graph caught up after a restart, saved once the catch-up is 
 
         with it("should keep the file in its manifest as before, so the next refresh reads it again"):
             expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
-
-    with context("whose reads in the background the disk refused for lack of space"):
-
-        with it("should tell the graph's chat the file it could not write and when it tries again"):
-            told = _Told()
-            self.graph.failures_told = told
-            self.graph.reads.tell_no_space(OSError(errno.ENOSPC, "No space left on device", "graph.json"), 60.0)
-            expect(told.said).to(equal(["The graph's reads in the background could not write graph.json: No space left on device. What they read is kept, and they try again every 60 seconds: free space on that drive."]))
-
-
-class _Told(WriteFailuresLogged):
-    """A graph's failures told, noting what each lack of space said."""
-
-    def __init__(self) -> None:
-        self.said: list[str] = []
-
-    def no_space(self, said: str) -> None:
-        self.said.append(said)
 
 
 def _refreshed_with_no_space(graph: Graph, file: Path) -> str:

@@ -1095,8 +1095,8 @@ with description("a graph opened again from the graph saved for its folder, repl
         expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
 
 
-# Card 9eb5fa46b8a1: the first edit after a restart read every changed file of each practice with a change waiting on the
-# log before it replayed the log, over a minute in the graph's worker on this repository.
+# A graph not opened by names reads every file changed since it was saved before a chat's call is answered, so the
+# replay and the call find nothing left as it was saved; a session's graph is opened by names and reads only what it opens.
 with description("a graph opened again by a chat's call, two of its files changed since it was saved, a change waiting on the log in one") as self:
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="replayed-for-chat-"))
@@ -1104,8 +1104,6 @@ with description("a graph opened again by a chat's call, two of its files change
         for path, name in ((FIRST, "Trolley"), (WAITING[0], "Register")):
             (self.folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
         graph = opened_again(self.folder)
-        self.put_off: list[str] = []
-        graph.reads.put_off.add = lambda paths, **options: self.put_off.extend(Path(path).name for path in paths)
         self.replay = ReplayedLog(graph)
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
             graph.reads.current(False, ["ux"])
@@ -1113,11 +1111,8 @@ with description("a graph opened again by a chat's call, two of its files change
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with it("should replay against the file the change was made in as it is now, the other as it was saved"):
-        expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
-
-    with it("should read the other file after the call is answered"):
-        expect(self.put_off).to(equal(["till.py"]))
+    with it("should replay against both changed files as they are now"):
+        expect(self.replay.found).to(equal({"Trolley", "Register", "Basket", "Receipt"}))
 
 
 def opened_by_names(folder: Path) -> Graph:
@@ -1264,60 +1259,6 @@ with description("a graph's refresh while a node batch on another thread holds i
 
     with it("should leave the batch to write its file when it ends"):
         expect(self.after_batch).to(equal("class First:\n    pass\n"))
-
-
-class CallComingToWait:
-    """Whether a call waits for a graph's reads, as a catch-up's save that gives way asks it: one call comes to wait at
-    the save's first look, and none after it; counting each save started (``Graph.save_json``)."""
-
-    def __init__(self, graph: Graph) -> None:
-        self.saves = 0
-        self._asked = 0
-        saves = graph.save_json
-
-        def save_json(*args, **kwargs):
-            self.saves += 1
-            return saves(*args, **kwargs)
-
-        graph.save_json = save_json
-
-    def __call__(self) -> bool:
-        """Whether a call waits now: only at the first look a save takes, the second time anyone asks, since the
-        catch-up's turn before the save asks first."""
-        self._asked += 1
-        return self._asked == 2
-
-
-# Card c62eddea46ce: a catch-up's save held the graph's reads 3 to 7 s, and a check arriving meanwhile waited it out.
-with description("a graph's save once a restart's catch-up has read every file") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="saved-caught-up-"))
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with context("changed by something no file read again accounts for, which only this process can save, with a call coming to wait for the graph's reads part way through the save"):
-        with before.all:
-            saved_shop(self.folder)
-            graph = opened_again(self.folder)
-            graph.reads.current(False, ["clean_engineering"])
-            graph.build.changed()
-            graph.reads.changed_unsaved()
-            self.waiting = CallComingToWait(graph)
-            reads = graph.reads
-            with patch.object(type(reads), "must_give_way", new_callable=PropertyMock, side_effect=self.waiting):
-                with reads.in_background():
-                    reads.save_caught_up()
-            self.graph = graph
-
-        with it("should stop the save and save again once no call waits"):
-            expect(self.waiting.saves).to(equal(2))
-
-        with it("should leave no part of the save it stopped beside the saved graph"):
-            expect([path.name for path in self.graph.saved_file.path.parent.iterdir() if path.name.endswith(".tmp")]).to(equal([]))
-
-        with it("should hold the graph saved, with nothing left to save"):
-            expect(self.graph.reads.saving.is_waiting).to(equal(False))
 
 
 class ReadsHeld:

@@ -16,7 +16,6 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NotRequired, Protocol, TypeAlias, TypedDict
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
-from harness.graph.save_turns import SAVE_TURNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
@@ -289,17 +288,16 @@ class SavedPractice:
     @classmethod
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
-        keeps, giving way between nodes and edges on a run in the background (``SAVE_TURNS.through``), as a
-        catch-up's save is: three sessions' saves made in the server's interpreter at once held board.overview over 2 s
-        after a restart (#217); a save that gives way to calls stops here when one waits for the graph (*SaveGaveWay*)."""
+        keeps, giving way between nodes and edges on a run in the background (``BACKGROUND_RUNS.through``): three
+        sessions' saves made in the server's interpreter at once held board.overview over 2 s after a restart (#217)."""
         nodes = files.kept_nodes(practice.reading.in_graph)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
             files.kept_root_facts(practice.reading.in_graph),
-            [SavedNode.from_node(node) for node in SAVE_TURNS.through(nodes)],
-            [edge.saved for edge in SAVE_TURNS.through(edges)],
+            [SavedNode.from_node(node) for node in BACKGROUND_RUNS.through(nodes)],
+            [edge.saved for edge in BACKGROUND_RUNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
         )
 
@@ -719,8 +717,8 @@ class SavedFiles:
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
         chosen = self._surveyed.get(id(in_graph))
         if chosen is None or self._some_written_in is not False:
-            return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
-        return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if id(node) in chosen]
+            return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
+        return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
@@ -739,7 +737,7 @@ class SavedFiles:
         it of every edge of the graph took about half a second of a one-file check on this repository (card
         2f5349326f11)."""
         if self._named is None:
-            return [edge for edge in SAVE_TURNS.through(index.of()) if self.keeps(edge)]
+            return [edge for edge in BACKGROUND_RUNS.through(index.of()) if self.keeps(edge)]
         near = {id(edge): edge for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
         kinds = {kind: place for place, kind in enumerate(index.kinds)}
         return sorted((edge for edge in near.values() if self.keeps(edge)), key=lambda edge: kinds[edge.kind])
@@ -977,7 +975,7 @@ class SavedGraphFile:
         264a2f807953); one whose stamps are not every stamp its graph keeps puts them over the file's (card 24d58cf0409a)."""
         with self._file.held():
             merged = self._merged(saved)
-            JsonParts(merged.document, _RECORDS_DEPTH, SAVE_TURNS.through).swapped_in_at(self.path)
+            JsonParts(merged.document, _RECORDS_DEPTH, BACKGROUND_RUNS.through).swapped_in_at(self.path)
             self._hold(merged, self._stamp())
         return self.path
 

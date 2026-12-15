@@ -13,7 +13,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.put_off_reads import PutOffReads
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -32,7 +31,7 @@ def shelf(at: int) -> str:
 
 class CheckedShop:
     """A shop of a cart, a desk that uses it and other files, with a graph opened on it by names, whose whole check is
-    asked of named files as a chat's validate asks it, with what it has read after its answer kept in ``waiting``."""
+    asked of named files as a chat's validate asks it."""
 
     def __init__(self, files: dict[str, str]) -> None:
         self._folder = SPEC_FOLDERS.temporary()
@@ -44,7 +43,6 @@ class CheckedShop:
         self.names.kept_in.mkdir(parents=True)
         self.names.reads.open_names(self.root)
         self.left, self.parsed = 0, []
-        self._put_off: PutOffReads | None = None
 
     def written(self, file: str, text: str) -> None:
         """Write text over file by hand."""
@@ -55,7 +53,7 @@ class CheckedShop:
         """The rules a chat's validate of paths finds broken in each file it reports."""
         checked, parsed = self.root / "checked.json", CodeRead._parsed
         self.parsed = []
-        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))), patch.object(PutOffReads, "_start", lambda put_off: self._left_unread(put_off)):
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
             with patch.object(CodeRead, "_parsed", lambda read, file, resolved: (self.parsed.append(file.name), parsed(read, file, resolved))[1]):
                 self.left = self.names.reads.refreshed(list(paths), checked)
         found: dict[str, list[str]] = {}
@@ -77,14 +75,6 @@ class CheckedShop:
     def unchecked(self) -> str:
         """What the filter says of the files it shows nothing of."""
         return " ".join(found.unchecked for found in self.names.return_nodes({"violations": True}) if found.unchecked)
-
-    @property
-    def waiting(self) -> list[str]:
-        """The files the last check had read after its answer."""
-        return sorted(Path(file).name for file in self._put_off.waiting) if self._put_off is not None else []
-
-    def _left_unread(self, put_off: PutOffReads) -> None:
-        self._put_off = put_off
 
     def removed(self) -> None:
         self.names.reads.let_go()
@@ -110,7 +100,7 @@ with description("a chat's check of named files, with other files changed since 
             self.shop.written("shop/shelf3.py", OVER_LIMIT)
             self.found = self.shop.validated("shop/cart.py")
             self.read, self.left = list(self.shop.parsed), self.shop.left
-            self.waiting, self.shown = self.shop.waiting, self.shop.filtered()
+            self.shown = self.shop.filtered()
 
         with it("should find what is broken now that the other uses it no more"):
             expect(self.found["shop/cart.py"]).to(contain(UNUSED))
@@ -120,8 +110,8 @@ with description("a chat's check of named files, with other files changed since 
 
         # Read after the answer, the files changed since kept the cdd server at work for half an hour after each validate,
         # in the interpreter every call shares, and an edit beside them took 22 s (card 33c0429ed024).
-        with it("should say how many files are left, and read none of them after it answered"):
-            expect((self.left, self.waiting)).to(equal((1, [])))
+        with it("should say how many files are left"):
+            expect(self.left).to(equal(1))
 
         with it("should have the filter say the same of the named file"):
             expect(self.shown["shop/cart.py"]).to(equal(self.found["shop/cart.py"]))

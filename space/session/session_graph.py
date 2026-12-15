@@ -199,7 +199,6 @@ class SessionGraph(WriteFailuresTold):
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
                 return
             self._graph = None
-        graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
         self._let_go_of(graph)
@@ -213,15 +212,13 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.let_go()
 
     def let_go(self) -> None:
-        """Let go of the session, such as a spec's project being removed: stop the graph, once it is made, reading the
-        files calls put off reading (``PutOffReads.stop``), wait for the save a call put off (``PutOffSave``), so no read
-        or write is left of a folder that is going, and end the kept workers of the graph and of the graph a viewer reads
+        """Let go of the session, such as a spec's project being removed: wait for the save a call put off, once the
+        graph is made (``PutOffSave``), so no write is left of a folder that is going, and end the kept workers of the graph and of the graph a viewer reads
         one file into, which otherwise ran until the collector reached the graph or the process ended: a story test's run
         kept one for each of its 53 examples' projects at once, about 2.6 GB (card 8cb4fcca706d)."""
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
-            graph.reads.put_off.stop()
             graph.reads.saving.wait_until_saved()
             graph.build.stop_worker()
             graph.reads.whole_check.let_go()
@@ -287,11 +284,6 @@ class SessionGraph(WriteFailuresTold):
     def edits_taken_out(self, told: EditsTakenOutTold) -> None:
         """Tell the chat which edits files saved outside the session took out, so it makes those still wanted again."""
         self._told(told.said, told.way_out)
-
-    def no_space(self, said: str) -> None:
-        """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the
-        person frees space on the drive; the reads try again on their own."""
-        self._told(said, "Free space on the drive; nothing needs calling again.")
 
     def not_utf8(self, files: list[str]) -> None:
         """Tell the chat which files the graph read with bytes that are not UTF-8, so it saves them again."""
@@ -485,15 +477,12 @@ class SessionGraph(WriteFailuresTold):
 
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
-        for; its practices hold none of it once it is let go of (``_let_go_of``). The files a catch-up put off are not read into it: the one under way is read on it,
-        then the catch-up ends (``PutOffReads.stop``), since a catch-up that went on read a graph its practices had let
-        go of (card ef3fb5c98c36). Its changes not saved are not written either, as the old work folder may be going."""
+        for; its practices hold none of it once it is let go of (``_let_go_of``). Its changes not saved are not written either, as the old work folder may be going."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
             self._forgotten += 1
         if graph is None:
             return
-        graph.reads.put_off.stop()
         graph.build.stop_worker()
         self._let_go_of(graph)
 

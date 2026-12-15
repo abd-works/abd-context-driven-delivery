@@ -129,14 +129,14 @@ class GraphBuildFailed(RuntimeError):
 class BuildOrderNotWritten(OSError):
     """The order a build gives its worker could not be written to its file, as a full disk refuses it ('[Errno 28] No
     space left on device'): the worker ran nothing, so the graph holds what it held, and the build may be tried again
-    once the disk takes the order (*PutOffReads* waits for space). It keeps the error number and text the disk gave, and
+    once the disk takes the order. It keeps the error number and text the disk gave, and
     names the order file."""
 
 
 class WorkerAnswerNotWritten(OSError):
     """The worker carrying out a build's order could not write its answer, as a full disk refuses it: it said so by
     exiting with ``NO_SPACE_EXIT``. The graph took nothing from it, so it holds what it held, and the build may be tried
-    again once the disk has space (*PutOffReads* waits for space). It carries the lack of space (``errno.ENOSPC``) and
+    again once the disk has space. It carries the lack of space (``errno.ENOSPC``) and
     names the answer the worker was to write."""
 
 
@@ -1135,8 +1135,7 @@ class GraphBuild:
         """Have the kept worker take the nodes of the files the edits since its last answer wrote (*EditedNodes*), which
         holds the graph then, and save it to the graph's saved file, without running the rules; whether the file now
         holds what the graph holds: written by that save, with nothing changed meanwhile, which the worker's order could
-        not have held. Called holding the graph's reads, as the idle stop (``saved_before_stop``) and a restart's
-        catch-up (``GraphReads.save_caught_up``) do: the worker writes the whole graph in its own process, where the
+        not have held. Called holding the graph's reads, as the idle stop (``saved_before_stop``) does: the worker writes the whole graph in its own process, where the
         server's interpreter took 7 s for this repository's 245 MB graph (card a173d234a52f). Nothing for a graph
         changed by something no file read again accounts for, which only the whole graph written into an order could
         save."""

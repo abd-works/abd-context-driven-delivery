@@ -26,9 +26,7 @@ from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.skipped_folders import WALKS
 from harness.graph.edits_left_halfway import EditsLeftHalfway
-from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
-from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.rules_code import RULES_CODE
 from harness.graph.rules_not_run import BatchSizes, RulesBatchNotYetRun, RulesLeft, RulesNotRun
@@ -202,13 +200,11 @@ class GraphReads:
         # times each is marked so.
         self._background: dict[int, int] = {}
         self._background_guard = threading.Lock()
-        # The files calls asked the graph to read after answering (``read_later``).
-        self.put_off = PutOffReads(self)
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
         self.saving = PutOffSave(self, graph)
         # The refreshes whose files the manifest keeps as read before the graph holds what they read.
         self._ahead = ReadsAhead()
-        # How many nodes each batch of the rules a catch-up runs in the background takes, sized by the time it takes.
+        # How many nodes each batch of the rules a whole check runs takes, sized by the time it takes.
         self._batch_sizes = BatchSizes()
         # Whether the graph's holder let go of it (``let_go``), so every read or change of it from then on is refused.
         self._let_go = False
@@ -229,9 +225,8 @@ class GraphReads:
         with *GraphLetGo*. The graph's reads are taken first, so a call reading or changing it now finishes on the graph
         it began on: the practices were let go of at once, and a call still reading found none of their nodes (card
         ef3fb5c98c36). A save left waiting is dropped, since the graph would write none of its practices over its file;
-        its holder writes the save it wants kept before (``wait_until_saved``). The reads put off and the graph's worker
-        are its holder's to stop first (``put_off``, ``GraphBuild.stop_worker``): the put-off reads wait for the reads,
-        and a build in the worker lets them go while it runs."""
+        its holder writes the save it wants kept before (``wait_until_saved``). The graph's worker is its holder's to stop
+        first (``GraphBuild.stop_worker``): a build in the worker lets the reads go while it runs."""
         self.whole_check.let_go()
         with self.changing:
             self._let_go = True
@@ -790,8 +785,8 @@ class GraphReads:
         checked, and only those changed are read again: a repin that changed code reads nothing for the story map. The
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
         them. The whole working copy is still read again when what the graph was read from changed. A practice held as
-        it was saved is checked whole the first time one is named; for a chat's call naming files, only the changed
-        files among those it names are read before it answers, and the rest after (``_read_changed_of``).
+        it was saved is checked whole the first time one is named, every changed file of it read before the call answers
+        (``_read_changed_of``).
 
         With drawn named and no practice, as a view drawing those practices and whatever of the rest of the graph they
         link to names them, such as the design canvas, Stories and UX with the classes its steps name, the graph is made
@@ -924,10 +919,8 @@ class GraphReads:
         made twice. A log that cannot be read refuses the load, and it is replayed again on the next.
 
         The practices whose changes wait are made current first, once, built where apart says, as the call that loads
-        the graph builds: a call naming another practice, such as a UX screen's, checked only its own files. For a chat's
-        call only the files those changes were made in are read now, and every other file of theirs changed since the
-        graph was saved after it answers (``_read_now_or_later``): read first, they kept the first edit after a restart
-        waiting over a minute on this repository (card 9eb5fa46b8a1). It waits
+        the graph builds: a call naming another practice, such as a UX screen's, checked only its own files. Only the
+        files those changes were made in are named, as a view names the files it shows (``_read_changed_of``). It waits
         for a change another call is making, rather than read the graph as last held, since the replay writes from it;
         the graph's reads are let go of before the replay, whose edits take the change log's turn and then the reads,
         as every edit takes them. The replay
@@ -1132,10 +1125,9 @@ class GraphReads:
         read again too, so its nodes go, and the manifest no longer keeps it.
 
         A view names files, the files of the nodes it shows, and only those are checked, unless checks_every says the
-        practices are held as they were saved and not checked since: every file of theirs is checked then. For a chat's
-        call only the changed files among those it names are read now, and the others are read after it answers
-        (*PutOffReads*), so a node load after a restart never waits on a worker reading what changed elsewhere while no
-        server held the graph, which on a repository this size takes minutes (card b9893a823107)."""
+        practices are held as they were saved and not checked since: every file of theirs is checked then, and every
+        one changed is read before the call answers, so nothing it shows is left as it was saved. A session's graph is
+        opened by names and never comes here (``_made_current_by_names``)."""
         graph = self._graph
         reasons = sources.key.differences_from(graph.manifest.graph_key)
         if reasons:
@@ -1147,23 +1139,12 @@ class GraphReads:
         else:
             listed = sources.files_of(practices)
             changed = [*graph.manifest.file_key.changed_among(listed), *graph.manifest.file_key.gone_outside(listed)]
-        read, later = self._read_now_or_later(sources.read_by(practices, [project / name for name in changed]), files)
-        if later:
-            self.put_off.add([str(path) for path in later], checks=False)
+        read = sources.read_by(practices, [project / name for name in changed])
         if read:
             # The refresh keeps it before it builds, which lets the graph's reads go while a worker builds: an edit made
             # meanwhile keeps the file it wrote in the same manifest.
             self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), graph.manifest.read_with_added(read))
         return None
-
-    def _read_now_or_later(self, changed: list[Path], named: list[Path] | None) -> tuple[list[Path], list[Path]]:
-        """changed split into the files to read now and those to read after the call answers: for a chat's call that
-        names files, those among named now and the rest later; every one now for a call that names none, or for no
-        chat, as a spec's or a command's, whose next read must find them read."""
-        if named is None or not answers_a_chat():
-            return changed, []
-        shown = {whole_path(path) for path in named}
-        return [path for path in changed if whole_path(path) in shown], [path for path in changed if whole_path(path) not in shown]
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
         """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest
@@ -1278,7 +1259,7 @@ class GraphReads:
     def manifest_held(self) -> GraphManifest | None:
         """The graph's manifest as true to what the graph holds now: the files of each refresh under way, which keeps
         them as read before its worker has read them, kept as the manifest kept them before it (*ReadsAhead*), so a
-        save while a worker reads, such as a catch-up's or a swapped-out server's, never tells the next server the graph
+        save while a worker reads, such as a swapped-out server's, never tells the next server the graph
         holds files it does not (card 4f01d4c31b2c)."""
         return self._ahead.held(self._graph.manifest)
 
@@ -1377,11 +1358,9 @@ class GraphReads:
         """Run the next batch of the rules the graph's refreshes that ran none have not yet run (*RulesNotRun*, *RulesBatchNotYetRun*), in the
         graph's worker unless apart is off, as a refresh of no files that runs the rules: one check over the whole of a
         practice whose reads those refreshes changed, or the node rules of a few hundred nodes they reached, as the next
-        refresh with the rules would. A catch-up after a restart runs them a batch at a time once it has read its files
-        (*PutOffReads*), in the background, giving way between batches to the calls waiting for the graph: the first
-        edit after a restart ran every node of 26 000 the catch-up reached (card b0242b16771f), and a running of all of
-        it in one refresh held the graph's worker a minute, so a check arriving meanwhile waited it out (card
-        c62eddea46ce). Whether it ran a batch: none for a graph that has no rule not yet run, does not hold the whole working copy
+        refresh with the rules would. A whole check runs them a batch at a time (``made_whole``), giving way between
+        batches to the calls waiting for the graph: a running of all of it in one refresh held the graph's worker a
+        minute, so a check arriving meanwhile waited it out (card c62eddea46ce). Whether it ran a batch: none for a graph that has no rule not yet run, does not hold the whole working copy
         as read, or whose batch stayed not yet run, as a build that failed leaves it, so the running never goes on for ever."""
         graph = self._graph
         with self.taken():
@@ -1399,7 +1378,6 @@ class GraphReads:
     def _rules_batch_run(self, rules_batch: RulesBatchNotYetRun, apart: bool) -> None:
         """Run rules_batch as a refresh of no files that runs the rules, then read again what another call changed
         meanwhile."""
-        graph = self._graph
         report_progress(f"Running the rules not yet run, {rules_batch.practice}")
         graph.scope = graph.scope.refreshing([])
         task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, rules_batch=rules_batch)
@@ -1414,7 +1392,7 @@ class GraphReads:
 
     def _whole_checks_opened(self) -> dict[str, frozenset[str]]:
         """The slugs of the checks over the whole practice of each practice the graph holds open, by the practice's key:
-        what a batch of a catch-up runs of the rules not yet run by name."""
+        what a batch of a whole check runs of the rules not yet run by name."""
         return {
             key: frozenset(slug for slug, check in practice.reading.checks().items() if check.checks_whole_practice)
             for key, practice in self._graph.practices.opened.items()
@@ -1424,48 +1402,9 @@ class GraphReads:
         """The root of each practice the graph holds open, by the practice's key, which keeps what its rules have not yet run."""
         return {key: practice.reading.in_graph.root for key, practice in self._graph.practices.opened.items()}
 
-    def tell_no_space(self, refused: OSError, retry_seconds: float) -> None:
-        """Tell the graph's chat (``Graph.failures_told``) that its reads in the background could not write a file for
-        lack of space, as refused says, and that they try again every retry_seconds (*PutOffReads*)."""
-        file = refused.filename or "a file"
-        self._graph.failures_told.no_space(
-            f"The graph's reads in the background could not write {file}: {refused.strerror}. "
-            f"What they read is kept, and they try again every {retry_seconds:g} seconds: free space on that drive.")
-
-    def save_caught_up(self) -> None:
-        """Write the graph to its file as far as a catch-up has read, once it has read every file it put off and every
-        few minutes before (*PutOffReads*), after giving way to the calls waiting for the graph. A build another call
-        runs in a worker meanwhile does not hold it back: the files that build reads are saved as they were before it
-        (``manifest_held``). It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a
-        few seconds of Python, and it gives way to calls: a call that waits for the graph meanwhile stops the save, which
-        writes nothing and starts again once no call waits (*SaveTurns*), since the 3 to 7 s it holds the graph's reads
-        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce). The graph's kept worker writes it instead
-        when it can hold what the graph holds (``_saved_by_worker``): written here, this repository's 245 MB graph took
-        the interpreter 7 s, twice in each catch-up, while every call beside it, board.overview and a ping among them,
-        waited for the interpreter (card a173d234a52f)."""
-        with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
-            while True:
-                self.give_way()
-                try:
-                    if not self._saved_by_worker():
-                        self.saving.wait_until_saved()
-                    return
-                except SaveGaveWay:
-                    continue
-
-    def _saved_by_worker(self) -> bool:
-        """Whether the graph's file holds every change once its kept worker has saved it (``GraphBuild.saved_by_worker``):
-        at once when nothing waits to be saved; never for a graph that does not hold the whole working copy as read,
-        whose file a restarted server would trust, nor for one changed by something no file read again accounts for,
-        which this process then writes."""
-        if not self.saving.is_waiting:
-            return True
-        with self.taken():
-            return self.holds_whole_read and self._graph.build.saved_by_worker()
-
     @contextmanager
     def in_background(self) -> Iterator[None]:
-        """Run this thread's reads in the background while inside, as a catch-up's and a worker's warm are: they give
+        """Run this thread's reads in the background while inside, as the links an edit's read left are made: they give
         way to every call waiting for the graph's reads or its worker (``give_way``, ``must_give_way``)."""
         thread = threading.get_ident()
         with self._background_guard:
@@ -1501,15 +1440,6 @@ class GraphReads:
             while self.must_give_way:
                 time.sleep(_GIVE_WAY_LOOK_SECONDS)
 
-    def read_put_off(self, paths: list[str], checks: bool) -> GraphLoaded:
-        """Read again the files at paths a chat's call put off until after it answered (*PutOffReads*), running the
-        rules on them when checks is on, in a worker however few they are, which builds with the graph's reads let go of
-        (``BuildTask.lets_reads_go``): the call that put them off and the next ones read and change the graph meanwhile
-        rather than wait out the build, and a file one changes meanwhile is read again once the answer is taken. One
-        story test read in the server's own process took its interpreter for 17 s (card a8f3f31312ab)."""
-        with self.taken():
-            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=True, checks=checks, stays_apart=True))
-
     def holds_none_of(self, files: list[str | Path]) -> bool:
         """Whether a refresh of files, each absolute or from the graph's folder as a refresh names them, would give the graph nothing, so a caller that only reads what the
         graph holds of them need not wait on one, which for a chat's call is a build in a worker (card 16954ff0f043):
@@ -1535,18 +1465,6 @@ class GraphReads:
         if manifest is not None and manifest.file_key.keeps_as_is(file):
             return True
         return not any(practice.reading.may_read([file]) for practice in opened)
-
-    def read_later(self, paths: list[str]) -> None:
-        """Read exactly the files at paths into the graph, as a refresh does, for a call that found the graph had not
-        read them, such as a file listing. A chat's call, which the cdd server answers, answers from what the graph
-        holds now and the files are read after it, in a worker process (``put_off``), so the server never holds a chat
-        waiting on the read. A call answered in this process for no chat, such as a spec's or a command's, reads them
-        now: no other chat waits on it, and its next read finds them read rather than half read."""
-        self.refused_once_let_go()
-        if answers_a_chat():
-            self.put_off.add(paths)
-            return
-        self.refresh(paths, apart=False)
 
     def hold_whole(self, apart: bool = False) -> None:
         """Make sure the whole working copy is held across every practice with its rules run, as a validate asks: it
@@ -1844,7 +1762,7 @@ class GraphReads:
         """Build the next steps of the rules stage over scope until a call waits for the graph's reads (*RulesLeft*),
         with the graph's scope put back once the build ends. A step that fails leaves the files as read and the graph
         not stale, since the read before it held them whole; the rules it did not run stay not run for the next check
-        or the catch-up (``PracticeRuleRun.check``), and the failure is passed on to the check."""
+        or the next whole check (``PracticeRuleRun.check``), and the failure is passed on to the check."""
         graph = self._graph
         before = graph.scope
         graph.scope = scope
