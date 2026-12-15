@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import atexit
 import bisect
+import logging
 import re
 import threading
 import traceback
+from collections import deque
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.chat_pointer import NO_CHAT, ChatPointer
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.log_timestamp import LogTimestamp
 from space.repo.cdd_written import INJECTED_RULES_FILE, SESSION_ERROR_FILE
@@ -22,6 +26,8 @@ if TYPE_CHECKING:
     from harness.guidance.rule import RulesCollection
     from space.session.practices.practice_session_output import FidelitySessionOutput
     from space.session.session import Session
+
+logger = logging.getLogger(__name__)
 
 LOG_FILE = "session.log"
 # How an agent keeps the log: the text sessions.switch answers with.
@@ -199,7 +205,8 @@ class InjectedRules:
 
     @property
     def pending(self) -> list[str]:
-        """The rules noted since the last log line; none when none were."""
+        """The rules noted since the last log line, those a line handed over named left out; none when none were."""
+        HANDED_LOG_LINES.written()
         return self._path.read_text(encoding="utf-8").splitlines() if self._path is not None and self._path.is_file() else []
 
     @property
@@ -398,6 +405,88 @@ class ParsedLogs:
 PARSED_LOGS = ParsedLogs()
 
 
+class HandedToolLine:
+    """A tool line a call handed over: the log it goes in, the line made with the rules a hook gave since the last line,
+    and the time the call made it."""
+
+    def __init__(self, log: SessionLog, made: Callable[[str], LogLine], stamp: LogTimestamp) -> None:
+        self.log = log
+        self.made = made
+        self.stamp = stamp
+
+
+class HandedLogLines:
+    """The tool lines calls hand over to be written in their session's log, written in the order handed on one thread of
+    the process, those of one log waiting together in one write. Every call writes a tool line before its tool runs, and
+    each file system call a line takes lets go of the interpreter and waits at least the 5 ms switch interval to have it
+    back from the calls running Python beside it: the ten or so of one line cost a graph.batch a second beside six busy
+    calls (card 41fa7704143d). A line written at once and a read of a log wait first for the lines handed over before
+    them, so the log keeps its order. The process keeps one (``HANDED_LOG_LINES``)."""
+
+    def __init__(self) -> None:
+        self._handed: deque[HandedToolLine] = deque()
+        self._unwritten = 0
+        self._changed = threading.Condition()
+        self._writer: threading.Thread | None = None
+
+    def hand_over(self, line: HandedToolLine) -> None:
+        """Have line written after the lines handed over before it, on the writer thread."""
+        with self._changed:
+            self._handed.append(line)
+            self._unwritten += 1
+            if self._writer is None:
+                self._started()
+            self._changed.notify_all()
+
+    def written(self) -> None:
+        """Wait until every line handed over so far is written; at once on the writer thread itself, which writes them."""
+        if threading.current_thread() is self._writer:
+            return
+        with self._changed:
+            if not self._unwritten:
+                return
+            with THREAD_WAITS.waiting():
+                self._changed.wait_for(lambda: not self._unwritten)
+
+    def _write_each(self) -> None:
+        """Write the lines waiting, each log's run of them in one write, as they are handed over. Lines the disk refuses
+        are told in the server's log and the next are written; any other failure ends the thread, which hands what is
+        left to a writer started in its place."""
+        try:
+            while True:
+                with self._changed:
+                    self._changed.wait_for(lambda: bool(self._handed))
+                    run = self._run_of_one_log()
+                try:
+                    run[0].log.record_handed(run)
+                except OSError:
+                    logger.exception("session log lines could not be written")
+                finally:
+                    with self._changed:
+                        self._unwritten -= len(run)
+                        self._changed.notify_all()
+        finally:
+            with self._changed:
+                self._writer = None
+                if self._handed:
+                    self._started()
+
+    def _run_of_one_log(self) -> list[HandedToolLine]:
+        """The lines waiting first, as long as they go in one log."""
+        run = [self._handed.popleft()]
+        while self._handed and self._handed[0].log is run[0].log:
+            run.append(self._handed.popleft())
+        return run
+
+    def _started(self) -> None:
+        self._writer = threading.Thread(target=self._write_each, name="session log lines", daemon=True)
+        self._writer.start()
+
+
+HANDED_LOG_LINES = HandedLogLines()
+atexit.register(HANDED_LOG_LINES.written)
+
+
 class SessionLog:
     """The log of one session: ``session.log``, one timestamped line per action, tool call, note, and loop marker, each
     ending with a pointer to the chat that caused it, and ``session.err``, the full trace of each failure a log line
@@ -433,6 +522,7 @@ class SessionLog:
     def entries(self) -> list[LogLine]:
         """Every line of session.log, oldest first, parsed for this ask and kept by nothing; none before anything is
         logged. A board reads ``reading``, which keeps only the lines it reads (card 8b800c87c21c)."""
+        HANDED_LOG_LINES.written()
         path = self.path
         try:
             text = path.read_text(encoding="utf-8", errors="replace") if path is not None else ""
@@ -445,6 +535,7 @@ class SessionLog:
         """session.log as read for the answer the session is giving, its lines and where each verb and word stands among
         them: read once for each answer and again after this process writes a line, parsing only the lines appended
         since the log was last read; a session that gives no answer reads it every time."""
+        HANDED_LOG_LINES.written()
         answer = self._session.answer
         path = self.path
         held = self._held_reading
@@ -474,7 +565,9 @@ class SessionLog:
         return checkout.is_dir()
 
     def record(self, line: LogLine) -> None:
-        """Append line to session.log, stamped with the time it was written; nothing once the session's checkout is gone."""
+        """Append line to session.log, after the lines calls handed over before it, stamped with the time it was written;
+        nothing once the session's checkout is gone."""
+        HANDED_LOG_LINES.written()
         if not self._is_writable:
             return
         # A project's main session has no folder until something is written in it.
@@ -482,10 +575,26 @@ class SessionLog:
         self._roll_when_full()
         self._append(line.written)
 
+    def record_handed(self, handed: list[HandedToolLine]) -> None:
+        """Append the tool lines handed, in one write: the first names the rules a hook gave since the last line, which
+        are then forgotten; nothing once the session's checkout is gone."""
+        if not self._is_writable:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._roll_when_full()
+        rules = self.injected_rules.text
+        self._append_all([(line.made(rules if index == 0 else "").written, line.stamp) for index, line in enumerate(handed)])
+        if rules:
+            self.injected_rules.clear()
+
     def _append(self, line: str) -> None:
+        self._append_all([(line, LogTimestamp.now())])
+
+    def _append_all(self, lines: list[tuple[str, LogTimestamp]]) -> None:
+        """Append each line, stamped with its time, in one write."""
         self._held_reading = None
         with self.path.open("a", encoding="utf-8") as handle:
-            handle.write(f"{LogTimestamp.now()} {line}\n")
+            handle.write("".join(f"{stamp} {line}\n" for line, stamp in lines))
 
     def _roll_when_full(self) -> None:
         """Move a full session.log's lines to session.log.1 and start the new one in the loop it was in, so loops number
@@ -632,7 +741,9 @@ class ChatLog:
             return
         # A tool line names its chat only when one is known; most tool calls come from a chat the server can name.
         chat = None if self._chat.is_missing else self._chat
-        self._record(LogLine(_TOOL_VERB, subject=name, paths=[Path(path) for path in paths or []], rules=self._log.injected_rules.text, chat=chat))
+        named = [Path(path) for path in paths or []]
+        # Handed over, so the call's thread makes none of the file system calls the line takes (HandedLogLines).
+        HANDED_LOG_LINES.hand_over(HandedToolLine(self._log, lambda rules: LogLine(_TOOL_VERB, subject=name, paths=named, rules=rules, chat=chat), LogTimestamp.now()))
 
     def graph_rebuilt(self, rebuilt: GraphRebuilt) -> None:
         """Log that the session's graph was rebuilt whole from the working copy, and why, so a rebuild is never silent."""

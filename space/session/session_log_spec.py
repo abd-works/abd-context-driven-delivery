@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -261,6 +262,55 @@ with description("a session loop"):
             server.answer("session.append_log", ToolCall.sent({"session": ".sessions/alpha/session.json", "note": "fixed", **chat}, repo, ToolRequest(tool="session.append_log")))
             log = (repo / ".sessions" / "alpha" / "session.log").read_text(encoding="utf-8")
             expect(log).to(contain(f"note loop 1: fixed chat-n {transcript} 4"))
+
+
+# Every call writes a tool line before its tool runs. Each file system call lets go of the interpreter and waits at least
+# the 5 ms switch interval to have it back from the calls running Python beside it, so the ten or so a line takes cost a
+# graph.batch a second beside six busy calls on server 19336 (card 41fa7704143d): the call only hands its line over.
+with description("a tool line a call logs"):
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        repo = Path(SPEC_FOLDERS.made())
+        Sessions(repo).switch("alpha", repo, create=True)
+        self.session = Sessions(repo).current()
+        self.session.log.entries
+        self.opened_on: list[int] = []
+        real_open = Path.open
+
+        def open_noted(path: Path, *args, **kwargs):
+            if path.name in ("session.log", "injected-rules.txt"):
+                self.opened_on.append(threading.get_ident())
+            return real_open(path, *args, **kwargs)
+
+        self.noted = patch.object(Path, "open", open_noted)
+        self.noted.start()
+
+    with after.each:
+        self.noted.stop()
+        self.made.remove()
+
+    with it("should open no file of the log on the call's thread"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(threading.get_ident() in self.opened_on).to(equal(False))
+
+    with it("should be read back once the log is read"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.entries[-1].text).to(contain("tool graph.batch"))
+
+    with it("should stand before a line written after it"):
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        self.session.log.record(LogLine("note", subject="after"))
+        expect([entry.verb for entry in self.session.log.entries[-2:]]).to(equal(["tool", "note"]))
+
+    with it("should name the rules a hook gave since the last line"):
+        self.session.log.injected_rules.note(self.session.practice("bdd").fidelities["development"].rules, "a.md")
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.entries[-1].text).to(contain("bdd development hierarchy-preservation a.md"))
+
+    with it("should leave no rule for the next line to name"):
+        self.session.log.injected_rules.note(self.session.practice("bdd").fidelities["development"].rules, "a.md")
+        self.session.log.by(None).tool("graph.batch", ["a.md"])
+        expect(self.session.log.injected_rules.pending).to(equal([]))
 
 
 with description("a log timestamp"):
