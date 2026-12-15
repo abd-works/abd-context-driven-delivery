@@ -868,6 +868,7 @@ class OoadClass(OoadNode):
         "concepts": "new_concept", "concept.name": "rename_concept", "concept.groups": "group_member",
         "operation.invariants": "new_invariant", "property.invariants": "new_invariant", "invariant.text": "edit_invariant",
         "operation.parameters": "new_parameter", "parameter.name": "edit_member", "parameter.type": "edit_member",
+        "parameter.default": "edit_member",
     }
     facts_not_edited = {
         "demonstratedThrough": "derived: read from the story tests and specs that link the class",

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect, raise_error
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
@@ -123,6 +123,14 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "def undo(self, change: NodeChange) -> bool:", "raise NotImplementedError"]))
 
+        # Card 1d714c1b67d9: ooad-class.new_member of area_nodes(call: ToolCall | None = None) on Session wrote the
+        # parameter without its default.
+        with context("that adds an operation whose parameter has a default"):
+            with it("should declare the parameter with its default"):
+                expect(_changed(*_edited("python", PYTHON, "new_member", declaration="area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]"))).to(
+                    contain("def area_nodes(self, call: ToolCall | None = None) -> dict[str, list[AreaNode]]:")
+                )
+
         # Card 1d714c1b67d9: ooad-class.new_member on DddReading, whose doc comment runs over four lines, answered
         # "IndexError: list index out of range": the render wrote the doc comment as one line holding line breaks, so the
         # lines a member was read at stood past the end of the rendered lines.
@@ -171,6 +179,12 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "undo(change: NodeChange): boolean {", 'throw new Error("not implemented");', "}"]))
 
+        with context("that adds an operation whose parameter has a default"):
+            with it("should declare the parameter with its default"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange, quiet: bool = false): bool"))).to(
+                    contain("undo(change: NodeChange, quiet: boolean = false): boolean {")
+                )
+
         with description("that renames a property its constructor sets"):
             with it("should set the field of the new name from the parameter of the new name"):
                 expect(_changed(*_edited("typescript", TYPESCRIPT_FIELDS, "rename_member", member="change-log/count", name="size", named_before={"member": "count"}))).to(
@@ -218,6 +232,15 @@ with description("a class's declaration read on its own"):
     with description("that declares the class"):
         with it("should be read as the class it declares"):
             expect(_read_alone("python", PYTHON).name).to(equal("ChangeLog"))
+
+    with context("that declares an operation whose parameter has a default"):
+        with it("should read the default in Python"):
+            read = _read_alone("python", [*PYTHON, "", "    def undo(self, change: NodeChange, quiet: bool = False) -> bool:", "        return quiet"])
+            expect([(each.name, each.default) for each in read.operations[-1].parameters]).to(equal([("change", ""), ("quiet", "False")]))
+
+        with it("should read the default in TypeScript"):
+            read = _read_alone("typescript", [*TYPESCRIPT[:-1], "  undo(change: NodeChange, quiet: boolean = false): boolean {", "    return quiet;", "  }", "}"])
+            expect([(each.name, each.default) for each in read.operations[-1].parameters]).to(equal([("change", ""), ("quiet", "false")]))
 
     with description("that declares no class"):
         with it("should be read as no class"):

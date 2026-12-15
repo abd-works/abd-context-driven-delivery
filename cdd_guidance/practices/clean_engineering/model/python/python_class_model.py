@@ -35,9 +35,9 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeProperty,
 )
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
-from cdd_guidance.practices.clean_engineering.model.operation import Operation
+from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
-from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
 
 _FUTURE_IMPORT = "from __future__ import annotations"
 _ABC_IMPORT = "from abc import ABC, abstractmethod"
@@ -159,7 +159,7 @@ class PythonOperation(CodeOperation):
 
     def signature(self, contract: bool) -> List[str]:
         lines = [f"    @{decorator}" for decorator in self._decorators(contract)]
-        parameters = ", ".join(python_type(parameter.save()) for parameter in self.parameters)
+        parameters = ", ".join(self._parameter(parameter) for parameter in self.parameters)
         head = ", ".join(part for part in (self._receiver(), parameters) if part)
         definition = f"    def {self.name}({head}) -> {python_type(self.return_type) or 'None'}:"
         if contract:
@@ -169,6 +169,15 @@ class PythonOperation(CodeOperation):
         if doc:
             lines.append(f'        """{doc}"""')
         return lines
+
+    def _parameter(self, parameter: Parameter) -> str:
+        """A parameter as Python writes it, `note: str = ""`: its default in place of the `None` Python gives a parameter
+        a caller may leave out, and with no spaces round the `=` when it has no type."""
+        written = python_type(name_with_type(parameter.name, parameter.type_hint))
+        if not parameter.default:
+            return written
+        signature, _left_out = default_apart(written)
+        return f"{signature} = {parameter.default}" if ":" in signature else f"{signature}={parameter.default}"
 
     def _decorators(self, contract: bool) -> List[str]:
         marks = (

@@ -7,11 +7,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
-from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration, default_apart
+from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_head import MemberNotRedeclarable
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from harness.annotations.name import Name
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.markdown.format import Format
@@ -270,12 +271,12 @@ class CardMember:
             self._constructor_follows(name, declared)
 
     def _operation_declared(self, member: Operation, declared: MemberDeclaration) -> None:
-        held = {each.name.rstrip("?"): each.type_hint for each in member.parameters}
+        held = {each.name.rstrip("?"): each for each in member.parameters}
         if not self._class.is_constructor(member):
             member.name = declared.member().name
             member.return_type = declared.type_hint or member.return_type
         member.is_static = declared.kind in ("static", "classmethod") if declared.kind else member.is_static
-        member.parameters = [Parameter(f"{each.name}{'?' if each.optional else ''}", order, each.type_hint or held.get(each.name, "")) for order, each in enumerate(declared.parameters, start=1)]
+        member.parameters = [_parameter_declared(each, order, held.get(each.name)) for order, each in enumerate(declared.parameters, start=1)]
 
     def _property_declared(self, member: Property, declared: MemberDeclaration) -> None:
         hint, default = default_apart(member.type_hint)
@@ -320,3 +321,11 @@ class CardMember:
 
 def _suffix(file: str) -> str:
     return "." + file.rsplit(".", 1)[-1]
+
+
+def _parameter_declared(declared: DeclaredParameter, order: int, held: Optional[Parameter]) -> Parameter:
+    """The parameter as declared writes it at order, keeping the type and the default of held, the parameter of its
+    name the operation had, where it writes none; a default written with nothing after its `=` is taken off."""
+    type_hint = declared.type_hint or (held.type_hint if held is not None else "")
+    default = (held.default if held is not None else "") if declared.default is None else declared.default
+    return Parameter(f"{declared.name}{'?' if declared.optional else ''}", order, type_hint, default)

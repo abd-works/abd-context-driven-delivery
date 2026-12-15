@@ -231,8 +231,10 @@ parameter:
   name: string
   belongsTo: operation
   type: string
+  default?: string
   where:
     - id is the operation id, then this parameter name, joined by dots
+    - default is the value a caller who leaves the parameter out gets, as its code writes it
     - the name says what the caller supplies
   rules:
     - avoid-vague-parameter-names

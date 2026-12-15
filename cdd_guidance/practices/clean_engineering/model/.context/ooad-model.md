@@ -469,6 +469,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 	// the parameter is the one value a property setter takes; derived from the operation that holds it
 + in_typed_language: bool
 	// the operation that holds it is written in a language with a syntax for a parameter's type; plain JavaScript has none
++ default: str
 ----
 + save(): str
 

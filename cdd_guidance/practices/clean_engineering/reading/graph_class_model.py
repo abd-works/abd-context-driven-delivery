@@ -129,13 +129,16 @@ class GraphClassModel:
     def _operation_of(self, node: Node, order: int) -> Operation:
         operation = Operation(node.name, order, str(node.get_fact("return_type") or ""))
         parameters = self._edges.from_parent("hasParameter", node)
-        operation.parameters = [Parameter(edge.child.name, place, str(edge.child.get_fact("type_hint") or "")) for place, edge in enumerate(parameters, start=1)]
+        operation.parameters = [self._parameter_of(edge.child, place) for place, edge in enumerate(parameters, start=1)]
         operation.description = str(_own(node, "description") or "")
         operation.is_static = bool(_own(node, "is_static"))
         operation.callees = list(_own(node, "callees") or [])
         operation.callee_cards = self._callee_cards(node, operation.callees)
         operation.body = CodeBody(str(_own(node, "body_text") or ""), _language_of(node.source.file))
         return operation
+
+    def _parameter_of(self, node: Node, place: int) -> Parameter:
+        return Parameter(node.name, place, str(node.get_fact("type_hint") or ""), str(node.get_fact("default") or ""))
 
     def _callee_cards(self, node: Node, callees: list[str]) -> dict[str, LinkTarget | None]:
         """For each of callees, the calls the operation at node writes, that is made on a class the graph joined it to by

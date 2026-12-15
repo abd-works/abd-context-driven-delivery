@@ -3,7 +3,7 @@ over the card's own lines: the card read into the one class it writes, the edit 
 rendered before and after it (card 7a20d7f40e7c)."""
 
 from expects import contain, equal, expect, raise_error
-from mamba import description, it
+from mamba import context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten
@@ -88,6 +88,19 @@ with description("a class card rendered again for one edit of its class"):
         with it("should write the operation among the card's operations"):
             _before, after = _edited("new_member", declaration="undo(): None")
             expect(after[after.index("----"):]).to(contain("+ undo(): None"))
+
+    # Card 1d714c1b67d9: ooad-class.new_member of area_nodes(call: ToolCall | None = None) on Session's card wrote the
+    # parameter without its default.
+    with context("that adds an operation whose parameter has a default"):
+        with it("should write the default on the operation's line"):
+            _before, after = _edited("new_member", declaration="area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]")
+            expect(after).to(contain("+ area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]"))
+
+    with context("that declares again an operation whose parameter has a default, leaving the default out"):
+        with it("should keep the default on the operation's line"):
+            card = [*CARD[:-1], "+ append(change: NodeChange, quiet: bool = False): NodeChange"]
+            _before, after = _edited("edit_member", card, member="change-log/append", named_before={"member": "append"}, declaration="append(change: NodeChange, quiet: bool): Receipt")
+            expect(after).to(contain("+ append(change: NodeChange, quiet: bool = False): Receipt"))
 
     # Card 38c6fe1265d7: ooad-class.new_member put taken_back() on NodeLines's card after the private _moved and its
     # interaction line, under another operation's interaction.

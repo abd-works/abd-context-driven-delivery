@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Optional
 
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten, member_declared
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from cdd_guidance.practices.source_code import split_top_level
 
 if TYPE_CHECKING:
@@ -19,20 +20,6 @@ if TYPE_CHECKING:
 KINDS = ("static", "classmethod", "property", "setter", "instance")
 _KIND = re.compile(rf"\{{({'|'.join(KINDS)})\}}\s*")
 _ACCESS = re.compile(r"^\s*(?:([+\-#~])|(private)\b)\s*")
-
-
-def default_apart(written: str) -> tuple[str, Optional[str]]:
-    """written, a member's or a parameter's `name: type = default`, as what stands before the default, and the default:
-    none when it writes no `=`, and empty when it writes one with nothing after it."""
-    depth = 0
-    for at, character in enumerate(written):
-        if character in "([{":
-            depth += 1
-        elif character in ")]}":
-            depth -= 1
-        elif character == "=" and not depth and written[at + 1:at + 2] not in (">", "="):
-            return written[:at].strip(), written[at + 1:].strip()
-    return written.strip(), None
 
 
 @dataclass(frozen=True)

@@ -140,10 +140,21 @@ class PythonFunctionBody(MeasuredBody):
         return isinstance(decorator, ast.Name) and decorator.id == name
 
     def parameters(self) -> list[str]:
-        """Each parameter as `name: type`, without the receiver Python hands a method first: `self`, or the class as
-        `cls` in a classmethod, `__new__`, `__init_subclass__`, or a metaclass's operations. A static method and a
-        module function have none."""
-        return [f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg for arg in self._parameter_arguments()]
+        """Each parameter as `name: type = default`, its type and its default when it writes them, without the receiver
+        Python hands a method first: `self`, or the class as `cls` in a classmethod, `__new__`, `__init_subclass__`, or a
+        metaclass's operations. A static method and a module function have none."""
+        defaults = self._defaults()
+        written = [f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg for arg in self._parameter_arguments()]
+        return [f"{each} = {ast.unparse(defaults[arg.arg])}" if arg.arg in defaults else each for each, arg in zip(written, self._parameter_arguments())]
+
+    def _defaults(self) -> dict[str, ast.expr]:
+        """The default of each parameter that has one, by its name: Python lines its positional defaults up with its
+        last positional parameters, and gives each keyword-only parameter its own, none where it has none."""
+        arguments = self._node.args
+        positional = [*arguments.posonlyargs, *arguments.args]
+        given = dict(zip((arg.arg for arg in positional[len(positional) - len(arguments.defaults):]), arguments.defaults))
+        given.update((arg.arg, default) for arg, default in zip(arguments.kwonlyargs, arguments.kw_defaults) if default is not None)
+        return given
 
     def parameter_lines(self) -> list[int]:
         """The line each parameter is written on, in the order ``parameters`` gives them: its type's line when it has

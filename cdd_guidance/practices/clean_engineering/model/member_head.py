@@ -8,9 +8,10 @@ import re
 import textwrap
 from typing import List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration, default_apart
+from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
 from cdd_guidance.practices.source_code import PYTHON, split_top_level
 from harness.annotations.name import Name
 

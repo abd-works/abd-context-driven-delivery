@@ -473,9 +473,10 @@ class CFamilyParse:
         return found
 
     def _parameter(self, part: str) -> str | None:
-        """One parameter as a model line writes it, `name: Type`, without its default or access modifier; None for a
-        receiver such as `this` or a part that names no parameter."""
-        default_at = BracketStructure(part).top_level_index("=")
+        """One parameter as a model line writes it, `name: Type = default`, with its default when it has one and
+        without its access modifier; None for a receiver such as `this` or a part that names no parameter."""
+        default_at = next((at for at in BracketStructure(part).top_level_indexes("=") if part[at + 1:at + 2] not in (">", "=") and part[at - 1:at] not in ("=", "!", "<", ">")), -1)
+        default = part[default_at + 1:].strip() if default_at >= 0 else ""
         if default_at >= 0:
             part = part[:default_at].strip()
         part = re.sub(r"^\s*(public|private|protected|readonly)\s+", "", part)
@@ -488,7 +489,8 @@ class CFamilyParse:
         name = name.lstrip("@")
         if not name or name in {"this", "self"} or not re.match(r"^[\w$]+\??$", name):
             return None
-        return f"{name}: {type_hint}" if type_hint else name
+        written = f"{name}: {type_hint}" if type_hint else name
+        return f"{written} = {default}" if default else written
 
     def _fields_from_body(self) -> list[Property]:
         """Each field the class body declares, with its line, in the order it declares them: typed declarations first,
