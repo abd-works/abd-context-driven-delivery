@@ -49,7 +49,7 @@ class PayloadConstructor:
     def taking(self, name: str, parameter: str) -> str | None:
         """Its text with the field called name taken by parameter and set just as the last of the others it takes and
         sets; none where it sets none that way, or where its language could not read it then."""
-        is_taken = name in self._parameters_of(self._constructor)
+        is_taken = name in _parameters_of(self._constructor)
         fields = self._fields_taken()
         for beside in [*(each for each in reversed(fields) if not each.is_optional), *(each for each in fields if each.is_optional)]:
             text = self.text if is_taken else self._given(beside, parameter)
@@ -61,7 +61,7 @@ class PayloadConstructor:
 
     def _fields_taken(self) -> list[_Taken]:
         """Each parameter whose field it sets to it, or declares by it."""
-        found = (self._taken(each) for each in self._parameters_of(self._constructor))
+        found = (self._taken(each) for each in _parameters_of(self._constructor))
         return [each for each in found if each is not None and (each.modifiers or self._assigned(self.text, each.name))]
 
     def _taken(self, name: str) -> _Taken | None:
@@ -125,10 +125,10 @@ class PayloadConstructor:
         lines = "\n".join(self._members.lines).replace(self.text, text, 1).split("\n")
         read = self._members.read.span_read(lines, type(self._members.read.declared_in))
         constructor = read.constructor() if read is not None else None
-        held = {*self._parameters_of(self._constructor), name}
-        return constructor is not None and sorted(self._parameters_of(constructor)) == sorted(held)
+        held = {*_parameters_of(self._constructor), name}
+        return constructor is not None and sorted(_parameters_of(constructor)) == sorted(held)
 
-    @staticmethod
-    def _parameters_of(constructor: Operation) -> list[str]:
-        """What constructor calls each of its parameters, without the mark of one a caller may leave out."""
-        return [each.name.rstrip("?") for each in constructor.parameters]
+
+def _parameters_of(constructor: Operation) -> list[str]:
+    """What constructor calls each of its parameters, without the mark of one a caller may leave out."""
+    return [each.name.rstrip("?") for each in constructor.parameters]
