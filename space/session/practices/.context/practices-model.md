@@ -94,7 +94,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on
 + node_types_shown: list[str]
 	// the node types the fidelities selected write, as each practice's schema declares them, with those of the fidelities below; empty while every one shows
-+ node_filter: FilterRequest
++ node_filter: dict[str, list[str]]
 	// the node types and format groups shown, as the graph's filter takes them: what every pane's view of the graph is narrowed to
 + fidelities: list[str]
 + covered_stages: list[str]

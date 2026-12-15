@@ -22,7 +22,6 @@ from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
-    from harness.graph.node_filter import FilterRequest
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
     from space.session.session import Session
@@ -250,10 +249,10 @@ class GuidanceSelection:
 
     @property
     @data_field
-    def node_filter(self) -> FilterRequest:
+    def node_filter(self) -> dict[str, list[str]]:
         """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
         the fidelities selected write (``node_types_shown``) and the format groups shown. A page sends it with its own."""
-        chosen: FilterRequest = {"types": self.node_types_shown, "formats": self.formats_shown}
+        chosen = {"types": self.node_types_shown, "formats": self.formats_shown}
         return {key: named for key, named in chosen.items() if named}
 
     @property
