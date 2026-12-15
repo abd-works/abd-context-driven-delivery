@@ -15,3 +15,14 @@ The person asked on 2026-12-15 for a visual review after every card, so they jud
 - Walk the card's scenarios in the running app with `e2e-review.walk`, with a screenshot for each Given, When and Then, and fix what misses before the person sees it. For a card with no scenarios, take a screen of each thing it changed.
 - The lead opens the running app in the browser pane on what the card changed, and gives the walk report beside it. A robot hands its report and the address to the lead.
 - Start the next card only once the person has accepted the review, because each card builds on the screens of the one before.
+
+## Name the story in every accept message
+
+The person asked on 2026-12-15 that each accept message be specific about the story they are testing, because "accept card 2" does not tell them what to try or what counts as right.
+
+- Open the message with each story under review, by its exact name and its path on the story map, such as `Interact With Generated Content Using Guidance Panel › Arrange Panes › Show KG App As Pane`.
+- Under each story, list the scenarios to test by name. For each, say what to do (where to click, on which screen and address), what they should see, and which screenshot shows it.
+- Say which scenarios of the story are not in this review, and which card finishes them.
+- For a card with no story of its own, say so first, then name the existing stories the person tries to check that nothing broke.
+- End with one question that names the stories, such as "Do you accept Show KG App As Pane and Show Guidance Panel Across The Top?", never only the card's number. Ask anything else, such as starting the next card, only as what follows from the yes.
+- A robot writes this list in its report; the lead tries each line in the running app before sending it.
