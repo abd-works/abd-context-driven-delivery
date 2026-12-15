@@ -95,8 +95,10 @@ class AggregateLines:
         return [_INTEGRATIONS, *(f"  {line}" for item in arcs for line in item.lines()), ""] if arcs else []
 
     def emitted_lines(self) -> list[str]:
-        """The events its root emits under `emits events:`; none when it emits none."""
-        return _listed(_EMITS, [event.name for event in self._aggregate.events])
+        """The events its root emits under `emits events:`; none when it emits none. Of a document read for an edit, one
+        the event map alone names is left there, so the edit writes no list the person did not."""
+        aggregate = self._aggregate
+        return _listed(_EMITS, [event.name for event in aggregate.events if event.is_listed or not aggregate.keeps_order])
 
     def consumed_lines(self) -> list[str]:
         """The events it reacts to under `consumes events:`; none when it reacts to none."""

@@ -222,7 +222,7 @@ class DomainOnGraph(FileOnGraph):
     @property
     def code_files(self) -> list[str]:
         """Each file of code in the shop now, by its path, wherever an edit moved it to."""
-        return sorted(file.relative_to(self.root).as_posix() for file in self.root.rglob("*") if file.suffix in (".py", ".ts"))
+        return sorted(file.relative_to(self.root).as_posix() for file in self.root.rglob("*") if file.suffix in (".py", ".ts", ".js"))
 
     @property
     def code(self) -> str:

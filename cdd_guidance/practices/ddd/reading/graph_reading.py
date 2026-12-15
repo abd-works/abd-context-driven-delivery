@@ -1194,6 +1194,12 @@ class DomainDocuments:
         self._held[relative] = _DomainDocument(relative, text_at(path))
         return self._held[relative]
 
+    def paths_written_in(self, relative: str) -> set[str]:
+        """The path of each context, aggregate and building block the document at relative writes; none for a file that
+        describes no domain."""
+        document = self.of(relative)
+        return set(_written_sections(document)) if document is not None else set()
+
 
 class _DomainDocument:
     """One document that describes the domain, a domain model or the bounded-context map: where it is from the

@@ -1914,6 +1914,7 @@ class _EventWiring:
         event = next((item for item in producer.events if item.name == name), None)
         if event is None:
             event = DomainEvent(name, len(producer.root.properties))
+            event.is_listed = False
             producer.root.properties.append(event)
         event.emitted_by(producer)
         return event

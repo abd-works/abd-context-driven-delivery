@@ -296,11 +296,12 @@ class DomainNode(PersistentNode):
         """How format writes edit of a DDD node: an edit of the whole document is written there as it is made, whichever
         file its tools named the node by, drawn again in each drawing, and written in no code, which declares no
         mapping or aggregate of its own and whose class of an event is written with the document (*ClassInCode*); any
-        other edit as its kind writes it."""
+        other edit as its kind writes it. A drawing takes a rename or a removal as it takes any node's, on the cells it
+        drew for the node: drawn again alone, the box under its old name stayed beside the new."""
         if edit not in self.document_edits:
             return super().writes_edit_in(format, edit)
         if format in DRAWN_FORMATS:
-            return EditWrite.DRAWN_AGAIN
+            return super().writes_edit_in(format, edit) if edit in ("rename", "remove") else EditWrite.DRAWN_AGAIN
         return EditWrite.OWN_LINES if format == self.lines_format == "markdown" else EditWrite.NOTHING
 
 
@@ -618,7 +619,7 @@ class DomainClass(DomainNode, OoadClass):
         an operation of it that takes something else now, such as `ordering/basket/basket.py line 21:
         till.checkOut(self)`: hand it what the operation takes; and each parameter of that operation its card does not
         show, such as `...codes: string[]`, which stays as it was. After any edit of a block its code declares and
-        nothing marks as the block, where that class is and the decorator to give it (*UnmarkedClass*), since the edit
+        nothing marks as the block, where that class is and what to mark it with (*UnmarkedClass*), since the edit
         is then on the card alone; and after one whose operation's code cannot be read, where that operation is. Empty
         after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
@@ -1428,7 +1429,7 @@ class DomainEvent(DomainNode, Property):
         constructor that does not set a property added, a line that still names one taken off, a field its card never
         named, and each line that makes the event and now gives it too little or too much, such as
         `shipping/van.py line 7: return OrderPlaced(1)`. After any edit of an event whose class nothing marks as one,
-        where that class is and the decorator to give it (*UnmarkedClass*), since the edit is then in the document
+        where that class is and what to mark it with (*UnmarkedClass*), since the edit is then in the document
         alone. Empty after any other edit."""
         return self.__dict__.get("_code_left_alone", [])
 
@@ -1443,6 +1444,8 @@ class DomainEvent(DomainNode, Property):
         self.description = kwargs.get("description", "")
         self.producer = None
         self.consumers = []
+        # Whether its aggregate's own lines name it, rather than the event map alone.
+        self.is_listed = True
         self.subject = self._blank_subject()
 
     def _blank_subject(self) -> Property:

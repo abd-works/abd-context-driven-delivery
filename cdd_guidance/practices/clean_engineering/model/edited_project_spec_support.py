@@ -31,6 +31,11 @@ class EditedProject:
     read every file, or, when is_read is false, only the names each declares, as the graph of a session the cdd server
     just opened has: the first call reads what it needs."""
 
+    # The practice whose model it is, the fidelities that model is written at, and the toolsets a chat edits it with.
+    practice = _CLEAN_ENGINEERING
+    fidelities = ("modules", "model")
+    toolsets = _TOOLSETS
+
     def __init__(self, files: dict[str, str], formats: tuple[str, ...] = ("markdown", "python"), is_read: bool = True) -> None:
         self._formats = formats
         # The chat whose agent calls the tools; none named.
@@ -39,19 +44,20 @@ class EditedProject:
         session = self.root / ".sessions" / "main"
         session.mkdir(parents=True)
         (self.root / ".git").mkdir()
-        fidelities = {"modules": {"formats": [each for each in formats if each == "markdown"]}, "model": {"formats": list(formats)}}
-        (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": {_CLEAN_ENGINEERING: {"enabled": True, "fidelities": fidelities}}}), encoding="utf-8")
+        first, *others = self.fidelities
+        fidelities = {first: {"formats": [each for each in formats if each == "markdown"]}, **{each: {"formats": list(formats)} for each in others}}
+        (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": {self.practice: {"enabled": True, "fidelities": fidelities}}}), encoding="utf-8")
         for file, text in files.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8", newline="\n")
         self._files = list(files)
         self._served()
         if is_read:
-            self._session_graph.current_of(_CLEAN_ENGINEERING, [self.root / file for file in files])
+            self._session_graph.current_of(self.practice, [self.root / file for file in files])
 
     def _served(self) -> None:
         self._server = ProjectToolsets(project=self.root)
-        self._server.start([ToolsetReference.parsed(each) for each in _TOOLSETS])
+        self._server.start([ToolsetReference.parsed(each) for each in self.toolsets])
 
     def copied(self, root: Path | None = None) -> EditedProject:
         """This project as its files and its change log are on disk now, in a folder of its own, root when it is given,
@@ -117,9 +123,9 @@ class EditedProject:
     @property
     def differences(self) -> set[str]:
         """What the graph holds of the files and a graph that reads them afresh does not, and the other way about."""
-        fresh = EditedProject(self.texts, self._formats)
+        fresh = type(self)(self.texts, self._formats)
         try:
-            return _held(self.graph) ^ _held(fresh.graph)
+            return _held(self.graph, self.practice) ^ _held(fresh.graph, self.practice)
         finally:
             shutil.rmtree(fresh.root, ignore_errors=True)
 
@@ -128,9 +134,9 @@ def projects_closed() -> None:
     OPEN_PROJECTS.close_all()
 
 
-def _held(graph: Any) -> set[str]:
+def _held(graph: Any, practice: str) -> set[str]:
     """Each node graph holds of the files' classes, with its lines and what it says, and each link between two."""
-    in_graph = next(each for each in graph.practices.opened.values() if each.key == _CLEAN_ENGINEERING).reading.in_graph
+    in_graph = next(each for each in graph.practices.opened.values() if each.key == practice).reading.in_graph
     nodes = [node for node in in_graph.nodes() if node.source is not None and node.type not in ("File", "Folder")]
     said = {repr((node.path, node.type, node.source.file, node.source.start_line, node.source.end_line, sorted((format, place.file, place.line) for format, place in node.places.items()), [(fact, node.get_fact(fact)) for fact in _WRITTEN if node.has_fact(fact) and node.get_fact(fact)])) for node in nodes}
     return said | {repr((edge.kind, edge.parent.path, edge.child.path)) for node in nodes for edge in in_graph.edge_index.leaving(node)}
