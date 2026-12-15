@@ -107,6 +107,10 @@ with description("what a render answers") as self:
         with it("should say it kept that drawing's layout"):
             expect(Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).layout_kept).to(be_true)
 
+        with it("should still say so when a render's worker process hands it back"):
+            answered = Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).answer
+            expect(Rendered.from_data(answered).layout_kept).to(be_true)
+
 
 with description("a render request") as self:
     with context("that names the folder its links point into"):

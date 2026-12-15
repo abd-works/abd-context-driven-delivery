@@ -182,9 +182,10 @@ UNLINKED_PARTS = "Drawn without links: {parts}. No node of the knowledge graph i
 class Rendered:
     """What a format's adapter and a fidelity answer for a render: the content in the format written. It writes itself
     as the two fields a render has always answered, ``format`` and ``content``. A render that placed the cells of the
-    drawing it is saved onto itself says so (``layout_kept``); only a render drawn in the server does, so it is not
-    written with the two fields a worker process answers. It names the nodes it wrote that joined no node of the file it
-    was written over (``unjoined``), and the lines of that file it wrote again in other words (``rewritten``)."""
+    drawing it is saved onto itself says so (``layout_kept``), drawn in the server or by a worker process (``answer``),
+    since a save not told puts every cell back where the drawing had it. It names the nodes it wrote that joined no node
+    of the file it was written over (``unjoined``), and the lines of that file it wrote again in other words
+    (``rewritten``)."""
 
     def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "", unjoined: tuple[str, ...] = (), rewritten: tuple[str, ...] = ()) -> None:
         self._format = Format(format)
@@ -232,15 +233,16 @@ class Rendered:
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> Rendered:
-        """A render as its two fields wrote it, with why it drew no links and the nodes it joined to nothing when the
-        answer a render's worker process writes (``answer``) says, and the lines it wrote again in other words."""
-        return cls(Format(data["format"]), data["content"], unlinked=str(data.get("unlinked") or ""), unjoined=tuple(data.get("unjoined") or ()), rewritten=tuple(data.get("rewritten") or ()))
+        """A render as its two fields wrote it, with what the answer a render's worker process writes (``answer``) says
+        beside them: whether it placed the drawing's cells itself, why it drew no links, the nodes it joined to nothing,
+        and the lines it wrote again in other words."""
+        return cls(Format(data["format"]), data["content"], layout_kept=bool(data.get("layout_kept")), unlinked=str(data.get("unlinked") or ""), unjoined=tuple(data.get("unjoined") or ()), rewritten=tuple(data.get("rewritten") or ()))
 
     @property
     def answer(self) -> dict[str, Any]:
-        """What a render's worker process writes back: its two fields, why it drew no links, the nodes it joined to
-        nothing, and the lines it wrote again in other words."""
-        return {**data_of(self), "unlinked": self._unlinked, "unjoined": list(self._unjoined), "rewritten": list(self._rewritten)}
+        """What a render's worker process writes back: its two fields, whether it placed the drawing's cells itself, why
+        it drew no links, the nodes it joined to nothing, and the lines it wrote again in other words."""
+        return {**data_of(self), "layout_kept": self._layout_kept, "unlinked": self._unlinked, "unjoined": list(self._unjoined), "rewritten": list(self._rewritten)}
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Rendered) and (self._format, self._content) == (other._format, other._content)

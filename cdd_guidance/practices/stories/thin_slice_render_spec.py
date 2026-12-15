@@ -1,5 +1,6 @@
 """Mamba spec: a thin slice rendered to a drawing draws the story map's increments."""
 
+import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -7,11 +8,13 @@ from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.rendered_file import RenderedFile
+from cdd_guidance.actions.render.stamped_files import StampedFiles
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.drawio import DrawioFile
+from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -114,6 +117,29 @@ def _laid_out_by_a_person(drawn: str) -> str:
     card = geometry["inc-lane/quantities/change-cart-line-quantity"]
     card.set("y", str(float(card.get("y")) + float(lane.get("height")) / 2))
     return ET.tostring(page, encoding="unicode")
+
+
+_MOVED_CARD = "Change Cart Line Quantity"
+_FROM_THE_LANE_TOP = 150
+
+
+def _on_the_board(board: str) -> dict:
+    """Each element of a board that says something, by the last line of its words: where it stands and how wide it is."""
+    return {element["text"].splitlines()[-1]: (element["x"], element["y"], element["w"]) for element in json.loads(board)["elements"].values() if element.get("text")}
+
+
+def _with_its_bars_crowded(board: str) -> str:
+    """board as an earlier render left it: the second epic, its sub-epic and its card drawn partly over the first's. A
+    person made the last lane taller and moved its card down in it."""
+    document = json.loads(board)
+    elements = document["elements"].values()
+    for element in elements:
+        if (element.get("text") or "").splitlines()[-1:] in (["Check Out"], ["Place Order"], ["Submit Order"]):
+            element["x"] -= 120
+        if _MOVED_CARD in (element.get("text") or ""):
+            element["y"] += _FROM_THE_LANE_TOP
+    max((element for element in elements if element["type"] == "container"), key=lambda lane: lane["y"])["h"] += _FROM_THE_LANE_TOP
+    return json.dumps(document)
 
 
 def _lanes(read) -> list:
@@ -256,6 +282,28 @@ with description("a thin slice written in thin-slice.md beside its story map") a
 
         with it("should lay no card over another"):
             expect(_overlapping_cards(self.drawn)).to(be_empty)
+
+    with context("that a worker process draws onto a board an earlier render left with its bars over one another, its stamp unsure"):
+        with before.all:
+            _written(self)
+            thin_slice = [str(self.context / "thin-slice.md")]
+            self.first = self.fidelity.render_files("claude_artifact", thin_slice, "markdown").content
+            board = self.context / "thin-slice.whiteboard"
+            board.write_text(_with_its_bars_crowded(self.first), encoding="utf-8")
+            StampedFiles(self.fidelity).stamp([board])
+            self.before = board.read_text(encoding="utf-8")
+            saved = RenderedFile(board, Format("claude_artifact"), Format("markdown"))
+            rendered = self.fidelity.render_files("claude_artifact", thin_slice, "markdown", saved.previous)
+            saved.save(Rendered.from_data(json.loads(json.dumps(rendered.answer))))
+            self.saved = board.read_text(encoding="utf-8")
+
+        with it("should save the board with no bar over another"):
+            bars = ("Fill Cart", "Add Books", "Check Out", "Place Order")
+            drawn, first = _on_the_board(self.saved), _on_the_board(self.first)
+            expect([drawn[bar] for bar in bars]).to(equal([first[bar] for bar in bars]))
+
+        with it("should keep the card a person moved within its lane where they put it"):
+            expect(_on_the_board(self.saved)[_MOVED_CARD]).to(equal(_on_the_board(self.before)[_MOVED_CARD]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

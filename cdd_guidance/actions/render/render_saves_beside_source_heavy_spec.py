@@ -101,6 +101,28 @@ _THIN_SLICE = """# Thin Slice
 
 - *Browse Product Catalog*
 """
+_TWO_EPIC_STORY_MAP = """\
+# (E) Fill Cart
+
+## (E) Add Books
+
+### (S) Customer --> Add Book To Cart
+
+# (E) Check Out
+
+## (E) Place Order
+
+### (S) Customer --> Submit Order
+"""
+_TWO_EPIC_THIN_SLICE = """# Thin Slice
+
+## Increments
+
+### Increment 1: Walking skeleton
+
+- *Add Book To Cart*
+- *Submit Order*
+"""
 _MODULE_CARD = """# src/{module}
 
 - **Purpose:** let a customer work with the {module}
@@ -161,6 +183,11 @@ async def _answer_comment(server: SpecServer, project: Path, board: str) -> tupl
     async with server.chat(project, _CALL_SECONDS) as chat:
         result = await chat.call_tool("render.answer_board_comment", arguments={"board": board})
         return bool(result.isError), result.content[0].text
+
+
+def _places_on(board: str) -> dict:
+    """Where each element of a board stands, and how wide it is, by its id."""
+    return {name: (element["x"], element["y"], element["w"]) for name, element in json.loads(board)["elements"].items()}
 
 
 def _open_story_map(spec) -> None:
@@ -499,6 +526,31 @@ with description("Render saving what it makes beside its source, called through 
             batches = json.loads(self.answer)
             batches = batches[0]["batches"] if isinstance(batches, list) else batches["batches"]
             expect([entry["path"] for batch in batches for entry in batch]).to(equal(["board/meta"]))
+
+    with context("a thin slice rendered onto a board whose bars stand over one another, its stamp unsure"):
+        with before.all:
+            _open_story_map(self)
+            (self.folder / "story-map.md").write_text(_TWO_EPIC_STORY_MAP, encoding="utf-8")
+            (self.folder / "thin-slice.md").write_text(_TWO_EPIC_THIN_SLICE, encoding="utf-8")
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact", ".context/thin-slice.md"))
+            board = self.folder / "thin-slice.whiteboard"
+            self.first = _places_on(board.read_text(encoding="utf-8"))
+            crowded = json.loads(board.read_text(encoding="utf-8"))
+            for element in crowded["elements"].values():
+                if any(bar in (element.get("text") or "") for bar in ("Check Out", "Submit Order")):
+                    element["x"] -= 120
+            board.write_text(json.dumps(crowded), encoding="utf-8")
+            self.crowded = _places_on(board.read_text(encoding="utf-8"))
+            # The stamp of a file saved within a clock tick of its own time, as the graph keeps it.
+            stamp = {"size": board.stat().st_size, "modified": board.stat().st_mtime_ns, "written": "00", "unsure": True, "by": ["stories", "story_map"]}
+            stamps = self.project.root / ".sessions" / "main" / "render-stamps.jsonl"
+            stamps.parent.mkdir(parents=True, exist_ok=True)
+            stamps.write_text(json.dumps({"drawing": "../../.context/thin-slice.whiteboard", "stamp": stamp}) + "\n", encoding="utf-8")
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "claude_artifact", ".context/thin-slice.md"))
+            self.saved = _places_on(board.read_text(encoding="utf-8"))
+
+        with it("should save the board with each bar where the render puts it"):
+            expect((self.failed, self.crowded == self.first, self.saved)).to(equal((False, False, self.first)))
 
 
 with description("A comment a person left on a board in Claude, answered through a cdd server") as self:
