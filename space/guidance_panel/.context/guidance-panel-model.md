@@ -785,7 +785,7 @@ The *ItemStepClientGenerated* is one step of a card, written by the installer; t
 
 # harness/panes
 
-The panes of the GuidancePage (`harness/panes`, replacing the window hub of `harness/windows` and `harness/graph/app/sync/`). *PaneLayout* and *Pane* are the Python objects, new: the panes of a project, which are on, in what order and width, which are stacked, which is the parent and which follow it.
+The panes of the GuidancePage (`harness/panes`, replacing the window hub of `harness/windows` and `space/guidance_panel/app/knowledge-graph/sync/`). *PaneLayout* and *Pane* are the Python objects, new: the panes of a project, which are on, in what order and width, which are stacked, which is the parent and which follow it.
 
 - **Purpose:** lay out the UIs as panes under the panel, turn each on and off, by hand or with the practices it shows, and drive the panes that follow from the parent.
 - **Seam (terms):** PaneLayoutClientGenerated, PaneClientGenerated, PaneTogglesView, PanesView, PaneView, NodeStatus, NodeView, NodeStatusView.

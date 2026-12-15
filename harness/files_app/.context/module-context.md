@@ -30,7 +30,7 @@ Decided (2026-12-02, Discovery, `.sessions/group-members-by-concept-in-the-knowl
 
 **Seam (terms):** the page's link and its query (`files`, `fidelity`, `session-folder`, `file`, `line`, `anchor`, `chat`, `project`); the server's routes under its API root (the generated `session.*`, `file-comments.*`, `fidelity-progress.*`, `practice-session-output.*`, `failure.describe` and `chat.send` routes, the draw.io page, `/reveal`, and `/page-files`), the files it serves an HTML page's frame (`/page-files/<key>/...` and `/practices/ux/story-demo/...`); the *App* `FILES_APP` that `app.open('Files')` readies.
 
-**Depends on:** the generated TypeScript adapters (`.claude/language-adapters/typescript`), the graph explorer's source view (`harness/graph/app/source`), harness/apps (*App*, *AppPackage*, *AppPage*, *AppServer*), and the cdd server. Nothing imports it.
+**Depends on:** the generated TypeScript adapters (`.claude/language-adapters/typescript`), the graph explorer's source view (`space/guidance_panel/app/knowledge-graph/source`), harness/apps (*App*, *AppPackage*, *AppPage*, *AppServer*), and the cdd server. Nothing imports it.
 
 ## Constraint
 

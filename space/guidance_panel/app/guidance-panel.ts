@@ -1,0 +1,157 @@
+import { reasonOf } from '@cdd/cdd-page-failures';
+import type { SessionData } from '@cdd/space/session/session';
+import { SessionClientGenerated, type GuidanceSelectionData } from '@cdd/space/session/session';
+import { SessionsClientGenerated } from '@cdd/space/session/sessions';
+import { PaneClientGenerated, type PaneData } from '@cdd/harness/panes/pane';
+import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
+import type { SelectionPart } from '@session-practices/guidance-selection-view';
+
+import type { PageApi } from './page-api';
+
+// How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
+// restarts, so a server that is down is not asked many times a second.
+const RETRY_MILLISECONDS = 1_000;
+
+const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+// What the guidance panel shows: the sessions a person can open and the one open, the open session's stages, practices
+// and formats, and the panes. Each of them is the domain object's own, read and changed through its generated client;
+// the panel only holds the last answers, and tells its views when one arrives.
+export class GuidancePanel {
+  readonly sessions: SessionsClientGenerated;
+  readonly layout: PaneLayoutClientGenerated;
+  guidance: GuidanceSelectionData | null = null;
+  // The session being opened, until its checkout answers; empty otherwise.
+  opening = '';
+  // The last thing the panel could not do, shown under it until the panel next does something.
+  failure = '';
+  private openSession: SessionData | null = null;
+  private shownPanes: PaneData[] | null = null;
+  // Counts the sessions opened, so an answer about the session before is dropped.
+  private generation = 0;
+  private readonly listeners = new Set<() => void>();
+
+  // failed is told each failure, so the chat that opened the page hears of it.
+  constructor(
+    private readonly api: PageApi,
+    private readonly failed: (failure: string, context: string) => void,
+  ) {
+    this.sessions = new SessionsClientGenerated(api);
+    this.layout = new PaneLayoutClientGenerated(api);
+  }
+
+  // The session the page shows, once the server has answered it.
+  get session(): SessionData | null {
+    return this.openSession;
+  }
+
+  // The panes, each on or off; null until they are read.
+  get panes(): PaneData[] | null {
+    return this.shownPanes;
+  }
+
+  // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
+  get practicesOn(): string | null {
+    return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
+  }
+
+  onChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  // Reads the session open in the checkout the page was opened on, and the panes. The session may work in a checkout of
+  // its own, which the page names from then on.
+  async open(): Promise<void> {
+    await Promise.all([
+      this.attempt('Reading the sessions', async () => this.show(await this.sessions.show())),
+      this.attempt('Reading the panes', async () => this.showPanes((await this.layout.show())?.panes ?? [])),
+    ]);
+  }
+
+  // Reads the open session again when the person comes back to the page: another page or chat may have opened another.
+  async refresh(): Promise<void> {
+    if (!this.opening) await this.open();
+  }
+
+  // Opens the session called name in this page, so every pane shows it.
+  async openNamed(name: string): Promise<void> {
+    this.opening = name;
+    this.changed();
+    await this.attempt(`Opening the session ${name}`, async () => this.show(await this.sessions.open(name)));
+    this.opening = '';
+    this.changed();
+  }
+
+  async toggleGuidance(part: SelectionPart, name: string): Promise<void> {
+    const generation = this.generation;
+    await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
+  }
+
+  // Turns the pane of kind on or off, for every checkout of the repository.
+  async turnPaneOn(kind: string, isOn: boolean): Promise<void> {
+    await this.attempt(`Turning the ${kind} pane ${isOn ? 'on' : 'off'}`, async () => {
+      const turned = await PaneClientGenerated.named(this.api, kind).turnOn(isOn);
+      if (turned) this.showPanes((this.shownPanes ?? []).map((pane) => (pane.kind === kind ? turned.toJSON() : pane)));
+    });
+  }
+
+  private sessionClient(): SessionClientGenerated {
+    return new SessionClientGenerated(this.api, this.openSession);
+  }
+
+  private show(sessions: SessionsClientGenerated | null): void {
+    const opened = sessions?.openSession ?? null;
+    if (!opened || (opened.root === this.openSession?.root && opened.name === this.openSession.name)) return;
+    this.api.openOn(opened.root);
+    this.openSession = opened;
+    this.guidance = null;
+    this.generation += 1;
+    void this.follow(this.generation);
+    this.changed();
+  }
+
+  private showPanes(panes: PaneData[]): void {
+    this.shownPanes = panes;
+    this.changed();
+  }
+
+  // Follows the open session's guidance selection with one waiting read after another, so a press made on the chat bar
+  // or in another window draws here at once; it stops when the page opens another session.
+  private async follow(generation: number): Promise<void> {
+    while (generation === this.generation) {
+      const isRead = await this.attempt('Reading the stages and practices', async () => {
+        const session = this.sessionClient();
+        this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
+      });
+      if (!isRead) await wait(RETRY_MILLISECONDS);
+    }
+  }
+
+  // An answer older than the selection drawn is one a press has already moved past.
+  private accept(answer: GuidanceSelectionData | null, generation: number): void {
+    if (!answer || generation !== this.generation || (this.guidance && answer.version <= this.guidance.version)) return;
+    this.guidance = answer;
+    this.changed();
+  }
+
+  private async attempt(what: string, work: () => Promise<void>): Promise<boolean> {
+    try {
+      await work();
+      if (this.failure.startsWith(`${what} failed`)) this.failure = '';
+      return true;
+    } catch (cause) {
+      this.failure = `${what} failed: ${reasonOf(cause)}`;
+      this.failed(this.failure, `${what} in the guidance panel`);
+      return false;
+    } finally {
+      this.changed();
+    }
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
+  }
+}

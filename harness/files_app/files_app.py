@@ -11,7 +11,7 @@ FILES_APP_FOLDER = Path(__file__).resolve().parent / "app"
 # The page builds in the Graph app's code it imports (@graph-app, @source-view: the source view, the node filter, the
 # kind marks, and the sync with the other windows) and the chat app's comment box (@comment-box), so a change there
 # builds the Files app again.
-GRAPH_APP_FOLDER = Path(__file__).resolve().parents[1] / "graph" / "app"
+GRAPH_APP_FOLDER = Path(__file__).resolve().parents[2] / "space" / "guidance_panel" / "app" / "knowledge-graph"
 COMMENT_BOX_FOLDER = Path(__file__).resolve().parents[1] / "chat" / "app" / "comment-box"
 
 # The Files app's ports, as ``app/ports.json`` gives them: ``files``, the ports its server listens on. Its server reads

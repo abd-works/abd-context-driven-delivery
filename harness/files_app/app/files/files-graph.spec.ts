@@ -566,7 +566,7 @@ describe('Open Several Files From Graph Nodes', () => {
 })
 
 describe('Fold Open Files To Selected Nodes', () => {
-  // Opening the lines asked for, with every other fold closed, is the source view's own (harness/graph/app/app.test.tsx,
+  // Opening the lines asked for, with every other fold closed, is the source view's own (space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx,
   // "should fold everything with Monaco's Fold All"); the page asks it for the lines of every node selected in the file.
   describe('with Ticket.activate selected and ticket.py open', () => {
     it('should ask the source view to open Ticket.close too once the Person also selects it', async () => {

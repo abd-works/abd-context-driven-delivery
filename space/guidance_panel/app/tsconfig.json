@@ -1,0 +1,53 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@cdd/*": [
+        "../../../.claude/language-adapters/typescript/*"
+      ],
+      "@graph-app/*": [
+        "./knowledge-graph/*"
+      ],
+      "@panes-app/*": [
+        "../../../harness/panes/app/*"
+      ],
+      "@session-app/*": [
+        "../../session/app/*"
+      ],
+      "@session-practices/*": [
+        "../../session/practices/app/*"
+      ],
+      "@stories-client/*": [
+        "../../../cdd_guidance/practices/stories/client/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/jsx-runtime": [
+        "./node_modules/@types/react/jsx-runtime"
+      ],
+      "@monaco-editor/react": [
+        "./node_modules/@monaco-editor/react"
+      ]
+    }
+  },
+  "include": [
+    "*.ts",
+    "*.tsx",
+    "knowledge-graph",
+    "../../../harness/panes/app",
+    "../../session/app",
+    "../../../cdd_guidance/practices/stories/client"
+  ]
+}

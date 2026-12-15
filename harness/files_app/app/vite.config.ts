@@ -15,9 +15,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@cdd': resolved('../../../.claude/language-adapters/typescript'),
-      '@source-view': resolved('../../graph/app/source'),
+      '@source-view': resolved('../../../space/guidance_panel/app/knowledge-graph/source'),
       '@comment-box': resolved('../../chat/app/comment-box'),
-      '@graph-app': resolved('../../graph/app'),
+      '@graph-app': resolved('../../../space/guidance_panel/app/knowledge-graph'),
       '@session-practices': resolved('../../../space/session/practices/app'),
       react: resolved('./node_modules/react'),
       'react-dom': resolved('./node_modules/react-dom'),

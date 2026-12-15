@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 
-import { serveLaneHome, servePort } from '@graph-app/serve-port'
+import { serveLaneHome, servePort } from '../../../space/guidance_panel/app/serve-port'
 
 import { DrawioViewer } from './drawio-viewer'
 import { createFilesApp } from './files-server'

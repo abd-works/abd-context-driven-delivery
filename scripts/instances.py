@@ -365,7 +365,7 @@ class HttpPing:
         return heard[0] if heard else None
 
 
-_GRAPH_APP = "harness/graph/app/"
+_GRAPH_APP = "space/guidance_panel/app/"
 
 
 def graph_web(command: str) -> bool:

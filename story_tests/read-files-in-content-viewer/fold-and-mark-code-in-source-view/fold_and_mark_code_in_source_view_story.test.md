@@ -116,11 +116,11 @@ Requested 2026-11-16 by the person: "The selected node on text viewer - make it 
 
 ## Story: Fold Classes And Operations
 
-Changed by the person on 2026-11-16 ("native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds as Monaco folds the file's language, with or without Rules, in place of folds drawn by hand from the session's graph. Only the page folds, so these scenarios have no step in the Python story tiers; `harness/graph/app/app.test.tsx` holds them.
+Changed by the person on 2026-11-16 ("native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds as Monaco folds the file's language, with or without Rules, in place of folds drawn by hand from the session's graph. Only the page folds, so these scenarios have no step in the Python story tiers; `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx` holds them.
 
 #### Scenario: Fold the file's class, its operations and their blocks
 
-Inherited from the graph's Unfold Calls And Classes In Source: the Files app reuses the graph explorer's source view (`harness/graph/app/source/SourceView.tsx`).
+Inherited from the graph's Unfold Calls And Classes In Source: the Files app reuses the graph explorer's source view (`space/guidance_panel/app/knowledge-graph/source/SourceView.tsx`).
 
 *Given* checkout-flow's session holds *order.py*, its class *Order* on lines 5 to 41, its operation *place* on lines 12 to 14, and the *if* on line 13
 *When* the Person views *order.py*

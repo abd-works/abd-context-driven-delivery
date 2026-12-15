@@ -55,7 +55,7 @@ section: body
 | `.context/story-map.md`, See Edge Callouts Beside Node Content (partly built, checked 2026-12-06) | Built: callouts drawn beside a file's content from the session (`harness/files_app/app/files/file-callouts.spec.ts`); missing: edge callouts as their own kind |
 | `space/session/files/.context/files-model.md`, FileGeneratedFromGraph and NodeCallout | One NodeCallout for each edge from a node written on the file's lines, any kind and any practice; its label is the edge's kind; `missing` says what the edge names that is not there |
 | `harness/content_viewer/.context/content-viewer-model.md`, NodeCalloutView | Every callout drawn the same way: the edge's kind and the node's name as its label, what is missing said in place |
-| `harness/graph/app/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
+| `space/guidance_panel/app/knowledge-graph/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
 
 #### Scenario: Label each edge of a node beside its line
 

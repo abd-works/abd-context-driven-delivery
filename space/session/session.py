@@ -715,8 +715,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     @data_field
     def repo_name(self) -> str:
-        """The repository the session works in, by its folder's name, as a page heads it."""
-        return self.repo.root.name
+        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a ticket's own
+        worktree is a folder of the same repository."""
+        return self.repo.main_clone.root.name
 
     @property
     @data_field
