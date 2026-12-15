@@ -370,15 +370,21 @@ class GraphReads:
         once it held them, so a tool that finds no node there may refuse at once: a refusal writes nothing, and another
         call may hold the reads for minutes, as a refresh beside a check did while ooad-class.new_member waited over a
         minute to be told 'ddd-reading' named no class (issue 241). So only when the graph holds the whole working copy
-        (``holds_whole_read``), has replayed its Change Log, owes the practice no links, and holds file, and each file
-        ``open_path`` would read for read_path, as it is now, a refresh under way keeping its files as before it
-        (``manifest_held``)."""
-        self.refused_once_let_go()
-        if not self._replayed or not self.holds_whole_read or self._owes_links_to([practice_key]):
+        (``holds_whole_read``), has replayed its Change Log, owes the practice no links (``holds_practice_linked``), and
+        holds file, and each file ``open_path`` would read for read_path, as it is now, a refresh under way keeping its
+        files as before it (``manifest_held``). Each file is hashed whole, so it is asked only of a path no node was found
+        at: asked before every edit, it hashed 69 files 10,795 times in a batch of seven (card 33c0429ed024)."""
+        if not self.holds_practice_linked(practice_key):
             return False
         toward = self.files_toward(practice_key, read_path) if self.opened_by_names else []
         manifest = self.manifest_held
-        return manifest is not None and all(manifest.file_key.keeps_as_is(Path(each).resolve()) for each in [file, *toward])
+        return manifest is not None and all(manifest.file_key.keeps_as_is(each) for each in {Path(each).resolve() for each in [file, *toward]})
+
+    def holds_practice_linked(self, practice_key: str) -> bool:
+        """Whether the graph holds the whole working copy, the changes of its Change Log made on it, with no link owed to
+        the practice keyed practice_key, so a node looked for without the graph's reads is found when it is there."""
+        self.refused_once_let_go()
+        return self._replayed and self.holds_whole_read and not self._owes_links_to([practice_key])
 
     def open_files(self, files: list[Path]) -> None:
         """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run.

@@ -8,7 +8,7 @@ import os
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.file_lines import long_path
@@ -453,6 +453,15 @@ class StoriesReading(PracticeReading):
             return super().files_behind(node)
         story_files = self._story_files()
         return [path for path in StoryFolder(self.root, node.path).files() if self._reads_as_a_story_file(path, story_files)]
+
+    def files_toward_each(self, paths: Iterable[str]) -> list[Path]:
+        """What ``GraphReads.files_toward`` answers for each of paths together, each file once: every node on the way to
+        one of them is asked for its files once, since what a node of the map holds is the same whatever lies below it.
+        A screen links its stories and every scenario of them, so one edit of it listed the same story's folder again for
+        each scenario, 318 paths under 80 stories (card 33c0429ed024)."""
+        ends = dict.fromkeys("/".join(parts[:end]) for path in paths for parts in [path.split("/")] for end in range(1, len(parts) + 1))
+        nodes = {node.node_id: node for end in ends for node in self.in_graph.nodes_at_path(end)}
+        return list(dict.fromkeys(file for node in nodes.values() for file in self.files_behind(node)))
 
     def _reads_as_a_story_file(self, path: Path, story_files) -> bool:
         """Whether Stories reads the file at path as a scenarios file or a story test, story_files telling the code

@@ -706,9 +706,7 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             if part.source is not None:
                 slice_read = SliceLinkRead(self._graph, part.source.file)
                 waited.extend(slice_read.file_not_read(edge["child"]) for edge in SliceLinks.of_file(self._graph, part.source.file).waiting_of(part.node_id))
-        stories = self._story_tree.stories.practice.key
-        named = [file for path in dict.fromkeys(paths) for file in self._graph.reads.files_toward(stories, path)]
-        return [*named, *(file for file in dict.fromkeys(waited) if file is not None)]
+        return [*self._story_tree.stories.files_toward_each(paths), *(file for file in dict.fromkeys(waited) if file is not None)]
 
     def without_path_kept(self, node: Node) -> None:
         """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;
