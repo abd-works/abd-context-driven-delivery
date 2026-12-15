@@ -6,7 +6,9 @@ read of the files then gives (card fd950eebb615)."""
 from mamba import description, context, it, before
 from expects import equal, expect
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, Fact, FactsEdited, refusal_of
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, Fact, FactsEdited, ShopOnGraph, refusal_of
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 
 _LEDGER, _JOURNAL, _SHELF, _DRAWER = "shop/ledger", "shop/journal", "shop/shelf", "till/drawer"
 _REPORT = "desk/report.py"
@@ -61,3 +63,16 @@ with description("a class moved to another file"):
 
         with it("should be refused by name, with every file as it was"):
             expect(list(self.refused.values())).to(equal([("ClassNotMovable", True)] * 5))
+
+    with context("checked and not made yet"):
+        with before.all:
+            shop = ShopOnGraph(_FILES)
+            move = ClassMove(OoadClass.from_graph_node(shop.node(_LEDGER), shop.practice, LEDGER), "desk").checked()
+            self.named = move.files
+            self.unchanged = all(shop.text_of(file) == text for file, text in _FILES.items())
+            move.made()
+            self.written_besides = [file for file, text in _FILES.items() if file not in self.named and shop.text_of(file) != text]
+            shop.removed()
+
+        with it("should name each file its making then writes"):
+            expect((self.unchanged, sorted(self.named), self.written_besides)).to(equal((True, sorted([LEDGER, "desk/ledger.py", _REPORT, SHOP_CARD, DESK_CARD]), [])))

@@ -218,3 +218,13 @@ class ClassMove:
             held.pop()
         self._write(document, [*held, "", *card])
         return [self._card.file, document]
+
+    @property
+    def files(self) -> list[str]:
+        """Each file the move may write, by its path from the project, asked before it is made: the file the class
+        leaves, the one it goes to, each that may import it, and the model documents its card leaves and joins, so one
+        who makes the move with other edits can keep what they hold and put it back when an edit fails (card
+        f70a15909df9)."""
+        source, target = self._place.file, self.target
+        cards = [self._card.file, self._document_of(target)] if self._card is not None and self._card_goes else []
+        return list(dict.fromkeys([source, target, *self._importers(source, target), *cards]))
