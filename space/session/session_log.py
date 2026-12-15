@@ -36,6 +36,10 @@ _INSTRUCTIONS_FILE = Path(__file__).parent / "SESSION-LOG.md"
 _TOOL_VERB = "tool"
 # The verb of the line that says the session's graph was rebuilt whole, and why.
 _GRAPH_VERB = "graph"
+# The verb of a correction or a decision, kept in the loop it was made in.
+_NOTE_VERB = "note"
+# The verb of a validate's line, which names the practice and the fidelity it checked first.
+_VALIDATE_VERB = "validate"
 # The verb of the marker line that starts a loop: ``--- N``.
 _LOOP_VERB = "---"
 _LOOP_MARKER = re.compile(r"---\s+(\d+)(?:\s|$)")
@@ -223,6 +227,8 @@ class InjectedRules:
 # The verbs of the lines a board never reads, a tool call and a failure: 40,872 of the 41,312 lines of the logs on disk
 # on 2026-12-14, none naming a fidelity, which the cdd server kept parsed, about 90 MB (card 8b800c87c21c).
 _LINES_NO_BOARD_READS = frozenset({_TOOL_VERB, "error"})
+# The verbs of the lines that stay with the loop they were written in when a full log's lines move to its previous file.
+_LINES_OF_THEIR_LOOP = frozenset({_LOOP_VERB, _NOTE_VERB, _GRAPH_VERB})
 
 
 class KeptLines:
@@ -306,6 +312,14 @@ class LogReading:
     def lines(self) -> list[LogLine]:
         """Every line the read found that a board reads, oldest first: no tool call's and no failure's."""
         return self._kept.first(self._count)
+
+    @property
+    def ticket_lines(self) -> list[LogLine]:
+        """The lines a ticket's progress and moves are read from, oldest first: each action, move and mark, and of the
+        validates of one fidelity only the latest, which alone says whether it passed."""
+        lines = [line for line in self.lines if line.verb not in _LINES_OF_THEIR_LOOP]
+        latest = {tuple(line.words[:2]): line for line in lines if line.verb == _VALIDATE_VERB}
+        return [line for line in lines if line.verb != _VALIDATE_VERB or latest[tuple(line.words[:2])] is line]
 
     def places_of_verb(self, verb: str) -> list[int]:
         """Where, among ``lines``, each line recording verb is, such as each move of a ticket, in log order."""
@@ -590,20 +604,24 @@ class SessionLog:
     def _append(self, line: str) -> None:
         self._append_all([(line, LogTimestamp.now())])
 
-    def _append_all(self, lines: list[tuple[str, LogTimestamp]]) -> None:
+    def _append_all(self, lines: list[tuple[str, LogTimestamp | str]]) -> None:
         """Append each line, stamped with its time, in one write."""
         self._held_reading = None
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write("".join(f"{stamp} {line}\n" for line, stamp in lines))
 
     def _roll_when_full(self) -> None:
-        """Move a full session.log's lines to session.log.1 and start the new one in the loop it was in, so loops number
-        on and that loop's next lines are read with it."""
+        """Move a full session.log's lines to session.log.1 and start the new one with the lines its ticket's progress
+        and moves are read from, each with its own time, since a board reads session.log alone and the next roll replaces
+        session.log.1; then in the loop it was in, so loops number on and that loop's next lines are read with it."""
         capped = CappedLogFile(self.path)
         if not capped.is_full:
             return
         loop = self.last_loop_number
-        capped.roll_when_full()
+        ticket_lines = PARSED_LOGS.read(self.path).ticket_lines
+        if not capped.roll_when_full():
+            return
+        self._append_all([(line.written, line.time) for line in ticket_lines])
         if loop:
             self._append(f"--- {loop} continued from {capped.previous.name}")
 
@@ -710,7 +728,7 @@ class ChatLog:
         """Log a validate of the fidelity worked, as its practice and its name, with each violation's synopsis; no
         violations is a validate that passed. A validate line names its practice by its class (`CleanEngineering`), as
         every validate line has, where an action line names it by its folder."""
-        self._record(LogLine("validate", practices=[type(worked.practice.guidance).__name__], fidelities=[worked.fidelity.name], detail=" ".join(violations), chat=self._chat))
+        self._record(LogLine(_VALIDATE_VERB, practices=[type(worked.practice.guidance).__name__], fidelities=[worked.fidelity.name], detail=" ".join(violations), chat=self._chat))
 
     def action(self, action: str, paths: list[Path], worked: list[FidelitySessionOutput] | None = None) -> None:
         """Log action with the paths it worked on and, for each fidelity it worked at, its practice, its name, and the
@@ -759,7 +777,7 @@ class ChatLog:
         text = (message or "").strip()
         if not text:
             return
-        self._log.record(LogLine("note", subject=text, paths=paths or [], chat=self._chat))
+        self._log.record(LogLine(_NOTE_VERB, subject=text, paths=paths or [], chat=self._chat))
 
     def append_note(self, note: str, loop: int | None = None, paths: list[str] | None = None) -> str:
         """Append note to loop, the latest with lines when none is named, with the paths it names."""
