@@ -111,6 +111,8 @@ class WholeCheck:
         graph = type(names)([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in names.practices.held])
         graph.kept_in = (names.kept_in or names.folder / ".context") / WHOLE_CHECK_FOLDER
         graph.failures_told = names.failures_told
+        # A check judges what the screens show: the files that wait are those of the graph whose edits wrote them.
+        graph.files_waiting = names.files_waiting
         if names.patterns_project is not None:
             graph.use_patterns_of(names.patterns_project)
         graph.overlays = names.overlays

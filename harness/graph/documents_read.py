@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
+from harness.process.texts_waiting import mark_waiting
 
 
 class DocumentsRead:
@@ -15,7 +16,7 @@ class DocumentsRead:
     was written since, and reads it again when it was."""
 
     def __init__(self) -> None:
-        self._written_at: dict[str, tuple[int, int]] = {}
+        self._written_at: dict[str, tuple[int, int, int]] = {}
 
     def read(self, relative: str, file: Path) -> None:
         """Remember file, named relative from the reading's root, as it is now: the reading just read it. A file gone
@@ -35,7 +36,8 @@ class DocumentsRead:
         self._written_at = {}
 
 
-def _written_at(file: Path) -> tuple[int, int]:
-    """When file was last written, and its size: a change to either says it was written again."""
+def _written_at(file: Path) -> tuple[int, int, int]:
+    """When file was last written, its size, and the text it waits to be written with (``mark_waiting``): a change to any
+    says it was written again."""
     stat = long_path(file).stat()
-    return stat.st_mtime_ns, stat.st_size
+    return stat.st_mtime_ns, stat.st_size, mark_waiting(file)

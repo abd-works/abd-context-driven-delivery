@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
+from harness.graph.file_lines import text_at
 from harness.graph.kept_scans import KeptScans
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.edge import NAMED_ON_FACT
@@ -185,7 +186,7 @@ class CodeRead:
         """The file's text, a byte-order mark read as its start and not as text; none for a file the disk cannot give,
         which is kept with the reason."""
         try:
-            return file.read_text(encoding=SOURCE_ENCODING)
+            return text_at(file, encoding=SOURCE_ENCODING)
         except (OSError, UnicodeDecodeError) as error:
             self._unreadable[file] = f"cannot be read: {error}"
             return None
@@ -243,7 +244,7 @@ def _digest_of(file: Path) -> str | None:
     """The digest of the text the file holds now, as a folder's node keeps it; none for a file the disk cannot give as
     text."""
     try:
-        return text_digest(file.read_text(encoding=SOURCE_ENCODING)).hex()
+        return text_digest(text_at(file, encoding=SOURCE_ENCODING)).hex()
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -300,7 +301,7 @@ class OutsideScope:
         for index, file in enumerate(files, start=1):
             report_progress(f"clean_engineering · imports outside the scope · {index}/{len(files)} · {file.name}")
             try:
-                text = file.read_text(encoding=SOURCE_ENCODING)
+                text = text_at(file, encoding=SOURCE_ENCODING)
             except (OSError, UnicodeDecodeError):
                 continue
             relative = file.relative_to(self._root).as_posix()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
+from harness.graph.file_lines import text_at
 
 # How a realization document is named, whichever practice wrote it: a BDD realization (``{scope}-bdd-realization.md``)
 # and a scenario realization (``{scope}-scenario-realization.md``) alike. The practice that reads one decides from what
@@ -45,7 +46,7 @@ class RealizationDocuments:
         """The lines of the realization document at document, from the root; none when it cannot be read."""
         if document not in self._lines:
             try:
-                self._lines[document] = (self._root / document).read_text(encoding="utf-8", errors="replace").splitlines()
+                self._lines[document] = text_at(self._root / document, errors="replace").splitlines()
             except OSError:
                 self._lines[document] = []
         return self._lines[document]

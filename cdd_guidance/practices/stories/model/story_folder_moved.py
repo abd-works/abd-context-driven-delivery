@@ -13,7 +13,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from harness.graph.edit_in_log import LOSSLESS
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import bytes_at, long_path
 from harness.graph.file_texts import FileTexts
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 
@@ -75,7 +75,7 @@ class StoryFolderMoved:
         pairs = [(file, self._new / file.relative_to(self._old)) for file in self._files()]
         texts = {file: self._text_moved(file, there) for file, there in pairs}
         for file, there in pairs:
-            if long_path(there).is_file() and long_path(there).read_bytes() != texts[file]:
+            if long_path(there).is_file() and bytes_at(there) != texts[file]:
                 raise StoryFileInTheWay(file, there)
         for file, there in pairs:
             self._move(file, there, texts[file])
@@ -88,7 +88,7 @@ class StoryFolderMoved:
     def _text_moved(self, file: Path, there: Path) -> bytes:
         """What file holds once at there: as it is, but for a markdown file, whose relative links each reach from there
         what they reached from file's folder, a target the move takes too reached at its new place."""
-        held = long_path(file).read_bytes()
+        held = bytes_at(file)
         old_base, new_base = (folder.relative_to(self._story_tests).as_posix() for folder in (self._old, self._new))
         old_folder, new_folder = (folder.relative_to(self._story_tests).as_posix() for folder in (file.parent, there.parent))
         if file.name.lower().endswith(SCRIPT_SUFFIXES):

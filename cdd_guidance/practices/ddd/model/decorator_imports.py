@@ -11,6 +11,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from harness.graph.file_lines import text_at
 
 
 class DecoratorImports:
@@ -33,7 +34,7 @@ class DecoratorImports:
             return []
         file = self._file_of(module)
         for mark in missing:
-            if file is not None and not PythonImports(file.read_text(encoding="utf-8").splitlines(), str(file)).has(mark):
+            if file is not None and not PythonImports(text_at(file).splitlines(), str(file)).has(mark):
                 raise AggregateRuleBroken(f"declaring {name} in {self._code}", f"its class is marked @{mark}, and {file.relative_to(self._root).as_posix()}, which gives {self._code} the decorators of its other classes, has none of that name; write it there first")
         return [f"from {module} import {mark}" for mark in missing]
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import text_at
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import FactValue
@@ -315,7 +315,7 @@ class MovedInGraph:
 
     def _whole_file_kept(self, held: Node) -> None:
         """Have the File node held stand for every line its file now holds, its text read again when next asked."""
-        text = long_path(Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+        text = text_at(Path(self._nodes.source_root) / self._file)
         held.source.end_line = max(1, len(text.splitlines()))
         held.source.forget_text()
 
@@ -438,7 +438,7 @@ class MovedInGraph:
         """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""
         held = self._nodes.file_node(file)
         if held is not None and held.has_fact(_SECTIONS_FACT):
-            text = long_path(Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
+            text = text_at(Path(self._nodes.source_root) / file)
             held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
 
     def _read_here_under(self, node: Node) -> list[Node]:

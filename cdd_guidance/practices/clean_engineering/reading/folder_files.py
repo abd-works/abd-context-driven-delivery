@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from harness.annotations.name import Name
+from harness.graph.file_lines import text_at
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING
 
@@ -55,4 +56,4 @@ def declaring(files: list[Path], parts: set[str]) -> list[Path]:
 def _text_of(path: Path) -> str:
     """The text of path; a file that does not decode is searched as far as it reads, since it declares no class a read
     of it could join."""
-    return path.read_text(encoding="utf-8", errors="replace")
+    return text_at(path, errors="replace")

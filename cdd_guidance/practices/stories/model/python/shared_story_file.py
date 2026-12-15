@@ -25,6 +25,7 @@ from cdd_guidance.practices.source_code import PYTHON, CodeBody
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
+from harness.graph.file_lines import text_at
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_recording import StoryRecording
@@ -228,7 +229,7 @@ class SharedStoryFile(StoryFile):
         found: dict[str, FixtureExample] = {}
         for module, names in self._imports():
             path = self._module_path(module)
-            fixtures = FixtureModule(path.read_text(encoding="utf-8") if path is not None else "").fixtures
+            fixtures = FixtureModule(text_at(path) if path is not None else "").fixtures
             for name in (imported for imported in names if imported in fixtures):
                 found[name] = FixtureExample(name, replace(fixtures[name], module=path), facts=self._facts_of(name))
         return found

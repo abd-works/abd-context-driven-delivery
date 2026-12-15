@@ -268,3 +268,25 @@ node.persist(change)
   *And* `.context/domain-model.md` heads the aggregate `### Purchase`, every other line as it was  
   *And* the code format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
+#### Scenario: A screen renamed with no pattern overlay in play changes no code file
+
+*Given* the code format is active for the UX practice, and no pattern overlay is in play  
+*When* the Agent renames the screen Catalog through its node tool  
+*Then* no code file changes, since UX writes no code of its own  
+  *And* the code format has passed the rename in the Change Log, with nothing to write
+
+#### Scenario: A scenario added to a story whose story test holds scenarios no scenarios file names
+
+*Given* the code format is active for the Stories practice  
+  *And* the story test of Add Book holds its scenario Add one book, which no scenarios file names  
+*When* the Agent adds the scenario Add two books to the story Add Book through its node tool
+
+```realization
+Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+  -> Story.code_edit_written -> StoryTestBlock.scenario_put_inside(scenario) -> ChangeLog.passed(python)
+```
+
+*Then* the story test holds the new scenario's block as the last of the story's block  
+  *And* every line the story test held is as it was  
+  *And* the code format has passed the scenario in the Change Log
+

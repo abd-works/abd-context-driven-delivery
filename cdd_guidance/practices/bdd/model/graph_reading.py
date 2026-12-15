@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
-from harness.graph.file_lines import FileNotUtf8
+from harness.graph.file_lines import FileNotUtf8, text_at
 from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -165,7 +165,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
             return
         if not is_bdd_realization(Path(file)):
             self.graph.file_texts.write_held()
-            text = (Path(self.in_graph.source_root) / file).read_text(encoding="utf-8")
+            text = text_at(Path(self.in_graph.source_root) / file)
             read = self.spec_as_read(Path(self.in_graph.source_root) / file, text)
             read.load_source_facts(text)
             given = MovedInGraph(self.in_graph, file)
@@ -270,7 +270,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         if not is_bdd_realization(path):
             return []
         root = Path(self.in_graph.source_root)
-        named = [found.group(1) for line in path.read_text(encoding="utf-8").splitlines() if (found := _REALIZED_SPEC.match(line))]
+        named = [found.group(1) for line in text_at(path).splitlines() if (found := _REALIZED_SPEC.match(line))]
         return [(root / spec).resolve() for spec in named if (root / spec).is_file()]
 
     def _realization_files(self, root: Path) -> list[Path]:
@@ -321,7 +321,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         """The spec file's text, a byte that is not UTF-8 read as a replacement character, so a spec saved in another
         code page is still read and checked; none for a file gone since the scan listed it."""
         try:
-            return file.read_text(encoding="utf-8", errors="replace")
+            return text_at(file, errors="replace")
         except OSError:
             return None
 
@@ -373,7 +373,7 @@ class SpecAsRead:
         self._reading = reading
         self._relative = relative
         file = Path(reading.in_graph.source_root) / relative
-        text = file.read_text(encoding="utf-8")
+        text = text_at(file)
         self._lines = text.splitlines()
         self._spec = reading.spec_as_read(file, text)
 
@@ -416,7 +416,7 @@ class SpecsRead:
             return self._held[relative]
         if not file.is_file() or not self._reading.reads_spec(file):
             return None
-        self.hold(relative, self._reading.practice.formats.for_file(file).parse_code(file.read_text(encoding="utf-8", errors="replace")))
+        self.hold(relative, self._reading.practice.formats.for_file(file).parse_code(text_at(file, errors="replace")))
         return self._held[relative]
 
     @property

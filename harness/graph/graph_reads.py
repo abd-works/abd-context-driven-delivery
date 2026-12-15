@@ -255,7 +255,7 @@ class GraphReads:
         some practices first: for a view of those practices (``_made_current``) or an edit of their nodes
         (``unchanging``, ``changed_in_place``), which each wait for the rest themselves when they name another
         practice, and for the read itself (``_rest_read``)."""
-        with self.changing:
+        with self.changing, self._graph.files_waiting.read_here():
             self.refused_once_let_go()
             yield
 
@@ -316,6 +316,8 @@ class GraphReads:
             graph.manifest = None
             self.opened_by_names = False
             EditsLeftHalfway(graph).taken_back()
+            if graph.files_waiting.graph is graph:
+                graph.files_waiting.tried()
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 

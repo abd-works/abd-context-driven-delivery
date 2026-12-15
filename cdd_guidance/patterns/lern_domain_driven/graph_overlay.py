@@ -10,6 +10,7 @@ from functools import cached_property
 from pathlib import Path
 
 from harness.graph.edge import EdgeType
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, Node, PracticeNodes
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
@@ -115,7 +116,7 @@ class _LernReading:
                 if path in seen or not path.is_file():
                     continue
                 seen.add(path)
-                parts.append(path.read_text(encoding="utf-8"))
+                parts.append(text_at(path))
         return "\n".join(parts)
 
     def link(self, kind: str, parent: Node, child: Node) -> None:
@@ -292,7 +293,7 @@ class _AggregateTiers:
         views = []
         folder_path = self.reading.root / self.folder
         for file in sorted(folder_path.glob("*.tsx")) if folder_path.is_dir() else []:
-            match = _VIEW_EXPORT.search(file.read_text(encoding="utf-8")) if self._is_view_file(file.name) else None
+            match = _VIEW_EXPORT.search(text_at(file)) if self._is_view_file(file.name) else None
             if match is None:
                 continue
             view = self.reading.ddd.add_file("View", file.relative_to(self.reading.root).as_posix(), match.group(1))

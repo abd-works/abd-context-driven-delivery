@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 from typing import Iterable
+from harness.graph.file_lines import bytes_at
 
 _TYPE_CHECKING_NAMES = frozenset({"TYPE_CHECKING", "typing.TYPE_CHECKING"})
 
@@ -45,7 +46,7 @@ class ImportedModules:
         """The source files of the modules path imports where its code runs; none for a file that does not parse, which
         the fingerprint still holds itself."""
         try:
-            tree = ast.parse(path.read_bytes(), filename=str(path))
+            tree = ast.parse(bytes_at(path), filename=str(path))
         except (SyntaxError, ValueError):
             return []
         return [file for name in _RunImports(self._package_of(path)).names(tree) for file in self._files_of(name)]

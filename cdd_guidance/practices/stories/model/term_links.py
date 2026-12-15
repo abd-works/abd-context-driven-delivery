@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, NamedTuple
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
 from harness.markdown.markdown import MarkdownText
 
@@ -42,7 +42,7 @@ def term_targets(notes: str) -> dict[str, str]:
 
 def documents_linked_in(scenarios_file: Path) -> list[Path]:
     """The model documents the links of scenarios_file lead to, each once, in the order it first links them."""
-    written = long_path(scenarios_file).read_text(encoding="utf-8")
+    written = text_at(scenarios_file)
     return list(dict.fromkeys((scenarios_file.parent / found.group("file")).resolve() for found in _TERM_LINK.finditer(written)))
 
 
@@ -124,7 +124,7 @@ class ModelHeadings:
     def _document(self, document: Path) -> MarkdownText | None:
         """The model document at document, read once; none when it is not there."""
         if document not in self._heading_lines:
-            self._heading_lines[document] = MarkdownText(long_path(document).read_text(encoding="utf-8")) if long_path(document).is_file() else None
+            self._heading_lines[document] = MarkdownText(text_at(document)) if long_path(document).is_file() else None
         return self._heading_lines[document]
 
 

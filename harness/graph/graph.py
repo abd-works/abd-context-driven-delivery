@@ -29,14 +29,15 @@ from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
-from harness.graph.file_lines import FileLines, PathKind
-from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
+from harness.graph.file_lines import FileLines, PathKind, text_at
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, FormatState, NodeChange
 from harness.graph.edit_in_log import FileWrite
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
 from harness.graph.files_of_change import held_back
 from harness.graph.files_of_edit import edit_whole
+from harness.graph.files_waiting import FilesWaiting
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -176,7 +177,7 @@ class Source:
     def whole_file(cls, relative: str, root: str) -> Source:
         """Every line of the file at relative under root; one line when it is empty or not there."""
         path = Path(root, relative) if root else None
-        text = path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
+        text = text_at(path) if path is not None and path.is_file() else ""
         end = text.count("\n") + (0 if not text or text.endswith("\n") else 1)
         return cls.from_root(root, Location(relative, 1, max(1, end)))
 
@@ -2578,7 +2579,8 @@ class Graph(GraphExplorer):
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
-        self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write)
+        self.files_waiting = FilesWaiting(self)
+        self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write, waiting=self.files_waiting)
         # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
         # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
         self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in, put_back=lambda put_back: self.failures_told.places_put_back(put_back))
@@ -2622,9 +2624,9 @@ class Graph(GraphExplorer):
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it
         (``ChangeLog.write_kept``), so an edit a server is killed in the middle of is taken back (*EditsLeftHalfway*)."""
         if self.changes.edit_made_here is not None:
-            self.changes.write_kept(FileWrite(self._from_folder(path), before, after, self._from_folder(folder_made) if folder_made is not None else ""))
+            self.changes.write_kept(FileWrite(self.file_in_log(path), before, after, self.file_in_log(folder_made) if folder_made is not None else ""))
 
-    def _from_folder(self, path: Path) -> str:
+    def file_in_log(self, path: Path) -> str:
         """path as the change log names a file: from the graph's folder, so a project that was moved finds it; whole for
         one on another drive."""
         folder = self.scope.folder
@@ -2632,6 +2634,11 @@ class Graph(GraphExplorer):
             return Path(os.path.relpath(path, Path(folder).resolve())).as_posix() if folder is not None else path.as_posix()
         except ValueError:
             return path.as_posix()
+
+    @property
+    def change_log_opened(self) -> ChangeLog | None:
+        """The change log once something asked for it (``changes``); none before, when nothing of it was read."""
+        return self._changes
 
     @property
     def changes(self) -> ChangeLog:
@@ -2652,6 +2659,13 @@ class Graph(GraphExplorer):
         """Each format chosen in the session for a fidelity of a practice the graph holds, as that fidelity writes it:
         the change log keeps a position for each, which a synch catches up and a trim keeps."""
         return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats]
+
+    def format_state(self, written: FidelityFormat, active: bool) -> FormatState:
+        """Where a fidelity's format (written) stands against the change log (``ChangeLog.state_of``), and what failed on
+        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*)."""
+        state = self.changes.state_of(written, active)
+        waits = [each.said for each in self.files_waiting.failures if each.format == written.format and (each.change is None or written.writes(each.change))]
+        return FormatState(state.format, active, state.behind, state.failure or next(iter(waits), ""))
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """format as each fidelity of a practice the graph holds writes it, of those whose declared outputs name path in
@@ -2716,7 +2730,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def batch(self, edits: list[dict[str, Any]], call: ToolCall | None = None) -> BatchAnswered:
-        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
+        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it; a file another program holds open is named there too, and written once it can be. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
