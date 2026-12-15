@@ -95,6 +95,16 @@ with description("a Scenario Outline made a plain scenario") as self:
             line = next(at for at, line in enumerate(FILES[TYPESCRIPT].splitlines(), start=1) if "Add some copies" in line)
             expect(self.plain.answer["code_left"]).to(contain(f"{TYPESCRIPT}\n{line}: for (const row of rows) scenario(`Add some copies: ${{row.example}}`, ("))
 
+    with context("that a story test writes so, its call wrapped over several lines"):
+        with before.all:
+            opened = '  scenario("Add some copies", ('
+            each = "  for (const row of rows)\n  scenario(\n    `Add some copies: ${row.example}`, ("
+            self.plain = MadePlain({TYPESCRIPT: FILES[TYPESCRIPT].replace(ROWS_IN_TYPESCRIPT, "").replace(opened, each)}, "two-copies")
+
+        with it("should tell the line that says its name too"):
+            line = next(at for at, line in enumerate(FILES[TYPESCRIPT].splitlines(), start=1) if "Add some copies" in line)
+            expect(self.plain.answer["code_left"]).to(contain(f"{TYPESCRIPT}\n{line + 1}: scenario(\n{line + 2}: `Add some copies: ${{row.example}}`, ("))
+
     with context("whose rows a story test wrote as scenarios of their own, gone with them"):
         with before.all:
             opened = '    with scenario("Add some copies"):\n'

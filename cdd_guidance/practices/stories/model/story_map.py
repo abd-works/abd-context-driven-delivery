@@ -2573,14 +2573,17 @@ class Scenario(Grounded):
         return saved.opened.made_plain_told(self, named, code_told(self._code_of_rows({column for each in named for column in each.columns})), self._story_tests_without_it())
 
     def _code_of_rows(self, columns: Set[str]) -> List[Tuple[str, List[Tuple[int, str]]]]:
-        """What its story tests still write for the rows of its Examples table, once those are gone: the line that opens
+        """What its story tests still write for the rows of its Examples table, once those are gone: the lines that open
         a scenario called by each row in turn, and the code people wrote in each step that names one of columns."""
         opened, lines = self.story_map.opened, {}
         steps = [each for step in self.steps for each in (step, *step.ands) if columns & columns_named(each.text)]
         for format in self._code_formats_active:
             for block in opened.story_test_blocks(self.read_path, format):
-                if _CALLED_BY_ROW.search(block.text[0]):
-                    lines.setdefault(block.file, {})[block.line] = block.text[0]
+                text = "\n".join(block.text)
+                if called := _CALLED_BY_ROW.search(text):
+                    # A call a formatter wrapped says its name on a line of its own.
+                    said = range(text.count("\n", 0, called.start()), text.count("\n", 0, called.end()) + 1)
+                    lines.setdefault(block.file, {}).update({block.line + at: block.text[at] for at in said})
             for file, written in _code_written_in([block for step in steps for block in opened.story_test_blocks(step.read_path, format)]):
                 lines.setdefault(file, {}).update(written)
         return [(file, sorted(written.items())) for file, written in lines.items()]
