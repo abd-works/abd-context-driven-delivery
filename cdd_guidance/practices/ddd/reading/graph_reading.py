@@ -507,6 +507,39 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         and the bounded-context maps."""
         return [path for path in context_documents(self.root) if path.name == BOUNDED_CONTEXT_MARKER.name or self.describes_the_domain(path)]
 
+    def files_behind(self, node: Node) -> list[Path]:
+        """The file node was read from and, for an aggregate, the code files of the folder at its path, as Clean
+        Engineering names that folder's files: the code an edit of the aggregate or of a block in it writes too, so a
+        graph opened by names reads that code before the edit, as a read of the whole working copy would have."""
+        read_from = super().files_behind(node)
+        if node.type != "Aggregate":
+            return read_from
+        folder = (self.root / node.path).resolve()
+        clean = self._domain_classes
+        held = clean.folder_node(folder) if folder.is_dir() else None
+        if held is None:
+            return read_from
+        return sorted({*read_from, *held.practice.reading.files_behind(held)})
+
+    def read_with(self, files: list[Path]) -> list[Path]:
+        """The domain documents a refresh of files reads again with them: each document that describes an aggregate whose
+        folder holds one of files and that only the document holds yet, as a graph opened by names holds it before its
+        code is read. Read together, the document's cards join the blocks the code declares, as a read of the whole
+        working copy joins them; an aggregate its folder already holds names none, so a refresh of known code reads no
+        document."""
+        if self.in_graph is None:
+            return []
+        root = self.root.resolve()
+        documents = set()
+        for file in files:
+            if not file.is_relative_to(root) or not Format.from_extension(file.suffix).is_code:
+                continue
+            folder = file.parent.relative_to(root).as_posix()
+            for node in self.in_graph.nodes_at_path(folder):
+                if node.type == "Aggregate" and node.source is not None and self.describes_the_domain(self.root / node.source.file):
+                    documents.add((self.root / node.source.file).resolve())
+        return sorted(documents - set(files))
+
     def read_working_copy(self) -> None:
         """Read the practice's folder; a folder not written yet, such as a session's code root, holds no contexts.
         Bounded contexts come from the folders that hold ``.context/bounded-context.md``, aggregates from the folders
@@ -1363,10 +1396,18 @@ class _DescribedDomain:
     def _context_of(self, document: _DomainDocument, described: Aggregate) -> Node:
         """The bounded context an aggregate no context's file links sits under: the one whose heading the aggregate's
         section sits under in its document, unless that context's file links its aggregates, which then leaves this one
-        out; else the one around the folder the document describes, else the root."""
+        out; else the one around the aggregate's own folder, when the folder at its heading's path is there; else the one
+        around the folder the document describes, else the root."""
         heading = self._context_nodes.get(id(described.parent))
         under = heading if heading is not None and not self._links.written_by(heading) else None
-        return under or self._contexts.around(folder_of(folder_of(document.relative))) or self._in_graph.root
+        return under or self._context_of_folder(described) or self._contexts.around(folder_of(folder_of(document.relative))) or self._in_graph.root
+
+    def _context_of_folder(self, described: Aggregate) -> Node | None:
+        """The bounded context around the folder at the path described's heading stands at, when the working copy holds
+        that folder: where its code is read from, so the aggregate stands at the path a read of that code gives it,
+        whether or not the code is read yet, as a graph opened by names has not read it."""
+        folder = "/".join(heading_path(described))
+        return self._contexts.around(folder) if (self._reading.root / folder).is_dir() else None
 
     def _owner_kept(self, described: BoundedContext, aggregate: Node) -> None:
         """Keep the owner described, the context a document heads the aggregate under (`## Ordering | custom`), names on
